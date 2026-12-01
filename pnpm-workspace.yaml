@@ -12,3 +12,6 @@ overrides:
   source-map-js: '>=1.2.2'
   fast-uri: '>=3.1.9 <4'
   vite: '>=8.3.3 <9'
+  # WI-147 follow-up (2026-12-01): cross-spawn and effect arrive through the Prisma CLI.
+  cross-spawn: '>=7.1.0 <8'
+  effect: '>=3.22.1 <4'

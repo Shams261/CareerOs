@@ -137,7 +137,7 @@ Run on a disposable database (`silsila_wi147`) holding the owner's local bundle 
 | `pnpm typecheck`                                | clean                                                                                       |
 | `pnpm exec knip`                                | clean                                                                                       |
 | `pnpm test:ci` on a fresh migrated database     | 164 files, 916 tests passed (database tests included)                                       |
-| `pnpm build`                                    | passed; stopped once first with Next.js's security notice (below)                           |
+| `pnpm build`                                    | passed (see the dependency note below)                                                      |
 | `pnpm test:e2e` (Chromium)                      | 23 of 23                                                                                    |
 | `pnpm test:e2e:safari`, `pnpm test:e2e:firefox` | 23 of 23 in WebKit and in Firefox                                                           |
 | `pnpm docs:check`, `git diff --check`           | clean                                                                                       |
@@ -146,7 +146,7 @@ Run on a disposable database (`silsila_wi147`) holding the owner's local bundle 
 **Found on the way, not caused by this work**
 
 - `tests/practice-security.test.ts` failed on 2026-12-01 for a reason of the calendar: one call used the real clock with the fixed date `2026-11-20`, which passed on 2026-11-21, so the day check answered before the check under test. The call now passes the test's own clock like its neighbours. The assertion is unchanged.
-- `next build` stops, every other run here, with Next.js's own notice that **16.4.3 is affected by a known security vulnerability** and recommends upgrading; the same command run again builds. The upgrade is not part of this work item and was not run. It deserves its own work item, soon: the same stop may fail the build step in CI on the first try.
+- **Dependency advisories failed the branch's first CI run** (2026-12-01), none of them from this work: `next build` stopped with Next.js's notice that 16.4.3 has known vulnerabilities, and `pnpm audit` reported `cross-spawn` (critical) and `effect` (high), both arriving through the Prisma CLI. A second commit on the branch moves `next` and `eslint-config-next` to 16.4.6 and adds overrides for `cross-spawn` (>= 7.1.0) and `effect` (>= 3.22.1) in `pnpm-workspace.yaml`. After it: `pnpm audit --prod` finds nothing, the build runs twice without stopping, and the whole gate passes again (916 tests, 23 journeys in each of the three browsers).
 
 ## 10. Screenshots
 
@@ -219,7 +219,6 @@ Every step is the owner's. Take them in this order; stop at any step that does n
 
 - No commit, push, deploy or production change. Production was not read or written in this work item.
 - The reconciliation numbers come from the owner's local bundle on a disposable database. Production holds the same curriculum as of the last import; step 2 confirms it on the real rows before anything is written.
-- The Next.js security upgrade (section 9).
 
 ## Appendix A: the Advanced inventory (42)
 
