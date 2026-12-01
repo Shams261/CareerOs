@@ -19,7 +19,7 @@ import { applyItemOp, revisionDue } from '../src/features/roadmap/service';
 import { saveBlock } from '../src/features/schedule/editing';
 import { blockTargets } from '../src/features/schedule/page-data';
 import { forgetAll } from '../src/server/memo';
-import { practiceBundle, practiceLink } from './support/practice-bundle';
+import { practiceBundle, practiceLink } from '../e2e/practice-bundle';
 
 const url = process.env.TEST_DATABASE_URL;
 const supplements = new Set(SUPPLEMENTS.map((s) => s.slug));

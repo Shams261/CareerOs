@@ -1,10 +1,10 @@
-import type { Bundle } from '../../scripts/lib/roadmap-bundle';
+import type { Bundle } from '../scripts/lib/roadmap-bundle';
 import {
   LESSONS,
   PATTERNS,
   PROBLEMS,
   SUPPLEMENTS,
-} from '../../src/features/dsa/manifest';
+} from '../src/features/dsa/manifest';
 
 /**
  * The published DSA curriculum in miniature (WI-147), for the database tests and the e2e

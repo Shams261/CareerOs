@@ -44,7 +44,7 @@ Recorded as [ADR-032](architecture/decisions.md#adr-032--practice-presents-the-d
 ## 4. Changed files
 
 - **New, DSA:** `src/features/dsa/manifest.ts`, `reconcile.ts` (pure), `classify.ts` (`preflight`, `applyManifest`, `setDsaSurface`), `workspace.ts` (the pure view model), `phase-tabs.tsx`, `copy-topic.tsx`, `legacy-redirect.tsx`; `src/app/dsa/learn/[id]/page.tsx`, `src/app/dsa/item/[id]/page.tsx`.
-- **New, shared:** `src/lib/item-href.ts` (`itemHref`, `inPractice`), `src/features/schedule/target-form.tsx`, `scripts/dsa-reconcile.ts` (`pnpm dsa:reconcile`), `scripts/e2e-curriculum.ts`, `tests/support/practice-bundle.ts`.
+- **New, shared:** `src/lib/item-href.ts` (`itemHref`, `inPractice`), `src/features/schedule/target-form.tsx`, `scripts/dsa-reconcile.ts` (`pnpm dsa:reconcile`), `scripts/e2e-curriculum.ts`, `e2e/practice-bundle.ts`.
 - **Practice:** `src/app/dsa/page.tsx`, `src/app/dsa/[id]/page.tsx`, `src/features/dsa/{page-data,pattern-groups,library-filters,forms,service}.ts(x)`.
 - **Scheduling:** `src/features/schedule/{domain,editing,page-data}.ts`, `src/features/today/{page-data,agenda,domain}.ts(x)`, `src/app/today/page.tsx`.
 - **Roadmap and consumers:** `src/app/roadmap/page.tsx`, `src/app/roadmap/[id]/page.tsx`, `src/features/roadmap/service.ts`, `src/features/attention/domain.ts`, `src/features/ai/service.ts` (revision deck), `src/features/command/service.ts` (⌘K), `src/features/noticed/service.ts`, `src/features/jobs/{formats,formats-service}.ts`, `src/features/jobs/application/formats-card.tsx`, `src/features/prep/page-data.ts`, `src/app/jobs/[id]/prep/[docId]/page.tsx`, `src/features/agent/{tools,page-context}.ts` (Rumi).

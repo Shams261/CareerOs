@@ -3,7 +3,7 @@ import { createPgAdapter } from '../src/lib/database';
 import { E2E_DATABASE_URL } from '../e2e/env';
 import { importBundle } from './lib/roadmap-import';
 import { setDsaSurface } from '../src/features/dsa/classify';
-import { practiceBundle } from '../tests/support/practice-bundle';
+import { practiceBundle } from '../e2e/practice-bundle';
 
 /**
  * The e2e journey's DSA curriculum (WI-147): imports the miniature bundle into the e2e
