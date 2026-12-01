@@ -488,7 +488,9 @@ async function loadRevisionDue(user: ScheduleUser, now = new Date()) {
       section: true,
       status: true,
       nextRevisionAt: true,
-      roadmap: { select: { id: true, title: true } },
+      dsaProblemId: true,
+      practiceRole: true,
+      roadmap: { select: { id: true, title: true, key: true, surface: true } },
       // Kept Grill Me cards make the revision deck (WI-032).
       _count: { select: { revisionCards: true } },
     },

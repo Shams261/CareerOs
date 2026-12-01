@@ -1,3 +1,4 @@
+import { inPractice, itemHref } from '@/lib/item-href';
 /**
  * Attention rows shared by Today's rail, the Jobs pages and the Roadmap (WI-022): one row
  * recipe, one vocabulary. Pure; covered by tests/attention-domain.test.ts and, through
@@ -233,7 +234,14 @@ export function roadmapRevisionRows(
     title: string;
     section: string;
     nextRevisionAt: Date | null;
-    roadmap: { id: string; title: string };
+    dsaProblemId?: string | null;
+    practiceRole?: string | null;
+    roadmap: {
+      id: string;
+      title: string;
+      key?: string | null;
+      surface?: string | null;
+    };
   }[],
   now: Date,
   zone: string,
@@ -245,10 +253,11 @@ export function roadmapRevisionRows(
           {
             id: `roadmap:${i.id}`,
             source: 'roadmap' as const,
-            label: 'Roadmap',
+            // A lesson of the DSA curriculum reads as Practice while it is shown there.
+            label: inPractice(i) ? 'Practice' : 'Roadmap',
             title: `Revise ${i.title}`,
-            context: `${revisionContext(dateLabel(i.nextRevisionAt), today)} · ${i.roadmap.title}`,
-            href: `/roadmap/${i.roadmap.id}?section=${encodeURIComponent(i.section)}&show=revision#item-${i.id}`,
+            context: `${revisionContext(dateLabel(i.nextRevisionAt), today)} · ${inPractice(i) ? 'Lesson' : i.roadmap.title}`,
+            href: itemHref({ ...i, roadmapId: i.roadmap.id }, 'revision'),
             tier: 3 as const,
             due: +i.nextRevisionAt,
             notificationIds: [],

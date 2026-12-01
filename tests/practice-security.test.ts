@@ -158,9 +158,11 @@ describe.skipIf(!url)('practice owner scoping', () => {
     await expect(markRevised(a, problemA)).rejects.toThrow(
       'No revision is open',
     );
-    await expect(scheduleRevision(a, problemA, '2026-11-20')).rejects.toThrow(
-      'No revision is open',
-    );
+    // On the test's own clock, like the calls above: with the real clock this date passed on
+    // 2026-11-21 and the day check answered first (found in WI-147).
+    await expect(
+      scheduleRevision(a, problemA, '2026-11-20', now),
+    ).rejects.toThrow('No revision is open');
   });
   it('a double Mark revised settles one step, not two', async () => {
     const p = await saveProblem(a, {

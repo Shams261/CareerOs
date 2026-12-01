@@ -1,4 +1,5 @@
 import 'server-only';
+import { itemHref } from '@/lib/item-href';
 import { db } from '@/server/db';
 import { dayKey, hhmm } from '@/lib/time';
 import { isTestNamed } from '@/lib/test-data';
@@ -192,7 +193,16 @@ export async function searchCommands(
         nextRevisionAt: true,
         references: true,
         dsaProblemId: true,
-        roadmap: { select: { id: true, title: true, studyAi: true } },
+        practiceRole: true,
+        roadmap: {
+          select: {
+            id: true,
+            title: true,
+            studyAi: true,
+            key: true,
+            surface: true,
+          },
+        },
       },
     }),
     db().dsaProblem.findMany({
@@ -227,7 +237,8 @@ export async function searchCommands(
   const today = dayKey(now, user.timezone);
   const out: Command[] = [];
   for (const i of items) {
-    const href = `/roadmap/${i.roadmap.id}?section=${encodeURIComponent(i.section)}#item-${i.id}`;
+    // A lesson shown in Practice opens there (WI-147); the row keeps its Roadmap group.
+    const href = itemHref({ ...i, roadmapId: i.roadmap.id });
     const due =
       i.nextRevisionAt && i.nextRevisionAt.toISOString().slice(0, 10) <= today;
     const meta = `${i.roadmap.title} · ${i.section}${due ? ' · revision due' : i.status === 'DONE' ? ' · done' : ''}`;

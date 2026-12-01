@@ -10,6 +10,11 @@ import { Prisma, type PrismaClient } from '../../src/generated/prisma/client';
 import type { Bundle } from './roadmap-bundle';
 import { validateBundle } from './roadmap-bundle';
 import { followPractice } from '../../src/features/roadmap/follow';
+import { applyManifest } from '../../src/features/dsa/classify';
+import {
+  DSA_ROADMAP_KEY,
+  isDsaCurriculum,
+} from '../../src/features/dsa/manifest';
 
 export type ImportReport = {
   roadmaps: {
@@ -27,7 +32,10 @@ export async function importBundle(
   prisma: PrismaClient,
   bundle: Bundle,
   /** Tests pass the owner; the CLI resolves the single User row. */
-  options: { userId?: string } = {},
+  options: {
+    userId?: string;
+    /** false leaves a legacy, unclassified workspace (tests). */ manifest?: boolean;
+  } = {},
 ): Promise<ImportReport> {
   if (bundle.format !== 'silsila-roadmap-bundle' || bundle.version !== 1)
     throw new Error('Not a version 1 Silsila roadmap bundle.');
@@ -94,6 +102,9 @@ export async function importBundle(
               // Owner notes on a problem are theirs once written.
               data: {
                 ...data,
+                // WI-147: a classified problem keeps the pattern the manifest (or the
+                // owner) gave it; the bundle's older grouping never comes back.
+                topicId: existing.phase ? existing.topicId : data.topicId,
                 notes: existing.notes?.trim()
                   ? existing.notes
                   : (p.notes ?? null),
@@ -112,9 +123,16 @@ export async function importBundle(
       }
       let ordering = await tx.roadmap.count({ where: { userId } });
       for (const r of bundle.roadmaps) {
-        const existing = await tx.roadmap.findFirst({
-          where: { userId, title: r.title },
-        });
+        // WI-147: the DSA curriculum by its key first (a renamed roadmap is still it).
+        const existing =
+          (isDsaCurriculum(r)
+            ? await tx.roadmap.findFirst({
+                where: { userId, key: DSA_ROADMAP_KEY },
+              })
+            : null) ??
+          (await tx.roadmap.findFirst({
+            where: { userId, title: r.title },
+          }));
         const data = {
           description: r.description ?? null,
           promptTemplate: r.promptTemplate ?? null,
@@ -176,6 +194,10 @@ export async function importBundle(
                 where: { id: found.id },
                 data: {
                   ...item,
+                  // WI-147: a lesson placed under a pattern stays there.
+                  dsaTopicId: found.practiceRole
+                    ? found.dsaTopicId
+                    : item.dsaTopicId,
                   notes: keepNotes ? found.notes : (i.notes ?? null),
                 },
               });
@@ -202,6 +224,9 @@ export async function importBundle(
       // Problem items take their status from Practice (WI-046, ADR-025); this is derived, never
       // a mark the owner wrote, so a re-run may set it.
       report.problemItemsFollowed = await followPractice(tx, userId);
+      // WI-147: a repeat import classifies anything new and leaves the presentation switch
+      // alone, so the DSA roadmap never reappears beside Practice.
+      if (options.manifest !== false) await applyManifest(tx, userId);
       return report;
     },
     { timeout: 600000, maxWait: 30000 },

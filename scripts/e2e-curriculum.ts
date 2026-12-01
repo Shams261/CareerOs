@@ -1,0 +1,53 @@
+import { PrismaClient } from '../src/generated/prisma/client';
+import { createPgAdapter } from '../src/lib/database';
+import { E2E_DATABASE_URL } from '../e2e/env';
+import { importBundle } from './lib/roadmap-import';
+import { setDsaSurface } from '../src/features/dsa/classify';
+import { practiceBundle } from '../tests/support/practice-bundle';
+
+/**
+ * The e2e journey's DSA curriculum (WI-147): imports the miniature bundle into the e2e
+ * database for its one owner as a legacy workspace would have it, applies the manifest and
+ * cuts over, then prints the ids the journey needs. Like e2e-db.ts it refuses any database
+ * whose name does not end in `_e2e`.
+ */
+const name = decodeURIComponent(new URL(E2E_DATABASE_URL).pathname.slice(1));
+if (!/^[a-z0-9_]+_e2e$/.test(name))
+  throw new Error(
+    `Refusing: the e2e database name must end in _e2e (got ${name}).`,
+  );
+
+async function main() {
+  const prisma = new PrismaClient({
+    adapter: createPgAdapter(E2E_DATABASE_URL, {
+      max: 2,
+      statementTimeoutMs: 0,
+    }),
+  });
+  try {
+    await importBundle(prisma, practiceBundle);
+    const owner = await prisma.user.findFirstOrThrow({ select: { id: true } });
+    const cut = await prisma.$transaction(
+      (tx) => setDsaSurface(tx, owner.id, 'PRACTICE'),
+      { timeout: 120000 },
+    );
+    const item = (slug: string) =>
+      prisma.roadmapItem.findFirstOrThrow({
+        where: { userId: owner.id, slug },
+        select: { id: true },
+      });
+    console.log(
+      JSON.stringify({
+        roadmapId: cut.id,
+        lessonId: (await item('pattern-two-pointers')).id,
+        questionId: (await item('core-two-sum')).id,
+      }),
+    );
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+main().catch((error) => {
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(1);
+});

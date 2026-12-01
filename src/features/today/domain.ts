@@ -1,3 +1,4 @@
+import { inPractice } from '@/lib/item-href';
 /**
  * Pure view models for Today (WI-020): the day summary, the launcher state, agenda entries
  * with their linked-interview identity, and the "needs attention" queue. No I/O, no
@@ -261,7 +262,14 @@ export type AttentionInput = {
     title: string;
     section: string;
     nextRevisionAt: Date | null;
-    roadmap: { id: string; title: string };
+    dsaProblemId?: string | null;
+    practiceRole?: string | null;
+    roadmap: {
+      id: string;
+      title: string;
+      key?: string | null;
+      surface?: string | null;
+    };
     /** Kept Grill Me cards on the item (WI-032). */
     cards?: number;
   }[];
@@ -318,8 +326,22 @@ export function attentionItems(input: AttentionInput): AttentionItem[] {
       },
       today,
     ),
+    // Lessons shown in Practice fold into their own row, due there (WI-147).
     ...foldRevisionRows(
-      roadmapRevisionRows(input.roadmap, now, zone),
+      roadmapRevisionRows(input.roadmap.filter(inPractice), now, zone),
+      {
+        many: 'lessons',
+        label: 'Practice',
+        href: '/dsa#due-today-heading',
+      },
+      today,
+    ),
+    ...foldRevisionRows(
+      roadmapRevisionRows(
+        input.roadmap.filter((i) => !inPractice(i)),
+        now,
+        zone,
+      ),
       {
         many: 'roadmap items',
         label: 'Roadmap',

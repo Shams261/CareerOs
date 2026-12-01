@@ -103,11 +103,14 @@ export function ProblemForm({
   problem,
   topics,
   currentId,
+  phase,
   inPanel = false,
 }: {
   problem?: DsaProblem;
   topics: DsaTopic[];
   currentId?: string;
+  /** The phase a new problem starts in: the open one, or none (WI-147). */
+  phase?: string;
   inPanel?: boolean;
 }) {
   return (
@@ -162,6 +165,15 @@ export function ProblemForm({
           </label>
         ))}
       </fieldset>
+      <label>
+        Phase
+        <select name="phase" defaultValue={problem?.phase ?? phase ?? ''}>
+          <option value="">Not classified</option>
+          <option value="ESSENTIALS">Essentials</option>
+          <option value="VARIATIONS">Variations</option>
+          <option value="ADVANCED">Advanced</option>
+        </select>
+      </label>
       <FormMore defaultOpen={!!problem}>
         <label>
           Platform <span className="muted">(optional)</span>

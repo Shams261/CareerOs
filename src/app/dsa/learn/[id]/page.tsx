@@ -1,0 +1,199 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { ArrowLeft } from 'lucide-react';
+import { owner } from '@/server/db';
+import { PageShortcuts } from '@/components/shortcuts';
+import { PendingRegion } from '@/components/pending-region';
+import { PanelButton, SidePanel } from '@/components/side-panel';
+import { ScheduleTargetForm } from '@/features/schedule/target-form';
+import { revisionContext } from '@/features/attention/domain';
+import { LinkOptionsProvider } from '@/features/roadmap/item-form';
+import { WeekItems, type Row } from '@/features/roadmap/week-items';
+import { roadmapDetail } from '@/features/roadmap/service';
+import { weekPageReads } from '@/features/roadmap/page-data';
+import {
+  DEFAULT_SCENARIOS,
+  revisionDay,
+  revisionState,
+  type Scenario,
+} from '@/features/roadmap/domain';
+import { lessonPage } from '@/features/dsa/page-data';
+import {
+  lessonOrder,
+  patternLabel,
+  patternMeta,
+} from '@/features/dsa/manifest';
+import { sourcePlan } from '@/features/listen/domain';
+import { budgetLine } from '@/features/ai/domain';
+import { isTestNamed } from '@/lib/test-data';
+import { dayKey, shortDate } from '@/lib/time';
+import { formatInTimeZone } from 'date-fns-tz';
+
+const dateLabel = (d: Date) =>
+  formatInTimeZone(new Date(`${revisionDay(d)}T12:00:00Z`), 'UTC', 'MMM d');
+
+async function load(id: string) {
+  const user = await owner();
+  const lesson = await lessonPage(user, id);
+  // Not the owner's, not a lesson of the DSA curriculum, or gone: a 404 (WI-090).
+  if (!lesson) notFound();
+  const roadmap = await roadmapDetail(user, lesson.roadmapId);
+  if (!roadmap) notFound();
+  return { user, lesson, roadmap };
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const { lesson, roadmap } = await load(id);
+  const item = roadmap.items.find((i) => i.id === lesson.id);
+  return { title: `${item?.title ?? 'Lesson'} · Practice` };
+}
+
+/**
+ * A pattern's lessons inside Practice (WI-147). The lessons are the DSA curriculum's own
+ * RoadmapItem rows, shown with the roadmap's item rows: notes, references, the study prompt,
+ * Mark done, the concept revision and its cards all work as they did, on the same records.
+ * Marking a lesson done changes that item only; it never records a coding attempt.
+ */
+export default async function Lesson({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const { user, lesson, roadmap } = await load(id);
+  const today = dayKey(new Date(), user.timezone);
+  const { links, ai, cards } = await weekPageReads(user, roadmap);
+  const grill =
+    ai && ai.configured && ai.enabled && !ai.blocked
+      ? { budget: budgetLine(ai.spent, ai.limit) }
+      : null;
+  const scenarios = (roadmap.scenarios as Scenario[] | null)?.length
+    ? (roadmap.scenarios as Scenario[])
+    : DEFAULT_SCENARIOS;
+  const items = roadmap.items
+    .filter(
+      (i) =>
+        i.practiceRole &&
+        i.practiceRole !== 'QUESTION' &&
+        (lesson.dsaTopicId
+          ? i.dsaTopicId === lesson.dsaTopicId
+          : i.id === lesson.id),
+    )
+    .sort(
+      (a, b) =>
+        lessonOrder(a.slug, a.ordering) - lessonOrder(b.slug, b.ordering),
+    );
+  const current = items.find((i) => i.id === lesson.id) ?? null;
+  const topic = current?.dsaTopic ?? null;
+  const done = items.filter((i) => i.status === 'DONE').length;
+  const phase = (
+    topic ? (patternMeta(topic.name)?.lessons ?? 'ESSENTIALS') : 'ESSENTIALS'
+  ).toLowerCase();
+  const home = topic ? `/dsa?phase=${phase}#p-${topic.id}` : '/dsa';
+  const rows: Row[] = items.map((item) => ({
+    item,
+    revision: revisionState(item, today),
+    revisionLabel: item.nextRevisionAt ? dateLabel(item.nextRevisionAt) : null,
+    doneLabel: item.completedAt
+      ? shortDate(dayKey(item.completedAt, user.timezone))
+      : null,
+    revisionText:
+      item.status === 'DONE' && item.nextRevisionAt
+        ? revisionContext(revisionDay(item.nextRevisionAt), today)
+        : null,
+    links: {
+      learningTopic: item.learningTopic
+        ? {
+            id: item.learningTopic.id,
+            title: item.learningTopic.title,
+            subject: item.learningTopic.subject.name,
+          }
+        : null,
+      dsaProblem: null,
+      dsaTopic: item.dsaTopic,
+    },
+    cards: cards.filter((c) => c.roadmapItemId === item.id),
+    grillable: !!grill && !isTestNamed(item.title, roadmap.title),
+    listenable:
+      !!grill &&
+      !isTestNamed(item.title, roadmap.title) &&
+      sourcePlan(item.references).fetch.length > 0,
+    shown: true,
+  }));
+  return (
+    <>
+      <PageShortcuts
+        shortcuts={[
+          { key: 'j', label: 'Next lesson', press: 'row-next' },
+          { key: 'k', label: 'Previous lesson', press: 'row-prev' },
+          {
+            key: 'd',
+            label: 'Mark the open lesson done (or revised)',
+            press: 'row-done',
+          },
+          { key: 'c', label: 'Copy the study prompt', press: 'row-copy' },
+          { key: 'Escape', label: 'Close the open lesson', press: 'row-close' },
+        ]}
+      />
+      <header className="today-head roadmap-head">
+        <div className="today-head-row">
+          <div className="today-title">
+            <Link prefetch={false} className="link roadmap-back" href={home}>
+              <ArrowLeft size={14} aria-hidden="true" /> Practice
+            </Link>
+          </div>
+          <div className="today-head-actions">
+            <PanelButton
+              panel="lesson-schedule"
+              className="button secondary small"
+            >
+              Schedule
+            </PanelButton>
+          </div>
+        </div>
+        <div className="week-head">
+          <h1>{topic ? patternLabel(topic.name) : 'Lesson'}</h1>
+          <p className="week-head-facts">
+            <b>
+              Learn · {done} done · {items.length - done} left
+            </b>
+          </p>
+        </div>
+      </header>
+      <SidePanel
+        id="lesson-schedule"
+        title={`Schedule ${current?.title ?? 'this lesson'}`}
+        variant="modal"
+      >
+        <ScheduleTargetForm
+          target={`lesson:${lesson.id}`}
+          title={current?.title ?? 'Lesson'}
+          day={today}
+        />
+      </SidePanel>
+      <PendingRegion className="week-region">
+        <LinkOptionsProvider links={links}>
+          <WeekItems
+            key={lesson.id}
+            roadmap={{
+              id: roadmap.id,
+              title: roadmap.title,
+              promptTemplate: roadmap.promptTemplate,
+            }}
+            scenarios={scenarios}
+            sections={[...roadmap.sections.keys()]}
+            rows={rows}
+            next={lesson.id}
+            section=""
+            grill={grill}
+          />
+        </LinkOptionsProvider>
+      </PendingRegion>
+    </>
+  );
+}

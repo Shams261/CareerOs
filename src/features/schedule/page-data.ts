@@ -4,6 +4,7 @@ import type { ScheduleUser } from '@/server/lock';
 import { ownerWords } from '@/lib/action-error';
 import { getConnection } from '@/features/calendar/service';
 import { generateThroughSunday } from './service';
+import { HREF_SELECT, itemHref } from '@/lib/item-href';
 
 /** What Plan reads for a week (WI-129, moved from the page). */
 export async function planPage(
@@ -76,4 +77,61 @@ export async function planPage(
     rounds,
     study: nudges?.studyCategories ?? [],
   };
+}
+
+/**
+ * What the blocks are for (WI-147): the problem or the lesson a block was scheduled for, by
+ * block id, with where it opens. Read under the owner's id, so a link never leads into
+ * another workspace; usually no block has a target and this costs nothing.
+ */
+export async function blockTargets(
+  user: ScheduleUser,
+  blocks: {
+    id: string;
+    dsaProblemId: string | null;
+    roadmapItemId: string | null;
+  }[],
+) {
+  const problemIds = blocks.flatMap((b) => b.dsaProblemId ?? []);
+  const itemIds = blocks.flatMap((b) => b.roadmapItemId ?? []);
+  const [problems, items] = await Promise.all([
+    problemIds.length
+      ? db().dsaProblem.findMany({
+          where: { id: { in: problemIds }, userId: user.id },
+          select: { id: true, title: true },
+        })
+      : [],
+    itemIds.length
+      ? db().roadmapItem.findMany({
+          where: { id: { in: itemIds }, userId: user.id },
+          select: {
+            id: true,
+            title: true,
+            roadmapId: true,
+            section: true,
+            dsaProblemId: true,
+            ...HREF_SELECT,
+          },
+        })
+      : [],
+  ]);
+  const out: Record<string, { href: string; label: string; title: string }> =
+    {};
+  for (const b of blocks) {
+    const p = problems.find((x) => x.id === b.dsaProblemId);
+    const i = items.find((x) => x.id === b.roadmapItemId);
+    if (p)
+      out[b.id] = {
+        href: `/dsa/${p.id}`,
+        label: 'Open the problem',
+        title: p.title,
+      };
+    else if (i)
+      out[b.id] = {
+        href: itemHref(i),
+        label: 'Open the lesson',
+        title: i.title,
+      };
+  }
+  return out;
 }

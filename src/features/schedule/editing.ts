@@ -96,8 +96,10 @@ export async function saveBlockIn(
     create: { userId: user.id, date: new Date(input.day) },
     update: {},
   });
+  const target = await blockTarget(tx, user.id, input.target, existing);
   const data = {
     dailyPlanId: plan.id,
+    ...target,
     title: input.title,
     description: input.description,
     category: input.category,
@@ -114,6 +116,38 @@ export async function saveBlockIn(
   }
   const made = await tx.timeBlock.create({ data, select: { id: true } });
   return { id: made.id, created: true };
+}
+/**
+ * A block's target (WI-147): one problem or one lesson of the owner's, never both and never
+ * on an interview's block (the database holds the same rule in `time_block_one_target`). The
+ * record is looked up under the owner's id on every write, so another workspace's id is
+ * refused as not found. Nothing is written to the problem or the lesson.
+ */
+async function blockTarget(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  target: string | undefined,
+  existing: { interviewRoundId: string | null } | null,
+) {
+  if (target === undefined) return {};
+  if (target === '') return { dsaProblemId: null, roadmapItemId: null };
+  if (existing?.interviewRoundId)
+    throw new Error('An interview block cannot also be for a problem.');
+  const [kind, id] = target.split(':');
+  if (kind === 'problem') {
+    const found = await tx.dsaProblem.findFirst({
+      where: { id, userId },
+      select: { id: true },
+    });
+    if (!found) throw new Error('Problem not found in your workspace.');
+    return { dsaProblemId: found.id, roadmapItemId: null };
+  }
+  const found = await tx.roadmapItem.findFirst({
+    where: { id, userId },
+    select: { id: true },
+  });
+  if (!found) throw new Error('Lesson not found in your workspace.');
+  return { dsaProblemId: null, roadmapItemId: found.id };
 }
 /** A block created from an interview round is that appointment: moving it moves the round. */
 async function followLinkedInterview(

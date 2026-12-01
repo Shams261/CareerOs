@@ -51,6 +51,8 @@ type Props = {
   launcherBlockId: string | null;
   /** Whether the owner has routines; the empty day then points at the plan, not at setup. */
   hasRoutines?: boolean;
+  /** The problem or lesson a block was scheduled for, by block id (WI-147). */
+  targets?: Record<string, { href: string; label: string; title: string }>;
 };
 
 /** How long after Complete a row still draws its check in (WI-059). */
@@ -268,7 +270,9 @@ function BlockRow({
   now,
   goals,
   launcherBlockId,
+  targets,
 }: Props & { entry: Extract<AgendaEntry, { kind: 'block' }> }) {
+  const target = targets?.[entry.block.id] ?? null;
   const block = blocks.find((b) => b.id === entry.block.id)!;
   const round = entry.round;
   const resolution = blockResolution(entry.block, now);
@@ -418,6 +422,13 @@ function BlockRow({
           {hhmm(block.plannedStart, zone)}–{hhmm(block.plannedEnd, zone)} ·{' '}
           {panelMeta}
         </p>
+        {target && (
+          <p>
+            <Link prefetch={false} className="link" href={target.href}>
+              {target.label}: {target.title}
+            </Link>
+          </p>
+        )}
         {block.description && <p>{block.description}</p>}
         {block.skipReason && (
           <p className="muted">Skipped: {block.skipReason}</p>

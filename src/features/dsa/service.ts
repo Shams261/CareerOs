@@ -108,6 +108,13 @@ export async function saveProblem(user: ScheduleUser, raw: unknown) {
       difficulty: z.enum(['EASY', 'MEDIUM', 'HARD']),
       topicId: z.string().min(1),
       notes: z.string().trim().max(2000).default(''),
+      // WI-147: the owner's choice. Absent leaves it as it is; empty is "not classified".
+      // A problem is never placed in a phase because of its name.
+      phase: z
+        .enum(['', 'ESSENTIALS', 'VARIATIONS', 'ADVANCED'])
+        .nullable()
+        .optional()
+        .transform((v) => (v === undefined ? undefined : v || null)),
     })
     .parse(raw);
   return locked(user.id, async (tx) => {

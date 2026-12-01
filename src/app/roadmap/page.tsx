@@ -1,3 +1,4 @@
+import { inPractice } from '@/lib/item-href';
 import { RumiPose } from '@/features/agent/pose';
 import { ConfirmDelete } from '@/components/confirm-delete';
 import { deleteGoalAction } from '@/features/deletes/actions';
@@ -50,12 +51,16 @@ export default async function RoadmapPage() {
   const user = await owner(),
     now = new Date(),
     today = dayKey(now, user.timezone);
-  const [goals, roadmaps, due, week] = await Promise.all([
+  const [goals, every, allDue, week] = await Promise.all([
     goalsOverview(user, now),
     roadmapList(user, now),
     revisionDue(user, now),
     weekPlan(user, now),
   ]);
+  // WI-147: a roadmap presented in Practice is not listed here, and its revisions are due
+  // there. Every other roadmap, the owner's own and the archived ones are untouched.
+  const roadmaps = every.filter((r) => r.surface !== 'PRACTICE');
+  const due = allDue.filter((i) => !inPractice(i));
   const active = goals.filter((g) => g.status === 'ACTIVE'),
     rest = goals.filter((g) => g.status !== 'ACTIVE'),
     live = roadmaps.filter((r) => !r.archivedAt),

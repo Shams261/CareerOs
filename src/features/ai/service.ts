@@ -1,4 +1,5 @@
 import 'server-only';
+import { itemHref } from '@/lib/item-href';
 import { UserError } from '@/lib/action-error';
 import { streamReader, type StreamEvent } from './stream';
 import { z } from 'zod';
@@ -598,7 +599,7 @@ export async function revisionDeck(user: ScheduleUser, now = new Date()) {
     items: due.map((i) => ({
       id: i.id,
       title: i.title,
-      href: `/roadmap/${i.roadmap.id}?section=${encodeURIComponent(i.section)}&show=revision#item-${i.id}`,
+      href: itemHref({ ...i, roadmapId: i.roadmap.id }, 'revision'),
       roadmap: i.roadmap.title,
     })),
     cards,

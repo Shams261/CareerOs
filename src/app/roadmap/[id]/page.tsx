@@ -32,6 +32,8 @@ import { budgetLine } from '@/features/ai/domain';
 import { formatInTimeZone } from 'date-fns-tz';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { weekPageReads } from '@/features/roadmap/page-data';
+import { DSA_ROADMAP_KEY } from '@/lib/item-href';
+import { LegacyDsaRedirect } from '@/features/dsa/legacy-redirect';
 /** The tab names the week and the roadmap (WI-089), so open weeks can be told apart. */
 export async function generateMetadata({
   params,
@@ -76,6 +78,10 @@ export default async function RoadmapDetail({
     query = await searchParams,
     roadmap = await roadmapDetail(user, id);
   if (!roadmap) notFound();
+  // WI-147: while the DSA curriculum is presented in Practice, its old address leads there
+  // (and an `#item-` bookmark to that item); the rollback switch brings this page back.
+  if (roadmap.key === DSA_ROADMAP_KEY && roadmap.surface === 'PRACTICE')
+    return <LegacyDsaRedirect />;
   const today = dayKey(new Date(), user.timezone);
   const { links, goals, ai, cards } = await weekPageReads(user, roadmap);
   // Grill Me (WI-031): offered when the server has a key, the owner left it on, the provider

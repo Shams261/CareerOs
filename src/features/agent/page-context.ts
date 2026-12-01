@@ -45,6 +45,7 @@ export async function readPage(
         attemptsCount: true,
         lastAttemptedAt: true,
         nextRevisionAt: true,
+        phase: true,
         topic: { select: { name: true } },
       },
     });
@@ -53,6 +54,7 @@ export async function readPage(
       `"${p.title}" (problem id ${p.id})`,
       `${p.difficulty.toLowerCase()}, ${p.platform}`,
       `topic ${p.topic.name}`,
+      ...(p.phase ? [`phase ${p.phase.toLowerCase()}`] : []),
       p.attemptsCount
         ? `${p.attemptsCount} attempt${p.attemptsCount === 1 ? '' : 's'}, confidence ${confidenceWord(p.confidence)}`
         : 'not attempted yet',

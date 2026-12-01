@@ -1,6 +1,8 @@
 // Relative imports only: scripts run this outside Next.js too.
 import { Prisma } from '../../generated/prisma/client';
 import { followPractice } from '../roadmap/follow';
+import { applyManifest, dsaRoadmap, setDsaSurface } from '../dsa/classify';
+import { DSA_ROADMAP_KEY, isDsaCurriculum } from '../dsa/manifest';
 import type { Bundle, BundleItem } from './bundle';
 
 export type CopyReport = {
@@ -38,6 +40,7 @@ export async function copyCurriculum(
     unarchived: 0,
     unhidden: 0,
   };
+  const hadDsa = !!(await dsaRoadmap(tx, userId));
 
   // Topics are shared by name (DsaTopic is global).
   const names = bundle.dsa.topics.map((t) => t.name);
@@ -114,13 +117,27 @@ export async function copyCurriculum(
   // Roadmaps by title, marked as curriculum and never tied to a goal.
   const titles = bundle.roadmaps.map((r) => r.title);
   const existingRoadmaps = await tx.roadmap.findMany({
-    where: { userId, title: { in: titles } },
-    select: { id: true, title: true, curriculum: true, archivedAt: true },
+    where: {
+      userId,
+      OR: [{ title: { in: titles } }, { key: DSA_ROADMAP_KEY }],
+    },
+    select: {
+      id: true,
+      title: true,
+      key: true,
+      curriculum: true,
+      archivedAt: true,
+    },
   });
   let ordering = await tx.roadmap.count({ where: { userId } });
   const roadmapIds = new Map<string, string>();
   for (const r of bundle.roadmaps) {
-    const found = existingRoadmaps.find((x) => x.title === r.title);
+    // WI-147: the DSA curriculum is found by its key first, so a roadmap the owner renamed
+    // is never copied a second time beside itself.
+    const found =
+      (isDsaCurriculum(r)
+        ? existingRoadmaps.find((x) => x.key === DSA_ROADMAP_KEY)
+        : undefined) ?? existingRoadmaps.find((x) => x.title === r.title);
     if (found) {
       if (!found.curriculum || found.archivedAt) {
         await tx.roadmap.update({
@@ -177,6 +194,18 @@ export async function copyCurriculum(
 
   // Problem items take their status from Practice (WI-046, ADR-025).
   await followPractice(tx, userId);
+  // WI-147: the Practice manifest fills what is empty (phases, lesson roles, the roadmap's
+  // key). A workspace that had no DSA curriculum before this copy starts with it in Practice;
+  // one that had it keeps whatever the owner's switch says, so Restore never undoes a
+  // rollback and never brings the duplicate roadmap back.
+  await applyManifest(tx, userId);
+  if (!hadDsa) {
+    try {
+      await setDsaSurface(tx, userId, 'PRACTICE');
+    } catch {
+      // Unresolved items: the roadmap stays in Roadmap until `pnpm dsa:reconcile` is clean.
+    }
+  }
   return report;
 }
 

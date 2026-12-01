@@ -28,7 +28,8 @@ export function FormatsCard({ v }: { v: ApplicationView }) {
             const href = (i: NonNullable<typeof f.next>) =>
               i.dsaProblemId
                 ? `/dsa/${i.dsaProblemId}?from=${i.id}`
-                : `/roadmap/${i.roadmapId}?section=${encodeURIComponent(i.section)}#item-${i.id}`;
+                : (i.href ??
+                  `/roadmap/${i.roadmapId}?section=${encodeURIComponent(i.section)}#item-${i.id}`);
             return (
               <li className="format-row" key={f.format}>
                 <div className="format-main">

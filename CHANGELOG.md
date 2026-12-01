@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-Nothing yet. Two weeks of use come first; the next version is planned in `docs/product/V2-PROPOSAL.md` (4.0.0).
+Not released: built and verified locally, waiting for the owner to commit, migrate and deploy. The next version is planned in `docs/product/V2-PROPOSAL.md` (4.0.0).
+
+- WI-147 (Practice as the one DSA workspace, 2026-12-01, migration `20261201000000_practice_workspace`): Practice now holds the whole DSA curriculum in three phases you can open freely: Essentials (133 problems), Variations (44) and Advanced (42), plus All problems. Each pattern opens as Learn, then Practice, with what comes before it and a Copy topic for ChatGPT button. The header offers one next step (the next lesson, then the next problem), and Due today lists every revision due from every phase. Progress reads "X of Y solved independently" and never changes with a filter; lessons done, problems attempted and Solid now are counted beside it. You can filter by status and difficulty, search the open phase or all phases, and the address keeps all of it. Your own problems wait under All problems → Needs classification until you choose their phase. A problem or a lesson can be scheduled from its page, and Today links the block back to it. The DSA roadmap's lessons now open inside Practice with their notes, references, prompt and revision as before; the Roadmap page no longer lists the DSA curriculum once it is cut over, and old links and bookmarks lead to the right lesson or problem. No problem, attempt, note or date is changed: the phases are added by `pnpm dsa:reconcile`, read-only until asked, and one switch puts the DSA roadmap back under Roadmap.
 
 ## 3.1.0 — The audit, its cleanup, Talk and study with Rumi (WI-120 to WI-146, 2026-11-02 to 2026-11-03)
 
