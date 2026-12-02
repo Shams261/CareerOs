@@ -30,6 +30,11 @@ export type BundleItem = {
 export type BundleSection = { name: string; items: BundleItem[] };
 export type BundleRoadmap = {
   title: string;
+  /**
+   * A stable identity (WI-148): the roadmap is found by it before its title, so one the owner
+   * renamed is updated, never copied beside itself. Unique per workspace.
+   */
+  key?: string;
   description?: string;
   promptTemplate?: string;
   scenarios?: BundleScenario[];
@@ -94,6 +99,10 @@ const bundleSchema = z.object({
   roadmaps: z.array(
     z.object({
       title: z.string().min(1),
+      key: z
+        .string()
+        .regex(/^[a-z0-9-]{1,60}$/)
+        .optional(),
       description: z.string().optional(),
       promptTemplate: z.string().optional(),
       scenarios: z
@@ -164,10 +173,14 @@ export function bundleCounts(bundle: Bundle) {
 export function validateBundle(bundle: Bundle) {
   const problems: string[] = [];
   const titles = new Set<string>();
+  const keys = new Set<string>();
   for (const r of bundle.roadmaps) {
     if (titles.has(r.title))
       problems.push(`Duplicate roadmap title: ${r.title}`);
     titles.add(r.title);
+    if (r.key && keys.has(r.key))
+      problems.push(`Duplicate roadmap key: ${r.key}`);
+    if (r.key) keys.add(r.key);
     const slugs = new Set<string>();
     for (const s of r.sections)
       for (const i of s.items) {

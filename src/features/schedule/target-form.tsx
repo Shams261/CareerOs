@@ -17,6 +17,7 @@ export function ScheduleTargetForm({
   target,
   title,
   day,
+  kind = 'DSA',
   defaultStart = '09:00',
   defaultEnd = '10:00',
 }: {
@@ -25,6 +26,8 @@ export function ScheduleTargetForm({
   title: string;
   /** The owner's today, the first day offered. */
   day: string;
+  /** The block's kind as the form opens; the owner may change it. */
+  kind?: string;
   defaultStart?: string;
   defaultEnd?: string;
 }) {
@@ -55,7 +58,7 @@ export function ScheduleTargetForm({
       </label>
       <QuickBlockFields
         defaultTitle={title.slice(0, 160)}
-        defaultKind="DSA"
+        defaultKind={kind}
         defaultStart={defaultStart}
         defaultEnd={defaultEnd}
       />

@@ -90,6 +90,7 @@ export function WeekItems({
   section,
   q = '',
   grill = null,
+  today,
 }: {
   roadmap: { id: string; title: string; promptTemplate: string | null };
   scenarios: Scenario[];
@@ -103,6 +104,8 @@ export function WeekItems({
   q?: string;
   /** Grill Me for this roadmap, with the month's budget line; null when off (WI-031). */
   grill?: { budget: string } | null;
+  /** The owner's day: given, an item's ⋯ menu offers Schedule (WI-148). */
+  today?: string;
 }) {
   const hashId = useSyncExternalStore(
     subscribeHash,
@@ -385,6 +388,7 @@ export function WeekItems({
                     status={status}
                     roadmap={roadmap}
                     scenarios={scenarios}
+                    today={today}
                     sections={sections}
                     grill={grill}
                     flip={flip}

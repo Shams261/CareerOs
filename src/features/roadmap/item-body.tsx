@@ -6,6 +6,7 @@ import { useRef } from 'react';
 import { Check, ExternalLink, MessageCircle } from 'lucide-react';
 import { PanelButton, SidePanel, closePanel } from '@/components/side-panel';
 import { MoreMenu } from '@/components/more-menu';
+import { ScheduleTargetForm } from '@/features/schedule/target-form';
 import { ActionForm } from '@/components/action-form';
 import { askedNoteAction, itemOpAction, noteAction } from './actions';
 import { ItemForm } from './item-form';
@@ -43,6 +44,7 @@ export function ItemBody({
   grill,
   flip,
   settle,
+  today,
 }: {
   row: Row;
   status: ItemStatus;
@@ -52,6 +54,8 @@ export function ItemBody({
   grill: { budget: string } | null;
   flip: (id: string, f: FormData) => void;
   settle: (id: string, ok: boolean | undefined) => void;
+  /** The owner's day; with it the item can be scheduled from its menu (WI-148). */
+  today?: string;
 }) {
   const { item, revision, links, cards, grillable, listenable } = row;
   const references = (item.references as Reference[] | null) ?? [];
@@ -455,6 +459,14 @@ export function ItemBody({
             Asked in an interview
           </button>
           <MoreMenu label={`More for ${item.title}`}>
+            {today && !practice && (
+              <PanelButton
+                panel={`item-schedule:${item.id}`}
+                className="more-menu-item"
+              >
+                Schedule
+              </PanelButton>
+            )}
             <PanelButton
               panel={`item-edit:${item.id}`}
               className="more-menu-item"
@@ -477,6 +489,21 @@ export function ItemBody({
           </MoreMenu>
         </div>
       </ActionForm>
+      {today && !practice && (
+        <SidePanel
+          id={`item-schedule:${item.id}`}
+          title={`Schedule ${item.title}`}
+          variant="modal"
+        >
+          {/* The plan's own block form (WI-147): the block remembers this item. */}
+          <ScheduleTargetForm
+            target={`lesson:${item.id}`}
+            title={item.title}
+            day={today}
+            kind="TECHNICAL"
+          />
+        </SidePanel>
+      )}
       <SidePanel id={`item-edit:${item.id}`} title={`Edit ${item.title}`}>
         <ItemForm
           item={item}

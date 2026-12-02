@@ -54,6 +54,7 @@ import {
   questionBankSections,
   type ResearchSection,
 } from './lib/interview-research';
+import { PSE_ROADMAP } from './lib/pse-curriculum';
 
 const FILES = {
   backend: 'backend_interview_mastery_roadmap (1).html',
@@ -800,6 +801,8 @@ function main() {
       technical,
       dsa.roadmap,
       behaviouralRoadmap(parseHandbook(pdf(FILES.handbook))),
+      // WI-148: defined in code, with no source file of its own.
+      PSE_ROADMAP,
     ],
     dsa: { topics: dsa.topics, problems: dsa.problems },
   };

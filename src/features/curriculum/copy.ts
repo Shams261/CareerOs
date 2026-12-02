@@ -116,10 +116,14 @@ export async function copyCurriculum(
 
   // Roadmaps by title, marked as curriculum and never tied to a goal.
   const titles = bundle.roadmaps.map((r) => r.title);
+  const keys = bundle.roadmaps.flatMap((r) => r.key ?? []);
   const existingRoadmaps = await tx.roadmap.findMany({
     where: {
       userId,
-      OR: [{ title: { in: titles } }, { key: DSA_ROADMAP_KEY }],
+      OR: [
+        { title: { in: titles } },
+        { key: { in: [DSA_ROADMAP_KEY, ...keys] } },
+      ],
     },
     select: {
       id: true,
@@ -134,18 +138,19 @@ export async function copyCurriculum(
   for (const r of bundle.roadmaps) {
     // WI-147: the DSA curriculum is found by its key first, so a roadmap the owner renamed
     // is never copied a second time beside itself.
+    // WI-148: any roadmap that names a key is found the same way.
+    const key = r.key ?? (isDsaCurriculum(r) ? DSA_ROADMAP_KEY : null);
     const found =
-      (isDsaCurriculum(r)
-        ? existingRoadmaps.find((x) => x.key === DSA_ROADMAP_KEY)
-        : undefined) ?? existingRoadmaps.find((x) => x.title === r.title);
+      (key ? existingRoadmaps.find((x) => x.key === key) : undefined) ??
+      existingRoadmaps.find((x) => x.title === r.title && !x.key);
     if (found) {
-      if (!found.curriculum || found.archivedAt) {
+      const keyed = r.key && !found.key ? { key: r.key } : {};
+      if (!found.curriculum || found.archivedAt || (r.key && !found.key))
         await tx.roadmap.update({
           where: { id: found.id },
-          data: { curriculum: true, archivedAt: null },
+          data: { curriculum: true, archivedAt: null, ...keyed },
         });
-        if (found.archivedAt) report.unarchived += 1;
-      }
+      if (found.archivedAt) report.unarchived += 1;
       roadmapIds.set(r.title, found.id);
       continue;
     }
@@ -153,6 +158,7 @@ export async function copyCurriculum(
       data: {
         userId,
         title: r.title,
+        ...(r.key ? { key: r.key } : {}),
         description: r.description ?? null,
         promptTemplate: r.promptTemplate ?? null,
         scenarios: r.scenarios
