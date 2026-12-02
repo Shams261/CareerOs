@@ -141,6 +141,8 @@ export async function recordAttemptIn(
   user: ScheduleUser,
   raw: unknown,
   now = new Date(),
+  /** A finished session of the owner's that this attempt belongs to (WI-149). */
+  sessionId?: string,
 ) {
   const input = attemptInput.parse(raw);
   const problem = await ownedProblem(tx, user.id, input.problemId);
@@ -163,9 +165,14 @@ export async function recordAttemptIn(
       );
     return prior;
   }
-  const session = await tx.actualSession.findFirst({
-    where: { userId: user.id, endedAt: null, startedAt: { lte: now } },
-  });
+  // The session the attempt names when it is the owner's; else a DSA session running now.
+  const session = sessionId
+    ? await tx.actualSession.findFirst({
+        where: { id: sessionId, userId: user.id },
+      })
+    : await tx.actualSession.findFirst({
+        where: { userId: user.id, endedAt: null, startedAt: { lte: now } },
+      });
   const attempt = await tx.dsaAttempt.create({
     data: {
       ...input,

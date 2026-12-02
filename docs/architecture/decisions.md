@@ -744,3 +744,24 @@ Persona, banned words, the never-read fields, the write classes and the model ar
 - Quality varies with the tool and the day, and Silsila cannot check an exercise before the owner meets it. The rules reduce this; they do not remove it.
 - A new workspace gets the roadmap with the published curriculum. An existing workspace gets it when the owner imports it (`pnpm pse:bundle`, `pnpm roadmap:import`) or restores the default curriculum after the next publish; nothing is added to a workspace by itself.
 - ADR-016 and ADR-018 hold: marks change the item only, completion is the owner's press, and installing the roadmap marks and plans nothing.
+
+## ADR-034 — Logging is one tap: Start makes the block, the answer is the attempt
+
+**Status:** Accepted (2026-12-02, the owner's decision after the usage audit; WI-149).
+
+**Context.** The audit of the owner's 36 days of data read like little work: six sessions, one attempt. The owner corrected it: weeks of study happened and were not recorded, because recording one problem meant planning a block, starting it, completing it and then filling an attempt form of ten fields. The records were right and the path to them was too long. Speaking to Rumi failed as well: the owner speaks Hinglish, the device was set to English (India), and the name itself came out as "to me".
+
+**Decision.**
+
+- **Start from the thing, not from the plan.** A problem and a lesson have Start with a length. The block is made in the same transaction as the session: the block that is on at that moment takes the target when it has none; otherwise a block is added from this minute, marked "Added for this day". The one-running-session rule and its message apply as from Today.
+- **The answer is the attempt.** After a session for a problem, Complete returns to it and three buttons ask how it went. One press appends the attempt with the session's recorded minutes and links that session. The confidence follows the answer (on my own is Solid, with hints is Okay, needed the solution is Shaky); the full form stays for anything else.
+- **Work already done is logged after the fact.** "Log what I did" takes a title, a kind and a length and writes a completed block with its session ending now. It refuses time that overlaps a recorded or running session, so actual time is never counted twice.
+- **Nothing about the records changes.** A session still belongs to a block, planned and actual time stay separate rows, an attempt stays append-only and deduplicated by its request id, and every id is looked up under the owner's. No migration.
+- **Hinglish is a language choice, not a new engine.** Voice stays the browser's own recognition. The Hindi recognition hears mixed speech better, so it is offered as "Hindi and Hinglish"; Rumi is told to read its Devanagari as Hinglish and answer in Roman letters; the name is repaired only at the start of a sentence.
+
+**Consequences.**
+
+- A problem goes from open to logged in three presses: Start, Complete, an answer.
+- A block made by Start or by a log sits on the plan like any block added for the day, and reaches Google Calendar with the next sync. A logged block is planned and actual at once: it says what was done, not what was intended.
+- A one-tap attempt carries no note and no mistake line. The detail is optional by design; the revision ladder needs only the result.
+- The voice change cannot be checked without the owner's phone. If the Hindi recognition is not better there, the remedy is a different recogniser, which would be its own decision (audio would leave the device).

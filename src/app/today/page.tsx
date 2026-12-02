@@ -1,3 +1,5 @@
+import { PanelButton, SidePanel } from '@/components/side-panel';
+import { LogWorkForm } from '@/features/quicklog/log-form';
 import { Suspense } from 'react';
 import { FirstRunToday } from '@/features/today/first-run';
 import { CalendarAttention } from '@/features/calendar/panel';
@@ -45,6 +47,19 @@ export default async function Today({
         next={`/today?date=${shiftDay(day, 1)}`}
       />
       <CategoryOptions />
+      {/* WI-149: work can be logged from the first day, before any routine exists. */}
+      {v.firstRun && (
+        <>
+          <p className="mb-4 text-right">
+            <PanelButton panel="log-work" className="link-button">
+              Already worked today? Log what I did
+            </PanelButton>
+          </p>
+          <SidePanel id="log-work" title="Log what I did" variant="modal">
+            <LogWorkForm />
+          </SidePanel>
+        </>
+      )}
       {v.firstRun ? (
         <FirstRunToday
           user={user}

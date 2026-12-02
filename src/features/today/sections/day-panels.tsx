@@ -1,3 +1,4 @@
+import { LogWorkForm } from '@/features/quicklog/log-form';
 import { Suspense } from 'react';
 import { FeedbackOutlet } from '@/components/feedback-outlet';
 import { hhmm } from '@/lib/time';
@@ -74,6 +75,11 @@ export function DayPanels({ v }: { v: TodayView }) {
               <ReviewForm day={day} review={plan?.checkIn} />
             </>
           )}
+        </SidePanel>
+      )}
+      {isToday && (
+        <SidePanel id="log-work" title="Log what I did" variant="modal">
+          <LogWorkForm />
         </SidePanel>
       )}
       {isToday && (

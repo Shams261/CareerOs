@@ -136,6 +136,16 @@ export async function todayCommands(
       keywords: 'new plan one-time',
     },
     ...logs,
+    // WI-149: work already done, logged from anywhere.
+    {
+      id: 'today:log-work',
+      group: 'Today',
+      verb: 'Log what I did',
+      title: '',
+      href: '/today',
+      panel: 'log-work',
+      keywords: 'log studied worked time done record after',
+    },
     ...(plan?.blocks.length ? [addRoutine] : []),
     {
       id: 'jobs:add-application',

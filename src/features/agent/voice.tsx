@@ -30,6 +30,7 @@ import {
   type TalkEvent,
   type TalkPhase,
   type VoiceLang,
+  fixRumiName,
 } from './voice-domain';
 
 export type VoiceState = {
@@ -80,7 +81,8 @@ export function useComposerVoice({
     [a.trim(), b].filter(Boolean).join(' ');
   const onText = useCallback(
     (finalText: string, heard: string) => {
-      const next = join(base.current, finalText);
+      // The name comes back as it was said (WI-149).
+      const next = join(base.current, fixRumiName(finalText));
       dictated.current = next;
       setText(next);
       setInterim(heard);

@@ -1,5 +1,6 @@
 import 'server-only';
 import { db } from '@/server/db';
+import { minutes } from '@/lib/time';
 import { memo } from '@/server/memo';
 import type { ScheduleUser } from '@/server/lock';
 import { DSA_ROADMAP_KEY, HREF_SELECT, itemHref } from '@/lib/item-href';
@@ -173,4 +174,45 @@ export async function lessonPage(user: ScheduleUser, id: string) {
     select: { id: true, roadmapId: true, dsaTopicId: true, section: true },
   });
   return item;
+}
+
+/**
+ * The session just finished for this problem (WI-149): the block Focus came from, when it is
+ * the owner's and was for this problem, with the minutes it recorded. Null otherwise, so a
+ * made-up or foreign block id shows nothing; null too once an attempt is logged with it, so a
+ * reload of the address never offers the same minutes twice.
+ */
+export async function finishedSession(
+  user: ScheduleUser,
+  blockId: string | undefined,
+  problemId: string,
+) {
+  if (!blockId) return null;
+  const block = await db().timeBlock.findFirst({
+    where: {
+      id: blockId,
+      dailyPlan: { userId: user.id },
+      dsaProblemId: problemId,
+    },
+    select: {
+      id: true,
+      sessions: {
+        where: { endedAt: { not: null } },
+        select: {
+          startedAt: true,
+          endedAt: true,
+          _count: { select: { dsaAttempts: true } },
+        },
+      },
+    },
+  });
+  if (!block?.sessions.length) return null;
+  if (block.sessions.some((x) => x._count.dsaAttempts)) return null;
+  return {
+    blockId: block.id,
+    minutes: Math.max(
+      1,
+      block.sessions.reduce((n, x) => n + minutes(x.startedAt, x.endedAt!), 0),
+    ),
+  };
 }

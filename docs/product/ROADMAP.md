@@ -1,8 +1,35 @@
 # Roadmap
 
-What could come next, ranked by the owner's real use and the audit of 2026-11-02 (WI-145). Nothing here is built until the owner says so, one work item at a time. The product's rule stands: no new feature unless two weeks of use show a need; no streaks, scores or pressure.
+What comes next. Nothing here is built until the owner says so, one work item at a time.
 
-## Now: use it, and measure
+## Version 2: the owner's order of 2026-12-02
+
+After the usage audit of 2026-12-02 (36 days of the owner's own data), the owner set the next version's order. It replaces the phases of [the V2 proposal](V2-PROPOSAL.md) and ends the "use only" period. The audit's first reading was "little work was done"; the owner corrected it: the work was done and not recorded, because recording took too many steps. So the first step is the recording itself.
+
+| Step | What                                                                                                                          | State                                                                                                                        |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| 1    | Logging in one tap, and voice that hears Hinglish                                                                             | WI-149 ([ADR-034](../architecture/decisions.md#adr-034--logging-is-one-tap-start-makes-the-block-the-answer-is-the-attempt)) |
+| 2    | A streak on all seven days, and Today as "Now"                                                                                | Not started                                                                                                                  |
+| 3    | Rumi's reminders: the day's plan an hour before the first block, a reminder before each block, a Google Calendar notification | Not started; a pause to use after                                                                                            |
+| 4    | A minimal Practice                                                                                                            | Not started                                                                                                                  |
+| 5    | Rumi as a coach                                                                                                               | Not started                                                                                                                  |
+| 6    | A Progress page, and the clean-up (Jobs stays: the search is active)                                                          | Not started                                                                                                                  |
+
+The owner's rules for step 2, recorded here so they are not re-asked; they become an ADR when step 2 is built, because they change ADR-027's "no streaks" and the voice rule in `CLAUDE.md`:
+
+- A day counts with 25 minutes of focus or one problem or lesson logged, on any of the seven days.
+- A broken streak can be repaired: a comeback session within 48 hours and one saved point keep it. One point at the start, one more for every seven counted days, two at most. The reason is recorded.
+- The gap is shown once, plainly, with the way to repair it. The weekly commitment is five sessions.
+
+The owner's rules for step 3 (2026-12-02):
+
+- **Before:** an hour before the day's first block, Rumi tells the whole day's plan; 30 minutes before each block, one reminder. Each carries the streak and one quotation. Google Calendar shows its own notification as well.
+- **After:** when a block's start has passed and it was not started, Rumi says so (the owner asked for both: told before, and called out after).
+- Rumi speaks first, in Hinglish, firmly. Everything stays minimal.
+
+Until step 2 is accepted in an ADR, the product's standing rule holds in code: no streaks, scores or pressure.
+
+## Still open from the audit of 2026-11-02: measures and owner checks
 
 | Item                                            | User problem                                                                                     | Value                                  | Priority | Complexity | Dependencies              | Risks                                                                              |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------- | -------- | ---------- | ------------------------- | ---------------------------------------------------------------------------------- |
@@ -40,6 +67,6 @@ What could come next, ranked by the owner's real use and the audit of 2026-11-02
 ## Not planned
 
 - Bringing Learn back into the navigation (removed on purpose).
-- Streaks, scores, badges or any comparison.
+- Scores, badges or any comparison with anyone else. (A streak is planned as step 2 of Version 2, above, by the owner's decision of 2026-12-02.)
 - Multi-user accounts.
 - A fixed AI spending cap in code (the owner sets the monthly limit in Settings).

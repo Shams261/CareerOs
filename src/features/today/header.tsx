@@ -126,6 +126,11 @@ export function TodayHeader({
               Notes{noteCount ? ` · ${noteCount}` : ''}
             </PanelButton>
           )}
+          {isToday && (
+            <PanelButton panel="log-work" className="button secondary">
+              Log what I did
+            </PanelButton>
+          )}
           <PressButton press="add-block" className="button secondary">
             <Plus size={14} aria-hidden="true" /> Add a block
           </PressButton>

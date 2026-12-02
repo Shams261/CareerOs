@@ -5,6 +5,7 @@ import { FocusView } from '@/features/execution/focus';
 import { categoryGroup } from '@/lib/categories';
 import { recordedBefore } from '@/features/execution/focus-domain';
 import { focusBlock, runningSession } from '@/features/execution/page-data';
+import { blockTargets } from '@/features/schedule/page-data';
 export const metadata = { title: 'Focus' };
 
 /**
@@ -32,6 +33,16 @@ export default async function FocusPage({
     Number.isInteger(minutes) && minutes >= 5 && minutes <= 180
       ? minutes
       : null;
+  // WI-149: after Complete, a block that was for a problem asks "How did it go?" there, and
+  // one for a lesson opens the lesson; any other block returns to Today as before.
+  const goal = block
+    ? (await blockTargets(user, [block]))[block.id]
+    : undefined;
+  const after = goal
+    ? block!.dsaProblemId
+      ? `${goal.href}?block=${block!.id}`
+      : goal.href
+    : undefined;
   const session = running
     ? {
         id: running.id,
@@ -60,6 +71,7 @@ export default async function FocusPage({
         }
       }
       session={session}
+      after={after}
       renderedAt={now.toISOString()}
     />
   );
