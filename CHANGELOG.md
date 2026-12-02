@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-WI-147 is live and cut over since 2026-12-02; WI-148 is built and verified locally and waits for the owner. These are not cut into a version yet; the next version is planned in `docs/product/V2-PROPOSAL.md` (4.0.0).
+WI-147 (cut over) and WI-148 (imported into the owner's workspace) are both live since 2026-12-02. They are not cut into a version yet; the next version is planned in `docs/product/V2-PROPOSAL.md` (4.0.0).
 
 - WI-148 (Practical Software Engineering, 2026-12-02, no migration): a sixth roadmap with forty practical sessions in ten sections: reading and running code, business logic, debugging, testing, code review, features and API work, production problems, safe changes, AI-assisted work and interview simulations. Each item says what to practise, how long (45, 60 or 90 minutes), which tools are allowed and what counts as done. Nothing is stored for an exercise: Copy the study prompt asks Claude or ChatGPT to build a fresh one for the item, and the same button gives a harder variant, a hint without the answer, an interviewer, a review of your work, a debrief and a dated summary of how the round is asked now. A roadmap item can now be scheduled from its ⋯ menu, and Today links the block back to it. The roadmap reaches an existing workspace by `pnpm pse:bundle` and `pnpm roadmap:import`; the DSA curriculum and every other roadmap are untouched.
 

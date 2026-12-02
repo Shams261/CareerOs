@@ -2,7 +2,9 @@
 
 Date: 2026-12-02. The owner asked for a new built-in roadmap, "Practical Software Engineering": 10 sections, 40 items, each one selectable, schedulable, completable and revisable. No migration.
 
-Built and verified locally on branch `feat/wi-148-practical-engineering`. Nothing is committed, pushed, deployed or changed in production.
+Built and verified locally on branch `feat/wi-148-practical-engineering`. When this handoff was written, nothing was committed, pushed, deployed or changed in production.
+
+**Since then (2026-12-02):** merged as `f4aac52` after a green CI run, deployed, and imported into production by the owner. A repeat of the import read `roadmap_created false`, `items_created 0`, `items_updated 40`: the roadmap and its forty items are there, and nothing was duplicated. Step 4 of section 8 (publishing the default bundle for new workspaces) is still open.
 
 ## 1. What changed from the brief, and why
 
