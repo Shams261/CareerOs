@@ -265,6 +265,7 @@ async function getRoadmaps(user: ScheduleUser, now: Date) {
     select: {
       title: true,
       studyAi: true,
+      surface: true,
       items: {
         select: {
           title: true,
@@ -300,6 +301,8 @@ async function getRoadmaps(user: ScheduleUser, now: Date) {
         .sort((a, b) => +a.nextRevisionAt! - +b.nextRevisionAt!);
       return {
         title: r.title,
+        // WI-147: the DSA curriculum's lessons and problems are on the Practice page.
+        ...(r.surface === 'PRACTICE' ? { shownOn: 'Practice page' } : {}),
         done: items.filter((i) => i.status === 'DONE').length,
         left: items.filter((i) => i.status !== 'DONE').length,
         inProgress: items.filter((i) => i.status === 'IN_PROGRESS').length,
@@ -322,10 +325,16 @@ async function getRoadmaps(user: ScheduleUser, now: Date) {
 
 async function getPractice(user: ScheduleUser, now: Date) {
   const today = dayKey(now, user.timezone);
-  const [problems, attempts] = await Promise.all([
+  const [problems, attempts, solvedRows] = await Promise.all([
     db().dsaProblem.findMany({
       where: { userId: user.id, hiddenAt: null },
-      select: { title: true, confidence: true, nextRevisionAt: true },
+      select: {
+        id: true,
+        title: true,
+        confidence: true,
+        nextRevisionAt: true,
+        phase: true,
+      },
     }),
     db().dsaAttempt.findMany({
       where: { userId: user.id },
@@ -346,11 +355,33 @@ async function getPractice(user: ScheduleUser, now: Date) {
         },
       },
     }),
+    // Distinct problems solved on the owner's own at least once (WI-147).
+    db().dsaAttempt.findMany({
+      where: { userId: user.id, solvedIndependently: 'YES' },
+      distinct: ['problemId'],
+      select: { problemId: true },
+    }),
   ]);
   const mine = problems.filter((p) => !isTestNamed(p.title));
   const count = (c: string) => mine.filter((p) => p.confidence === c).length;
+  const solved = new Set(solvedRows.map((a) => a.problemId));
+  const phase = (ph: 'ESSENTIALS' | 'VARIATIONS' | 'ADVANCED') => {
+    const rows = mine.filter((p) => p.phase === ph);
+    return {
+      problems: rows.length,
+      solvedIndependently: rows.filter((p) => solved.has(p.id)).length,
+    };
+  };
   return {
     problems: mine.length,
+    // The three phases of Practice; none is locked. A problem without a phase is the owner's
+    // own and waits under "Needs classification".
+    phases: {
+      essentials: phase('ESSENTIALS'),
+      variations: phase('VARIATIONS'),
+      advanced: phase('ADVANCED'),
+      notClassified: mine.filter((p) => !p.phase).length,
+    },
     confidence: {
       red: count('RED'),
       yellow: count('YELLOW'),

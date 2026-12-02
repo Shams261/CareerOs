@@ -109,6 +109,7 @@ export default async function Today({
               now={now}
               goals={v.goals}
               launcherBlockId={v.launcherBlockId}
+              targets={v.targets}
               hasRoutines={v.routines > 0}
             />
             {isToday && <TodayRail v={v} />}

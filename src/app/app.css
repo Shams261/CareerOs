@@ -8668,13 +8668,6 @@ html {
   .ladder-steps {
     grid-template-columns: minmax(0, 1fr);
   }
-  .page-head.is-practice .practice-revise {
-    grid-column: 1 / -1;
-    width: 100%;
-    justify-content: flex-start;
-    white-space: normal;
-    text-align: left;
-  }
 }
 
 /* WI-095: the study tool card on a problem page, and the attempt's answer above the fresh form. */

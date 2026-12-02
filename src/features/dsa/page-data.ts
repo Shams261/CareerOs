@@ -2,6 +2,7 @@ import 'server-only';
 import { db } from '@/server/db';
 import { memo } from '@/server/memo';
 import type { ScheduleUser } from '@/server/lock';
+import { DSA_ROADMAP_KEY, HREF_SELECT, itemHref } from '@/lib/item-href';
 
 /** Practice's facts line: attempts this week and the last one (WI-129, moved from the page). */
 export async function practiceFacts(
@@ -71,8 +72,15 @@ export async function problemPage(
         references: true,
         notes: true,
         url: true,
+        practiceRole: true,
         roadmap: {
-          select: { title: true, promptTemplate: true, scenarios: true },
+          select: {
+            title: true,
+            promptTemplate: true,
+            scenarios: true,
+            key: true,
+            surface: true,
+          },
         },
       },
     }),
@@ -86,4 +94,83 @@ export async function problemPage(
     }),
   ]);
   return { p, topics, origin, running, imported };
+}
+
+/**
+ * The DSA curriculum's lessons, read through the roadmap's key (WI-147): every item that is
+ * not a question reference. They stay RoadmapItem rows; Practice only presents them.
+ */
+export const practiceLessons = (user: ScheduleUser) =>
+  memo(user.id, 'practice-lessons', async () => {
+    const roadmap = await db().roadmap.findFirst({
+      where: { userId: user.id, key: DSA_ROADMAP_KEY },
+      select: {
+        id: true,
+        title: true,
+        surface: true,
+        promptTemplate: true,
+        items: {
+          where: { practiceRole: { not: null, notIn: ['QUESTION'] } },
+          orderBy: { ordering: 'asc' },
+          select: {
+            id: true,
+            slug: true,
+            title: true,
+            status: true,
+            practiceRole: true,
+            dsaTopicId: true,
+            ordering: true,
+            estimateMinutes: true,
+            nextRevisionAt: true,
+            scope: true,
+          },
+        },
+      },
+    });
+    return roadmap;
+  });
+
+/** Ids of the problems the owner has solved on their own at least once (WI-147). */
+export const solvedIndependently = (user: ScheduleUser) =>
+  memo(user.id, 'dsa-solved', async () =>
+    (
+      await db().dsaAttempt.findMany({
+        where: { userId: user.id, solvedIndependently: 'YES' },
+        distinct: ['problemId'],
+        select: { problemId: true },
+      })
+    ).map((a) => a.problemId),
+  );
+
+/**
+ * Where a roadmap item lives now (WI-147): a question reference is its canonical problem, a
+ * lesson of the DSA curriculum is its Practice lesson, anything else is its roadmap week.
+ * Null when the item is not the owner's.
+ */
+export async function itemDestination(user: ScheduleUser, id: string) {
+  const item = await db().roadmapItem.findFirst({
+    where: { id, userId: user.id },
+    select: {
+      id: true,
+      section: true,
+      roadmapId: true,
+      dsaProblemId: true,
+      ...HREF_SELECT,
+    },
+  });
+  return item ? itemHref(item) : null;
+}
+
+/** One pattern's lessons for the lesson page; null when the item is not a Practice lesson. */
+export async function lessonPage(user: ScheduleUser, id: string) {
+  const item = await db().roadmapItem.findFirst({
+    where: {
+      id,
+      userId: user.id,
+      practiceRole: { not: null, notIn: ['QUESTION'] },
+      roadmap: { key: DSA_ROADMAP_KEY },
+    },
+    select: { id: true, roadmapId: true, dsaTopicId: true, section: true },
+  });
+  return item;
 }

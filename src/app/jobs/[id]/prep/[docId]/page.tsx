@@ -1,3 +1,4 @@
+import { itemHref } from '@/lib/item-href';
 import { RumiPose } from '@/features/agent/pose';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -68,9 +69,7 @@ export default async function PrepDocPage({
     if (l.kind === 'problem')
       return problems.some((p) => p.id === l.id) ? `/dsa/${l.id}` : null;
     const i = items.find((x) => x.id === l.id);
-    return i
-      ? `/roadmap/${i.roadmapId}?section=${encodeURIComponent(i.section)}#item-${i.id}`
-      : null;
+    return i ? itemHref(i) : null;
   };
   const Links = ({ links }: { links: ItemLink[] }) =>
     links.length ? (

@@ -1,4 +1,5 @@
 import 'server-only';
+import { HREF_SELECT } from '@/lib/item-href';
 import { db } from '@/server/db';
 import type { ScheduleUser } from '@/server/lock';
 
@@ -16,7 +17,13 @@ export async function linkedTargets(
         userId: user.id,
         id: { in: linked.filter((l) => l.kind === 'roadmap').map((l) => l.id) },
       },
-      select: { id: true, roadmapId: true, section: true },
+      select: {
+        id: true,
+        roadmapId: true,
+        section: true,
+        dsaProblemId: true,
+        ...HREF_SELECT,
+      },
     }),
     db().dsaProblem.findMany({
       where: {

@@ -125,6 +125,8 @@ export type FormatItem = {
   priority: number;
   ordering: number;
   dsaProblemId: string | null;
+  /** Where the item opens when it is not its roadmap week (a Practice lesson, WI-147). */
+  href?: string;
   /** When the item turned Done; the weekly mix counts this week's (WI-048). */
   completedAt?: Date | null;
 };

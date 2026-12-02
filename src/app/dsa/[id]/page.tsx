@@ -39,6 +39,9 @@ import {
   type Scenario,
 } from '@/features/roadmap/domain';
 import { problemName, problemPage } from '@/features/dsa/page-data';
+import { PHASE_LABEL, patternLabel } from '@/features/dsa/manifest';
+import { inPractice } from '@/lib/item-href';
+import { ScheduleTargetForm } from '@/features/schedule/target-form';
 /** The tab names the problem; an id that is not the owner's answers 404 (WI-090). */
 export async function generateMetadata({
   params,
@@ -81,9 +84,15 @@ export default async function Problem({
   const ladder = ladderState(p, today);
   const revisionFact = ladderLine(ladder, shortDate) ?? 'Not started';
   const note = problemNoteLine(p.notes);
-  const back = origin
-    ? `/roadmap/${origin.roadmapId}?section=${encodeURIComponent(origin.section)}&show=all#item-${origin.id}`
-    : null;
+  // While the DSA curriculum is shown in Practice (WI-147) there is no roadmap week to go
+  // back to: the way back is the problem's phase and pattern in Practice.
+  const back =
+    origin && !inPractice(origin)
+      ? `/roadmap/${origin.roadmapId}?section=${encodeURIComponent(origin.section)}&show=all#item-${origin.id}`
+      : null;
+  const home = p.phase
+    ? `/dsa?phase=${p.phase.toLowerCase()}#p-${p.topicId}`
+    : '/dsa';
   const attempt = (
     <section className="card" aria-labelledby="attempt-heading">
       <h2 id="attempt-heading">Record an attempt</h2>
@@ -92,7 +101,7 @@ export default async function Problem({
         requestId={randomUUID()}
         defaultMinutes={defaultMinutes}
       />
-      {origin && from && (
+      {origin && from && back && (
         <p className="status-line mt-4">
           <Link prefetch={false} className="link" href={back!}>
             <ArrowLeft size={14} aria-hidden="true" /> Back to {origin.title}
@@ -103,13 +112,13 @@ export default async function Problem({
   );
   return (
     <>
-      {origin && from ? (
-        <Link prefetch={false} className="link" href={back!}>
+      {origin && from && back ? (
+        <Link prefetch={false} className="link" href={back}>
           <ArrowLeft size={14} aria-hidden="true" /> Back to {origin.title} on
           the roadmap
         </Link>
       ) : (
-        <Link prefetch={false} className="link" href="/dsa">
+        <Link prefetch={false} className="link" href={home}>
           <ArrowLeft size={14} aria-hidden="true" /> Practice
         </Link>
       )}
@@ -128,9 +137,12 @@ export default async function Problem({
         </div>
       )}
       <p className="eyebrow mt-4">
-        {p.topic.name} · {p.platform} · {p.difficulty.toLowerCase()}
-        {note.list === 'core' && ' · core'}
-        {note.list === 'more' && ' · more practice'}
+        {p.phase ? `${PHASE_LABEL[p.phase]} · ` : ''}
+        {patternLabel(p.topic.name)} · {p.platform} ·{' '}
+        {p.difficulty.toLowerCase()}
+        {p.techniques.map((t) => ` · ${t}`).join('')}
+        {!p.phase && note.list === 'core' && ' · core'}
+        {!p.phase && note.list === 'more' && ' · more practice'}
       </p>
       <div className="page-head is-problem">
         <h1>{p.title}</h1>
@@ -148,6 +160,11 @@ export default async function Problem({
             </a>
           )}
           <MoreMenu label={`More for ${p.title}`}>
+            {!p.hiddenAt && (
+              <PanelButton panel="problem-schedule" className="more-menu-item">
+                Schedule
+              </PanelButton>
+            )}
             <PanelButton panel="problem-edit" className="more-menu-item">
               Edit problem
             </PanelButton>
@@ -167,6 +184,19 @@ export default async function Problem({
           </MoreMenu>
         </div>
       </div>
+      {!p.hiddenAt && (
+        <SidePanel
+          id="problem-schedule"
+          title={`Schedule ${p.title}`}
+          variant="modal"
+        >
+          <ScheduleTargetForm
+            target={`problem:${p.id}`}
+            title={p.title}
+            day={today}
+          />
+        </SidePanel>
+      )}
       <SidePanel id="problem-edit" title="Edit problem" variant="modal">
         <ProblemForm problem={p} topics={topics} inPanel />
       </SidePanel>
@@ -294,9 +324,11 @@ export default async function Problem({
         >
           <div className="section-head">
             <h2 id="study-heading">Study</h2>
-            <Link prefetch={false} className="link" href={back!}>
-              Open in the roadmap <ArrowRight size={14} aria-hidden="true" />
-            </Link>
+            {back && (
+              <Link prefetch={false} className="link" href={back}>
+                Open in the roadmap <ArrowRight size={14} aria-hidden="true" />
+              </Link>
+            )}
           </div>
           {/* The roadmap's tool card, here too (WI-095): copying is the card's action, the
               scenario a setting under it. */}

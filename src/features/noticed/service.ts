@@ -1,4 +1,5 @@
 import 'server-only';
+import { itemHref } from '@/lib/item-href';
 /**
  * Rumi noticed (WI-043): loads the owner's last four weeks for the pure rules and records the
  * owner's answers. Read-only apart from `answerNoticed`; the load is a memoized snapshot.
@@ -137,7 +138,9 @@ async function loadNoticed(user: ScheduleUser, now: Date) {
         section: true,
         roadmapId: true,
         updatedAt: true,
-        roadmap: { select: { title: true } },
+        dsaProblemId: true,
+        practiceRole: true,
+        roadmap: { select: { title: true, key: true, surface: true } },
       },
     }),
     dsaSnapshot(user, now),
@@ -210,7 +213,7 @@ async function loadNoticed(user: ScheduleUser, now: Date) {
       .map((i) => ({
         id: i.id,
         title: i.title,
-        href: `/roadmap/${i.roadmapId}?section=${encodeURIComponent(i.section)}#item-${i.id}`,
+        href: itemHref(i),
         since: dayKey(i.updatedAt, user.timezone),
       })),
     nextOutside,

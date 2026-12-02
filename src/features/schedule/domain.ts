@@ -14,6 +14,13 @@ export const blockInput = z.object({
   endDay: dateInput,
   startLocal: localTime,
   endLocal: localTime,
+  // WI-147: what the block is for, "problem:<id>" or "lesson:<id>". Absent leaves an edited
+  // block's target as it is; empty clears it.
+  target: z
+    .string()
+    .max(80)
+    .regex(/^$|^(problem|lesson):[A-Za-z0-9_-]+$/, 'Unknown target.')
+    .optional(),
 });
 export const routineInput = z.object({
   id: z.string().optional(),

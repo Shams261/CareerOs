@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { execFileSync } from 'node:child_process';
 import { appEnv } from './env';
 
 /**
@@ -853,6 +854,158 @@ test('⌘K opens a place and adds a note', async ({ page }) => {
   await expect(
     page.getByRole('dialog', { name: /Notes to self/ }),
   ).toContainText('Call the recruiter back');
+});
+
+test('Practice holds the DSA curriculum: three phases, lessons, due today and the old links', async ({
+  page,
+}) => {
+  // The owner's earlier "Two Sum" has no link, so only its title resembles a baseline
+  // problem. Nothing is classified from a title: it would block the cutover until the owner
+  // says where it belongs, which is choosing its phase.
+  await page.goto('/dsa');
+  await page
+    .locator('.problem-line', { hasText: 'Two Sum' })
+    .getByRole('link', { name: 'Two Sum' })
+    .click();
+  await page.getByRole('button', { name: 'More for Two Sum' }).click();
+  await page.getByRole('button', { name: 'Edit problem' }).click();
+  const edit = page.getByRole('form', { name: 'Edit problem' });
+  await edit.getByLabel('Phase').selectOption('VARIATIONS');
+  await edit.getByRole('button', { name: 'Save problem' }).click();
+  await expect(page.locator('.eyebrow')).toContainText('Variations');
+  // WI-147. The curriculum arrives the way a legacy workspace had it, is classified by the
+  // manifest and cut over to Practice; the journey then reads it as the owner.
+  const out = execFileSync(
+    'pnpm',
+    ['exec', 'tsx', 'scripts/e2e-curriculum.ts'],
+    {
+      encoding: 'utf8',
+      env: { ...process.env, E2E_DATABASE_URL: appEnv.DATABASE_URL },
+    },
+  );
+  const ids = JSON.parse(out.trim().split('\n').at(-1)!) as {
+    roadmapId: string;
+    lessonId: string;
+    questionId: string;
+  };
+  // A write through the app drops its snapshots: the owner's own problem, unclassified.
+  await page.goto('/dsa');
+  await page.getByRole('button', { name: 'Add a problem' }).click();
+  const add = page.getByRole('form', { name: 'Add problem' });
+  await add.getByLabel('Title').fill('My own puzzle');
+  // The form offers the open phase; the owner leaves this one unclassified.
+  await add.getByLabel('Phase').selectOption('');
+  await add.getByRole('button', { name: 'Add problem' }).click();
+
+  // Essentials by default; each phase is a link with its own count, none locked.
+  await page.goto('/dsa');
+  const phases = page.getByRole('navigation', { name: 'Practice phases' });
+  await expect(
+    phases.getByRole('link', { name: /Essentials/ }),
+  ).toHaveAttribute('aria-current', 'page');
+  await expect(phases).toContainText('0 of 133 solved');
+  // 44 from the curriculum and the owner's own Two Sum.
+  await expect(phases).toContainText('0 of 45 solved');
+  await expect(phases).toContainText('0 of 42 solved');
+  await expect(page.locator('.practice-facts')).toContainText(
+    '0 of 133 solved independently',
+  );
+  // One next action: the first lesson not done.
+  await expect(page.getByRole('link', { name: /^Next lesson/ })).toBeVisible();
+  // A pattern opens from the keyboard: Learn, then Practice, with the topic to copy.
+  const band = page.getByRole('button', { name: /^Two Pointers/ });
+  await band.focus();
+  if ((await band.getAttribute('aria-expanded')) !== 'true')
+    await page.keyboard.press('Enter');
+  await expect(band).toHaveAttribute('aria-expanded', 'true');
+  const pattern = page.locator('.problem-group', { has: band });
+  await expect(
+    pattern.getByRole('region', { name: 'Learn Two Pointers' }),
+  ).toContainText('pattern two pointers');
+  await expect(pattern.getByText('Practice', { exact: true })).toBeVisible();
+  await expect(
+    pattern.getByRole('button', { name: 'Copy topic for ChatGPT' }),
+  ).toBeVisible();
+  await expect(pattern.locator('.problem-line').first()).toBeVisible();
+  await accessible(page);
+
+  // A filter narrows the rows and never the progress; the search can widen to every phase.
+  await page.goto('/dsa?phase=essentials&q=median');
+  await expect(page.locator('.practice-facts')).toContainText(
+    '0 of 133 solved independently',
+  );
+  await expect(page.locator('.problem-line')).toHaveCount(1);
+  await page.getByLabel('Search all phases').check();
+  await expect(page).toHaveURL(/scope=all/);
+  await expect(page.locator('.problem-line')).toHaveCount(3);
+
+  // The phase is the address: shareable, remembered, and an explicit one wins.
+  await page.goto('/dsa');
+  await phases.getByRole('link', { name: /Variations/ }).click();
+  await expect(page).toHaveURL(/phase=variations/);
+  await expect(
+    page.getByRole('link', { name: /^Fundamentals: / }).first(),
+  ).toBeVisible();
+  await page.goto('/dsa');
+  await expect(
+    phases.getByRole('link', { name: /Variations/ }),
+  ).toHaveAttribute('aria-current', 'page');
+  await page.goto('/dsa?phase=advanced');
+  await expect(phases.getByRole('link', { name: /Advanced/ })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+
+  // The owner's own problems wait under All problems, never in a phase.
+  await page.goto('/dsa?phase=all');
+  const needs = page.locator('#p-needs-classification');
+  await expect(needs).toContainText('My own puzzle');
+  await expect(needs).not.toContainText('Two Sum');
+  await accessible(page);
+
+  // The Roadmap page no longer lists the DSA curriculum; the other roadmaps stay.
+  await page.goto('/roadmap');
+  await expect(page.getByText('Backend engineering').first()).toBeVisible();
+  await expect(page.getByText('DSA patterns')).toHaveCount(0);
+  // An old bookmark of a lesson lands on that lesson; one of a question on its problem.
+  await page.goto(
+    `/roadmap/${ids.roadmapId}?section=Lessons#item-${ids.lessonId}`,
+  );
+  await expect(page).toHaveURL(new RegExp(`/dsa/learn/${ids.lessonId}$`));
+  await expect(
+    page.getByRole('heading', { name: 'Two Pointers', level: 1 }),
+  ).toBeVisible();
+  await accessible(page);
+  // Marking the lesson done is a lesson's mark: Practice counts it, and no attempt appears.
+  await page.keyboard.press('d');
+  await expect(page.locator('.week-head-facts')).toContainText('1 done');
+  await page.goto('/dsa?phase=essentials');
+  await expect(page.locator('.practice-facts')).toContainText(
+    /1 of \d+ lessons done/,
+  );
+  await expect(page.locator('.practice-facts')).toContainText(
+    '0 of 133 solved independently',
+  );
+  await page.goto(`/roadmap/${ids.roadmapId}#item-${ids.questionId}`);
+  await expect(page).toHaveURL(/\/dsa\/[a-z0-9]+\?from=/);
+  await expect(
+    page.getByRole('heading', { name: 'two sum', level: 1 }),
+  ).toBeVisible();
+  // A problem is scheduled through the plan's own block form.
+  await page.getByRole('button', { name: 'More for two sum' }).click();
+  await page.getByRole('button', { name: 'Schedule', exact: true }).click();
+  const schedule = page.getByRole('form', { name: 'Schedule' });
+  await schedule.getByLabel('Start time').fill('05:15');
+  await schedule.getByRole('button', { name: 'Add to the plan' }).click();
+  // Saved: the panel closes itself.
+  await expect(schedule).toBeHidden();
+  await page.goto('/today');
+  await page.getByRole('button', { name: 'Details: two sum' }).click();
+  await expect(
+    page.getByRole('link', { name: 'Open the problem: two sum' }),
+  ).toBeVisible();
+  await fitsPhone(page, '/dsa?phase=essentials');
+  await fitsPhone(page, `/dsa/learn/${ids.lessonId}`);
 });
 
 test('every page loads without a page error, a console error or a CSP violation', async ({

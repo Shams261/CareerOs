@@ -81,6 +81,19 @@ The five roadmaps (Backend engineering, System design, Technical mastery, DSA pa
 
 Before the first import on a workspace that already holds test data, run the reset in [backup and restore](backup-restore.md#reset-the-owners-domain-data).
 
+## The Practice manifest (WI-147)
+
+`pnpm dsa:reconcile` compares the single owner's problems and DSA roadmap items with the manifest in `src/features/dsa/manifest.ts`. With no flag it only reads and exits 1 when something would block a cutover.
+
+| Command                                              | What it does                                                                                          |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `pnpm dsa:reconcile [--json <file>]`                 | Read only: counts per phase, flagged identities, items without a destination, blockers                |
+| `pnpm dsa:reconcile --apply --confirm=<database>`    | Fills phases, technique tags, lesson roles and the roadmap's key where they are empty; safe to repeat |
+| `pnpm dsa:reconcile --cutover --confirm=<database>`  | Shows the DSA curriculum in Practice only; refused while anything is unresolved                       |
+| `pnpm dsa:reconcile --rollback --confirm=<database>` | Shows it under Roadmap again; nothing else changes                                                    |
+
+A write needs `--confirm` with the database's own name, and a verified backup first. The order for production, and how to recover, are in the [WI-147 handoff](../WI-147-HANDOFF.md#12-owner-steps-migrate). The app picks a change up within three minutes (its snapshots) or at once after any save.
+
 ## Legacy timestamp repair
 
 For a database used before WI-005.1 on a non-UTC PostgreSQL server (see the README time storage policy). Never rehearse on the only copy.

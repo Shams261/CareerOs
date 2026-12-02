@@ -20,6 +20,29 @@ enum RoadmapItemKind {
   QUESTION
 }
 
+/// WI-147: where a roadmap is presented. The DSA curriculum moves to Practice; a switch, never a delete.
+enum RoadmapSurface {
+  ROADMAP
+  PRACTICE
+}
+
+/// WI-147: what a DSA curriculum item is inside Practice (its disposition from the legacy roadmap).
+enum PracticeRole {
+  CONCEPT
+  EXPLANATION
+  EXERCISE
+  QUESTION
+  REVISION
+  RESOURCE
+}
+
+/// WI-147: a problem's one phase in Practice. Null: not classified yet (All problems → Needs classification).
+enum DsaPhase {
+  ESSENTIALS
+  VARIATIONS
+  ADVANCED
+}
+
 enum RoadmapItemStatus {
   NOT_STARTED
   IN_PROGRESS
@@ -252,6 +275,11 @@ model TimeBlock {
   calendarRetryAt         DateTime?              @db.Timestamptz(3)
   interviewRoundId        String?                @unique
   interviewRound          InterviewRound?        @relation(fields: [interviewRoundId], references: [id], onDelete: SetNull)
+  /// WI-147: what the block is for, at most one of a problem or a lesson (CHECK time_block_one_target).
+  dsaProblemId            String?
+  dsaProblem              DsaProblem?            @relation(fields: [dsaProblemId], references: [id], onDelete: SetNull)
+  roadmapItemId           String?
+  roadmapItem             RoadmapItem?           @relation(fields: [roadmapItemId], references: [id], onDelete: SetNull)
   calendarConflicts       CalendarSyncConflict[]
   occurrenceDate          DateTime?              @db.Date
   isOverride              Boolean                @default(false)
@@ -265,6 +293,8 @@ model TimeBlock {
   @@index([category, plannedStart])
   /// WI-140: a day's blocks by their plan and start time.
   @@index([dailyPlanId, plannedStart])
+  @@index([dsaProblemId])
+  @@index([roadmapItemId])
 }
 
 model ActualSession {
@@ -326,11 +356,19 @@ model DsaProblem {
   attemptsCount     Int                 @default(0)
   /// Hidden by the owner (WI-060): an imported problem leaves every list but stays for the import.
   hiddenAt          DateTime?           @db.Timestamptz(3)
+  /// WI-147: the problem's one phase; null until the owner or the manifest classifies it.
+  phase             DsaPhase?
+  /// WI-147: technique tags beside the primary pattern (the topic), e.g. "Fast & Slow Pointers".
+  techniques        String[]            @default([])
+  /// WI-147: the place inside its phase and pattern, from the manifest; null sorts last.
+  curriculumOrder   Int?
+  timeBlocks        TimeBlock[]
   createdAt         DateTime            @default(now()) @db.Timestamptz(3)
   updatedAt         DateTime            @updatedAt @db.Timestamptz(3)
   resources         Resource[]
 
   @@index([userId, nextRevisionAt])
+  @@index([userId, phase])
 }
 
 model LearningSubject {
@@ -886,27 +924,32 @@ model JobRun {
 /// WI-009: an interview roadmap is a planning layer. Items may point at a Learn topic or a
 /// Practice problem/topic but never change mastery, attempts or revision dates.
 model Roadmap {
-  id             String        @id @default(cuid())
+  id             String         @id @default(cuid())
   userId         String
-  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   title          String
   description    String?
   goalId         String?
-  goal           Goal?         @relation(fields: [goalId], references: [id], onDelete: SetNull)
-  ordering       Int           @default(0)
-  archivedAt     DateTime?     @db.Timestamptz(3)
+  goal           Goal?          @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  ordering       Int            @default(0)
+  archivedAt     DateTime?      @db.Timestamptz(3)
   /// Study prompt template; `{{topic}} {{section}} {{scope}} {{checkpoint}} {{priority}} {{references}} {{scenario}} {{extra}}`.
-  promptTemplate String?       @db.Text
+  promptTemplate String?        @db.Text
   /// Prompt scenarios `[{ id, name, intro }]` offered when copying a study prompt.
   scenarios      Json?
   /// Grill Me may send this roadmap's items (WI-031): off for owner-made roadmaps and the behavioural one.
-  studyAi        Boolean       @default(false)
+  studyAi        Boolean        @default(false)
   /// Part of the default curriculum (WI-064): copied into every workspace, archived but never deleted.
-  curriculum     Boolean       @default(false)
-  createdAt      DateTime      @default(now()) @db.Timestamptz(3)
-  updatedAt      DateTime      @updatedAt @db.Timestamptz(3)
+  curriculum     Boolean        @default(false)
+  /// WI-147: a stable identity for a default roadmap ("dsa-patterns"); a title alone is not one.
+  key            String?
+  /// WI-147: PRACTICE presents this roadmap's items inside Practice and hides it from Roadmap.
+  surface        RoadmapSurface @default(ROADMAP)
+  createdAt      DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime       @updatedAt @db.Timestamptz(3)
   items          RoadmapItem[]
 
+  @@unique([userId, key])
   @@index([userId, ordering])
 }
 
@@ -949,10 +992,13 @@ model RoadmapItem {
   dsaProblem       DsaProblem?       @relation(fields: [dsaProblemId], references: [id], onDelete: SetNull)
   dsaTopicId       String?
   dsaTopic         DsaTopic?         @relation(fields: [dsaTopicId], references: [id], onDelete: SetNull)
+  /// WI-147: the item's role inside Practice; null outside the DSA curriculum.
+  practiceRole     PracticeRole?
   createdAt        DateTime          @default(now()) @db.Timestamptz(3)
   updatedAt        DateTime          @updatedAt @db.Timestamptz(3)
 
   revisionCards RevisionCard[]
+  timeBlocks    TimeBlock[]
 
   @@unique([roadmapId, slug])
   @@index([userId, nextRevisionAt])

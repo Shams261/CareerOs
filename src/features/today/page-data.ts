@@ -5,6 +5,7 @@ import { dayBounds, dayKey, hhmm, weekdayDate } from '@/lib/time';
 import { shiftDay } from '@/lib/day';
 import { generateThroughSunday } from '@/features/schedule/service';
 import { dateInput } from '@/features/schedule/domain';
+import { blockTargets } from '@/features/schedule/page-data';
 import { todaysInterviews, jobTodaySummary } from '@/features/jobs/service';
 import { openNotes } from '@/features/notes/service';
 import { revisionDue } from '@/features/roadmap/service';
@@ -162,6 +163,7 @@ export async function todayPage(
         now,
       })
     : null;
+  const targets = await blockTargets(user, blocks);
   const rounds: RoundLike[] = interviews.map((r) => ({
     id: r.id,
     title: r.title,
@@ -253,6 +255,7 @@ export async function todayPage(
         }
       : null,
     blocks,
+    targets,
     nearestGoal,
     facts,
     rounds,

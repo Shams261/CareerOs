@@ -1,4 +1,5 @@
 import 'server-only';
+import { itemHref } from '@/lib/item-href';
 import { ownedApplication } from './owned';
 import { db } from '@/server/db';
 import { locked, type ScheduleUser } from '@/server/lock';
@@ -69,12 +70,15 @@ export async function formatItems(
       ordering: true,
       dsaProblemId: true,
       completedAt: true,
-      roadmap: { select: { title: true } },
+      practiceRole: true,
+      roadmap: { select: { title: true, key: true, surface: true } },
     },
   });
   return rows.map(({ roadmap, ...i }) => ({
     ...i,
     roadmapTitle: roadmap.title,
+    // Where the item opens (WI-147): its Practice lesson while the curriculum is shown there.
+    href: itemHref({ ...i, roadmap }),
   }));
 }
 
