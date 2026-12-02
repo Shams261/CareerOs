@@ -165,26 +165,28 @@ In `output/wi-147/` (ignored by git, for the owner only; they show the owner's o
 
 Every step is the owner's. Take them in this order; stop at any step that does not read as described.
 
-1. **Backup first**, verified:
+1. **Backup first**, verified. Production is PostgreSQL 17, so the check restores into a local PostgreSQL 17 server (the one from `docker compose`, port 5433), not the Homebrew 16:
 
    ```sh
-   DATABASE_URL=<production session-pooler url> DATABASE_SSL=no-verify pnpm db:backup
-   pnpm db:restore:verify <the file it names>
+   DATABASE_URL='<production session-pooler url>' DATABASE_SSL=no-verify pnpm db:backup
+   RESTORE_VERIFY_SERVER_URL=postgresql://careeros:careeros@127.0.0.1:5433/careeros pnpm db:restore:verify <the file it names>
    ```
 
-2. **Preflight, read only**, against production. It writes nothing and exits 1 if anything blocks the cutover:
+   Write the URL in single quotes: zsh reads a `!` in the password as a history command otherwise. Before the migration the check reports the previous migration as the dump's latest; that difference is expected.
+
+2. **Apply the migration** before the merge (it only adds empty columns; the running app ignores them):
 
    ```sh
-   DATABASE_URL=<production url> DATABASE_SSL=no-verify pnpm dsa:reconcile --json output/wi-147/preflight-production.json
+   DATABASE_URL='<production url>' DATABASE_SSL=no-verify pnpm db:deploy
+   ```
+
+3. **Preflight, read only**, against production. It reads the new columns, so it runs after the migration. It writes nothing and exits 1 if anything blocks the cutover:
+
+   ```sh
+   DATABASE_URL='<production url>' DATABASE_SSL=no-verify pnpm dsa:reconcile --json output/wi-147/preflight-production.json
    ```
 
    Expect `baseline_matched 219`, `manifest_ESSENTIALS 133`, `manifest_VARIATIONS 44`, `manifest_ADVANCED 42`, `flagged 0`, `items_unknown 0`, `blockers 0`. A `BLOCKER:` line names a record to resolve by hand first (a look-alike custom problem: choose its phase in the app).
-
-3. **Apply the migration** before the merge (it only adds columns):
-
-   ```sh
-   DATABASE_URL=<production url> DATABASE_SSL=no-verify pnpm db:deploy
-   ```
 
 4. **Commit, push the branch, wait for green CI, merge, deploy** as usual. The app now runs with the DSA curriculum still under Roadmap and Practice unphased: nothing looks different yet.
 5. **Backfill** (fills only what is empty; safe to repeat):
@@ -217,8 +219,9 @@ Every step is the owner's. Take them in this order; stop at any step that does n
 
 ## 14. Not done
 
-- No commit, push, deploy or production change. Production was not read or written in this work item.
-- The reconciliation numbers come from the owner's local bundle on a disposable database. Production holds the same curriculum as of the last import; step 2 confirms it on the real rows before anything is written.
+- When this handoff was written, nothing had been committed, pushed, deployed or changed in production.
+- **Since then (2026-12-02), by the owner:** a verified backup (restored into PostgreSQL 17: 35 migrations, 40 plans, 56 blocks, 11 sessions), the migration applied to production, and the read-only preflight on the real rows: 219 of 219 matched, 133 / 44 / 42, 0 flagged, 0 custom, 47 pattern corrections, 304 items with 0 unknown, 4 lessons to add, 0 blockers. These are the numbers of the local run in section 5.
+- The reconciliation numbers come from the owner's local bundle on a disposable database. Production holds the same curriculum as of the last import; step 3 confirms it on the real rows before the backfill writes anything.
 
 ## Appendix A: the Advanced inventory (42)
 
