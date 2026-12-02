@@ -4,6 +4,7 @@ import { E2E_DATABASE_URL } from '../e2e/env';
 import { importBundle } from './lib/roadmap-import';
 import { setDsaSurface } from '../src/features/dsa/classify';
 import { practiceBundle } from '../e2e/practice-bundle';
+import { PSE_KEY, PSE_ROADMAP } from './lib/pse-curriculum';
 
 /**
  * The e2e journey's DSA curriculum (WI-147): imports the miniature bundle into the e2e
@@ -25,7 +26,11 @@ async function main() {
     }),
   });
   try {
-    await importBundle(prisma, practiceBundle);
+    // WI-148: the Practical Software Engineering roadmap arrives with the same bundle.
+    await importBundle(prisma, {
+      ...practiceBundle,
+      roadmaps: [...practiceBundle.roadmaps, PSE_ROADMAP],
+    });
     const owner = await prisma.user.findFirstOrThrow({ select: { id: true } });
     const cut = await prisma.$transaction(
       (tx) => setDsaSurface(tx, owner.id, 'PRACTICE'),
@@ -41,6 +46,12 @@ async function main() {
         roadmapId: cut.id,
         lessonId: (await item('pattern-two-pointers')).id,
         questionId: (await item('core-two-sum')).id,
+        pseId: (
+          await prisma.roadmap.findFirstOrThrow({
+            where: { userId: owner.id, key: PSE_KEY },
+            select: { id: true },
+          })
+        ).id,
       }),
     );
   } finally {

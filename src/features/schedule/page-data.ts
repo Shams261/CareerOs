@@ -4,7 +4,7 @@ import type { ScheduleUser } from '@/server/lock';
 import { ownerWords } from '@/lib/action-error';
 import { getConnection } from '@/features/calendar/service';
 import { generateThroughSunday } from './service';
-import { HREF_SELECT, itemHref } from '@/lib/item-href';
+import { HREF_SELECT, inPractice, itemHref } from '@/lib/item-href';
 
 /** What Plan reads for a week (WI-129, moved from the page). */
 export async function planPage(
@@ -129,7 +129,8 @@ export async function blockTargets(
     else if (i)
       out[b.id] = {
         href: itemHref(i),
-        label: 'Open the lesson',
+        // A Practice lesson, or an item of any other roadmap (WI-148).
+        label: inPractice(i) ? 'Open the lesson' : 'Open the item',
         title: i.title,
       };
   }

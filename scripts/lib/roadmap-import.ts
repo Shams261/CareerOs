@@ -123,15 +123,15 @@ export async function importBundle(
       }
       let ordering = await tx.roadmap.count({ where: { userId } });
       for (const r of bundle.roadmaps) {
-        // WI-147: the DSA curriculum by its key first (a renamed roadmap is still it).
+        // By its key first (WI-147 for the DSA curriculum, WI-148 for any roadmap that names
+        // one): a roadmap the owner renamed is still it, never copied beside itself.
+        const key = r.key ?? (isDsaCurriculum(r) ? DSA_ROADMAP_KEY : null);
         const existing =
-          (isDsaCurriculum(r)
-            ? await tx.roadmap.findFirst({
-                where: { userId, key: DSA_ROADMAP_KEY },
-              })
+          (key
+            ? await tx.roadmap.findFirst({ where: { userId, key } })
             : null) ??
           (await tx.roadmap.findFirst({
-            where: { userId, title: r.title },
+            where: { userId, title: r.title, key: null },
           }));
         const data = {
           description: r.description ?? null,
@@ -143,13 +143,18 @@ export async function importBundle(
         const roadmap = existing
           ? await tx.roadmap.update({
               where: { id: existing.id },
-              data: { ...data, curriculum: true },
+              data: {
+                ...data,
+                curriculum: true,
+                ...(r.key && !existing.key ? { key: r.key } : {}),
+              },
             })
           : await tx.roadmap.create({
               data: {
                 ...data,
                 userId,
                 title: r.title,
+                ...(r.key ? { key: r.key } : {}),
                 curriculum: true,
                 ordering: ordering++,
                 // Grill Me may use imported study roadmaps; the behavioural one is the owner's

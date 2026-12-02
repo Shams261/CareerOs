@@ -81,6 +81,17 @@ The five roadmaps (Backend engineering, System design, Technical mastery, DSA pa
 
 Before the first import on a workspace that already holds test data, run the reset in [backup and restore](backup-restore.md#reset-the-owners-domain-data).
 
+## The Practical Software Engineering roadmap (WI-148)
+
+The roadmap is defined in code and holds no personal text, so it needs no source folder.
+
+```sh
+pnpm pse:bundle                                    # writes output/pse-bundle.json (git-ignored)
+DATABASE_URL='<url>' DATABASE_SSL=no-verify pnpm roadmap:import output/pse-bundle.json
+```
+
+The import adds the one roadmap (40 items) for the single owner and is safe to repeat: marks, notes, completion and revision dates stay, and a renamed roadmap is found by its key. Take a verified backup first on production. New workspaces get it once the default curriculum is rebuilt (`pnpm roadmap:bundle`) and published (`pnpm curriculum:publish`).
+
 ## The Practice manifest (WI-147)
 
 `pnpm dsa:reconcile` compares the single owner's problems and DSA roadmap items with the manifest in `src/features/dsa/manifest.ts`. With no flag it only reads and exits 1 when something would block a cutover.

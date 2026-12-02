@@ -10,6 +10,9 @@ import { appEnv } from './env';
  */
 test.describe.configure({ mode: 'serial' });
 
+/** Ids the curriculum journey hands to the ones after it. */
+const pse = { id: '' };
+
 async function accessible(page: Page) {
   // Next streams the <title> after the body; judge the page once it has one.
   await expect(page).toHaveTitle(/\S/);
@@ -887,7 +890,9 @@ test('Practice holds the DSA curriculum: three phases, lessons, due today and th
     roadmapId: string;
     lessonId: string;
     questionId: string;
+    pseId: string;
   };
+  pse.id = ids.pseId;
   // A write through the app drops its snapshots: the owner's own problem, unclassified.
   await page.goto('/dsa');
   await page.getByRole('button', { name: 'Add a problem' }).click();
@@ -1006,6 +1011,92 @@ test('Practice holds the DSA curriculum: three phases, lessons, due today and th
   ).toBeVisible();
   await fitsPhone(page, '/dsa?phase=essentials');
   await fitsPhone(page, `/dsa/learn/${ids.lessonId}`);
+});
+
+test('a practical engineering item: copy the exercise prompt, schedule, finish with a takeaway', async ({
+  page,
+}) => {
+  // WI-148. The roadmap came with the curriculum in the journey above. Nothing is stored for
+  // an exercise: the item carries its specification and the prompt that generates it.
+  await page.goto('/roadmap');
+  await expect(
+    page.getByText('Practical Software Engineering').first(),
+  ).toBeVisible();
+  await page.goto(
+    `/roadmap/${pse.id}?section=${encodeURIComponent('03 · Debugging & Bug Squash')}`,
+  );
+  await expect(
+    page.getByRole('heading', {
+      name: '03 · Debugging & Bug Squash',
+      level: 1,
+    }),
+  ).toBeVisible();
+  const row = page.locator('[id^="week-item-"]', {
+    hasText: 'PSE-12 · Unfamiliar repository bug squash',
+  });
+  const toggle = row.locator('.week-item-toggle');
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true')
+    await toggle.click();
+  await expect(row).toContainText('Done when');
+  await expect(row).toContainText('Time box: 90 minutes');
+  await expect(row).toContainText('Tool mode: Independent');
+  // The prompt's stages are the roadmap's scenarios; the first one generates the exercise.
+  const scenario = row.getByLabel('Scenario');
+  await expect(scenario.locator('option')).toHaveText([
+    'Generate the exercise',
+    'A harder variant',
+    'Hint, not the answer',
+    'Play the interviewer',
+    'Review my work',
+    'Debrief and takeaway',
+    'What companies ask now',
+  ]);
+  await row.getByRole('button', { name: /Copy the study prompt/ }).click();
+  // Copied, or shown to copy by hand where the clipboard is unavailable.
+  await expect(
+    row
+      .getByText('Copied. Paste it into Claude or ChatGPT.')
+      .or(row.getByLabel(/Clipboard unavailable here/)),
+  ).toBeVisible();
+  await accessible(page);
+
+  // Scheduled from the item through the plan's own block form.
+  await row
+    .getByRole('button', {
+      name: 'More for PSE-12 · Unfamiliar repository bug squash',
+    })
+    .click();
+  await page.getByRole('button', { name: 'Schedule', exact: true }).click();
+  const schedule = page.getByRole('form', { name: 'Schedule' });
+  await schedule.getByLabel('Start time').fill('06:30');
+  await schedule.getByRole('button', { name: 'Add to the plan' }).click();
+  await expect(schedule).toBeHidden();
+  await page.goto('/today');
+  await page
+    .getByRole('button', {
+      name: 'Details: PSE-12 · Unfamiliar repository bug squash',
+    })
+    .click();
+  const back = page.getByRole('link', {
+    name: 'Open the item: PSE-12 · Unfamiliar repository bug squash',
+  });
+  await expect(back).toBeVisible();
+  await back.click();
+  await expect(page).toHaveURL(new RegExp(`/roadmap/${pse.id}`));
+
+  // Finishing is the owner's own press: a takeaway, then Mark done; the revision follows.
+  const open = page.locator('[id^="week-item-"]', {
+    hasText: 'PSE-12 · Unfamiliar repository bug squash',
+  });
+  const openToggle = open.locator('.week-item-toggle');
+  if ((await openToggle.getAttribute('aria-expanded')) !== 'true')
+    await openToggle.click();
+  await open.getByRole('button', { name: 'Mark done' }).click();
+  await expect(page.locator('.week-head-facts')).toContainText('1 done');
+  await fitsPhone(
+    page,
+    `/roadmap/${pse.id}?section=${encodeURIComponent('03 · Debugging & Bug Squash')}`,
+  );
 });
 
 test('every page loads without a page error, a console error or a CSP violation', async ({

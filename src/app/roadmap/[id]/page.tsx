@@ -336,6 +336,7 @@ export default async function RoadmapDetail({
               section={section}
               q={q}
               grill={grill}
+              today={today}
             />
           </LinkOptionsProvider>
           <nav className="week-nav" aria-label="Weeks">

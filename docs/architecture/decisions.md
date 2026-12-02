@@ -723,3 +723,24 @@ Persona, banned words, the never-read fields, the write classes and the model ar
 - ADR-026 holds: the curriculum is never deleted and never tied to a goal. A new workspace starts with the DSA curriculum in Practice; Restore keeps the owner's switch.
 - Progress in a phase is distinct problems solved independently over every active, classified problem of the phase. It is a count, never a score, a pace or a streak.
 - Silsila still teaches nothing itself: Copy topic for ChatGPT copies a prompt on a press, and no new AI call or provider was added.
+
+## ADR-033 — Practice material is generated on demand from a prompt, never stored
+
+**Status:** Accepted (2026-12-02, the owner's decision while planning WI-148).
+
+**Context.** The Practical Software Engineering roadmap needs something concrete to work on for each of its forty items: a repository with a defect, a diff to review, an API contract. The first plan stored three runnable labs and an input file per item in the repository. The owner asked why any of it should be stored: a stored exercise is known to whoever stored it, it ages while interview practice changes, and it has to be maintained.
+
+**Decision.**
+
+- **Silsila stores the item, not the exercise.** An item's scope is the specification of an exercise (scenario, starter, task, deliverable, time box, tool mode, self-check) and its checkpoint is the observable Done when. No lab, fixture or data file is kept in the repository or the database.
+- **The roadmap's own prompt template generates it.** Copy the study prompt (the mechanism of ADR-018) fills the template with the item and one of seven stages: generate, a harder variant, a hint, an interviewer, a review, a debrief, what companies ask now. The owner pastes it into the AI tool they already use; Silsila calls no model for it.
+- **The template carries the rules** that make a generated exercise usable: original and synthetic, TypeScript on Node 24 with no dependencies and no network, the answer sealed in one file until the debrief, a candidate README, and proof that the starter was run. The rules were tried by hand on three items before release; two were added from what broke.
+- **A roadmap may name a stable key** in a bundle (`BundleRoadmap.key`). The import and the curriculum copy find a roadmap by its key before its title, as ADR-032 did for the DSA curriculum only.
+- **A roadmap item can be scheduled** from its menu through the plan's block form (the target of ADR-032).
+
+**Consequences.**
+
+- Every session meets an exercise the owner has not seen, and the curriculum needs no upkeep as formats change.
+- Quality varies with the tool and the day, and Silsila cannot check an exercise before the owner meets it. The rules reduce this; they do not remove it.
+- A new workspace gets the roadmap with the published curriculum. An existing workspace gets it when the owner imports it (`pnpm pse:bundle`, `pnpm roadmap:import`) or restores the default curriculum after the next publish; nothing is added to a workspace by itself.
+- ADR-016 and ADR-018 hold: marks change the item only, completion is the owner's press, and installing the roadmap marks and plans nothing.

@@ -29,6 +29,7 @@
     "roadmap:bundle": "tsx scripts/build-roadmap-bundle.ts",
     "roadmap:import": "tsx scripts/import-roadmap.ts",
     "dsa:reconcile": "tsx scripts/dsa-reconcile.ts",
+    "pse:bundle": "tsx scripts/build-pse-bundle.ts",
     "curriculum:publish": "tsx scripts/publish-curriculum.ts",
     "brand:icons": "node scripts/generate-icons.mjs",
     "google:fake": "tsx tests/support/fake-google-server.ts",
