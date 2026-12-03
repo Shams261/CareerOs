@@ -50,10 +50,6 @@ export default async function Login({
         <input type="hidden" name="next" value={safeNext(q.next)} />
         <Button>Continue with Google</Button>
       </form>
-      <p className="login-note">
-        Google may show an &ldquo;unverified app&rdquo; notice while Silsila is
-        in testing; continue with the owner account.
-      </p>
       <p className="login-continuity">Keep the chain going.</p>
       <p className="login-note">
         <Link prefetch={false} className="link" href="/privacy">

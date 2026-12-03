@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   blockBody,
+  blockNudgeOver,
   blockStartDue,
   DEFAULT_NUDGES,
   eveningBody,
@@ -114,6 +115,18 @@ describe('the coach copy (WI-039)', () => {
     expect(blockBody(a, at('18:15'), zone)).toBe(
       '18:00–19:30 DSA practice started 15 minutes ago and no session has begun yet. 75 minutes of it are left.',
     );
+  });
+  it('a block-start nudge is over once its block ended, was decided or has a session (WI-151)', () => {
+    const on = { plannedEnd: a.plannedEnd, status: 'PLANNED', sessions: [] };
+    expect(blockNudgeOver(on, at('18:15'))).toBe(false);
+    // Hours later the unread reminder still exists; the card must not say "15 minutes ago".
+    expect(blockNudgeOver(on, at('19:30'))).toBe(true);
+    expect(blockNudgeOver(on, at('23:00'))).toBe(true);
+    expect(blockNudgeOver({ ...on, status: 'SKIPPED' }, at('18:15'))).toBe(
+      true,
+    );
+    expect(blockNudgeOver({ ...on, sessions: [{}] }, at('18:15'))).toBe(true);
+    expect(blockNudgeOver(null, at('18:15'))).toBe(true);
   });
   it('never uses a banned word', () => {
     const texts = [

@@ -133,6 +133,8 @@ const manualSessionInput = z.object({
   startLocal: localTime,
   endLocal: localTime,
   notes: z.string().max(1000).default(''),
+  /** "Save time and mark done" (WI-151): the owner's one press for both. */
+  done: z.literal('1').optional(),
 });
 export async function logSession(
   user: ScheduleUser,
@@ -178,6 +180,8 @@ export async function logSession(
       data: { isOverride: true },
     });
     await clearBlockReminders(tx, user.id, b.id);
+    if (input.done && b.status === 'PLANNED')
+      await executeIn(tx, user, b.id, 'complete', '', now);
   });
 }
 export async function stopUnlinkedSession(

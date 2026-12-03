@@ -535,7 +535,18 @@ export function ManualSessionForm({
           <textarea name="notes" maxLength={1000} />
         </label>
       </FormMore>
-      <Button className="mt-3">Save time</Button>
+      {/* A planned block with time on it still asks for a decision (WI-098); one press
+          can give both (WI-151). */}
+      {block.status === 'PLANNED' ? (
+        <div className="actions mt-3">
+          <Button name="done" value="1">
+            Save time and mark done
+          </Button>
+          <Button className="secondary">Save time</Button>
+        </div>
+      ) : (
+        <Button className="mt-3">Save time</Button>
+      )}
     </ActionForm>
   );
 }

@@ -108,7 +108,10 @@ export function TodayHeader({
           </nav>
         </div>
         {closing && reviewed === false && (
-          <PanelButton panel="review" className="button secondary small">
+          <PanelButton
+            panel="review"
+            className="button secondary small phone:hidden"
+          >
             Close the day
           </PanelButton>
         )}
@@ -134,6 +137,15 @@ export function TodayHeader({
           <PressButton press="add-block" className="button secondary">
             <Plus size={14} aria-hidden="true" /> Add a block
           </PressButton>
+          {/* On a phone the header has no room for it beside the date (WI-151). */}
+          {closing && reviewed === false && (
+            <PanelButton
+              panel="review"
+              className="button secondary hidden phone:inline-flex"
+            >
+              Close the day
+            </PanelButton>
+          )}
           {reviewed !== null && !(closing && reviewed === false) && (
             <PanelButton panel="review" className="button secondary">
               {reviewed ? 'Edit review' : 'Review day'}

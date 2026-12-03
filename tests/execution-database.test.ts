@@ -181,6 +181,28 @@ describe.skipIf(!url)('daily execution persistence', () => {
       await prisma.timeBlock.findUnique({ where: { id: b.id } }),
     ).toMatchObject({ status: 'SKIPPED', skipReason: 'Work ran late' });
   });
+  it('saves time and marks the block done in one press, only when asked (WI-151)', async () => {
+    const input = {
+      day: '2026-09-23',
+      endDay: '2026-09-23',
+      startLocal: '06:00',
+      endLocal: '06:30',
+    };
+    const plain = await block();
+    await logSession(user, { ...input, id: plain.id }, now);
+    expect(
+      await prisma.timeBlock.findUniqueOrThrow({ where: { id: plain.id } }),
+    ).toMatchObject({ status: 'PLANNED', completedAt: null });
+    await prisma.actualSession.deleteMany({ where: { userId: user.id } });
+    const both = await block();
+    await logSession(user, { ...input, id: both.id, done: '1' }, now);
+    expect(
+      await prisma.timeBlock.findUniqueOrThrow({ where: { id: both.id } }),
+    ).toMatchObject({ status: 'COMPLETED', completedAt: now });
+    expect(
+      await prisma.actualSession.count({ where: { taskId: both.id } }),
+    ).toBe(1);
+  });
   it('cancels without deleting recorded history', async () => {
     const b = await block();
     await logSession(

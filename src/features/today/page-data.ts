@@ -14,6 +14,7 @@ import { noticedFor } from '@/features/noticed/service';
 import { setupState } from '@/features/setup/service';
 import { isDeleted } from '@/features/deletes/domain';
 import { todaysNudge } from '@/features/nudges/service';
+import { blockBody, blockNudgeOver } from '@/features/nudges/domain';
 import { dayPrint } from '@/features/day-print/domain';
 import { closeDayOpen } from '@/features/close-day/domain';
 import { previewSlots, stopTime } from '@/features/close-day/service';
@@ -212,6 +213,14 @@ export async function todayPage(
   const nudgeBlock = nudge?.blockId
     ? blocks.find((x) => x.id === nudge.blockId)
     : null;
+  // A block-start nudge is about this moment (WI-151): once its block has ended, was decided
+  // or has a session it is not shown, and while it is on its minutes are counted from now.
+  const shownNudge =
+    !nudge || (nudge.kind === 'block' && blockNudgeOver(nudgeBlock, now))
+      ? null
+      : nudge.kind === 'block' && nudgeBlock
+        ? { ...nudge, body: blockBody(nudgeBlock, now, user.timezone) }
+        : nudge;
   const window = (b: (typeof blocks)[number]) =>
     `${hhmm(b.plannedStart, user.timezone)}–${hhmm(b.plannedEnd, user.timezone)}`;
   // The Day Print (WI-033): the closed day's picture; while it is open, today's live rings.
@@ -244,7 +253,7 @@ export async function todayPage(
     goals,
     routines,
     notes,
-    nudge,
+    nudge: shownNudge,
     nudgeBlock: nudgeBlock
       ? {
           id: nudgeBlock.id,

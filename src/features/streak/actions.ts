@@ -6,7 +6,7 @@ import { browserCookie } from '@/lib/cookie';
 import type { ActionState } from '@/lib/action-state';
 import { plural } from '@/lib/copy';
 import { bridgeStreak, setWeeklyTarget } from './service';
-import { BROKE_SEEN_COOKIE } from './cookie';
+import { BROKE_SEEN_COOKIE, RESTARTED_COOKIE } from './cookie';
 import { restart } from './restart';
 
 /** Bring yesterday's run back with a saved point and a reason. */
@@ -53,6 +53,7 @@ export async function restartAction(): Promise<ActionState> {
   return runAction(
     async () => {
       const done = await restart(await owner());
+      (await cookies()).set(RESTARTED_COOKIE, done.day, browserCookie(2));
       return `Restarted. ${plural(done.blocks, 'old block')} let go, ${plural(done.reminders, 'reminder')} cleared. Today is day one.`;
     },
     { area: 'streak' },

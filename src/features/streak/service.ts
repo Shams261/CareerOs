@@ -11,7 +11,7 @@ import { type DayFact, streakState } from './domain';
 /** How far back the run is counted. Longer than any run the points rule can tell apart. */
 const WINDOW_DAYS = 400;
 /** A session shorter than this is a tap, not a session, for the week's commitment. */
-const SESSION_MINUTES = 5;
+export const SESSION_MINUTES = 5;
 
 async function read(user: ScheduleUser, now: Date) {
   const today = dayKey(now, user.timezone);
