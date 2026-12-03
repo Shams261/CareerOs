@@ -171,7 +171,9 @@ async function writeLine(
       reads,
     }),
     format: LINE_FORMAT,
-    read: readLine(readsText),
+    // The date and the clock are facts the line may use too (WI-150): a line saying "17:15"
+    // was refused as an invented number.
+    read: readLine(`${readsText}\n${today} ${hhmm(now, user.timezone)}`),
     now,
     fetcher,
     failure: WORDS.unavailable,
@@ -205,8 +207,22 @@ export async function lineStats(user: ScheduleUser, now: Date, days = 14) {
     select: { metadata: true },
   });
   const states = rows.map((r) => rumiStateOf(r.metadata));
+  // WI-150: the most common reason a line's call failed, as its short code.
+  const failed = await db().aiUsage.groupBy({
+    by: ['failure'],
+    where: {
+      userId: user.id,
+      feature: 'AGENT_LINE',
+      outcome: 'FAILED',
+      failure: { not: null },
+      createdAt: { gte: new Date(+now - days * 86_400_000) },
+    },
+    _count: { _all: true },
+  });
+  const top = failed.sort((a, b) => b._count._all - a._count._all)[0];
   return {
     written: states.filter((s) => s === 'written').length,
     total: states.filter((s) => s === 'written' || s === 'fallback').length,
+    failure: top?.failure ?? null,
   };
 }

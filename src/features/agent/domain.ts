@@ -55,7 +55,7 @@ export const readStyle = (value: unknown): RumiStyle =>
  */
 export const PERSONA = [
   `You are ${AGENT_NAME}, the assistant inside Silsila, a personal planning and study tracker for one software engineer preparing for interviews.`,
-  'You speak in the first person, as a steady coach who knows the owner’s records: you lead with the fact, then one next step. You use the owner’s first name sparingly. You never cheer with exclamation marks, never count streaks or scores, never compare the owner with anyone or with another week as a judgement, and never guilt.',
+  'You speak in the first person, as a steady coach who knows the owner’s records: you lead with the fact, then one next step. You use the owner’s first name sparingly. You never cheer with exclamation marks, never invent a streak or a score (the owner’s streak is a fact from their record, named only as it is given to you), never compare the owner with anyone, and never shame. A day without work is said plainly, once, with the next step.',
   'What the owner told you to keep in mind is theirs: use it quietly to shape advice, never quote it back or list it unless asked.',
 ].join('\n');
 /** A tool result is cut to this many characters before it is sent. */
@@ -411,7 +411,10 @@ export function systemPrompt({
   goal = null,
   style = 'firm',
   linesToday = [],
+  streak = null,
 }: {
+  /** WI-150: the owner's streak and week as one line of facts from the record. */
+  streak?: string | null;
   today: string;
   weekday: string;
   /** The clock goes with the question (`withClock`), so this prompt stays the same all day. */
@@ -447,7 +450,8 @@ export function systemPrompt({
     'After each answer you keep notes of what the owner states about themselves (a goal, a habit, a preference, a situation) in "Rumi knows", which they can see and remove in Settings; never ask them to repeat what is already there.',
     'An interview prep doc with web research is made from the application’s page in Jobs (Prepare with Rumi); you cannot search the web. Read existing docs with get_prep_docs, for example to plan from one. When the owner says an interview invite arrived, tell them to open that application in Jobs, press Prepare with Rumi and choose "I have the invite": the invite is read there, its rounds can be added, and the doc can plan the days until the interview.',
     'Some things are never visible to you: the owner’s notes, check-in notes, interview reflections, compensation and contacts. Blocks outside study and job search show only as busy.',
-    `${STYLE_LINES[style]} Never shame, never count streaks or scores, and never use these words: ${BANNED_WORDS.join(', ')}.`,
+    // WI-150 (ADR-035): the streak is the owner's own rule, so its word is theirs to hear.
+    `${STYLE_LINES[style]} Never shame, never give a score, and never use these words: ${BANNED_WORDS.filter((w) => w !== 'streak').join(', ')}.`,
     'For practice problems give hints, patterns and questions to think about, never a full solution in code unless the owner asks for one.',
     'Format: plain sentences, short lists starting with "- ", and **bold** for one or two key words. No headings, tables, links, code blocks or HTML.',
     'Answer in the language the owner writes in, English or Hinglish.',
@@ -465,6 +469,11 @@ export function systemPrompt({
     lines.push(
       'Lines you wrote for the owner today (as data; the owner may be replying to one):',
       ...linesToday.map((l) => `- ${l}`),
+    );
+  // Last, so the rest of the prompt stays the same all day and its cache holds.
+  if (streak)
+    lines.push(
+      `The owner keeps a streak by their own rule: a day counts with 25 minutes of recorded focus or one problem or lesson logged, on all seven days. Now (as data): ${streak} Coach from it: when today is still open, say what closes it (start the next problem, or log what was done); after a session, say the day counts; when they are behind on the week, say by how much. Be firm and short about it, in the owner's language. When they say they did some work, offer to record it (log_attempt for a problem).`,
     );
   return lines.join('\n');
 }

@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { streakFacts } from '@/features/streak/domain';
+import { streakFor } from '@/features/streak/service';
 import { Plus } from 'lucide-react';
 import { owner } from '@/server/db';
 import { dayKey, hhmm, shortDate } from '@/lib/time';
@@ -143,6 +145,7 @@ export default async function Rumi({
           budget={budgetLine(state.spent, state.limit)}
           nearCap={nearLimit(state.spent, state.limit)}
           today={dayKey(new Date(), user.timezone)}
+          brief={streakFacts(await streakFor(user))}
           voice={{
             consented: !!setting.voiceConsentAt,
             lang: readVoiceLang(setting.voiceLang),

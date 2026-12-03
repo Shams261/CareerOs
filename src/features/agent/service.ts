@@ -1,4 +1,6 @@
 import 'server-only';
+import { streakFacts } from '@/features/streak/domain';
+import { streakFor } from '@/features/streak/service';
 import type { StreamEvent } from '@/features/ai/stream';
 import { pageRef } from './page-domain';
 import { pageInput } from './page-schema';
@@ -252,7 +254,7 @@ export async function sendMessage(
     return { conversationId: id, history: history.reverse() };
   });
   const today = dayKey(now, user.timezone);
-  const [rows, goal, style, nudges] = await Promise.all([
+  const [rows, goal, style, nudges, streak] = await Promise.all([
     memoryRows(user),
     // The nearest active goal with a date, else any active goal (WI-060).
     db().goal.findFirst({
@@ -265,6 +267,8 @@ export async function sendMessage(
       where: { userId: user.id },
       select: { rumiLines: true },
     }),
+    // WI-150: the streak and the week travel with every question, as facts.
+    streakFor(user, now),
   ]);
   // The lines Rumi wrote today (WI-101) travel as data while Rumi writes them.
   const written = nudges?.rumiLines ? await linesToday(user, today) : [];
@@ -291,6 +295,7 @@ export async function sendMessage(
         memory,
         style,
         linesToday: written,
+        streak: streakFacts(streak),
         planUntil: planWindow(dayKey(now, user.timezone)).last,
         planAhead: planAhead(dayKey(now, user.timezone)).last,
         goal: goal

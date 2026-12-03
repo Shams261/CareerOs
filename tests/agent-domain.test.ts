@@ -217,6 +217,27 @@ describe('what is sent', () => {
       }),
     ).not.toMatch(/keep these in mind/);
   });
+  it('gives Rumi the streak as facts, last, and only when there is one to give (WI-150)', () => {
+    const base = {
+      today: '2026-12-03',
+      weekday: 'Thursday',
+      zone: 'America/Toronto',
+      memory: [],
+      planUntil: '2026-12-06',
+    };
+    const facts =
+      'Day 6, today still open (12 of 25 min). 2 of 5 sessions this week. 1 of 2 points saved.';
+    const prompt = systemPrompt({ ...base, streak: facts });
+    expect(prompt.split('\n').at(-1)).toContain(`Now (as data): ${facts}`);
+    expect(prompt).toMatch(
+      /25 minutes of recorded focus or one problem or lesson/,
+    );
+    expect(prompt).toMatch(/offer to record it \(log_attempt/);
+    // The persona names the streak as the owner's fact; it never invents one or scores.
+    expect(prompt).toMatch(/never invent a streak or a score/);
+    expect(prompt).toMatch(/never give a score/);
+    expect(systemPrompt(base)).not.toMatch(/keeps a streak/);
+  });
   it('names a conversation by its first line', () => {
     expect(conversationTitle('  What did I study\nleast?')).toBe(
       'What did I study',

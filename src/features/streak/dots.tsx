@@ -1,0 +1,45 @@
+import { cn } from '@/lib/utils';
+import type { Dot } from './domain';
+
+const LETTER = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const WORD: Record<Dot, string> = {
+  counted: 'done',
+  bridged: 'brought back',
+  none: 'no work',
+  open: 'today, open',
+  ahead: 'not counted',
+};
+const NAME = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
+
+/** The week as seven dots, Monday to Sunday (WI-150). */
+export function WeekDots({ week }: { week: { day: string; dot: Dot }[] }) {
+  return (
+    <ol className="m-0 flex list-none gap-1.5 p-0" aria-label="This week">
+      {week.map((d, i) => (
+        <li
+          key={d.day}
+          aria-label={`${NAME[i]}: ${WORD[d.dot]}`}
+          className={cn(
+            'flex size-7 items-center justify-center rounded-pill border text-[0.72rem] font-semibold',
+            d.dot === 'counted' && 'border-primary bg-primary text-surface',
+            d.dot === 'bridged' &&
+              'border-primary bg-primary-soft text-primary',
+            d.dot === 'none' && 'border-danger bg-danger-soft text-danger',
+            d.dot === 'open' && 'border-primary border-dashed text-ink',
+            d.dot === 'ahead' && 'border-border text-meta',
+          )}
+        >
+          <span aria-hidden="true">{LETTER[i]}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}

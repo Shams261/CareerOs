@@ -727,4 +727,44 @@ describe.skipIf(!url)('Rumi’s cards (WI-103, PostgreSQL)', () => {
     ]);
     expect(past.cards).toEqual([]);
   });
+
+  it('never makes the same goal twice: same words, or another goal for the same date (WI-150)', async () => {
+    const first = await ask([
+      {
+        tools: [
+          {
+            name: 'set_goal',
+            args: { title: 'Complete JavaScript', targetDate: '2026-12-20' },
+          },
+        ],
+      },
+      { content: 'Here is a card.' },
+    ]);
+    await applyRequest(user, first.id, first.cards[0].id, now);
+    for (const args of [
+      { title: 'complete javascript' },
+      { title: 'Finish JavaScript', targetDate: '2026-12-20' },
+    ]) {
+      const again = await ask([
+        { tools: [{ name: 'set_goal', args }] },
+        { content: 'You already have it.' },
+      ]);
+      expect(again.cards).toEqual([]);
+    }
+    expect(await prisma.goal.count({ where: { userId: user.id } })).toBe(1);
+    // A different goal for another date is still a card.
+    const other = await ask([
+      {
+        tools: [
+          {
+            name: 'set_goal',
+            args: { title: 'System design round', targetDate: '2027-01-15' },
+          },
+        ],
+      },
+      { content: 'Here is a card.' },
+    ]);
+    expect(other.cards).toHaveLength(1);
+    await prisma.goal.deleteMany({ where: { userId: user.id } });
+  });
 });

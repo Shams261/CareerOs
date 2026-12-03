@@ -46,6 +46,18 @@ export const LOCK_SCREEN_TEXT: Record<string, string> = {
   // WI-101: Rumi's afternoon line; the line itself stays in the app.
   STUDY_MIDDAY: 'Rumi has a line for the afternoon.',
 };
+/**
+ * Rumi's reminders (WI-150) bring their own lock-screen line: times, the streak and a
+ * quotation, written without any block's title (`reminderText`'s `push`). Only a row that the
+ * reminder job marked as its own is read, and the line is capped.
+ */
+export function rumiPushText(metadata: unknown) {
+  if (!metadata || typeof metadata !== 'object') return null;
+  const m = metadata as Record<string, unknown>;
+  return m.source === 'rumi-reminder' && typeof m.push === 'string' && m.push
+    ? m.push.slice(0, 300)
+    : null;
+}
 export const lockScreenText = (type: string) =>
   LOCK_SCREEN_TEXT[type] ?? 'You have a Silsila reminder.';
 
@@ -83,10 +95,11 @@ export const pushPayload = (n: {
   type: string;
   title: string;
   dedupeKey: string;
+  metadata?: unknown;
 }) =>
   JSON.stringify({
     title: 'Silsila',
-    body: lockScreenText(n.type),
+    body: rumiPushText(n.metadata) ?? lockScreenText(n.type),
     tag: n.id,
     url: notificationPath(n.type, n.dedupeKey),
     image: pushImage(n.type),

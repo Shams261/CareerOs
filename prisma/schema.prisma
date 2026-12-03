@@ -172,6 +172,11 @@ model User {
   lastActiveAt       DateTime?                @db.Timestamptz(3)
   /// WI-033: the Day Print after a closed day. Null until the owner chooses keep (true) or remove (false).
   dayPrint           Boolean?
+  /// WI-150: the week's commitment in sessions, set by the owner (1 to 14).
+  weeklyTarget       Int                      @default(5)
+  /// WI-150: Rumi's reminders (the day's plan, before each block, and after a missed start).
+  /// Off for a new workspace; the migration turned them on for the owner who asked for them.
+  rumiReminders      Boolean                  @default(false)
   createdAt          DateTime                 @default(now()) @db.Timestamptz(3)
   updatedAt          DateTime                 @updatedAt @db.Timestamptz(3)
   goals              Goal[]
@@ -201,6 +206,20 @@ model User {
   agentSetting       AgentSetting?
   prepDocs           InterviewPrepDoc[]
   noticedAnswers     NoticedAnswer[]
+  streakRepairs      StreakRepair[]
+}
+
+/// WI-150 (ADR-035): one day without counted work that the owner bridged with a saved point and
+/// a stated reason. Append-only; `day` is the owner's calendar label of the bridged day.
+model StreakRepair {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day       DateTime @db.Date
+  reason    String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([userId, day])
 }
 
 model Goal {
@@ -1112,6 +1131,9 @@ model AiUsage {
   costMicros   Int
   outcome      AiOutcome @default(PENDING)
   durationMs   Int?
+  /// WI-150: why a call failed, as a short code ("HTTP 404", "rule number", "CutOff",
+  /// "TimeoutError"), never the prompt or the answer. Null for a call that worked.
+  failure      String?
   createdAt    DateTime  @default(now()) @db.Timestamptz(3)
 
   @@index([userId, createdAt])

@@ -4,28 +4,9 @@ import { minutes } from '@/lib/time';
 import { memo } from '@/server/memo';
 import type { ScheduleUser } from '@/server/lock';
 import { DSA_ROADMAP_KEY, HREF_SELECT, itemHref } from '@/lib/item-href';
-
-/** Practice's facts line: attempts this week and the last one (WI-129, moved from the page). */
-export async function practiceFacts(
-  user: ScheduleUser,
-  weekStart: Date,
-  now: Date,
-) {
-  const [weekCount, lastAttempt] = await Promise.all([
-    db().dsaAttempt.count({
-      where: { userId: user.id, attemptedAt: { gte: weekStart, lte: now } },
-    }),
-    db().dsaAttempt.findFirst({
-      where: { userId: user.id },
-      orderBy: [{ attemptedAt: 'desc' }, { id: 'desc' }],
-      select: {
-        attemptedAt: true,
-        problem: { select: { id: true, title: true } },
-      },
-    }),
-  ]);
-  return { weekCount, lastAttempt };
-}
+import { dsaSnapshot } from './service';
+import { lessonOrder, patternLabel } from './manifest';
+import { chooseView, practiceWorkspace } from './workspace';
 
 /** The tab's name for a problem; null when it is not the owner's (WI-090). */
 export const problemName = (user: ScheduleUser, id: string) =>
@@ -215,4 +196,51 @@ export async function finishedSession(
       block.sessions.reduce((n, x) => n + minutes(x.startedAt, x.endedAt!), 0),
     ),
   };
+}
+
+/**
+ * The one next thing in Practice, for Today's "Now" (WI-150): the next lesson not done, then
+ * the next problem not tried, in the phase this browser has open (Essentials by default).
+ * Built from the same snapshots and the same view model as Practice, so the two never differ.
+ */
+export async function practiceNext(
+  user: ScheduleUser,
+  day: string,
+  remembered: string | undefined,
+) {
+  const [{ problems, topics, currentTopic }, curriculum, solved] =
+    await Promise.all([
+      dsaSnapshot(user),
+      practiceLessons(user),
+      solvedIndependently(user),
+    ]);
+  const lessons = (curriculum?.items ?? []).map((l) => ({
+    ...l,
+    role: l.practiceRole!,
+    topicId: l.dsaTopicId,
+    ordering: lessonOrder(l.slug, l.ordering),
+  }));
+  const phased = problems.some((p) => p.phase) || lessons.length > 0;
+  const ws = practiceWorkspace({
+    problems,
+    topics,
+    lessons,
+    solved: new Set(solved),
+    currentTopicId: currentTopic?.id ?? null,
+    day,
+    view: chooseView(undefined, remembered, phased),
+  });
+  return ws.next
+    ? {
+        kind: ws.next.kind,
+        id: ws.next.id,
+        title: ws.next.title,
+        pattern: patternLabel(ws.next.topic.name),
+        href:
+          ws.next.kind === 'lesson'
+            ? `/dsa/learn/${ws.next.id}`
+            : `/dsa/${ws.next.id}`,
+        due: ws.due.problems.length + ws.due.lessons.length,
+      }
+    : null;
 }

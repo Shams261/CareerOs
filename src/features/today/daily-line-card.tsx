@@ -5,14 +5,17 @@ import { RefreshCw } from 'lucide-react';
 import { clockLabel, dailyQuote, greeting, type DayPart } from './daily-line';
 import styles from './daily-line.module.css';
 
-/** The daily line can be switched off per browser (Settings → Appearance), like the shortcuts. */
+/**
+ * The daily line is a per-browser choice (Settings → Appearance). Since WI-150 it is off until
+ * the owner turns it on: Today leads with the streak and Now.
+ */
 const DAILY_LINE_KEY = 'silsila-daily-line';
 const listeners = new Set<() => void>();
 const read = () => {
   try {
-    return localStorage.getItem(DAILY_LINE_KEY) !== 'off';
+    return localStorage.getItem(DAILY_LINE_KEY) === 'on';
   } catch {
-    return true;
+    return false;
   }
 };
 const subscribe = (fn: () => void) => {
@@ -24,7 +27,7 @@ const subscribe = (fn: () => void) => {
   };
 };
 const useDailyLineEnabled = () =>
-  useSyncExternalStore(subscribe, read, () => true);
+  useSyncExternalStore(subscribe, read, () => false);
 
 export function DailyLineToggle({
   label = 'On',
@@ -41,10 +44,10 @@ export function DailyLineToggle({
         checked={enabled}
         onChange={(e) => {
           try {
-            if (e.target.checked) localStorage.removeItem(DAILY_LINE_KEY);
-            else localStorage.setItem(DAILY_LINE_KEY, 'off');
+            if (e.target.checked) localStorage.setItem(DAILY_LINE_KEY, 'on');
+            else localStorage.removeItem(DAILY_LINE_KEY);
           } catch {
-            // Storage unavailable: the line simply stays on.
+            // Storage unavailable: the line simply stays off.
           }
           for (const fn of listeners) fn();
         }}

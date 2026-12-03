@@ -18,6 +18,9 @@ import { signOutAction } from '@/features/auth/actions';
 import { NavigationProgress } from '@/components/progress-bar-top';
 import { ToastHost } from '@/components/toast';
 import { CommandBar, CommandButton } from '@/features/command/bar';
+import { StreakChip } from '@/features/streak/chip';
+import { streakFacts } from '@/features/streak/domain';
+import { streakFor } from '@/features/streak/service';
 export const metadata: Metadata = {
   title: { default: 'Silsila', template: '%s · Silsila' },
   description:
@@ -81,14 +84,20 @@ export default async function RootLayout({
         <div className="shell">
           <aside className="sidebar" aria-label="Workspace">
             <div className="sidebar-head">
-              <Link
-                prefetch={false}
-                href="/today"
-                className="brand-home"
-                aria-label="Silsila — Today"
-              >
-                <BrandLogo />
-              </Link>
+              <div className="flex min-w-0 items-center justify-between gap-2">
+                <Link
+                  prefetch={false}
+                  href="/today"
+                  className="brand-home"
+                  aria-label="Silsila — Today"
+                >
+                  <BrandLogo />
+                </Link>
+                {/* The streak on every page (WI-150). */}
+                <Suspense fallback={null}>
+                  <StreakChip />
+                </Suspense>
+              </div>
               <CommandButton className="command-button" />
             </div>
             {/* Under the search box, so it is in view on every page at any height (WI-070). */}
@@ -111,9 +120,24 @@ export default async function RootLayout({
           <CommandBar />
           <ToastHost />
           {/* Rumi from any page (WI-060), only where the server has AI. */}
-          {aiConfig() && <RumiDrawer button={rumiButton} />}
+          {aiConfig() && (
+            <Suspense fallback={null}>
+              <RumiWithBrief button={rumiButton} />
+            </Suspense>
+          )}
         </div>
       </body>
     </html>
   );
+}
+
+/** Rumi's drawer with the streak and the week it opens on (WI-150); a memoized read. */
+async function RumiWithBrief({
+  button,
+}: {
+  button: Awaited<ReturnType<typeof savedRumiButton>>;
+}) {
+  const session = await currentSession();
+  const brief = session ? streakFacts(await streakFor(session.user)) : null;
+  return <RumiDrawer button={button} brief={brief} />;
 }

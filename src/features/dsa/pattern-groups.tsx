@@ -267,11 +267,14 @@ export function PatternGroups({
                     {p.phase && (
                       <span className="muted problem-tag">{p.phase}</span>
                     )}
-                    {p.techniques?.map((t) => (
-                      <span key={t} className="muted problem-tag">
-                        {t}
-                      </span>
-                    ))}
+                    {/* A technique names the way in, so it shows only once the problem has
+                        been tried (WI-150). */}
+                    {p.attempted &&
+                      p.techniques?.map((t) => (
+                        <span key={t} className="muted problem-tag">
+                          {t}
+                        </span>
+                      ))}
                   </span>
                   {/* One meta line on a phone, two columns on a desktop (WI-093). */}
                   <span className="problem-cell-meta">

@@ -19,6 +19,8 @@ import { TodayHead } from '@/features/today/sections/head';
 import { GoalPanel } from '@/features/today/sections/goal-panel';
 import { TodayRail } from '@/features/today/sections/rail';
 import { DayPanels } from '@/features/today/sections/day-panels';
+import { StreakCard } from '@/features/streak/card';
+import { NowNext } from '@/features/today/now-next';
 
 export const metadata = { title: 'Today' };
 
@@ -78,6 +80,38 @@ export default async function Today({
               routines on Plan.
             </p>
           )}
+          {/* The streak, always in view on Today (WI-150). */}
+          {isToday && (
+            <Suspense fallback={null}>
+              <StreakCard user={user} now={now} />
+            </Suspense>
+          )}
+          {/* Now, first (WI-150): the block that is on or next, with its one action. */}
+          {state && (
+            <div className="today-workspace">
+              <Launcher
+                state={state}
+                blocks={v.blocks}
+                rounds={v.rounds}
+                zone={user.timezone}
+                now={now}
+                closing={v.closing}
+                closed={v.reviewed}
+                closedLine={summaryLine(v.summary)}
+                quiet={
+                  facts?.yesterday && quietYesterday(facts)
+                    ? { ...facts.yesterday, day: v.yesterday }
+                    : null
+                }
+              />
+            </div>
+          )}
+          {/* Now (WI-150): the next thing to practise, started from here. */}
+          {isToday && !v.running && !v.closing && (
+            <Suspense fallback={null}>
+              <NowNext user={user} now={now} />
+            </Suspense>
+          )}
           {/* Outside the card: the answer stays visible after the card closes. */}
           {isToday && <FeedbackOutlet channel="nudge" className="mb-4" />}
           {v.nudge && (
@@ -98,23 +132,6 @@ export default async function Today({
             <CalendarAttention user={user} />
           </Suspense>
           <div className={`today-workspace${isToday ? ' is-today' : ''}`}>
-            {state && (
-              <Launcher
-                state={state}
-                blocks={v.blocks}
-                rounds={v.rounds}
-                zone={user.timezone}
-                now={now}
-                closing={v.closing}
-                closed={v.reviewed}
-                closedLine={summaryLine(v.summary)}
-                quiet={
-                  facts?.yesterday && quietYesterday(facts)
-                    ? { ...facts.yesterday, day: v.yesterday }
-                    : null
-                }
-              />
-            )}
             <Agenda
               entries={v.entries}
               blocks={v.blocks}

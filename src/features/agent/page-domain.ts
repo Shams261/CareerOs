@@ -39,11 +39,12 @@ export function pageRef(path: string | null | undefined): PageRef {
 }
 
 const BY_PLACE: Record<Place, readonly string[]> = {
+  // WI-150: the coach's four on Today and anywhere without its own questions.
   today: [
-    'What is on today, and what should I start with?',
+    'What should I start with now?',
+    'I did some work. Log it for me.',
     'Plan tomorrow for me',
-    'What did I study least in the last 7 days?',
-    'How is my interview prep going?',
+    'Wrap up my week',
   ],
   plan: [
     'Plan tomorrow for me',
@@ -76,10 +77,10 @@ const BY_PLACE: Record<Place, readonly string[]> = {
     'Which roadmap items are due for revision?',
   ],
   other: [
-    'What did I study least in the last 7 days?',
-    'What is on today, and what should I start with?',
-    'Which roadmap items are due for revision?',
-    'How is my interview prep going?',
+    'What should I start with now?',
+    'I did some work. Log it for me.',
+    'Plan tomorrow for me',
+    'Wrap up my week',
   ],
 };
 /** Four questions for the page Rumi is opened on; a record's own page leads with it. */

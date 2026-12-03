@@ -192,10 +192,12 @@ describe('what Rumi keeps (WI-100)', () => {
         { source: 'RUMI' },
       ]),
     ).toBe('3 lines · 2 by Rumi');
-    // The styles never use a banned word; the persona names "streaks" only to forbid them.
+    // The styles never use a banned word. Since WI-150 (ADR-035) the streak is the owner's
+    // own rule: the persona may name it as a fact and never invents one or gives a score.
     for (const text of Object.values(STYLE_LINES))
       for (const w of BANNED_WORDS) expect(text.toLowerCase()).not.toContain(w);
-    expect(PERSONA).toMatch(/never count streaks or scores/);
+    expect(PERSONA).toMatch(/never invent a streak or a score/);
+    expect(PERSONA).toMatch(/never shame/);
     expect(PERSONA).toMatch(/first person/);
     expect(PERSONA).not.toMatch(/!/);
   });

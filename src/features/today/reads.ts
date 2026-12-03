@@ -4,15 +4,20 @@ import type { ScheduleUser } from '@/server/lock';
 
 /**
  * Unread reminders that are due, for Needs attention; study nudges and Rumi's lines have their
- * own card (WI-028; the afternoon line since WI-145). The newest 50: an inbox nobody opened for
- * months stays one bounded read (WI-145).
+ * own card (WI-028; the afternoon line since WI-145). The newest 50 of the last day.
  */
 export const attentionReminders = (user: ScheduleUser, now: Date) =>
   db().notificationLog.findMany({
     where: {
       userId: user.id,
       readAt: null,
-      scheduledFor: { lte: now },
+      // WI-150: a reminder older than a day leaves the inbox by itself (it stays in the
+      // record); a reminder about a coming block leaves once that hour has passed.
+      scheduledFor: { lte: now, gte: new Date(+now - 86_400_000) },
+      NOT: {
+        type: 'UPCOMING_BLOCK',
+        scheduledFor: { lt: new Date(+now - 3_600_000) },
+      },
       type: {
         notIn: [
           'STUDY_MORNING',

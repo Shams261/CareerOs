@@ -197,6 +197,8 @@ export const settle = (
     inputTokens?: number;
     outputTokens?: number;
     durationMs: number;
+    /** A short code for a failed call (WI-150); never the prompt or the answer. */
+    failure?: string;
   },
 ) => db().aiUsage.update({ where: { id }, data });
 
@@ -372,6 +374,13 @@ export async function callModel({
       outcome: 'FAILED',
       costMicros: 0,
       durationMs: Date.now() - started,
+      // "HTTP 404" from the check above, else the error's class ("TimeoutError").
+      failure: (error instanceof AiUnavailable
+        ? error.message
+        : error instanceof Error
+          ? error.name
+          : 'Error'
+      ).slice(0, 60),
     });
     console.error(
       `${words.log} failed`,
@@ -389,6 +398,7 @@ export async function callModel({
       inputTokens: cost.input,
       outputTokens: cost.output,
       durationMs,
+      failure: 'ProviderMismatch',
     });
     await applyCheck(
       user.id,
@@ -460,6 +470,14 @@ export async function ask<T>({
     const content = answer.choices?.[0]?.message?.content;
     const result = read(content);
     await settle(usageId, {
+      ...(result.ok
+        ? {}
+        : {
+            failure:
+              answer.choices?.[0]?.finish_reason === 'length'
+                ? 'CutOff'
+                : `rule ${result.codes}`.slice(0, 60),
+          }),
       outcome: result.ok ? 'OK' : 'FAILED',
       costMicros: cost.micros,
       inputTokens: cost.input,

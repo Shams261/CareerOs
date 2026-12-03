@@ -338,6 +338,7 @@ describe.skipIf(!url)('coach notifications (PostgreSQL)', () => {
       expect(await lineStats(user, at('09:00'))).toEqual({
         written: 1,
         total: 1,
+        failure: null,
       });
     });
 
@@ -377,10 +378,21 @@ describe.skipIf(!url)('coach notifications (PostgreSQL)', () => {
         kind: 'morning',
         rumi: false,
       });
+      // WI-150: the reason is kept as a short code, so a failing line can be explained.
       expect(await lineStats(user, at('09:00'))).toEqual({
         written: 0,
         total: 1,
+        failure: 'Error',
       });
+      expect(
+        await prisma.aiUsage.findMany({
+          where: { userId: user.id, feature: 'AGENT_LINE' },
+          select: { outcome: true, failure: true },
+        }),
+      ).toEqual([
+        { outcome: 'FAILED', failure: 'Error' },
+        { outcome: 'FAILED', failure: 'Error' },
+      ]);
     });
 
     it('rejects an invented number once, keeps the retry’s line, and never counts the line against Grill Me', async () => {
@@ -404,6 +416,18 @@ describe.skipIf(!url)('coach notifications (PostgreSQL)', () => {
       expect(morning.body).toBe(
         'Two pointers practice waits at 18:00. One problem is a fine start.',
       );
+      // WI-150: the rejected answer keeps its rule as the reason; the kept one has none.
+      expect(
+        (
+          await prisma.aiUsage.findMany({
+            where: { userId: user.id, feature: 'AGENT_LINE' },
+            orderBy: { createdAt: 'asc' },
+            select: { outcome: true, failure: true },
+          })
+        )
+          .map((u) => `${u.outcome} ${u.failure}`)
+          .sort(),
+      ).toEqual(['FAILED rule number', 'OK null']);
     });
 
     it('writes the afternoon line while a block is ahead and the recap in the evening, and "Too many" rests the afternoon', async () => {

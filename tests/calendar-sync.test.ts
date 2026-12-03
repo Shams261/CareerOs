@@ -425,6 +425,11 @@ describe.skipIf(!url)(
           dateTime: localInstant('2026-09-25', '09:30', zone).toISOString(),
           timeZone: zone,
         },
+        // WI-150: Google's own popup, thirty minutes before.
+        reminders: {
+          useDefault: false,
+          overrides: [{ method: 'popup', minutes: 30 }],
+        },
       });
       expect(eventFor(fake, calendarId, b.id)[0].summary).toBe('DSA — trees');
       const calls = fake.calls.length;
