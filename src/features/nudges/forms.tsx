@@ -35,7 +35,7 @@ export function NudgeSettingsForm({
   /** WI-101: shown only where AI is configured; the lines' language and the last days' count. */
   rumi?: {
     language: LineLanguage;
-    stats: { written: number; total: number };
+    stats: { written: number; total: number; failure?: string | null };
   } | null;
 }) {
   const groups = [
@@ -165,7 +165,7 @@ export function NudgeSettingsForm({
             </label>
             <p className="nudge-copy">
               {rumi.stats.total
-                ? `${AGENT_NAME} wrote ${rumi.stats.written} of ${rumi.stats.total} ${rumi.stats.total === 1 ? 'line' : 'lines'} in the last 14 days; the rest were the fixed lines.`
+                ? `${AGENT_NAME} wrote ${rumi.stats.written} of ${rumi.stats.total} ${rumi.stats.total === 1 ? 'line' : 'lines'} in the last 14 days; the rest were the fixed lines.${rumi.stats.failure ? ` Most often the reason was: ${rumi.stats.failure}.` : ''}`
                 : `Numbers in a line come only from your records; a line that fails the checks is replaced by the fixed line.`}
             </p>
           </fieldset>

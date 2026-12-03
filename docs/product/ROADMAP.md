@@ -9,13 +9,13 @@ After the usage audit of 2026-12-02 (36 days of the owner's own data), the owner
 | Step | What                                                                                                                          | State                                                                                                                        |
 | ---- | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | 1    | Logging in one tap, and voice that hears Hinglish                                                                             | WI-149 ([ADR-034](../architecture/decisions.md#adr-034--logging-is-one-tap-start-makes-the-block-the-answer-is-the-attempt)) |
-| 2    | A streak on all seven days, and Today as "Now"                                                                                | Not started                                                                                                                  |
-| 3    | Rumi's reminders: the day's plan an hour before the first block, a reminder before each block, a Google Calendar notification | Not started; a pause to use after                                                                                            |
-| 4    | A minimal Practice                                                                                                            | Not started                                                                                                                  |
-| 5    | Rumi as a coach                                                                                                               | Not started                                                                                                                  |
-| 6    | A Progress page, and the clean-up (Jobs stays: the search is active)                                                          | Not started                                                                                                                  |
+| 2    | A streak on all seven days, and Today as "Now"                                                                                | WI-150                                                                                                                       |
+| 3    | Rumi's reminders: the day's plan an hour before the first block, a reminder before each block, a Google Calendar notification | WI-150 (built with the rest, the owner's choice of 2026-12-02)                                                               |
+| 4    | A minimal Practice                                                                                                            | WI-150                                                                                                                       |
+| 5    | Rumi as a coach                                                                                                               | WI-150                                                                                                                       |
+| 6    | A Progress page, and the clean-up (Jobs stays: the search is active)                                                          | WI-150                                                                                                                       |
 
-The owner's rules for step 2, recorded here so they are not re-asked; they become an ADR when step 2 is built, because they change ADR-027's "no streaks" and the voice rule in `CLAUDE.md`:
+On 2026-12-02 the owner then asked for steps 2 to 6 in one work item (WI-150, [ADR-035](../architecture/decisions.md#adr-035--version-2-a-streak-by-the-owners-rule-reminders-before-and-after-and-progress)). The rules the owner set for step 2:
 
 - A day counts with 25 minutes of focus or one problem or lesson logged, on any of the seven days.
 - A broken streak can be repaired: a comeback session within 48 hours and one saved point keep it. One point at the start, one more for every seven counted days, two at most. The reason is recorded.
@@ -27,7 +27,7 @@ The owner's rules for step 3 (2026-12-02):
 - **After:** when a block's start has passed and it was not started, Rumi says so (the owner asked for both: told before, and called out after).
 - Rumi speaks first, in Hinglish, firmly. Everything stays minimal.
 
-Until step 2 is accepted in an ADR, the product's standing rule holds in code: no streaks, scores or pressure.
+What WI-150 left for later is listed in its handoff (`docs/WI-150-HANDOFF.md`, "Not built").
 
 ## Still open from the audit of 2026-11-02: measures and owner checks
 
@@ -67,6 +67,6 @@ Until step 2 is accepted in an ADR, the product's standing rule holds in code: n
 ## Not planned
 
 - Bringing Learn back into the navigation (removed on purpose).
-- Scores, badges or any comparison with anyone else. (A streak is planned as step 2 of Version 2, above, by the owner's decision of 2026-12-02.)
+- Scores, badges or any comparison with anyone else. (The streak is the owner's own rule since WI-150, ADR-035.)
 - Multi-user accounts.
 - A fixed AI spending cap in code (the owner sets the monthly limit in Settings).

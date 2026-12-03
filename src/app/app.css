@@ -6540,21 +6540,6 @@ html[data-panel-open] .rumi-fab-wrap {
 .has-corner-pose:has(.corner-pose) {
   min-height: 96px;
 }
-.practice-facts-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-.practice-facts-row .practice-facts {
-  margin: 0;
-}
-@media (max-width: 700px) {
-  .practice-pose {
-    --pose: 56px;
-    width: 56px !important;
-  }
-}
 /* Rumi's line card keeps its pose in the top corner. */
 .nudge.has-pose {
   position: relative;

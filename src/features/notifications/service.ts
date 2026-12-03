@@ -17,16 +17,35 @@ import { processStudyNudges, nudgeKey } from '@/features/nudges/service';
 import { isStudyCategory } from '@/lib/categories';
 import { nudgeSetting } from '@/features/nudges/service';
 import { settleRevisionsIn } from '@/features/dsa/service';
+import { processRumiReminders } from '@/features/reminders/service';
+import { streakFor } from '@/features/streak/service';
 export async function processNotifications(now = new Date()) {
   const users = await db().user.findMany({
     include: { preferences: { where: { enabled: true } }, studyNudges: true },
   });
   let candidates = 0;
   for (const user of users) {
+    // Rumi's reminders (WI-150) speak for the day's plan, the coming block and a start that
+    // passed; while they are on, the older reminders for the same three moments stay quiet.
+    const rumi = user.rumiReminders;
+    const streak = rumi ? await streakFor(user, now) : null;
     await locked(user.id, async (tx) => {
+      if (streak)
+        candidates += await processRumiReminders(tx, user, streak, now);
       // Study Nudges first (WI-028): the daily reminder below stays in the inbox on an evening
       // that already had a study check-in, so the owner is never pushed twice for one thing.
-      candidates += await processStudyNudges(tx, user, user.studyNudges, now);
+      candidates += await processStudyNudges(
+        tx,
+        user,
+        rumi && user.studyNudges
+          ? {
+              ...user.studyNudges,
+              morningEnabled: false,
+              blockStartEnabled: false,
+            }
+          : user.studyNudges,
+        now,
+      );
       const nudges = nudgeSetting(user.studyNudges);
       for (const pref of user.preferences) {
         const day = dayKey(now, pref.timezone);
@@ -112,6 +131,7 @@ export async function processNotifications(now = new Date()) {
             const due = new Date(+b.plannedStart - pref.offsetMinutes * 60000);
             if (
               pref.type === 'UPCOMING_BLOCK' &&
+              !rumi &&
               blockReminderDue(b, now, pref.offsetMinutes, 'upcoming')
             )
               await queue(

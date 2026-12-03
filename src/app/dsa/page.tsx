@@ -34,20 +34,17 @@ import { TopicForm, ProblemForm } from '@/features/dsa/forms';
 import { LibraryFilters } from '@/features/dsa/library-filters';
 import { PatternGroups, type Group } from '@/features/dsa/pattern-groups';
 import { PendingRegion } from '@/components/pending-region';
+import { StartTarget } from '@/features/quicklog/start-button';
+import { runningSession } from '@/features/execution/page-data';
 import { ActionForm } from '@/components/action-form';
 import { makeCurrentAction } from '@/features/dsa/actions';
 import { Disclosure } from '@/components/disclosure';
 import { PanelButton, SidePanel } from '@/components/side-panel';
 import { UtilityMenu } from '@/components/utility-menu';
-import { dayKey, repeatedInstant } from '@/lib/time';
+import { dayKey } from '@/lib/time';
 import { resourceUrl } from '@/lib/validation';
-import { shiftDay } from '@/lib/day';
 import { formatInTimeZone } from 'date-fns-tz';
-import {
-  practiceFacts,
-  practiceLessons,
-  solvedIndependently,
-} from '@/features/dsa/page-data';
+import { practiceLessons, solvedIndependently } from '@/features/dsa/page-data';
 export const metadata = { title: 'Practice' };
 
 const tone = { RED: 'danger', YELLOW: 'warning', GREEN: 'success' } as const;
@@ -77,19 +74,12 @@ export default async function Dsa({
     now = new Date(),
     day = dayKey(now, user.timezone);
   const { problems, topics, currentTopic } = await dsaSnapshot(user);
-  const weekday = new Date(`${day}T12:00:00Z`).getUTCDay();
-  const weekStart = repeatedInstant(
-    shiftDay(day, -((weekday + 6) % 7)),
-    '00:00',
-    user.timezone,
-  );
-  const [{ weekCount, lastAttempt }, curriculum, solvedIds, jar] =
-    await Promise.all([
-      practiceFacts(user, weekStart, now),
-      practiceLessons(user),
-      solvedIndependently(user),
-      cookies(),
-    ]);
+  const [curriculum, solvedIds, jar, running] = await Promise.all([
+    practiceLessons(user),
+    solvedIndependently(user),
+    cookies(),
+    runningSession(user),
+  ]);
   const lessons = (curriculum?.items ?? []).map((l) => ({
     ...l,
     role: l.practiceRole!,
@@ -263,9 +253,7 @@ export default async function Dsa({
     .filter(
       (g) =>
         filtering ||
-        g.current ||
-        g.due > 0 ||
-        g.id === workingTopic?.id ||
+        g.id === (workingTopic?.id ?? currentTopic?.id) ||
         g.id === 'needs-classification',
     )
     .map((g) => g.id);
@@ -327,16 +315,6 @@ export default async function Dsa({
             >
               Add a problem
             </PanelButton>
-            {nextAction && nextHref && (
-              <Link
-                className="button practice-primary"
-                href={nextHref}
-                prefetch={false}
-              >
-                {nextAction.kind === 'lesson' ? 'Next lesson' : 'Next problem'}{' '}
-                · {nextAction.title}
-              </Link>
-            )}
           </div>
         )}
       </div>
@@ -370,8 +348,40 @@ export default async function Dsa({
           {/* One facts line (WI-093). Since WI-147 it leads with the open phase's progress:
               distinct problems solved on the owner's own over every active problem of the
               phase, whatever the filters; the other measures follow, each on its own. */}
-          <div className="practice-facts-row mb-7">
-            <p className="status-line practice-facts">
+          {/* Next (WI-150): the one thing to do, started from here. */}
+          {nextAction && nextHref && (
+            <section
+              className="card mb-4 flex flex-wrap items-center gap-x-4 gap-y-3 p-4"
+              aria-label="Next in Practice"
+            >
+              <div className="min-w-0 flex-1 basis-64">
+                <p className="eyebrow m-0">
+                  {workingTopic ? patternLabel(workingTopic.name) : 'Next'}
+                </p>
+                <Link
+                  className="mt-1 block text-[1.1rem] font-semibold text-ink no-underline hover:underline"
+                  href={nextHref}
+                  prefetch={false}
+                >
+                  {nextAction.kind === 'lesson'
+                    ? 'Next lesson'
+                    : 'Next problem'}{' '}
+                  · {nextAction.title}
+                </Link>
+              </div>
+              {!running && (
+                <StartTarget
+                  target={`${nextAction.kind}:${nextAction.id}`}
+                  title={nextAction.title}
+                />
+              )}
+            </section>
+          )}
+          {/* One facts line. Since WI-150 it holds the phase's progress, its lessons and what
+              is due; the week's counts live on Progress. The progress is counted over every
+              active problem of the phase, whatever the filters (WI-147). */}
+          <div className="mb-5 flex items-center justify-between gap-4">
+            <p className="status-line practice-facts m-0">
               {active ? (
                 <>
                   <span>
@@ -384,15 +394,11 @@ export default async function Dsa({
                       {active.lessonsDone} of {active.lessons} lessons done
                     </span>
                   )}
-                  <span>
-                    {active.attempted} attempted · {active.solid} Solid now
-                  </span>
                 </>
               ) : (
                 <span>
                   {problems.length} problem{problems.length === 1 ? '' : 's'}
-                  {phased &&
-                    ` · ${ws.totals.solved} solved independently · ${ws.totals.attempted} attempted · ${ws.totals.solid} Solid now`}
+                  {phased && ` · ${ws.totals.solved} solved independently`}
                 </span>
               )}
               {dueCount > 0 && (
@@ -406,92 +412,38 @@ export default async function Dsa({
                   </PanelButton>
                 </span>
               )}
-              <span>
-                {weekCount} attempt{weekCount === 1 ? '' : 's'} this week
-                {lastAttempt && (
-                  <>
-                    {' · last '}
-                    <Link
-                      prefetch={false}
-                      className="link"
-                      href={`/dsa/${lastAttempt.problem.id}`}
-                    >
-                      {lastAttempt.problem.title}
-                    </Link>
-                    {`, ${formatInTimeZone(lastAttempt.attemptedAt, user.timezone, 'MMM d')}`}
-                  </>
-                )}
-              </span>
-              {workingTopic && (
-                <span>Working on {patternLabel(workingTopic.name)}</span>
-              )}
-              {active && (
-                <span>
-                  All phases: {ws.totals.solved} of {problems.length} solved
-                </span>
-              )}
             </p>
+            {/* Rumi beside the facts (WI-113): revision cards while something is due. */}
             <RumiPose
               pose={dueCount ? 'revision-cards' : 'working'}
-              size={72}
-              className="practice-pose"
+              size={56}
             />
           </div>
-          {/* Due today (WI-147): every phase's revisions, whatever phase is open. */}
+          {/* Due today, across every phase (WI-147), as one line since WI-150: the first
+              thing to revise and the way to the rest. */}
           {dueCount > 0 && (
             <section
-              className="card flat mb-7"
+              className="card mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 p-4"
               aria-labelledby="due-today-heading"
             >
-              <div className="section-head">
-                <h2 id="due-today-heading">Due today · {dueCount}</h2>
-              </div>
-              <ol className="m-0 list-none p-0">
-                {queue.slice(0, 5).map((p) => (
-                  <li
-                    className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-divider py-2.5 first:border-t-0"
-                    key={p.id}
-                  >
-                    <Link
-                      prefetch={false}
-                      className="min-w-0 flex-1 basis-56 font-medium text-ink no-underline hover:underline"
-                      href={`/dsa/${p.id}`}
-                    >
-                      {p.title}
-                    </Link>
-                    <span className={`pill ${tone[p.confidence]}`}>
-                      {confidenceWord(p.confidence)}
-                    </span>
-                    <span className="w-full text-[0.85rem] text-meta">
-                      {ladderLine(ladderState(p, day), dayLabel) ?? 'Due today'}
-                      {' · '}
-                      {patternLabel(p.topic.name)}
-                      {p.phase ? ` · ${PHASE_LABEL[p.phase]}` : ''}
-                    </span>
-                  </li>
-                ))}
-                {ws.due.lessons.slice(0, 5).map((l) => (
-                  <li
-                    className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-divider py-2.5 first:border-t-0"
-                    key={l.id}
-                  >
-                    <Link
-                      prefetch={false}
-                      className="min-w-0 flex-1 basis-56 font-medium text-ink no-underline hover:underline"
-                      href={`/dsa/learn/${l.id}`}
-                    >
-                      {l.title}
-                    </Link>
-                    <span className="pill warning">Revise today</span>
-                    <span className="w-full text-[0.85rem] text-meta">
-                      {ROLE_LABEL[l.role] ?? 'Lesson'}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-              {dueCount >
-                Math.min(5, queue.length) +
-                  Math.min(5, ws.due.lessons.length) && (
+              <h2 id="due-today-heading" className="m-0 text-[1rem]">
+                Due today · {dueCount}
+              </h2>
+              <span className="min-w-0 flex-1 basis-56 text-ink-2">
+                {queue[0]?.title ?? ws.due.lessons[0]?.title}
+              </span>
+              <Link
+                prefetch={false}
+                className="button secondary small"
+                href={
+                  queue[0]
+                    ? `/dsa/${queue[0].id}`
+                    : `/dsa/learn/${ws.due.lessons[0].id}`
+                }
+              >
+                Revise now
+              </Link>
+              {dueCount > 1 && (
                 <PanelButton panel="revision-queue" className="link-button">
                   See all {dueCount}
                 </PanelButton>
@@ -564,7 +516,14 @@ export default async function Dsa({
                   </span>
                 )}
               </h2>
-              {problems.length > 8 && (
+            </div>
+            {problems.length > 8 && (
+              <Disclosure
+                variant="link"
+                label="Search and filter"
+                defaultOpen={filtering}
+                className="mb-3"
+              >
                 <LibraryFilters
                   q={q}
                   status={status}
@@ -572,8 +531,8 @@ export default async function Dsa({
                   scope={scope}
                   phaseName={phased && view !== 'all' ? VIEW_LABEL[view] : null}
                 />
-              )}
-            </div>
+              </Disclosure>
+            )}
             {ws.phase && !filtering && (
               <p className="mt-0 mb-4 text-[0.92rem] text-ink-2">
                 {PHASE_PURPOSE[ws.phase]}

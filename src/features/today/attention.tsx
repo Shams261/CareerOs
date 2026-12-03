@@ -15,7 +15,8 @@ import { noticedFor } from '@/features/noticed/service';
 import { NoticedRows } from '@/features/noticed/rows';
 import { attentionReminders } from './reads';
 
-const PREVIEW = 5;
+/** Three lines at most (WI-150); the rest opens in the panel. */
+const PREVIEW = 3;
 /** Phones show two rows; the label says so (CSS picks the right one). */
 const PHONE_PREVIEW = 2;
 
@@ -58,7 +59,7 @@ export async function Attention({
     weekly.status === 'rejected' ? 'Weekly review' : null,
     reminders.status === 'rejected' ? 'Reminders' : null,
   ].filter((x): x is string => !!x);
-  const items = attentionItems({
+  const all = attentionItems({
     now,
     zone: user.timezone,
     interviews,
@@ -100,6 +101,22 @@ export async function Attention({
     weeklyDue: weekly.status === 'fulfilled' && weekly.value,
     blocks,
   });
+  // WI-150: several plain reminders read as one line that clears them together.
+  const plain = all.filter((i) => i.source === 'notification');
+  const items =
+    plain.length > 1
+      ? [
+          ...all.filter((i) => i.source !== 'notification'),
+          {
+            ...plain[0],
+            id: 'fold:reminders',
+            title: `${plain.length} reminders`,
+            context: `Latest: ${plain[0].title}`,
+            href: null,
+            notificationIds: plain.flatMap((i) => i.notificationIds),
+          },
+        ]
+      : all;
   // Noticed rows sit above the list and count toward the five shown and the total (WI-058).
   const noticedCount =
     noticed.status === 'fulfilled' ? noticed.value.length : 0;

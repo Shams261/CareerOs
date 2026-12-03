@@ -765,3 +765,36 @@ Persona, banned words, the never-read fields, the write classes and the model ar
 - A block made by Start or by a log sits on the plan like any block added for the day, and reaches Google Calendar with the next sync. A logged block is planned and actual at once: it says what was done, not what was intended.
 - A one-tap attempt carries no note and no mistake line. The detail is optional by design; the revision ladder needs only the result.
 - The voice change cannot be checked without the owner's phone. If the Hindi recognition is not better there, the remedy is a different recogniser, which would be its own decision (audio would leave the device).
+
+## ADR-035 — Version 2: a streak by the owner's rule, reminders before and after, and Progress
+
+**Status:** Accepted (2026-12-02, the owner's decisions after the usage audit; WI-150). Amends ADR-027 ("never a streak, a score, a pace forecast or guilt"), ADR-012's lock-screen rule and the navigation of WI-060.
+
+**Context.** ADR-027 kept Today to facts and one cheer line, with no streak, by the owner's choice of October. After five weeks of use the owner chose otherwise: success needs a visible chain that hurts to break, with an honest way back when life gets in the way. The owner also asked to be told before a block and called out after a start that passed, with the streak and a quotation in each reminder, and for everything to stay minimal.
+
+**Decision.**
+
+- **The streak is counted, never stored.** A day counts with 25 minutes of recorded focus or one problem or lesson logged (an attempt, or a roadmap item marked done), on all seven days, by the owner's calendar day. The run is computed from sessions, attempts and completed items each time (`src/features/streak/domain.ts`); only a bridge is a row.
+- **A bridge is the one way back.** A day without counted work ends the run. On the day after it, once that day counts, the owner may spend one saved point and state a reason; the gap is bridged and the run continues (`StreakRepair`, append-only, one per day). Two days without work end it for good. Points: one at the start, one more for every seven counted days, two at most.
+- **The gap is said once, plainly.** Today shows "Your N days in a row ended on <day>" with the bridge or "Start again from today"; after that press it is not shown again for that gap. No score, no comparison with anyone, no forecast.
+- **The week has a commitment** in sessions (five by default, the owner's number), shown as "2 of 5", new every Monday.
+- **The streak is on every page** as a chip beside the brand, and on Today as one card with the week's seven dots. Progress (`/progress`) holds the streak, the commitment, the week's counts, the owner's own bests and the season; Weekly review is reached from it. The menu is Today, Plan, Roadmap, Practice, Progress, Jobs, Settings, Ask Rumi; the phone bar is Today, Practice, Roadmap, Progress.
+- **Rumi's reminders are three moments** (`src/features/reminders/`): the whole day's plan an hour before the first block; one reminder thirty minutes before each block; one more ten minutes after a start that passed with nothing begun (never while a session runs, never on a rest or closed day). Each carries the streak and a quotation, in Hinglish, firmly. While they are on, the older reminders for the same moments (the upcoming-block reminder, the morning line, the block-start nudge) stay quiet. On for the owner by the migration, off by default for a new workspace, one switch in Settings.
+- **A reminder's lock-screen line is its own, and still names no block.** ADR-012 let a push carry only one general line per type. Rumi's reminders carry a line written for the lock screen: times, the count of blocks, the streak and the quotation, never a title, a company or a note. The named text stays in the inbox. A push reads this line only from a row the reminder job marked.
+- **Google Calendar shows its own popup** thirty minutes before an event Silsila writes.
+- **The evening wrap is a fourth reminder**, once from 21:00: what the day recorded, whether it counts or what closes it before midnight, tomorrow's first block, and on a Sunday the week against the commitment. It names no block, so the inbox and the lock screen read the same text.
+- **Today leads with the streak and Now.** The launcher moves above everything else; the greeting band is off until the owner turns it on. Needs attention shows three lines: a reminder older than a day leaves it, a "starts soon" reminder leaves after an hour, several reminders fold into one line.
+- **A restart exists for a long gap.** After seven days without a counted day, one press lets go of past blocks with no record and no decision (interview blocks excepted) and marks due reminders read, in one transaction. It deletes nothing and has no Undo.
+- **A failed AI call keeps its reason** as a short code (`AiUsage.failure`), never the prompt or the answer.
+- **Templates, not a model, write the reminders.** The audit found Rumi's daily line failing 102 of 104 times; a reminder the owner relies on cannot depend on that. The words are fixed templates filled from the records.
+- **Rumi is told the streak as facts** with each question and coaches from it; its persona no longer forbids the word, and still never invents a streak, gives a score or shames.
+- **Practice shows less.** One Next strip with Start, one facts line, Due today as one line, only the working pattern open, technique tags only after an attempt, search and filters behind one link.
+
+**Consequences.**
+
+- "No streaks" leaves the product's rules; "no scores, no comparison, no pace forecast" stay. `BANNED_WORDS` still guards the older reminder and nudge copy; the streak's and the reminders' own copy is outside it by this decision.
+- A long gap now reads as a broken run. The owner asked for exactly that; the bridge and the weekly commitment are what make coming back possible.
+- Reminders can reach several a day (one per block, plus the plan, plus any passed start). The owner chose this over the audit's "two a day".
+- A lock screen now shows times and the streak. Titles stay off it.
+- The run looks back 400 days; nothing older changes it.
+- An existing Google event gets the popup only when its block next changes.

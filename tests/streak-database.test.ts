@@ -1,0 +1,211 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { randomUUID } from 'node:crypto';
+import { PrismaClient } from '../src/generated/prisma/client';
+import { createPgAdapter } from '../src/lib/database';
+vi.mock('server-only', () => ({}));
+const { client } = vi.hoisted(() => ({ client: { value: null as unknown } }));
+vi.mock('@/server/db', () => ({ db: () => client.value }));
+import {
+  bridgeStreak,
+  setWeeklyTarget,
+  streakFor,
+} from '../src/features/streak/service';
+import { restart } from '../src/features/streak/restart';
+
+const url = process.env.TEST_DATABASE_URL;
+describe.skipIf(!url)('the streak from the records (WI-150)', () => {
+  const prisma = new PrismaClient({ adapter: createPgAdapter(url!) });
+  client.value = prisma;
+  const user = { id: `st-${randomUUID()}`, timezone: 'America/Toronto' };
+  const other = { id: `st-${randomUUID()}`, timezone: 'America/Toronto' };
+  /** An instant on an owner day: 10:00 in Toronto (UTC-5 in December) plus minutes. */
+  const at = (day: string, minutes = 0) =>
+    new Date(+new Date(`${day}T15:00:00Z`) + minutes * 60_000);
+  const session = (day: string, length: number, start = 0) =>
+    prisma.actualSession.create({
+      data: {
+        userId: user.id,
+        category: 'DSA',
+        startedAt: at(day, start),
+        endedAt: at(day, start + length),
+      },
+    });
+
+  beforeAll(async () => {
+    for (const u of [user, other])
+      await prisma.user.create({
+        data: { id: u.id, email: `${u.id}@example.com`, name: 'Test' },
+      });
+  });
+  afterAll(async () => {
+    for (const u of [user, other])
+      await prisma.user.delete({ where: { id: u.id } });
+    await prisma.$disconnect();
+  });
+
+  it('is empty for a new owner, with the default commitment of five', async () => {
+    const s = await streakFor(user, at('2026-12-10'));
+    expect(s).toMatchObject({
+      current: 0,
+      points: 1,
+      todayCounts: false,
+      commitment: { done: 0, target: 5 },
+    });
+  });
+
+  it('counts minutes, attempts and completed items by the owner’s own day', async () => {
+    // Mon 7: 30 minutes. Tue 8: two short sessions that add up to 25.
+    await session('2026-12-07', 30);
+    await session('2026-12-08', 10);
+    await session('2026-12-08', 15, 60);
+    // Wed 9: no session, one roadmap item done at 23:30 Toronto (04:30 UTC on the 10th).
+    const roadmap = await prisma.roadmap.create({
+      data: { userId: user.id, title: 'R' },
+    });
+    await prisma.roadmapItem.create({
+      data: {
+        userId: user.id,
+        roadmapId: roadmap.id,
+        section: 'S',
+        title: 'Lesson',
+        status: 'DONE',
+        completedAt: new Date('2026-12-10T04:30:00Z'),
+      },
+    });
+    const s = await streakFor(user, at('2026-12-10'));
+    expect(s.current).toBe(3);
+    expect(s.todayCounts).toBe(false);
+    expect(s.week.map((d) => d.dot).slice(0, 4)).toEqual([
+      'counted',
+      'counted',
+      'counted',
+      'open',
+    ]);
+    // The commitment counts sessions of five minutes or more, this week.
+    expect(s.commitment).toEqual({ done: 3, target: 5 });
+    // 24 minutes today is not yet a day.
+    await session('2026-12-10', 24);
+    expect((await streakFor(user, at('2026-12-10', 30))).todayCounts).toBe(
+      false,
+    );
+    // Another owner's records are never read.
+    expect((await streakFor(other, at('2026-12-10'))).current).toBe(0);
+  });
+
+  it('refuses a bridge until there is a gap, today counts and a point is saved', async () => {
+    await expect(
+      bridgeStreak(user, { reason: 'Sick' }, at('2026-12-10', 40)),
+    ).rejects.toThrow('no gap');
+    // Thu 10 stays at 24 minutes: the run of three ended there. On Fri 11:
+    await expect(
+      bridgeStreak(user, { reason: 'Sick' }, at('2026-12-11')),
+    ).rejects.toThrow('Do today’s work first');
+    await session('2026-12-11', 25);
+    const before = await streakFor(user, at('2026-12-11', 30));
+    expect(before).toMatchObject({
+      current: 1,
+      canBridge: true,
+      broke: { day: '2026-12-10', was: 3 },
+    });
+    await expect(
+      bridgeStreak(user, { reason: ' ' }, at('2026-12-11', 30)),
+    ).rejects.toThrow();
+    const done = await bridgeStreak(
+      user,
+      { reason: 'Sick' },
+      at('2026-12-11', 30),
+    );
+    expect(done).toEqual({ day: '2026-12-10', was: 3 });
+    const after = await streakFor(user, at('2026-12-11', 31));
+    expect(after).toMatchObject({ current: 4, points: 0, broke: null });
+    expect(
+      await prisma.streakRepair.findMany({ where: { userId: user.id } }),
+    ).toMatchObject([{ reason: 'Sick' }]);
+    // A second press changes nothing: there is no gap left.
+    await expect(
+      bridgeStreak(user, { reason: 'Again' }, at('2026-12-11', 32)),
+    ).rejects.toThrow('no gap');
+    // The next gap has no point behind it.
+    await session('2026-12-13', 25);
+    await expect(
+      bridgeStreak(user, { reason: 'Travel' }, at('2026-12-13', 30)),
+    ).rejects.toThrow('No point is saved');
+  });
+
+  it('restarts after a week away: old undecided blocks let go, old reminders read, nothing else', async () => {
+    // Too early: the last counted day was 13 Dec.
+    await expect(restart(user, at('2026-12-15'))).rejects.toThrow(
+      'a gap of a week or more',
+    );
+    const plan = await prisma.dailyPlan.create({
+      data: { userId: user.id, date: new Date('2026-12-16') },
+    });
+    const mk = (title: string, data: object = {}) =>
+      prisma.timeBlock.create({
+        data: {
+          dailyPlanId: plan.id,
+          title,
+          category: 'DSA',
+          plannedStart: at('2026-12-16'),
+          plannedEnd: at('2026-12-16', 60),
+          ...data,
+        },
+      });
+    const open = await mk('Left open');
+    const done = await mk('Done', {
+      status: 'COMPLETED',
+      completedAt: at('2026-12-16', 60),
+    });
+    await prisma.notificationLog.create({
+      data: {
+        userId: user.id,
+        type: 'DAILY_PROGRESS',
+        title: 'Old',
+        body: 'Old',
+        scheduledFor: at('2026-12-16'),
+        dedupeKey: `${user.id}:old`,
+      },
+    });
+    const attempts = await prisma.dsaAttempt.count({
+      where: { userId: user.id },
+    });
+    const sessions = await prisma.actualSession.count({
+      where: { userId: user.id },
+    });
+    const before = await streakFor(user, at('2026-12-21'));
+    expect(before.idleDays).toBe(8);
+    expect(await restart(user, at('2026-12-21'))).toEqual({
+      blocks: 1,
+      reminders: 1,
+    });
+    expect(
+      await prisma.timeBlock.findUniqueOrThrow({ where: { id: open.id } }),
+    ).toMatchObject({ status: 'SKIPPED', skipReason: 'Let go' });
+    expect(
+      (await prisma.timeBlock.findUniqueOrThrow({ where: { id: done.id } }))
+        .status,
+    ).toBe('COMPLETED');
+    expect(
+      await prisma.notificationLog.count({
+        where: { userId: user.id, readAt: null },
+      }),
+    ).toBe(0);
+    expect(await prisma.dsaAttempt.count({ where: { userId: user.id } })).toBe(
+      attempts,
+    );
+    expect(
+      await prisma.actualSession.count({ where: { userId: user.id } }),
+    ).toBe(sessions);
+    // Another owner cannot be restarted from here, and has nothing to restart.
+    await expect(restart(other, at('2026-12-21'))).rejects.toThrow();
+  });
+
+  it('keeps the owner’s own weekly commitment, between 1 and 14', async () => {
+    expect(await setWeeklyTarget(user, { target: '4' })).toBe(4);
+    expect(
+      (await streakFor(user, at('2026-12-13', 30))).commitment.target,
+    ).toBe(4);
+    await expect(setWeeklyTarget(user, { target: 0 })).rejects.toThrow();
+    await expect(setWeeklyTarget(user, { target: 15 })).rejects.toThrow();
+  });
+});

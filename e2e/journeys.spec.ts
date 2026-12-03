@@ -1122,6 +1122,89 @@ test('a practical engineering item: copy the exercise prompt, schedule, finish w
   );
 });
 
+test('Version 2: the streak, Now on Today, Progress, the reminders switch and a smaller Practice', async ({
+  page,
+}) => {
+  // The streak is on every page beside the logo and leads to Progress (WI-150). The journeys
+  // before this one recorded an attempt today, so today counts.
+  await page.goto('/today');
+  const card = page.getByRole('region', { name: /^(Day \d+|No streak yet)$/ });
+  await expect(card).toContainText('Today counts.');
+  await expect(card.getByRole('list', { name: 'This week' })).toBeVisible();
+  await expect(card).toContainText(/\d+ of 5\s+sessions this week/);
+  // Now: the next thing in Practice, with its own Start.
+  const now = page.getByRole('region', { name: /./ }).filter({
+    hasText: 'Next in Practice',
+  });
+  await expect(
+    now.getByRole('button', { name: 'Start', exact: true }),
+  ).toBeVisible();
+  await accessible(page);
+  await fitsPhone(page, '/today');
+
+  await page.getByRole('link', { name: /^Streak: day \d+/ }).click();
+  await expect(page).toHaveURL(/\/progress$/);
+  await expect(
+    page.getByRole('heading', { name: 'Progress', level: 1 }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: /This week: \d+ of 5 sessions/ }),
+  ).toBeVisible();
+  await expect(page.getByText('solved on your own')).toBeVisible();
+  // The commitment is the owner's own number.
+  await page.getByRole('button', { name: 'Change the commitment' }).click();
+  await page.getByLabel('Sessions a week').selectOption('4');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(
+    page.getByRole('heading', { name: /This week: \d+ of 4 sessions/ }),
+  ).toBeVisible();
+  // Weekly review opens from here; it left the menu.
+  await expect(
+    page.getByRole('link', { name: 'Weekly review' }),
+  ).toHaveAttribute('href', '/review');
+  await expect(
+    page
+      .getByRole('navigation', { name: 'Main navigation' })
+      .first()
+      .getByRole('link', { name: 'Progress' }),
+  ).toHaveAttribute('aria-current', 'page');
+  await accessible(page);
+  await fitsPhone(page, '/progress');
+
+  // Rumi's reminders: one switch, off in a new workspace.
+  await page.goto('/settings');
+  const row = page.locator('.setting-row', { hasText: 'Rumi’s reminders' });
+  await expect(row).toContainText('Off');
+  await row.getByRole('button', { name: 'Turn on' }).click();
+  await expect(row.getByRole('button', { name: 'Turn off' })).toBeVisible();
+  await expect(row).toContainText('On');
+  await accessible(page);
+
+  // Practice: one Next strip with Start, filters behind one link, tags only after an attempt.
+  await page.goto('/dsa?phase=essentials');
+  const next = page.getByRole('region', { name: 'Next in Practice' });
+  await expect(
+    next.getByRole('link', { name: /^Next (lesson|problem) · / }),
+  ).toBeVisible();
+  await expect(
+    next.getByRole('button', { name: 'Start', exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel('Search all phases')).toBeHidden();
+  await page.getByRole('button', { name: 'Search and filter' }).click();
+  await expect(page.getByRole('searchbox').first()).toBeVisible();
+  await accessible(page);
+  await fitsPhone(page, '/dsa');
+
+  // Rumi opens with the streak and the week in one line.
+  await page.goto('/rumi');
+  await expect(
+    page.getByRole('status').filter({ hasText: /sessions this week/ }),
+  ).toContainText(/of 4 sessions this week\. \d of 2 points saved\./);
+  await expect(
+    page.getByRole('button', { name: 'I did some work. Log it for me.' }),
+  ).toBeVisible();
+});
+
 test('every page loads without a page error, a console error or a CSP violation', async ({
   page,
 }) => {
@@ -1162,6 +1245,7 @@ test('every page loads without a page error, a console error or a CSP violation'
     '/dsa',
     '/dsa/drill',
     '/jobs',
+    '/progress',
     '/review',
     '/review/look-back',
     '/rumi',

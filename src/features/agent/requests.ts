@@ -368,6 +368,23 @@ export async function prepareRequest(
     };
     if (a.targetDate && a.targetDate < today)
       return refused('That target date has passed.');
+    // WI-150: one goal per target date. The audit found the same goal made twice in other
+    // words; an active goal for that date (or with the same title) is edited, not repeated.
+    const existing = await db().goal.findFirst({
+      where: {
+        userId: user.id,
+        status: 'ACTIVE',
+        OR: [
+          { title: { equals: a.title.trim(), mode: 'insensitive' } },
+          ...(a.targetDate ? [{ targetDate: new Date(a.targetDate) }] : []),
+        ],
+      },
+      select: { title: true },
+    });
+    if (existing)
+      return refused(
+        `You already have this goal: “${existing.title}”. Edit it from Today instead of adding another.`,
+      );
     return card(
       [
         a.title,

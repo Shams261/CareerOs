@@ -108,11 +108,21 @@ export function eventBody(b: BlockLike, zone: string): EventWrite {
         [PROP.version]: SCHEMA_VERSION,
       },
     },
+    reminders: POPUP,
   };
 }
+/**
+ * Google Calendar's own popup, thirty minutes before the block (WI-150), beside Rumi's
+ * reminder. An event already in the calendar gets it the next time its block changes.
+ */
+const POPUP_MINUTES = 30;
+const POPUP: EventWrite['reminders'] = {
+  useDefault: false,
+  overrides: [{ method: 'popup', minutes: POPUP_MINUTES }],
+};
 export const eventPatch = (b: BlockLike, zone: string): EventWrite => {
   const { summary, start, end } = eventBody(b, zone);
-  return { summary, start, end };
+  return { summary, start, end, reminders: POPUP };
 };
 /** Client-chosen IDs (base32hex) make a retried insert return 409 instead of duplicating. */
 export const newEventId = () => `careeros${randomBytes(12).toString('hex')}`;

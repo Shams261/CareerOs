@@ -165,7 +165,10 @@ export function RumiChat({
   page = null,
   study = null,
   onStudyClose,
+  brief = null,
 }: {
+  /** WI-150: the streak and the week as one line, shown before the first question. */
+  brief?: string | null;
   conversationId: string | null;
   title: string | null;
   initial: Message[];
@@ -409,6 +412,14 @@ export function RumiChat({
               {AGENT_NAME} reads your schedule, study, practice and jobs, and
               answers from them. It never sees your notes.
             </p>
+            {brief && (
+              <p
+                className="m-0 mb-3 rounded-md border border-divider bg-surface-2 px-3 py-2 text-center text-[0.92rem] font-medium text-ink"
+                role="status"
+              >
+                {brief}
+              </p>
+            )}
             <ul className="rumi-prompts" aria-label="Suggested questions">
               {promptsFor(pageRef(page)).map((p) => (
                 <li key={p}>

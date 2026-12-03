@@ -16,6 +16,11 @@ export type GoogleEvent = {
   end?: GoogleDateTime;
   updated?: string;
   extendedProperties?: { private?: Record<string, string> };
+  /** Google's own notification for the event (WI-150): a popup before the start. */
+  reminders?: {
+    useDefault: boolean;
+    overrides?: { method: 'popup'; minutes: number }[];
+  };
 };
 export type EventPage = {
   items: GoogleEvent[];

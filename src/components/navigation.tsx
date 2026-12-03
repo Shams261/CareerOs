@@ -9,7 +9,7 @@ import {
   Route,
   Code2,
   Briefcase,
-  ClipboardCheck,
+  TrendingUp,
   Settings,
   Ellipsis,
   X,
@@ -27,13 +27,16 @@ const items = [
   ['/calendar', 'Plan', CalendarDays],
   ['/roadmap', 'Roadmap', Route],
   ['/dsa', 'Practice', Code2],
+  ['/progress', 'Progress', TrendingUp],
   ['/jobs', 'Jobs', Briefcase],
-  ['/review', 'Weekly review', ClipboardCheck],
   ['/settings', 'Settings', Settings],
   ['/rumi', 'Ask Rumi', RumiNavMark],
 ] as const;
-/** The phone bar: the places used daily (Plan since WI-060; Rumi is the round button). */
-const PHONE = ['/today', '/calendar', '/roadmap', '/jobs'] as const;
+/**
+ * The phone bar: the places used daily. Since WI-150 Practice and Progress are on it; Plan and
+ * Jobs sit behind More. Weekly review is reached from Progress.
+ */
+const PHONE = ['/today', '/dsa', '/roadmap', '/progress'] as const;
 /** The phone bar's shorter words. */
 const SHORT: Record<string, string> = { '/rumi': 'Rumi' };
 const bar = PHONE.map((href) => items.find((i) => i[0] === href)!);

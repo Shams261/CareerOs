@@ -7,6 +7,7 @@ import { PushControls } from '@/features/push/controls';
 import { LearningReminderForm } from '@/features/learning/forms';
 import { JobReminderForm } from '@/features/jobs/forms';
 import { SettingRow } from '../rows';
+import { RumiRemindersToggle } from '@/features/reminders/toggle';
 import { NudgeSettingsForm } from '@/features/nudges/forms';
 import { nudgeContext } from '@/features/nudges/domain';
 import { readLineLanguage } from '@/features/nudges/domain';
@@ -59,6 +60,15 @@ export function RemindersGroup({ v }: { v: SettingsView }) {
         )}
       </div>
       <ul className="plain-list attention-list">
+        {/* WI-150: told before, and called out after. */}
+        <SettingRow
+          source="notification"
+          icon={<Bell size={22} />}
+          label="Rumi’s reminders"
+          title="The day’s plan an hour before the first block, 30 minutes before each block, and 10 minutes after a start that passed"
+          context={`${v.user.rumiReminders ? 'On' : 'Off'} · with your streak and a quotation${sent(['STUDY_MORNING', 'UPCOMING_BLOCK', 'STUDY_BLOCK'])}`}
+          control={<RumiRemindersToggle on={v.user.rumiReminders} />}
+        />
         <SettingRow
           source="notification"
           icon={<Bell size={22} />}

@@ -40,7 +40,14 @@ const noSubscribe = () => () => {};
  * button is `RumiButton` (hide, drag to a corner, fold to the edge); with it hidden the
  * drawer still opens from the sidebar's hand-overs, ⌘/ and ⌘K.
  */
-export function RumiDrawer({ button: initialButton }: { button: ButtonPref }) {
+export function RumiDrawer({
+  button: initialButton,
+  brief = null,
+}: {
+  button: ButtonPref;
+  /** WI-150: the streak and the week, read by the layout from the owner's records. */
+  brief?: string | null;
+}) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   // WI-115: shown or hidden, and which corner; the server read it from the cookie.
@@ -215,6 +222,7 @@ export function RumiDrawer({ button: initialButton }: { button: ButtonPref }) {
             budget=""
             today={localToday()}
             page={path}
+            brief={brief}
             drawer
             study={study}
             onStudyClose={() => setStudy(null)}
