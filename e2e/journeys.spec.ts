@@ -197,11 +197,9 @@ test('a problem is added without a link and an attempt is recorded', async ({
   await expect(
     page.getByRole('heading', { name: 'Two Sum', level: 1 }),
   ).toBeVisible();
-  // The attempt form as three lines: a chip sets the confidence, Save records it.
-  await page.getByLabel('With hints').check();
-  // The answer chooses the confidence chip (WI-093); the owner can still change it.
-  await expect(page.getByRole('radio', { name: 'Okay' })).toBeChecked();
-  await page.getByRole('button', { name: 'Save attempt' }).click();
+  // One press saves the attempt (WI-149): the answer sets the confidence.
+  await page.getByRole('button', { name: /^With hints/ }).click();
+  await expect(page.getByText(/Saved as Okay/)).toBeVisible();
   await expect(page.locator('.facts-strip')).toContainText('Okay');
   await expect(page.locator('.facts-strip')).toContainText(/Attempts\s*1/);
   // The first attempt starts the revision ladder: step 1 in three days (WI-094).
@@ -209,12 +207,34 @@ test('a problem is added without a link and an attempt is recorded', async ({
   await expect(page.locator('.ladder-step').first()).toContainText(
     'Revision 1',
   );
+  // The detailed form is one link away (WI-091): a chip sets the confidence, Save records it.
+  await page.getByRole('button', { name: 'Add details' }).click();
+  await page.getByRole('radio', { name: 'With hints' }).check();
+  // The answer chooses the confidence chip (WI-093); the owner can still change it.
+  await expect(page.getByRole('radio', { name: 'Okay' })).toBeChecked();
+  await page.getByRole('button', { name: 'Save attempt' }).click();
+  await expect(page.locator('.facts-strip')).toContainText(/Attempts\s*2/);
   // The form is fresh again: nothing chosen, no stale confidence.
   await expect(page.getByRole('radio', { name: 'Okay' })).not.toBeChecked();
   await expect(
     page.getByRole('radio', { name: 'With hints' }),
   ).not.toBeChecked();
   await accessible(page);
+
+  // Start from the problem (WI-149): the block and the session begin together in Focus,
+  // and Complete comes back here to ask how it went, with the session's own minutes.
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.waitForURL(/\/focus\?block=/);
+  await expect(
+    page.getByRole('heading', { name: 'Two Sum', level: 1 }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: /^Complete/ }).click();
+  await page.waitForURL(/\/dsa\/[a-z0-9]+\?block=/);
+  await expect(page.getByText('recorded just now')).toBeVisible();
+  await page.getByRole('button', { name: /^On my own/ }).click();
+  await expect(page.getByText(/Saved as Solid · \d+ min/)).toBeVisible();
+  await expect(page.locator('.facts-strip')).toContainText('Solid');
+  await expect(page.locator('.facts-strip')).toContainText(/Attempts\s*3/);
   await fitsPhone(page, page.url().replace(/^https?:\/\/[^/]+/, ''));
 });
 
@@ -909,8 +929,8 @@ test('Practice holds the DSA curriculum: three phases, lessons, due today and th
     phases.getByRole('link', { name: /Essentials/ }),
   ).toHaveAttribute('aria-current', 'page');
   await expect(phases).toContainText('0 of 133 solved');
-  // 44 from the curriculum and the owner's own Two Sum.
-  await expect(phases).toContainText('0 of 45 solved');
+  // 44 from the curriculum and the owner's own Two Sum, solved on their own above.
+  await expect(phases).toContainText('1 of 45 solved');
   await expect(phases).toContainText('0 of 42 solved');
   await expect(page.locator('.practice-facts')).toContainText(
     '0 of 133 solved independently',
@@ -1005,9 +1025,12 @@ test('Practice holds the DSA curriculum: three phases, lessons, due today and th
   // Saved: the panel closes itself.
   await expect(schedule).toBeHidden();
   await page.goto('/today');
-  await page.getByRole('button', { name: 'Details: two sum' }).click();
+  // Exact: the owner's own "Two Sum" has a block today too.
+  await page
+    .getByRole('button', { name: 'Details: two sum', exact: true })
+    .click();
   await expect(
-    page.getByRole('link', { name: 'Open the problem: two sum' }),
+    page.getByRole('link', { name: 'Open the problem: two sum', exact: true }),
   ).toBeVisible();
   await fitsPhone(page, '/dsa?phase=essentials');
   await fitsPhone(page, `/dsa/learn/${ids.lessonId}`);

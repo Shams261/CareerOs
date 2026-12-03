@@ -199,12 +199,15 @@ export function FocusView({
   block,
   session,
   renderedAt,
+  after = '/today',
 }: {
   title: string;
   block: FocusBlock | null;
   session: FocusSession | null;
   /** The server's clock when the page rendered (ISO). */
   renderedAt: string;
+  /** Where Complete goes (WI-149): the problem or lesson the block was for, else Today. */
+  after?: string;
 }) {
   const router = useRouter();
   useEffect(() => {
@@ -241,6 +244,7 @@ export function FocusView({
           session={session}
           title={title}
           renderedAt={renderedAt}
+          after={after}
         />
       ) : block ? (
         <Begin block={block} />
@@ -329,11 +333,13 @@ function Running({
   session,
   title,
   renderedAt,
+  after,
 }: {
   block: FocusBlock | null;
   session: FocusSession;
   title: string;
   renderedAt: string;
+  after: string;
 }) {
   const router = useRouter();
   const now = useNow(renderedAt);
@@ -521,7 +527,7 @@ function Running({
               router.replace(`/focus?block=${block.id}`);
             else
               setTimeout(
-                () => router.push('/today'),
+                () => router.push(after),
                 matchMedia('(prefers-reduced-motion: reduce)').matches
                   ? 0
                   : 700,

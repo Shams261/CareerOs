@@ -7,6 +7,7 @@ import {
   talkNext,
   voiceMeta,
   VOICE_LANGS,
+  fixRumiName,
 } from '../src/features/agent/voice-domain';
 import {
   voiceInput,
@@ -117,5 +118,33 @@ describe('Talk (WI-142)', () => {
   it('waits long enough to stop it, not long enough to wait', () => {
     expect(TALK_SEND_MS).toBeGreaterThanOrEqual(1500);
     expect(TALK_SEND_MS).toBeLessThanOrEqual(3000);
+  });
+});
+
+describe('what the microphone hears of the name (WI-149)', () => {
+  it('puts "Rumi" back at the start of a sentence, in English and in Hindi', () => {
+    expect(fixRumiName('hi to me how are you')).toBe('hi Rumi how are you');
+    expect(fixRumiName('hey to me set up the plan for tomorrow')).toBe(
+      'hey Rumi set up the plan for tomorrow',
+    );
+    expect(fixRumiName('roomie, what is the plan')).toBe(
+      'Rumi, what is the plan',
+    );
+    expect(fixRumiName('रूमी कल का प्लान बताओ')).toBe('Rumi कल का प्लान बताओ');
+    expect(fixRumiName('हाय रूमी')).toBe('हाय Rumi');
+  });
+  it('touches nothing else', () => {
+    // Only the opening words: "to me" inside a sentence is the owner's own.
+    expect(fixRumiName('explain hashing to me')).toBe('explain hashing to me');
+    expect(fixRumiName('to merge two lists')).toBe('to merge two lists');
+    expect(fixRumiName('solved two sum on my own')).toBe(
+      'solved two sum on my own',
+    );
+    expect(fixRumiName('')).toBe('');
+  });
+  it('offers Hindi recognition as the Hinglish choice', () => {
+    expect(VOICE_LANGS.find(([code]) => code === 'hi-IN')?.[1]).toBe(
+      'Hindi and Hinglish',
+    );
   });
 });

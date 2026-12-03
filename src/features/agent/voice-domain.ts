@@ -12,7 +12,9 @@ import { renderText } from './text';
 export const VOICE_LANGS = [
   ['en-IN', 'English (India)'],
   ['en-US', 'English (US)'],
-  ['hi-IN', 'Hindi'],
+  // Hindi recognition hears mixed Hindi and English far better than the English one does
+  // (WI-149: "Rumi" came out as "to me", and Hinglish as scattered English words).
+  ['hi-IN', 'Hindi and Hinglish'],
 ] as const;
 export type VoiceLang = (typeof VOICE_LANGS)[number][0];
 export const readVoiceLang = (v: unknown): VoiceLang =>
@@ -108,4 +110,18 @@ export function speakableLines(text: string) {
     .map((l) => l.trim())
     .filter(Boolean)
     .slice(0, 30);
+}
+
+/**
+ * What the recognition makes of "Rumi" at the start of a sentence (WI-149): English hears
+ * "to me", "roomie" or "room e"; Hindi writes रूमी. The name is put back so the message
+ * reads as it was said. Only the opening words are touched.
+ */
+const NAME_AT_START =
+  /^((?:hi|hey|hello|ok|okay|हाय|हे|ओके)[ ,]+)?(?:to me|tu me|roomie|roomy|rumy|room e|रूमी|रुमी|रूमि)(?=[ ,.!?]|$)/i;
+export function fixRumiName(heard: string) {
+  return heard.replace(
+    NAME_AT_START,
+    (_all, greeting: string | undefined) => `${greeting ?? ''}Rumi`,
+  );
 }

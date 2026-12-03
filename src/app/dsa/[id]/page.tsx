@@ -38,7 +38,14 @@ import {
   type Reference,
   type Scenario,
 } from '@/features/roadmap/domain';
-import { problemName, problemPage } from '@/features/dsa/page-data';
+import {
+  finishedSession,
+  problemName,
+  problemPage,
+} from '@/features/dsa/page-data';
+import { QuickAttempt } from '@/features/quicklog/quick-attempt';
+import { StartTarget } from '@/features/quicklog/start-button';
+import { Disclosure } from '@/components/disclosure';
 import { PHASE_LABEL, patternLabel } from '@/features/dsa/manifest';
 import { inPractice } from '@/lib/item-href';
 import { ScheduleTargetForm } from '@/features/schedule/target-form';
@@ -61,14 +68,16 @@ export default async function Problem({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ from?: string }>;
+  searchParams: Promise<{ from?: string; block?: string }>;
 }) {
   const user = await owner(),
     { id } = await params,
-    { from } = await searchParams,
+    { from, block: finishedBlock } = await searchParams,
     now = new Date();
   const page = await problemPage(user, id, from);
   if (!page) notFound();
+  // Focus sends the owner here after a session for this problem (WI-149).
+  const finished = await finishedSession(user, finishedBlock, id);
   const { p, topics, origin, running, imported } = page;
   const date = (d: Date | null) =>
     d ? formatInTimeZone(d, user.timezone, 'MMM d, yyyy · HH:mm') : 'Not yet';
@@ -95,12 +104,20 @@ export default async function Problem({
     : '/dsa';
   const attempt = (
     <section className="card" aria-labelledby="attempt-heading">
-      <h2 id="attempt-heading">Record an attempt</h2>
-      <AttemptForm
+      <h2 id="attempt-heading">How did it go?</h2>
+      {/* One press saves the attempt (WI-149); the detailed form stays one link away. */}
+      <QuickAttempt
         problemId={p.id}
         requestId={randomUUID()}
-        defaultMinutes={defaultMinutes}
+        finished={finished}
       />
+      <Disclosure variant="link" label="Add details" className="mt-3">
+        <AttemptForm
+          problemId={p.id}
+          requestId={randomUUID()}
+          defaultMinutes={defaultMinutes}
+        />
+      </Disclosure>
       {origin && from && back && (
         <p className="status-line mt-4">
           <Link prefetch={false} className="link" href={back!}>
@@ -149,6 +166,9 @@ export default async function Problem({
         {/* The less-used actions in one ⋯ beside the link (WI-093): Edit problem, Change
             revision date, Hide or Delete, each in a modal. */}
         <div className="page-head-actions">
+          {!p.hiddenAt && !running && (
+            <StartTarget target={`problem:${p.id}`} title={p.title} />
+          )}
           {validUrl && (
             <a
               className="button secondary"

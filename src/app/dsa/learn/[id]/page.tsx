@@ -6,6 +6,7 @@ import { PageShortcuts } from '@/components/shortcuts';
 import { PendingRegion } from '@/components/pending-region';
 import { PanelButton, SidePanel } from '@/components/side-panel';
 import { ScheduleTargetForm } from '@/features/schedule/target-form';
+import { StartTarget } from '@/features/quicklog/start-button';
 import { revisionContext } from '@/features/attention/domain';
 import { LinkOptionsProvider } from '@/features/roadmap/item-form';
 import { WeekItems, type Row } from '@/features/roadmap/week-items';
@@ -154,6 +155,13 @@ export default async function Lesson({
             >
               Schedule
             </PanelButton>
+            {current && current.status !== 'DONE' && (
+              <StartTarget
+                target={`lesson:${lesson.id}`}
+                title={current.title}
+                variant="secondary"
+              />
+            )}
           </div>
         </div>
         <div className="week-head">
