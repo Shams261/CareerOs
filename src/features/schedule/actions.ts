@@ -143,7 +143,7 @@ async function pausedMessage(id: string) {
 export async function manualAction(_state: ActionState, form: FormData) {
   return perform(async () => {
     await logSession(await owner(), Object.fromEntries(form));
-    return 'Time saved.';
+    return form.get('done') ? 'Time saved. Marked done.' : 'Time saved.';
   });
 }
 export async function reviewAction(_state: ActionState, form: FormData) {

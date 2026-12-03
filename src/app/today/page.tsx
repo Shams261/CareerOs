@@ -82,7 +82,12 @@ export default async function Today({
           )}
           {/* The streak, always in view on Today (WI-150). */}
           {isToday && (
-            <Suspense fallback={null}>
+            <Suspense
+              fallback={
+                // The card's own room while it loads, so the page below does not jump (WI-151).
+                <div className="card mb-4 min-h-[6.5rem]" aria-hidden="true" />
+              }
+            >
               <StreakCard user={user} now={now} />
             </Suspense>
           )}

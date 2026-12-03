@@ -5,7 +5,7 @@ import { plural } from '@/lib/copy';
 import { weekdayDate } from '@/lib/time';
 import { recordedText } from '@/features/schedule/row';
 import { DAY_MINUTES, MAX_POINTS, POINT_EVERY } from '@/features/streak/domain';
-import { streakFor } from '@/features/streak/service';
+import { SESSION_MINUTES, streakFor } from '@/features/streak/service';
 import { WeekDots } from '@/features/streak/dots';
 import { BridgeForm } from '@/features/streak/bridge-form';
 import { WeeklyTargetForm } from '@/features/streak/target-form';
@@ -102,7 +102,8 @@ export default async function Progress() {
         <p className="m-0 text-ink-2">
           {left
             ? `${plural(left, 'session')} to go before Sunday night.`
-            : 'The week’s commitment is kept.'}
+            : 'The week’s commitment is kept.'}{' '}
+          A session counts from {SESSION_MINUTES} minutes.
         </p>
         <dl className="m-0 grid grid-cols-4 gap-3 phone:grid-cols-2">
           {facts.map(([n, label]) => (

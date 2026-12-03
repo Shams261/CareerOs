@@ -346,6 +346,22 @@ export function blockBody(block: Slot, now: Date, zone: string) {
   return `${sentence(block, zone)} started ${ago} minutes ago and no session has begun yet. ${left} minutes of it are left.`;
 }
 
+/**
+ * A block-start nudge is about this moment (WI-151): it is over once its block is gone, has
+ * ended, was decided or has a session, however long the reminder stays unread.
+ */
+export const blockNudgeOver = (
+  block:
+    | { plannedEnd: Date; status: string; sessions: readonly unknown[] }
+    | null
+    | undefined,
+  now: Date,
+) =>
+  !block ||
+  block.plannedEnd <= now ||
+  block.status !== 'PLANNED' ||
+  block.sessions.length > 0;
+
 /** "Until I turn it on": a pause date far beyond any real day. */
 export const PAUSED_FOREVER = '2999-12-31';
 

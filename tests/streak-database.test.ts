@@ -177,6 +177,8 @@ describe.skipIf(!url)('the streak from the records (WI-150)', () => {
     expect(await restart(user, at('2026-12-21'))).toEqual({
       blocks: 1,
       reminders: 1,
+      // The day it was pressed: the offer is not shown again that day (WI-151).
+      day: '2026-12-21',
     });
     expect(
       await prisma.timeBlock.findUniqueOrThrow({ where: { id: open.id } }),

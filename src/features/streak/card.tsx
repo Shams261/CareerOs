@@ -11,7 +11,7 @@ import { streakFor } from './service';
 import { WeekDots } from './dots';
 import { BridgeForm } from './bridge-form';
 import { restartAction, seenBrokeAction } from './actions';
-import { BROKE_SEEN_COOKIE } from './cookie';
+import { BROKE_SEEN_COOKIE, RESTARTED_COOKIE } from './cookie';
 
 /**
  * The streak on Today (WI-150, ADR-035): the days in a row, what today still needs, the week
@@ -26,7 +26,10 @@ export async function StreakCard({
   now: Date;
 }) {
   const s = await streakFor(user, now);
-  const seen = (await cookies()).get(BROKE_SEEN_COOKIE)?.value;
+  const jar = await cookies();
+  const seen = jar.get(BROKE_SEEN_COOKIE)?.value;
+  // Restart was pressed today: its offer is done, though the day may not count yet (WI-151).
+  const restarted = jar.get(RESTARTED_COOKIE)?.value === s.today;
   const broke = s.broke && seen !== s.broke.day ? s.broke : null;
   return (
     <section
@@ -62,21 +65,29 @@ export async function StreakCard({
           ? 'Today counts.'
           : `Today is open: ${Math.min(s.todayMinutes, DAY_MINUTES)} of ${DAY_MINUTES} min, or log one problem or lesson.`}
       </p>
-      {s.idleDays !== null && s.idleDays >= RESTART_AFTER_DAYS && (
-        <div
-          role="status"
-          className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-surface-2 p-3"
-        >
-          <p className="m-0 min-w-0 flex-1 basis-64 text-ink">
-            <b>{s.idleDays} days since the last day that counted.</b> Restart
-            lets go of the old blocks nobody decided and clears the old
-            reminders, so today starts clean. Nothing you recorded changes.
-          </p>
-          <ActionForm action={restartAction} label="Restart">
-            <Button>Restart from today</Button>
-          </ActionForm>
-        </div>
+      {restarted && !s.todayCounts && (
+        <p role="status" className="m-0 text-[0.95rem] text-ink-2">
+          Restarted today. The old blocks are let go and the old reminders
+          cleared.
+        </p>
       )}
+      {!restarted &&
+        s.idleDays !== null &&
+        s.idleDays >= RESTART_AFTER_DAYS && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-surface-2 p-3"
+          >
+            <p className="m-0 min-w-0 flex-1 basis-64 text-ink">
+              <b>{s.idleDays} days since the last day that counted.</b> Restart
+              lets go of the old blocks nobody decided and clears the old
+              reminders, so today starts clean. Nothing you recorded changes.
+            </p>
+            <ActionForm action={restartAction} label="Restart">
+              <Button>Restart from today</Button>
+            </ActionForm>
+          </div>
+        )}
       {broke && (
         <div
           role="status"

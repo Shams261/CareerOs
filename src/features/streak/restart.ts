@@ -47,6 +47,6 @@ export async function restart(user: ScheduleUser, now = new Date()) {
       where: { userId: user.id, readAt: null, scheduledFor: { lte: now } },
       data: { readAt: now },
     });
-    return { blocks: open.length, reminders: read.count };
+    return { blocks: open.length, reminders: read.count, day: today };
   });
 }
