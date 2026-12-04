@@ -1,97 +1,6 @@
-/* The Roadmap overview: the goal card and the roadmap bands (WI-135, the first CSS Module). */
+/* The Roadmap overview: the roadmap bands (WI-135, the first CSS Module). The goal card left
+   for the Goal page in WI-152. */
 
-.goal-row + .goal-row {
-  margin-top: 14px;
-  padding-top: 14px;
-  border-top: 1px solid var(--border-subtle);
-}
-.goal-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px 16px;
-  align-items: start;
-}
-.goal-row > :global(.disclosure) {
-  display: contents;
-}
-.goal-row :global(.disclosure-panel) {
-  grid-column: 1 / -1;
-}
-.goal-row :global(.status-line) {
-  margin-top: 6px;
-}
-.goal-pose {
-  margin-bottom: -2px;
-}
-.goal-hero {
-  position: relative;
-  margin: 26px auto 0;
-  max-width: 720px;
-  padding: 30px 28px 24px;
-  text-align: center;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-  display: grid;
-  gap: 8px;
-  justify-items: center;
-  overflow: hidden;
-}
-.goal-hero::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: 5px;
-  background: var(--primary);
-}
-.goal-hero-eyebrow {
-  margin: 0;
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  font-weight: 700;
-  color: var(--primary);
-}
-.goal-hero-title {
-  margin: 0;
-  font-family: var(--font-display), Georgia, serif;
-  font-size: 40px;
-  font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: -0.005em;
-  text-wrap: balance;
-  max-width: 20ch;
-}
-.goal-hero-when {
-  margin: 0;
-  font-size: 17px;
-  color: var(--foreground);
-}
-.goal-hero-when b {
-  font-weight: 700;
-}
-.goal-hero-more {
-  margin: 0;
-  font-size: 14px;
-  color: var(--ink-2);
-}
-.goal-hero-edit {
-  margin-top: 2px;
-  font-size: 14px;
-  font-weight: 600;
-}
-.goal-hero-form {
-  width: 100%;
-  max-width: 440px;
-  text-align: left;
-  margin-top: 6px;
-}
-.goal-hero-line {
-  justify-content: center;
-  margin: 14px 0 0;
-  font-weight: 600;
-}
 .band-section-count :global(.is-due) {
   color: var(--warning-text);
   font-weight: 700;
@@ -170,16 +79,6 @@
 }
 
 @media (max-width: 700px) {
-  .goal-hero {
-    margin-top: 16px;
-    padding: 22px 18px 18px;
-  }
-  .goal-hero-title {
-    font-size: 30px;
-  }
-  .goal-hero-when {
-    font-size: 16px;
-  }
   .band-sections {
     padding-left: 0;
   }

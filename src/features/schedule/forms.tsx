@@ -70,7 +70,7 @@ export function BlockForm({
   return (
     <ActionForm
       action={blockAction}
-      label={block ? 'Edit this day only' : 'Add a block'}
+      label={block ? 'Edit this day only' : 'Add a goal'}
       resetOnSuccess={!block}
       broadcast="blocks"
       closeOnSuccess
@@ -83,6 +83,37 @@ export function BlockForm({
         name="version"
         value={block?.updatedAt.toISOString() ?? ''}
       />
+      {/* Reschedule shows the day at once, beside the start and the length (WI-152), and
+          says when only this one day of a routine changes. */}
+      {block?.routineKey && (
+        <p className="m-0 mb-3 rounded-md border border-border bg-surface-2 px-3 py-2 text-[0.9rem] text-ink-2">
+          This changes <b className="text-ink">this day only</b>. The routine
+          and its other days stay as they are.
+        </p>
+      )}
+      {block && (
+        <>
+          <input
+            type="hidden"
+            name="wasDay"
+            value={local(block.plannedStart, 'yyyy-MM-dd')}
+          />
+          <input
+            type="hidden"
+            name="wasEndDay"
+            value={local(block.plannedEnd, 'yyyy-MM-dd')}
+          />
+          <label>
+            Day
+            <input
+              required
+              type="date"
+              name="day"
+              defaultValue={local(block.plannedStart, 'yyyy-MM-dd')}
+            />
+          </label>
+        </>
+      )}
       <QuickBlockFields
         defaultTitle={block?.title}
         defaultKind={block?.category}
@@ -100,12 +131,12 @@ export function BlockForm({
         </>
       )}
       {block && (
-        <FormMore label="More: goal, priority, another day">
+        <FormMore label="More: target, priority, the day it ends">
           <div className="form-grid">
             <label>
-              Goal
+              Target
               <select name="goalId" defaultValue={block?.goalId ?? ''}>
-                <option value="">No goal</option>
+                <option value="">No target</option>
                 {goals.map((g) => (
                   <option key={g.id} value={g.id}>
                     {g.title}
@@ -122,17 +153,6 @@ export function BlockForm({
               </select>
             </label>
             <label>
-              Day
-              <input
-                required
-                type="date"
-                name="day"
-                defaultValue={
-                  block ? local(block.plannedStart, 'yyyy-MM-dd') : day
-                }
-              />
-            </label>
-            <label>
               Ends on
               <input
                 required
@@ -147,7 +167,7 @@ export function BlockForm({
         </FormMore>
       )}
       <OverlapCheck />
-      <Button className="mt-3">{block ? 'Save' : 'Add block'}</Button>
+      <Button className="mt-3">{block ? 'Save' : 'Add goal'}</Button>
     </ActionForm>
   );
 }
@@ -246,7 +266,7 @@ export function RoutineForm({
         </label>
       )}
       <FormMore
-        label="More: category, goal, priority, notes"
+        label="More: category, target, priority, notes"
         defaultOpen={moreOpen}
       >
         <div className="form-grid">
@@ -261,9 +281,9 @@ export function RoutineForm({
             />
           </label>
           <label>
-            Goal
+            Target
             <select name="goalId" defaultValue={routine?.goalId ?? ''}>
-              <option value="">No goal</option>
+              <option value="">No target</option>
               {goals.map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.title}
@@ -302,7 +322,7 @@ export function RoutineForm({
         )}
         <label className="check">
           <input type="checkbox" name="allowOverlap" /> Allow overlap with other
-          routines or blocks
+          routines or goals
         </label>
       </FormMore>
       <div className="actions">
@@ -456,7 +476,7 @@ export function ExecutionControls({
                       name="action"
                       value="cancel"
                     >
-                      Cancel block
+                      Cancel goal
                       <span className="sr-only">: {block.title}</span>
                     </Button>
                     {deleteButton}

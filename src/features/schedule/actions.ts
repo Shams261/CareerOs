@@ -1,4 +1,6 @@
 'use server';
+import { weekdayDate } from '@/lib/time';
+import { shiftDay } from '@/lib/day';
 import { deleteBlock } from '@/features/deletes/service';
 import { blockUndo } from '@/features/deletes/domain';
 import { planLine } from './plan-lines';
@@ -40,9 +42,24 @@ const perform = (work: () => Promise<Done>) =>
   });
 export async function blockAction(_state: ActionState, form: FormData) {
   return perform(async () => {
+    const data = Object.fromEntries(form) as Record<string, string>;
+    // Reschedule shows the day beside the start and the length (WI-152). When the day moves
+    // and "Ends on" was left alone, the end moves with it, so the goal keeps its length.
+    if (
+      data.wasDay &&
+      data.wasEndDay &&
+      data.day &&
+      data.day !== data.wasDay &&
+      data.endDay === data.wasEndDay
+    )
+      data.endDay = shiftDay(
+        data.wasEndDay,
+        Math.round((+new Date(data.day) - +new Date(data.wasDay)) / 86_400_000),
+      );
+    const moved = !!data.wasDay && data.day !== data.wasDay;
     const saved = await saveBlock(
       await owner(),
-      Object.fromEntries(form),
+      data,
       form.get('allowOverlap') === 'on',
       String(form.get('version') ?? ''),
     );
@@ -53,7 +70,9 @@ export async function blockAction(_state: ActionState, form: FormData) {
           message: planLine(String(form.get('startLocal') ?? ''), saved.id),
           undo: { kind: 'cancel-block', payload: { id: saved.id } },
         }
-      : 'Saved for this day.';
+      : moved
+        ? `Moved to ${weekdayDate(data.day)} at ${data.startLocal}.`
+        : 'Saved for this day.';
   });
 }
 export async function routineAction(_state: ActionState, form: FormData) {
@@ -117,7 +136,7 @@ export async function executionAction(_state: ActionState, form: FormData) {
     const id = String(form.get('id'));
     if (action === 'skip' || action === 'cancel')
       return {
-        message: action === 'skip' ? 'Skipped.' : 'Block cancelled.',
+        message: action === 'skip' ? 'Skipped.' : 'Goal cancelled.',
         undo: { kind: 'block-reset', payload: { id } },
       };
     if (action === 'stop') return pausedMessage(id);

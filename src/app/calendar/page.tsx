@@ -12,17 +12,12 @@ import { owner } from '@/server/db';
 import { dayKey, hhmm } from '@/lib/time';
 import { dateInput } from '@/features/schedule/domain';
 import { weekDays, shiftDay } from '@/lib/day';
-import {
-  BlockForm,
-  RoutineForm,
-  CategoryOptions,
-} from '@/features/schedule/forms';
+import { RoutineForm, CategoryOptions } from '@/features/schedule/forms';
 import { BlockRowShell } from '@/features/schedule/block-row';
 import {
   blockFacts,
   blockResolution,
   blockTitle,
-  factsLine,
   formatDuration,
   resolutionText,
   rowMeta,
@@ -36,12 +31,28 @@ import {
   weekRange,
 } from '@/features/schedule/week-list';
 import { UtilityMenu } from '@/components/utility-menu';
-import { WeekCard } from '@/features/today/week-card';
 import { isFocusCategory } from '@/lib/categories';
-import { weekProgress } from '@/features/today/home';
-import { nextSlot } from '@/features/today/domain';
 import { planPage } from '@/features/schedule/page-data';
-export const metadata = { title: 'Plan' };
+import { FeedbackOutlet } from '@/components/feedback-outlet';
+import { RumiPose } from '@/features/agent/pose';
+import { plural } from '@/lib/copy';
+import { weekdayDate } from '@/lib/time';
+import { targets } from '@/features/goals/service';
+import { roadmapList } from '@/features/roadmap/service';
+import { TargetCard, TargetsPanel } from '@/features/roadmap/target-card';
+import { weekGoals } from '@/features/week/page-data';
+import {
+  MAX_WEEK_GOALS,
+  lastWeekLine,
+  unsettled,
+  weekFact,
+  weekLine,
+} from '@/features/week/domain';
+import { AddWeekGoal } from '@/features/week/add-form';
+import { LastWeek } from '@/features/week/carry';
+import { WeekGoalList } from '@/features/quicklog/goal-list';
+import { AddGoalForm } from '@/features/quicklog/goal-form';
+export const metadata = { title: 'Goal' };
 
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const label = (day: string, pattern: string) =>
@@ -65,8 +76,39 @@ export default async function Calendar({
     selected = dateInput.safeParse(query.date).success ? query.date! : today,
     days = weekDays(selected),
     thisWeek = weekDays(today);
+  const thisWeekShown = days[0] === thisWeek[0];
+  // Goal (WI-152): the Target, the week's goals with what is recorded on them, and for this
+  // week what last week left open and what the roadmaps offer next.
+  const [page, weekRows, lastRows, targetSet, roadmaps] = await Promise.all([
+    planPage(user, today, days),
+    weekGoals(user, days[0], now),
+    thisWeekShown
+      ? weekGoals(user, shiftDay(thisWeek[0], -7), now)
+      : Promise.resolve([]),
+    targets(user, now),
+    thisWeekShown ? roadmapList(user, now) : Promise.resolve([]),
+  ]);
   const { routines, plans, goals, connection, generationError, rounds, study } =
-    await planPage(user, today, days);
+    page;
+  const listed = weekRows.filter((g) => g.listed);
+  const fact = weekFact(weekRows, days[0], today);
+  const left = unsettled(lastRows);
+  const lastLine = lastWeekLine(lastRows);
+  const taken = new Set(weekRows.map((g) => g.target));
+  const suggestions = roadmaps
+    .filter((r) => !r.archivedAt && r.next)
+    .map((r) => ({
+      target: `lesson:${r.next!.id}`,
+      title: r.next!.title,
+      source: r.title,
+    }))
+    .filter((x) => !taken.has(x.target))
+    .slice(0, 5);
+  // The days a goal of this week can still go on: today to its Sunday.
+  const openDays = days
+    .filter((d) => d >= today)
+    .map((d) => ({ day: d, label: d === today ? 'Today' : weekdayDate(d) }));
+  const weekOver = days[6] < today;
   const syncing = connection && connection.status !== 'DISCONNECTED';
   const roundOf = (b: { interviewRoundId: string | null }) => {
     const r = rounds.find((x) => x.id === b.interviewRoundId);
@@ -89,7 +131,7 @@ export default async function Calendar({
       return plan?.generatedAt || day <= thisWeek[6]
         ? 'Nothing planned'
         : 'Not planned yet';
-    return `${facts.planned} block${facts.planned === 1 ? '' : 's'} · ${formatDuration(facts.plannedMinutes)} planned`;
+    return `${plural(facts.planned, 'goal')} · ${formatDuration(facts.plannedMinutes)} planned`;
   };
   // The week as one list (WI-083): days with blocks and today on their own, empty neighbours
   // merged into one line.
@@ -101,23 +143,12 @@ export default async function Calendar({
     })),
     today,
   );
-  const facts = blockFacts(weekBlocks, now);
-  const thisWeekShown = days[0] === thisWeek[0];
-  const todayBlocks = planOf(today)?.blocks ?? [];
-  const slot = nextSlot(
-    now,
-    user.timezone,
-    today,
-    todayBlocks
-      .filter((b) => b.status !== 'CANCELLED')
-      .map((b) => ({ start: b.plannedStart, end: b.plannedEnd })),
-  );
   return (
     <>
       <CategoryOptions />
       <PageShortcuts
         shortcuts={[
-          { key: 'n', label: 'Add a block', press: 'add-block' },
+          { key: 'n', label: 'Add a goal', press: 'add-block' },
           { key: 'r', label: 'Routines', press: 'routines' },
         ]}
         prev={`/calendar?date=${shiftDay(days[0], -7)}`}
@@ -126,7 +157,7 @@ export default async function Calendar({
       <header className="today-head">
         <div className="today-head-row">
           <div className="today-title">
-            <h1>Plan</h1>
+            <h1>Goal</h1>
             <span className="today-date">{weekRange(days)}</span>
             <nav className="day-nav" aria-label="Week navigation">
               <Link
@@ -177,48 +208,55 @@ export default async function Calendar({
             </PanelButton>
           </UtilityMenu>
         </div>
-        <p className="today-facts" aria-label="The week in numbers">
-          {facts.planned ? (
-            <>
-              <span className="today-fact">
-                <strong>{facts.planned}</strong> block
-                {facts.planned === 1 ? '' : 's'} planned
-              </span>
-              {facts.done > 0 && (
-                <span className="today-fact">
-                  <strong>{facts.done}</strong> done
-                </span>
-              )}
-              {facts.skipped > 0 && (
-                <span className="today-fact">
-                  <strong>{facts.skipped}</strong> skipped
-                </span>
-              )}
-              {facts.notRecorded > 0 && (
-                <span className="today-fact">
-                  <strong>{facts.notRecorded}</strong> not recorded
-                </span>
-              )}
-              {facts.needsUpdate > 0 && (
-                <span className="today-fact">
-                  <strong>{facts.needsUpdate}</strong> need
-                  {facts.needsUpdate === 1 ? 's' : ''} update
-                </span>
-              )}
-              <span className="today-fact">
-                <strong>{formatDuration(facts.plannedMinutes)}</strong> planned
-              </span>
-            </>
-          ) : (
-            <span className="today-fact">Nothing planned</span>
-          )}
-        </p>
       </header>
       {generationError && (
         <p role="alert" className="form-message mb-5">
           This week could not be planned from your routines: {generationError}
         </p>
       )}
+      <FeedbackOutlet channel="week" className="mb-3" />
+      <TargetCard
+        goals={targetSet.goals}
+        lead={targetSet.lead}
+        chosenId={targetSet.chosenId}
+        today={today}
+        pose={<RumiPose pose="goal-flag" size={64} className="flex-none" />}
+      />
+      <section
+        className="card mb-5 flex flex-col gap-3 p-5"
+        aria-labelledby="week-goals-heading"
+      >
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 id="week-goals-heading" className="m-0">
+            {thisWeekShown ? 'This week’s goals' : 'The week’s goals'}
+          </h2>
+          <p className="m-0 text-[0.9rem] text-ink-2">
+            {weekLine(fact) ??
+              (weekOver ? 'None were chosen' : 'None chosen yet')}
+          </p>
+        </div>
+        {thisWeekShown && lastLine && (
+          <LastWeek
+            weekStart={shiftDay(thisWeek[0], -7)}
+            line={lastLine}
+            titles={left.map((g) => g.title)}
+          />
+        )}
+        <WeekGoalList
+          goals={listed}
+          today={today}
+          zone={user.timezone}
+          mode={weekOver ? 'past' : 'goal'}
+          days={openDays}
+        />
+        {!weekOver && (
+          <AddWeekGoal
+            weekStart={days[0]}
+            room={MAX_WEEK_GOALS - listed.length}
+            suggestions={thisWeekShown ? suggestions : []}
+          />
+        )}
+      </section>
       {empty ? (
         <section
           className="card setup-card"
@@ -296,7 +334,7 @@ export default async function Calendar({
                           className="link-button plan-add"
                           data-shortcut="add-block"
                         >
-                          + Add a block
+                          + Add a goal
                         </PanelButton>
                       )}
                     </li>,
@@ -362,18 +400,6 @@ export default async function Calendar({
               )}
             </section>
             <aside className="today-rail" aria-label="This week and routines">
-              {thisWeekShown && (
-                <WeekCard
-                  week={weekProgress({
-                    done: weekBlocks.filter((b) => b.status === 'COMPLETED')
-                      .length,
-                    planned: weekBlocks.filter((b) => b.status !== 'CANCELLED')
-                      .length,
-                  })}
-                  weekKey={days[0]}
-                  facts={factsLine(facts)}
-                />
-              )}
               {/* Routines as a card that opens the panel (WI-083), like This week opens Plan. */}
               <section
                 className="card rail-card routines-card"
@@ -428,15 +454,14 @@ export default async function Calendar({
               </p>
             </aside>
           </div>
-          {/* Adding a block to today from Plan (WI-083): Today's own form. */}
-          {thisWeekShown && (
-            <SidePanel id="add-block" title="Add a block" variant="modal">
-              <BlockForm
-                day={today}
-                zone={user.timezone}
-                goals={goals}
-                defaultStart={slot.start}
-                defaultEnd={slot.end}
+          {/* Adding a goal from Goal (WI-152): the same form as on Today, with its day. */}
+          {!weekOver && (
+            <SidePanel id="add-block" title="Add a goal" variant="modal">
+              <AddGoalForm
+                day={openDays[0].day}
+                today={today}
+                room={listed.length < MAX_WEEK_GOALS}
+                days={openDays}
               />
             </SidePanel>
           )}
@@ -477,6 +502,7 @@ export default async function Calendar({
           ))}
         </div>
       </SidePanel>
+      <TargetsPanel goals={targetSet.goals} />
     </>
   );
 }

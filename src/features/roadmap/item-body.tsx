@@ -7,6 +7,7 @@ import { Check, ExternalLink, MessageCircle } from 'lucide-react';
 import { PanelButton, SidePanel, closePanel } from '@/components/side-panel';
 import { MoreMenu } from '@/components/more-menu';
 import { ScheduleTargetForm } from '@/features/schedule/target-form';
+import { AddToWeek } from '@/features/week/add-form';
 import { ActionForm } from '@/components/action-form';
 import { askedNoteAction, itemOpAction, noteAction } from './actions';
 import { ItemForm } from './item-form';
@@ -489,6 +490,12 @@ export function ItemBody({
           </MoreMenu>
         </div>
       </ActionForm>
+      {/* One of this week's goals in one press (WI-152). Its own form, so outside the marks'. */}
+      {today && !practice && status !== 'DONE' && (
+        <div className="mt-2">
+          <AddToWeek target={`lesson:${item.id}`} title={item.title} />
+        </div>
+      )}
       {today && !practice && (
         <SidePanel
           id={`item-schedule:${item.id}`}

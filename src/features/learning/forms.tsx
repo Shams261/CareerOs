@@ -106,7 +106,7 @@ export function SubjectForm({
         />
       </label>
       <label>
-        Goal
+        Target
         <select name="goalId" defaultValue={subject?.goalId ?? ''}>
           <option value="">Independent learning</option>
           {goals.map((g) => (
