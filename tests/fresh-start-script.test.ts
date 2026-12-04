@@ -45,6 +45,7 @@ const fixture = `
   INSERT INTO "QuickNote" (id,"userId",body) VALUES ('qn','u','Call back');
   INSERT INTO "WeeklyReview" (id,"userId","weekStart","updatedAt") VALUES ('wr','u','2026-10-19',now());
   INSERT INTO "WeeklyPriority" (id,"userId","reviewId",title,ordering,"updatedAt") VALUES ('wp','u','wr','Finish trees',0,now());
+  INSERT INTO "WeekGoalEntry" (id,"userId","weekGoalId",day,count,"requestId") VALUES ('we','u','wp','2026-09-21',2,'r1');
   INSERT INTO "NotificationLog" (id,"userId",type,title,body,"scheduledFor","dedupeKey") VALUES ('nl','u','DAILY_PROGRESS','t','b',now(),'k');
   INSERT INTO "CalendarSyncConflict" (id,"userId","timeBlockId","providerEventId","localSnapshot","remoteSnapshot","detectedAt") VALUES ('cs','u','tb','ev','{}','{}',now());
   INSERT INTO "AgentConversation" (id,"userId",title,"updatedAt") VALUES ('ac','u','What did I study?',now());
@@ -104,6 +105,7 @@ describe.skipIf(!url)('scripts/fresh-start.sql', () => {
         'RevisionCard',
         'QuickNote',
         'WeeklyReview',
+        'WeekGoalEntry',
         'WeeklyPriority',
         'NotificationLog',
         'CalendarSyncConflict',

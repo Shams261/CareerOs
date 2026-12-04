@@ -28,6 +28,7 @@ UPDATE "User" SET "currentDsaTopicId" = NULL, "currentSubjectId" = NULL;
 -- two RESTRICT relations (LearningTopic -> LearningSubject, DsaProblem -> DsaTopic).
 DELETE FROM "CalendarSyncConflict";
 DELETE FROM "NotificationLog";
+DELETE FROM "WeekGoalEntry";
 DELETE FROM "WeeklyPriority";
 DELETE FROM "WeeklyReview";
 DELETE FROM "QuickNote";
@@ -56,6 +57,7 @@ SELECT t.name AS "table", t.rows
 FROM (
   SELECT 'CalendarSyncConflict' AS name, count(*) AS rows FROM "CalendarSyncConflict" UNION ALL
   SELECT 'NotificationLog', count(*) FROM "NotificationLog" UNION ALL
+  SELECT 'WeekGoalEntry', count(*) FROM "WeekGoalEntry" UNION ALL
   SELECT 'WeeklyPriority', count(*) FROM "WeeklyPriority" UNION ALL
   SELECT 'WeeklyReview', count(*) FROM "WeeklyReview" UNION ALL
   SELECT 'QuickNote', count(*) FROM "QuickNote" UNION ALL

@@ -1,3 +1,4 @@
+import { MAX_WEEK_GOALS } from '@/features/week/domain';
 import { z } from 'zod';
 
 import { dayKey, minutes, repeatedInstant } from '../../lib/time';
@@ -470,7 +471,8 @@ export const reviewInput = z.object({
   carryForward: text(1000),
   intent: z.enum(['draft', 'next', 'complete']).default('draft'),
 });
-export const MAX_PRIORITIES = 5;
+/** A review's priorities are the goals of the week after it: the same seven (WI-152). */
+export const MAX_PRIORITIES = MAX_WEEK_GOALS;
 export const priorityInput = z.object({
   weekStart: z.string().refine(isMonday, 'A week starts on Monday.'),
   title: z.string().trim().min(1).max(160),

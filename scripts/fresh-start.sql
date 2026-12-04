@@ -54,6 +54,7 @@ DELETE FROM "AgentConversation";
 DELETE FROM "AgentMemory";
 DELETE FROM "RevisionCard";
 DELETE FROM "InterviewPrepDoc";
+DELETE FROM "WeekGoalEntry";
 DELETE FROM "WeeklyPriority";
 DELETE FROM "WeeklyReview";
 DELETE FROM "QuickNote";

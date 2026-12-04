@@ -3,7 +3,7 @@ import { db } from './db';
 import { staleJobs } from '@/lib/job-health';
 
 /** Must equal the newest prisma/migrations directory (enforced by a test). */
-export const LATEST_MIGRATION = '20261203000000_v2_streak';
+export const LATEST_MIGRATION = '20261204000000_week_goals';
 
 /** Safe to expose: statuses only, never URLs, versions of secrets or user data. */
 export async function healthCheck() {

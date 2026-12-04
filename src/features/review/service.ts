@@ -5,6 +5,13 @@ import { dayKey } from '@/lib/time';
 import { localTime } from '@/lib/validation';
 import { shiftDay } from '@/lib/day';
 import { generatePlan } from '@/features/schedule/service';
+import {
+  addOwnGoalIn,
+  inWeek,
+  moveWeekGoal,
+  removeWeekGoal,
+  setWeekGoalDone,
+} from '@/features/week/service';
 import { locked, type ScheduleUser } from '@/server/lock';
 import {
   eligible as learningEligible,
@@ -19,7 +26,6 @@ import {
   isReviewDay,
   jobWeek,
   learningWeek,
-  MAX_PRIORITIES,
   priorityInput,
   reviewInput,
   routinePreview,
@@ -75,6 +81,8 @@ async function loadWeekReview(
     owner,
     review,
     previous,
+    commitments,
+    priorities,
     reflections,
     goals,
   ] = await Promise.all([
@@ -109,9 +117,7 @@ async function loadWeekReview(
     }),
     db().weeklyReview.findUnique({
       where: { userId_weekStart: { userId: user.id, weekStart: date(monday) } },
-      include: { priorities: { orderBy: { ordering: 'asc' } } },
     }),
-    // Priorities chosen last week are this week's commitments.
     db().weeklyReview.findUnique({
       where: {
         userId_weekStart: {
@@ -119,8 +125,11 @@ async function loadWeekReview(
           weekStart: date(shiftDay(monday, -7)),
         },
       },
-      include: { priorities: { orderBy: { ordering: 'asc' } } },
     }),
+    // The goals of the reviewed week (its commitments) and of the week after it (WI-152):
+    // the same rows Goal and Today show, read by their week.
+    listedGoals(user.id, monday),
+    listedGoals(user.id, shiftDay(monday, 7)),
     db().interviewRound.findMany({
       where: {
         userId: user.id,
@@ -202,9 +211,12 @@ async function loadWeekReview(
     })),
     goals: goalRows,
     review,
-    commitments: previous?.priorities ?? [],
-    // Last week's review as written, for the Close the week rail (WI-097).
-    lastReview: previous,
+    // Next week's goals, chosen in this review or anywhere else.
+    priorities,
+    commitments,
+    // Last week's review as written, for the Close the week rail (WI-097); the goals it
+    // chose were this week's.
+    lastReview: previous ? { ...previous, priorities: commitments } : null,
   };
 }
 
@@ -456,16 +468,26 @@ export async function recentTrend(
 }
 
 export async function reviewHistory(userId: string) {
-  return db().weeklyReview.findMany({
+  const reviews = await db().weeklyReview.findMany({
     where: { userId },
     orderBy: { weekStart: 'desc' },
     take: 12,
-    select: {
-      weekStart: true,
-      completedAt: true,
-      _count: { select: { priorities: true } },
-    },
+    select: { weekStart: true, completedAt: true },
   });
+  // Each review's priorities are the listed goals of the week after it.
+  const counts = await Promise.all(
+    reviews.map((r) =>
+      db().weekGoal.count({
+        where: {
+          AND: [
+            inWeek(userId, shiftDay(r.weekStart.toISOString().slice(0, 10), 7)),
+            { listed: true },
+          ],
+        },
+      }),
+    ),
+  );
+  return reviews.map((r, i) => ({ ...r, _count: { priorities: counts[i] } }));
 }
 
 // ---------------------------------------------------------------- mutations
@@ -539,111 +561,34 @@ export async function completeReview(
     });
   });
 }
-async function ownedPriority(
-  tx: Parameters<Parameters<typeof locked>[1]>[0],
-  userId: string,
-  id: string,
-) {
-  const p = await tx.weeklyPriority.findFirst({
-    where: { id, userId, review: { userId } },
-  });
-  if (!p) throw new Error('Priority not found in your workspace.');
-  return p;
-}
-async function renumber(
-  tx: Parameters<Parameters<typeof locked>[1]>[0],
-  reviewId: string,
-) {
-  const items = await tx.weeklyPriority.findMany({
-    where: { reviewId },
+/** The listed goals of a week, in order. */
+function listedGoals(userId: string, weekStart: string) {
+  return db().weekGoal.findMany({
+    where: { AND: [inWeek(userId, weekStart), { listed: true }] },
     orderBy: [{ ordering: 'asc' }, { createdAt: 'asc' }],
   });
-  for (const [i, p] of items.entries())
-    if (p.ordering !== i)
-      await tx.weeklyPriority.update({
-        where: { id: p.id },
-        data: { ordering: i },
-      });
 }
+/**
+ * A priority chosen in the review of one week is a goal of the week after it (WI-152): the
+ * same row Goal and Today show, so a goal is never kept twice.
+ */
 export async function addPriority(user: ScheduleUser, raw: unknown) {
-  const { weekStart, goalId, ...data } = priorityInput.parse(raw);
+  const { weekStart, ...data } = priorityInput.parse(raw);
   return locked(user.id, async (tx) => {
-    if (
-      goalId &&
-      !(await tx.goal.findFirst({ where: { id: goalId, userId: user.id } }))
-    )
-      throw new Error('Choose a goal from your workspace.');
-    const review = await ensureReview(tx, user.id, weekStart);
-    const count = await tx.weeklyPriority.count({
-      where: { reviewId: review.id },
-    });
-    if (count >= MAX_PRIORITIES)
-      throw new Error(
-        `Keep it to ${MAX_PRIORITIES} priorities; remove one first.`,
-      );
-    return tx.weeklyPriority.create({
-      data: {
-        ...data,
-        goalId,
-        userId: user.id,
-        reviewId: review.id,
-        ordering: count,
-      },
+    await ensureReview(tx, user.id, weekStart);
+    return addOwnGoalIn(tx, user, {
+      ...data,
+      weekStart: shiftDay(weekStart, 7),
+      listed: true,
     });
   });
 }
-/** Swaps with the neighbour and renumbers, so ordering stays a dense 0..n-1 sequence. */
-export async function movePriority(
-  user: ScheduleUser,
-  id: string,
-  direction: 'up' | 'down',
-) {
-  return locked(user.id, async (tx) => {
-    const p = await ownedPriority(tx, user.id, id);
-    await renumber(tx, p.reviewId);
-    const items = await tx.weeklyPriority.findMany({
-      where: { reviewId: p.reviewId },
-      orderBy: { ordering: 'asc' },
-    });
-    const i = items.findIndex((x) => x.id === id);
-    const j = direction === 'up' ? i - 1 : i + 1;
-    if (j < 0 || j >= items.length) return;
-    await tx.weeklyPriority.update({
-      where: { id: items[i].id },
-      data: { ordering: j },
-    });
-    await tx.weeklyPriority.update({
-      where: { id: items[j].id },
-      data: { ordering: i },
-    });
-  });
-}
-export async function setPriorityDone(
-  user: ScheduleUser,
-  id: string,
-  done: boolean,
-  now = new Date(),
-) {
-  return locked(user.id, async (tx) => {
-    const p = await ownedPriority(tx, user.id, id);
-    if (!!p.completedAt === done) return p;
-    return tx.weeklyPriority.update({
-      where: { id },
-      data: { completedAt: done ? now : null },
-    });
-  });
-}
+export const movePriority = moveWeekGoal;
+export const setPriorityDone = setWeekGoalDone;
+/** Removes a priority; the returned `weekStart` is the reviewed week, so Undo can add it back. */
 export async function removePriority(user: ScheduleUser, id: string) {
-  return locked(user.id, async (tx) => {
-    const p = await ownedPriority(tx, user.id, id);
-    const review = await tx.weeklyReview.findUniqueOrThrow({
-      where: { id: p.reviewId },
-      select: { weekStart: true },
-    });
-    await tx.weeklyPriority.delete({ where: { id } });
-    await renumber(tx, p.reviewId);
-    return { ...p, weekStart: review.weekStart.toISOString().slice(0, 10) };
-  });
+  const g = await removeWeekGoal(user, id);
+  return { ...g, weekStart: shiftDay(g.week, -7) };
 }
 
 /**

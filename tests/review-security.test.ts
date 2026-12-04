@@ -20,7 +20,8 @@ const url = process.env.TEST_DATABASE_URL;
 
 /**
  * Owner scoping of the Weekly review (from the check of 2026-10-31): a priority, a goal and a
- * written review belong to the signed-in owner only; a week is a Monday; five priorities at most.
+ * written review belong to the signed-in owner only; a week is a Monday; seven priorities at most
+ * (since WI-152 they are the goals of the week after the review's).
  */
 describe.skipIf(!url)('weekly review owner scoping', () => {
   const prisma = new PrismaClient({ adapter: createPgAdapter(url!) });
@@ -64,7 +65,7 @@ describe.skipIf(!url)('weekly review owner scoping', () => {
       () => removePriority(a, priorityB),
     ])
       await expect(run()).rejects.toThrow(/not found in your workspace/);
-    const still = await prisma.weeklyPriority.findUnique({
+    const still = await prisma.weekGoal.findUnique({
       where: { id: priorityB },
     });
     expect(still?.completedAt).toBeNull();
@@ -73,7 +74,7 @@ describe.skipIf(!url)('weekly review owner scoping', () => {
   it('refuses a goal from another workspace on a new priority', async () => {
     await expect(
       addPriority(a, { weekStart: WEEK, title: 'Mine', goalId: goalB }),
-    ).rejects.toThrow(/goal from your workspace/);
+    ).rejects.toThrow(/target from your workspace/);
   });
 
   it('never shows another owner’s review or priorities', async () => {
@@ -82,7 +83,7 @@ describe.skipIf(!url)('weekly review owner scoping', () => {
     expect(mine.commitments).toEqual([]);
   });
 
-  it('keeps a week to Monday and five priorities', async () => {
+  it('keeps a week to Monday and seven priorities', async () => {
     await expect(
       saveReview(a, { weekStart: '2026-09-22', biggestWin: 'x' }, now),
     ).rejects.toThrow(/Monday/);
@@ -93,11 +94,11 @@ describe.skipIf(!url)('weekly review owner scoping', () => {
     await expect(
       addPriority(a, { weekStart: '2026-09-22', title: 'x' }),
     ).rejects.toThrow(/Monday/);
-    for (let i = 1; i <= 5; i++)
+    for (let i = 1; i <= 7; i++)
       await addPriority(a, { weekStart: WEEK, title: `P${i}` });
     await expect(
-      addPriority(a, { weekStart: WEEK, title: 'P6' }),
-    ).rejects.toThrow(/Keep it to 5/);
+      addPriority(a, { weekStart: WEEK, title: 'P8' }),
+    ).rejects.toThrow(/Keep it to 7/);
     await expect(
       saveReview(a, { weekStart: WEEK, biggestWin: 'x'.repeat(1001) }, now),
     ).rejects.toThrow();
@@ -116,7 +117,7 @@ describe.skipIf(!url)('weekly review owner scoping', () => {
     };
     await expect(restore(a, 'restore-priority', payload)).rejects.toThrow();
     await restore(a, 'restore-priority', { ...payload, goalId: null });
-    const rows = await prisma.weeklyPriority.findMany({
+    const rows = await prisma.weekGoal.findMany({
       where: { userId: a.id, title: 'U' },
     });
     expect(rows).toHaveLength(1);

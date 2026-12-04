@@ -1,0 +1,149 @@
+import { z } from 'zod';
+import { plural } from '@/lib/copy';
+import { shiftDay, weekDays, weekOf } from '@/lib/day';
+
+/**
+ * This week's goals (WI-152, ADR-036). A week is the owner's Monday to Sunday. A goal is one
+ * of three things: a Practice problem, a roadmap item, or the owner's own words. Seven at most
+ * are in the week's list; a goal for one day only is not counted in the seven.
+ *
+ * Everything here is pure: the rules, the counts and the words. The records are written in
+ * `service.ts`.
+ */
+export const MAX_WEEK_GOALS = 7;
+
+export type GoalKind = 'problem' | 'item' | 'own';
+export const goalKind = (g: {
+  dsaProblemId: string | null;
+  roadmapItemId: string | null;
+}): GoalKind => (g.dsaProblemId ? 'problem' : g.roadmapItemId ? 'item' : 'own');
+
+/**
+ * A goal as it is read: a problem's goal says what fulfils it. "Practise" is met by any
+ * recorded attempt; "Solve … independently" needs an attempt solved on the owner's own.
+ */
+export const goalLabel = (g: {
+  title: string;
+  dsaProblemId: string | null;
+  independent: boolean;
+}) =>
+  g.dsaProblemId
+    ? g.independent
+      ? `Solve ${g.title} independently`
+      : `Practise ${g.title}`
+    : g.title;
+
+/** Whether an attempt's outcome fulfils a problem's goal. Attempts themselves never change. */
+export const attemptFulfils = (
+  independent: boolean,
+  solved: 'YES' | 'PARTIAL' | 'NO',
+) => !independent || solved === 'YES';
+
+const blank = (v: unknown) => (v === '' || v == null ? undefined : v);
+const text = (max: number) =>
+  z.preprocess(blank, z.string().trim().max(max).optional());
+const day = z.preprocess(blank, z.iso.date().optional());
+
+/** The owner's own goal, as typed. Only the title is required. */
+export const ownGoalInput = z.object({
+  title: z.string().trim().min(1, 'Say what the goal is.').max(160),
+  category: text(60),
+  goalId: text(60),
+  target: z.preprocess(
+    blank,
+    z.coerce.number().int().min(1).max(1000).optional(),
+  ),
+  targetUnit: text(40),
+  durationMinutes: z.preprocess(
+    blank,
+    z.coerce.number().int().min(5).max(600).optional(),
+  ),
+  /** The week it is for; without it, the week of `day`, else this week. */
+  weekStart: day,
+  /** The day it is for while it has no time. */
+  day,
+  /** In the week's list. A goal for one day only is `false`. */
+  listed: z.preprocess((v) => !(v === false || v === 'false'), z.boolean()),
+});
+
+/** A goal for a problem or a roadmap item: "problem:<id>" or "lesson:<id>". */
+export const linkedGoalInput = z.object({
+  target: z
+    .string()
+    .max(80)
+    .regex(/^(problem|lesson):[A-Za-z0-9_-]+$/, 'Unknown target.'),
+  independent: z.preprocess((v) => v === true || v === 'true', z.boolean()),
+  weekStart: day,
+  day,
+});
+
+export const isWeekStart = (d: string) => weekOf(d) === d;
+export const inWeekDays = (weekStart: string, d: string) =>
+  d >= weekStart && d < shiftDay(weekStart, 7);
+
+/** A counted goal's progress: what is done, of how many, and what is left. */
+export function goalProgress(
+  g: { target: number | null; startCount: number },
+  logged: number,
+) {
+  if (!g.target) return null;
+  const done = Math.min(g.target, g.startCount + logged);
+  return { done, target: g.target, left: g.target - done };
+}
+
+/** "2 of 5 questions" / "2 of 5". */
+export const progressWords = (
+  p: { done: number; target: number },
+  unit: string | null,
+) => `${p.done} of ${p.target}${unit ? ` ${unit}` : ''}`;
+
+/** Days of the week still to come, today included; none once the week is over. */
+export const daysLeft = (weekStart: string, today: string) =>
+  weekDays(weekStart).filter((d) => d >= today).length;
+
+/**
+ * The week in two numbers: how many listed goals, how many done. A goal scheduled on three
+ * days is one goal, and a goal for one day only is not counted.
+ */
+export function weekFact(
+  goals: { listed: boolean; done: boolean }[],
+  weekStart: string,
+  today: string,
+) {
+  const listed = goals.filter((g) => g.listed);
+  const done = listed.filter((g) => g.done).length;
+  return {
+    total: listed.length,
+    done,
+    left: listed.length - done,
+    daysLeft: daysLeft(weekStart, today),
+  };
+}
+export type WeekFact = ReturnType<typeof weekFact>;
+
+/** "2 of 5 goals · 3 days left", "5 of 5 goals", or null when the week has no goals. */
+export function weekLine(f: WeekFact) {
+  if (!f.total) return null;
+  const count = `${f.done} of ${plural(f.total, 'goal')}`;
+  return f.left && f.daysLeft
+    ? `${count} · ${plural(f.daysLeft, 'day')} left`
+    : count;
+}
+
+/** What Carry and Drop are asked about: a past week's listed goals nobody finished or settled. */
+export const unsettled = <
+  T extends { listed: boolean; done: boolean; settledAt: Date | null },
+>(
+  goals: T[],
+) => goals.filter((g) => g.listed && !g.done && !g.settledAt);
+
+/** "Last week: 3 of 5 done. 2 left." */
+export function lastWeekLine(
+  goals: { listed: boolean; done: boolean; settledAt: Date | null }[],
+) {
+  const listed = goals.filter((g) => g.listed);
+  const left = unsettled(goals).length;
+  if (!left) return null;
+  const done = listed.filter((g) => g.done).length;
+  return `Last week: ${done} of ${listed.length} done. ${left} left.`;
+}

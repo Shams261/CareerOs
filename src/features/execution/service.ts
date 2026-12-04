@@ -8,6 +8,7 @@ import { localTime } from '@/lib/validation';
 import { db } from '@/server/db';
 import { hhmm, minutes } from '@/lib/time';
 import { completedLine } from '@/features/schedule/row';
+import { fulfilFromBlockIn, reopenFromBlockIn } from '@/features/week/service';
 import {
   appendNote,
   INTENTION_MAX,
@@ -123,6 +124,12 @@ export async function executeIn(
           action === 'skip' ? z.string().max(300).parse(reason) : null,
       },
     });
+    // The block is an occurrence of one of the week's goals (WI-152): completing it completes
+    // an uncounted goal of the owner's own, and resetting that occurrence reopens it.
+    if (b.weekGoalId && action === 'complete')
+      await fulfilFromBlockIn(tx, user.id, b.weekGoalId, now);
+    if (b.weekGoalId && action === 'reset')
+      await reopenFromBlockIn(tx, user.id, b.weekGoalId, b.id);
   }
   await clearBlockReminders(tx, user.id, id);
 }

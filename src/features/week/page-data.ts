@@ -1,0 +1,174 @@
+import 'server-only';
+import { db } from '@/server/db';
+import type { ScheduleUser } from '@/server/lock';
+import { dayKey } from '@/lib/time';
+import { shiftDay } from '@/lib/day';
+import { HREF_SELECT, itemHref } from '@/lib/item-href';
+import { goalKind, goalLabel, goalProgress, type GoalKind } from './domain';
+import { inWeek } from './service';
+
+const date = (d: string) => new Date(d);
+const key = (d: Date) => d.toISOString().slice(0, 10);
+
+/** One occurrence of a goal: a block on a day of its week. */
+type GoalOccurrence = {
+  blockId: string;
+  day: string;
+  start: Date;
+  end: Date;
+  status: string;
+};
+
+/** A goal of a week as the pages read it. */
+export type WeekGoalView = {
+  id: string;
+  /** As read: "Practise Two Sum", "Solve Two Sum independently", or the owner's words. */
+  title: string;
+  kind: GoalKind;
+  /** "problem:<id>" or "lesson:<id>": what Start is given. Null for the owner's own goal. */
+  target: string | null;
+  href: string | null;
+  /** Where it comes from, in words: "Practice", the roadmap's title, or "Your own". */
+  source: string;
+  category: string | null;
+  listed: boolean;
+  /** The day it is for while it has no time. */
+  day: string | null;
+  durationMinutes: number | null;
+  /** Units done, of how many; null when the goal is not counted. */
+  progress: { done: number; target: number; left: number } | null;
+  unit: string | null;
+  /** Units logged on `today`. */
+  loggedToday: number;
+  done: boolean;
+  completedAt: Date | null;
+  settledAt: Date | null;
+  /** Continued from an earlier week. */
+  carried: boolean;
+  ordering: number;
+  occurrences: GoalOccurrence[];
+};
+
+/**
+ * The goals of one week with what is recorded on them. Two statements: the goals with their
+ * logged units, and the week's blocks that are their occurrences. A block is an occurrence of
+ * the owner's own goal by its link, and of a problem's or item's goal by naming the same
+ * problem or item, so nothing has to be linked twice. Never cached: it reads the week's blocks.
+ */
+export async function weekGoals(
+  user: ScheduleUser,
+  weekStart: string,
+  now = new Date(),
+): Promise<WeekGoalView[]> {
+  const today = dayKey(now, user.timezone);
+  const rows = await db().weekGoal.findMany({
+    where: inWeek(user.id, weekStart),
+    orderBy: [{ ordering: 'asc' }, { createdAt: 'asc' }],
+    include: {
+      entries: { select: { day: true, count: true } },
+      dsaProblem: { select: { id: true, title: true } },
+      roadmapItem: {
+        select: {
+          id: true,
+          title: true,
+          roadmapId: true,
+          section: true,
+          dsaProblemId: true,
+          ...HREF_SELECT,
+          roadmap: { select: { title: true, key: true, surface: true } },
+        },
+      },
+    },
+  });
+  if (!rows.length) return [];
+  const problems = rows.flatMap((g) =>
+    g.dsaProblemId ? [g.dsaProblemId] : [],
+  );
+  const items = rows.flatMap((g) => (g.roadmapItemId ? [g.roadmapItemId] : []));
+  const blocks = await db().timeBlock.findMany({
+    where: {
+      dailyPlan: {
+        userId: user.id,
+        date: { gte: date(weekStart), lt: date(shiftDay(weekStart, 7)) },
+      },
+      status: { not: 'CANCELLED' },
+      OR: [
+        { weekGoalId: { in: rows.map((g) => g.id) } },
+        ...(problems.length ? [{ dsaProblemId: { in: problems } }] : []),
+        ...(items.length ? [{ roadmapItemId: { in: items } }] : []),
+      ],
+    },
+    orderBy: { plannedStart: 'asc' },
+    select: {
+      id: true,
+      plannedStart: true,
+      plannedEnd: true,
+      status: true,
+      weekGoalId: true,
+      dsaProblemId: true,
+      roadmapItemId: true,
+    },
+  });
+  return rows.map((g) => {
+    const kind = goalKind(g);
+    const logged = g.entries.reduce((n, e) => n + e.count, 0);
+    const progress = kind === 'own' ? goalProgress(g, logged) : null;
+    const item = g.roadmapItem;
+    return {
+      id: g.id,
+      title: goalLabel({
+        title: g.dsaProblem?.title ?? item?.title ?? g.title,
+        dsaProblemId: g.dsaProblemId,
+        independent: g.independent,
+      }),
+      kind,
+      target:
+        kind === 'problem'
+          ? `problem:${g.dsaProblemId}`
+          : kind === 'item'
+            ? `lesson:${g.roadmapItemId}`
+            : null,
+      href:
+        kind === 'problem'
+          ? `/dsa/${g.dsaProblemId}`
+          : item
+            ? itemHref(item)
+            : null,
+      source:
+        kind === 'problem'
+          ? 'Practice'
+          : item
+            ? item.roadmap.title
+            : 'Your own',
+      category: g.category,
+      listed: g.listed,
+      day: g.day ? key(g.day) : null,
+      durationMinutes: g.durationMinutes,
+      progress,
+      unit: g.targetUnit,
+      loggedToday: g.entries
+        .filter((e) => key(e.day) === today)
+        .reduce((n, e) => n + e.count, 0),
+      done: !!g.completedAt,
+      completedAt: g.completedAt,
+      settledAt: g.settledAt,
+      carried: !!g.carriedFromId,
+      ordering: g.ordering,
+      occurrences: blocks
+        .filter((b) =>
+          kind === 'own'
+            ? b.weekGoalId === g.id
+            : kind === 'problem'
+              ? b.dsaProblemId === g.dsaProblemId
+              : b.roadmapItemId === g.roadmapItemId,
+        )
+        .map((b) => ({
+          blockId: b.id,
+          day: dayKey(b.plannedStart, user.timezone),
+          start: b.plannedStart,
+          end: b.plannedEnd,
+          status: b.status,
+        })),
+    };
+  });
+}

@@ -1,0 +1,137 @@
+import { describe, expect, it } from 'vitest';
+import {
+  MAX_WEEK_GOALS,
+  attemptFulfils,
+  daysLeft,
+  goalKind,
+  goalLabel,
+  goalProgress,
+  inWeekDays,
+  isWeekStart,
+  lastWeekLine,
+  ownGoalInput,
+  progressWords,
+  unsettled,
+  weekFact,
+  weekLine,
+} from '../src/features/week/domain';
+
+/** This week's goals (WI-152, ADR-036): the pure rules. Monday 30 November 2026 is the week. */
+describe('this week’s goals: the rules', () => {
+  const WEEK = '2026-11-30';
+
+  it('keeps a week to seven goals, Monday to Sunday', () => {
+    expect(MAX_WEEK_GOALS).toBe(7);
+    expect(isWeekStart(WEEK)).toBe(true);
+    expect(isWeekStart('2026-12-01')).toBe(false);
+    expect(inWeekDays(WEEK, '2026-12-06')).toBe(true);
+    expect(inWeekDays(WEEK, '2026-12-07')).toBe(false);
+    expect(inWeekDays(WEEK, '2026-11-29')).toBe(false);
+  });
+
+  it('needs only a title for the owner’s own goal, and never guesses a kind', () => {
+    const g = ownGoalInput.parse({
+      title: '  Practise English for 15 minutes ',
+    });
+    expect(g).toEqual({
+      title: 'Practise English for 15 minutes',
+      listed: true,
+    });
+    expect(g.category).toBeUndefined();
+    expect(() => ownGoalInput.parse({ title: '   ' })).toThrow();
+    // A count is optional; when given it is a whole number of at least one.
+    expect(
+      ownGoalInput.parse({
+        title: 'Finish five maths questions',
+        target: '5',
+        targetUnit: 'questions',
+        listed: 'false',
+      }),
+    ).toMatchObject({ target: 5, targetUnit: 'questions', listed: false });
+    expect(() => ownGoalInput.parse({ title: 'x', target: '0' })).toThrow();
+  });
+
+  it('says what fulfils a problem’s goal, and keeps the two apart', () => {
+    const two = { title: 'Two Sum', dsaProblemId: 'p1' };
+    expect(goalLabel({ ...two, independent: false })).toBe('Practise Two Sum');
+    expect(goalLabel({ ...two, independent: true })).toBe(
+      'Solve Two Sum independently',
+    );
+    expect(
+      goalLabel({
+        title: 'Read chapter 4',
+        dsaProblemId: null,
+        independent: false,
+      }),
+    ).toBe('Read chapter 4');
+    // "Practise" is met by any recorded attempt.
+    for (const solved of ['YES', 'PARTIAL', 'NO'] as const)
+      expect(attemptFulfils(false, solved)).toBe(true);
+    // "Solve independently" needs an attempt solved on the owner's own.
+    expect(attemptFulfils(true, 'YES')).toBe(true);
+    expect(attemptFulfils(true, 'PARTIAL')).toBe(false);
+    expect(attemptFulfils(true, 'NO')).toBe(false);
+    expect(goalKind({ dsaProblemId: 'p', roadmapItemId: null })).toBe(
+      'problem',
+    );
+    expect(goalKind({ dsaProblemId: null, roadmapItemId: 'i' })).toBe('item');
+    expect(goalKind({ dsaProblemId: null, roadmapItemId: null })).toBe('own');
+  });
+
+  it('counts units done, carried and left', () => {
+    expect(goalProgress({ target: null, startCount: 0 }, 3)).toBeNull();
+    expect(goalProgress({ target: 5, startCount: 0 }, 2)).toEqual({
+      done: 2,
+      target: 5,
+      left: 3,
+    });
+    // Carried into this week with two already done.
+    expect(goalProgress({ target: 5, startCount: 2 }, 3)).toEqual({
+      done: 5,
+      target: 5,
+      left: 0,
+    });
+    // Never more than the target.
+    expect(goalProgress({ target: 5, startCount: 2 }, 9)?.done).toBe(5);
+    expect(progressWords({ done: 2, target: 5 }, 'questions')).toBe(
+      '2 of 5 questions',
+    );
+    expect(progressWords({ done: 2, target: 5 }, null)).toBe('2 of 5');
+  });
+
+  it('counts a week once per listed goal, with the days left', () => {
+    expect(daysLeft(WEEK, '2026-11-30')).toBe(7);
+    expect(daysLeft(WEEK, '2026-12-04')).toBe(3);
+    expect(daysLeft(WEEK, '2026-12-06')).toBe(1);
+    expect(daysLeft(WEEK, '2026-12-07')).toBe(0);
+    const goals = [
+      { listed: true, done: true },
+      { listed: true, done: false },
+      { listed: true, done: false },
+      // A goal for one day only is not one of the week's.
+      { listed: false, done: true },
+    ];
+    const f = weekFact(goals, WEEK, '2026-12-04');
+    expect(f).toEqual({ total: 3, done: 1, left: 2, daysLeft: 3 });
+    expect(weekLine(f)).toBe('1 of 3 goals · 3 days left');
+    expect(weekLine(weekFact(goals.slice(0, 1), WEEK, '2026-12-04'))).toBe(
+      '1 of 1 goal',
+    );
+    expect(weekLine(weekFact([], WEEK, '2026-12-04'))).toBeNull();
+    // A week that is over says its count without days.
+    expect(weekLine(weekFact(goals, WEEK, '2026-12-08'))).toBe('1 of 3 goals');
+  });
+
+  it('asks Carry or Drop only about listed goals nobody finished or settled', () => {
+    const at = new Date('2026-12-07T12:00:00Z');
+    const goals = [
+      { listed: true, done: true, settledAt: null },
+      { listed: true, done: false, settledAt: null },
+      { listed: true, done: false, settledAt: at },
+      { listed: false, done: false, settledAt: null },
+    ];
+    expect(unsettled(goals)).toHaveLength(1);
+    expect(lastWeekLine(goals)).toBe('Last week: 1 of 3 done. 1 left.');
+    expect(lastWeekLine(goals.slice(0, 1))).toBeNull();
+  });
+});

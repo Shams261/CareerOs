@@ -23,6 +23,7 @@ import {
 } from './domain';
 import { z } from 'zod';
 import { followPractice } from './follow';
+import { fulfilFromItemIn } from '@/features/week/service';
 import { isTestNamed } from '@/lib/test-data';
 import { closedStages } from '@/features/jobs/domain';
 import { loopFormats } from '@/features/jobs/formats';
@@ -310,6 +311,10 @@ export async function applyItemOpIn(
       ...revision,
     },
   });
+  // This week's goal for the item is fulfilled with it (WI-152). Reopening later leaves that
+  // goal, and every earlier week, as recorded.
+  if (status === 'DONE' && item.status !== 'DONE')
+    await fulfilFromItemIn(tx, user, item.id, now);
   return { op, item };
 }
 
