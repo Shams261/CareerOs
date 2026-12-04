@@ -1,4 +1,5 @@
 import 'server-only';
+import { isOtherReminder } from '@/features/reminders/domain';
 import { cookies } from 'next/headers';
 import { formatDistance } from 'date-fns';
 import { db, type owner } from '@/server/db';
@@ -58,19 +59,9 @@ export async function settingsPage(
     curriculum,
     lines,
   ] = await Promise.all([
-    db().notificationPreference.findMany({
-      where: {
-        userId: user.id,
-        type: {
-          in: [
-            'DAILY_PROGRESS',
-            'TECHNICAL_REVIEW',
-            'JOB_FOLLOW_UP',
-            'INTERVIEW',
-          ],
-        },
-      },
-    }),
+    // Every preference (WI-152): the four with a panel, and any other that is switched on,
+    // so nothing that can still fire is without a way to turn it off.
+    db().notificationPreference.findMany({ where: { userId: user.id } }),
     activeDevices(user.id),
     healthCheck(),
     db().calendarConnection.findUnique({ where: { userId: user.id } }),
@@ -129,6 +120,9 @@ export async function settingsPage(
     revisionPref: prefOf('TECHNICAL_REVIEW'),
     followUpPref: prefOf('JOB_FOLLOW_UP'),
     interviewPref: prefOf('INTERVIEW'),
+    otherReminders: prefs
+      .filter((p) => p.enabled && isOtherReminder(p.type))
+      .map((p) => p.type),
     steps: setup,
     remaining: hiddenOnToday ? setup.filter((s) => !s.done) : [],
     healthy:

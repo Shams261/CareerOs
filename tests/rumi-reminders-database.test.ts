@@ -104,7 +104,7 @@ describe.skipIf(!url)('Rumi’s reminders in the reminder job (WI-150)', () => {
     expect(mine[0].body).toContain('Streak abhi shuru nahi hua');
     // The lock screen gets Rumi's line without a block's name.
     const push = JSON.parse(pushPayload(mine[0])).body as string;
-    expect(push).toContain('Aaj 2 blocks hain, pehla 09:00 par.');
+    expect(push).toContain('Aaj 2 goals hain, pehla 09:00 par.');
     expect(push).not.toMatch(/DSA practice|System design/);
 
     await processNotifications(at('08:35'));
@@ -156,19 +156,78 @@ describe.skipIf(!url)('Rumi’s reminders in the reminder job (WI-150)', () => {
   it('wraps the day once from 21:00, with its own line for the lock screen', async () => {
     await processNotifications(at('20:59'));
     expect((await rows()).some((r) => r.type === 'STUDY_EVENING')).toBe(false);
+    // WI-152: the afternoon session is still running, and a running session is never
+    // interrupted. The wrap waits for it to end.
     await processNotifications(at('21:00'));
+    expect((await rows()).some((r) => r.type === 'STUDY_EVENING')).toBe(false);
+    await prisma.actualSession.updateMany({
+      where: { userId, endedAt: null },
+      data: { endedAt: at('14:10') },
+    });
+    await processNotifications(at('21:05'));
     await processNotifications(at('21:30'));
     const wraps = (await rows()).filter((r) => r.type === 'STUDY_EVENING');
     expect(wraps).toHaveLength(1);
     expect(wraps[0].title).toBe('Aaj abhi khula hai');
     expect(wraps[0].body).toContain('Raat 12 baje se pehle');
     expect(JSON.parse(pushPayload(wraps[0])).body).toBe(wraps[0].body);
+    // The morning goal still has no record and five minutes do not count the day: this is
+    // the one evening push, a recovery.
+    expect(wraps[0].inAppOnly).toBe(false);
     // The owner without Rumi's reminders gets no wrap.
     expect((await rows(offId)).some((r) => r.type === 'STUDY_EVENING')).toBe(
       false,
     );
     await prisma.notificationLog.deleteMany({
       where: { userId, type: 'STUDY_EVENING' },
+    });
+  });
+
+  it('keeps the wrap in the inbox when nothing is left to recover, and counts the week (WI-152)', async () => {
+    // Every goal of the day has a record or a decision, and the week has two goals, one done.
+    await prisma.timeBlock.updateMany({
+      where: { dailyPlan: { userId }, status: 'PLANNED' },
+      data: { status: 'SKIPPED' },
+    });
+    for (const [ordering, title, completedAt] of [
+      [1, 'Finish Arrays', at('12:00')],
+      [2, 'Read two chapters', null],
+    ] as const)
+      await prisma.weekGoal.create({
+        data: {
+          userId,
+          weekStart: new Date('2026-11-30'),
+          title,
+          ordering,
+          completedAt,
+        },
+      });
+    await processNotifications(at('21:40'));
+    const [wrap] = (await rows()).filter((r) => r.type === 'STUDY_EVENING');
+    expect(wrap.inAppOnly).toBe(true);
+    // Thursday evening: three days of the week are left after today.
+    expect(wrap.body).toContain(
+      'Is hafte: 2 mein se 1 goal ho gaya, 1 bache, 3 din baaki.',
+    );
+    expect(wrap.body).not.toMatch(/Finish Arrays|Read two chapters/);
+    // A closed day gets no wrap at all.
+    await prisma.notificationLog.deleteMany({
+      where: { userId, type: 'STUDY_EVENING' },
+    });
+    await prisma.dailyPlan.updateMany({
+      where: { userId },
+      data: { reviewedAt: at('21:45') },
+    });
+    await processNotifications(at('21:50'));
+    expect((await rows()).some((r) => r.type === 'STUDY_EVENING')).toBe(false);
+    await prisma.dailyPlan.updateMany({
+      where: { userId },
+      data: { reviewedAt: null },
+    });
+    await prisma.weekGoal.deleteMany({ where: { userId } });
+    await prisma.timeBlock.updateMany({
+      where: { dailyPlan: { userId }, status: 'SKIPPED' },
+      data: { status: 'PLANNED' },
     });
   });
 
