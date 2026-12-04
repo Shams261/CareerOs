@@ -118,7 +118,7 @@ export async function AttentionBell({
     <>
       <PanelButton
         panel="attention"
-        className="button secondary small relative"
+        className="button secondary small relative phone:min-w-10 phone:flex-none phone:px-0"
         aria-label={
           actionable
             ? `Needs attention: ${actionable}`
@@ -161,7 +161,10 @@ export async function AttentionBell({
 /** The bell's own room while its list loads. */
 export function AttentionSkeleton() {
   return (
-    <span className="button secondary small" aria-hidden="true">
+    <span
+      className="button secondary small phone:min-w-10 phone:flex-none phone:px-0"
+      aria-hidden="true"
+    >
       <Bell size={17} />
     </span>
   );

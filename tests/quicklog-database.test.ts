@@ -340,4 +340,46 @@ describe.skipIf(!url)('logging in one tap (WI-149)', () => {
         .status,
     ).toBe('NOT_STARTED');
   });
+
+  it('logs work at the time it ended, with no kind asked, and never a time still to come (WI-152)', async () => {
+    // 20:00 now; the reading was done before breakfast and ended at 08:30.
+    const made = await logWork(
+      other,
+      { title: 'Morning reading', minutes: '45', endLocal: '08:30' },
+      at(600),
+    );
+    const [logged] = await blocks(other.id);
+    expect(logged).toMatchObject({
+      id: made.blockId,
+      title: 'Morning reading',
+      // No kind was given: it is never assumed to be DSA.
+      category: 'OTHER',
+      status: 'COMPLETED',
+      plannedStart: new Date('2026-12-03T12:45:00Z'),
+      plannedEnd: new Date('2026-12-03T13:30:00Z'),
+    });
+    expect(logged.sessions).toMatchObject([
+      {
+        startedAt: new Date('2026-12-03T12:45:00Z'),
+        endedAt: new Date('2026-12-03T13:30:00Z'),
+      },
+    ]);
+    await expect(
+      logWork(
+        other,
+        { title: 'Later', minutes: '30', endLocal: '23:00' },
+        at(600),
+      ),
+    ).rejects.toThrow('That end time is later than now');
+    // Time is never counted twice: a second entry over the same morning is refused, and
+    // the message says until when the recorded time runs.
+    await expect(
+      logWork(
+        other,
+        { title: 'Same morning', minutes: '30', endLocal: '08:15' },
+        at(600),
+      ),
+    ).rejects.toThrow('overlaps time already recorded until 08:30');
+    expect(await blocks(other.id)).toHaveLength(1);
+  });
 });

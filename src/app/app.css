@@ -5913,8 +5913,9 @@ button.attention-link {
     align-items: center;
     gap: 6px;
   }
+  /* WI-152: the bell joined this row; the title and the arrows give the date its room. */
   .today-head .today-title h1 {
-    font-size: 26px;
+    font-size: 24px;
     white-space: nowrap;
   }
   /* The tab bar's Today goes back to today, so the header keeps only the arrows. */
@@ -5963,7 +5964,7 @@ button.attention-link {
     flex-shrink: 0;
   }
   .today-head .today-title .day-nav-step {
-    min-width: 36px;
+    min-width: 32px;
     padding: 0;
   }
   :is(.today-head, .page-head) .today-utils {

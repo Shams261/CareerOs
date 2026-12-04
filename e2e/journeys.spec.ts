@@ -103,6 +103,20 @@ test('a student adds a goal with no target or roadmap, logs two of five, moves t
     page.getByRole('button', { name: `Start: ${goal}` }),
   ).toHaveCount(1);
   await accessible(page);
+  // On a phone the goal and its one action are on the first screen, under a header that
+  // still shows the date beside the bell.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await expect(
+    page.getByRole('button', { name: `Start: ${goal}` }),
+  ).toBeInViewport({ ratio: 1 });
+  expect(
+    await page
+      .locator('.today-head .today-date')
+      .evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).toBe(true);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.reload();
 
   // Two were done away from the app: recorded without a timer. The goal stays open.
   await hero.getByLabel('How many questions done').fill('2');

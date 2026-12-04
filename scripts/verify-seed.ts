@@ -35,6 +35,7 @@ const tables = [
   'CalendarSyncConflict',
   'WeeklyReview',
   'WeeklyPriority',
+  'WeekGoalEntry',
   'Session',
   'PushSubscription',
   'JobRun',

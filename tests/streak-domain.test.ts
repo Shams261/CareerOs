@@ -36,6 +36,17 @@ describe('the streak (WI-150, ADR-035)', () => {
     expect(done).toMatchObject({ current: 4, todayCounts: true });
   });
 
+  it('names the last day that counted, which the Restart offer is about (WI-152)', () => {
+    // Away for nine days: the offer is for this gap, and stays answered until a day counts.
+    const away = state(days(9, 10));
+    expect(away).toMatchObject({
+      idleDays: 9,
+      lastCounted: shiftDay(TODAY, -9),
+    });
+    expect(state(days(0, 9)).lastCounted).toBe(TODAY);
+    expect(state(new Map()).lastCounted).toBeNull();
+  });
+
   it('ends the run on a day without work, and says so only the day after', () => {
     // Worked 4 days, nothing yesterday.
     const s = state(days(2, 3, 4, 5));
