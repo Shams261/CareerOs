@@ -71,7 +71,7 @@ describe.skipIf(!url)('Command bar (PostgreSQL)', () => {
     expect(today.map((c) => `${c.verb}|${c.title}|${c.meta ?? ''}`)).toEqual([
       'Start focus|Graphs|18:00–19:00',
       'Review day||',
-      'Add a block||',
+      'Add a goal||',
       // WI-059: a block that ended without a record, and the everyday adds.
       'Log time|Earlier drill|07:00–08:00',
       // WI-149: work already done is logged from anywhere.
@@ -127,7 +127,7 @@ describe.skipIf(!url)('Command bar (PostgreSQL)', () => {
     expect(list.map((c) => c.verb)).toEqual([
       'Add routine',
       'Review day',
-      'Add a block',
+      'Add a goal',
       'Log what I did',
       'Add application',
       'Record an attempt',

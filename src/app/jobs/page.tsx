@@ -408,7 +408,7 @@ export default async function Jobs({
                 aria-labelledby="block-heading"
               >
                 <div className="attention-head">
-                  <h2 id="block-heading">Next job search block</h2>
+                  <h2 id="block-heading">Next job search goal</h2>
                 </div>
                 <p className="rail-fact">
                   <strong>{data.block.title}</strong>

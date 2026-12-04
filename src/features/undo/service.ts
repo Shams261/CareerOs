@@ -224,14 +224,14 @@ export async function restore(
     case 'block-reset': {
       const { id } = kinds[k].parse(payload);
       await execute(user, id, 'reset');
-      return 'Block restored.';
+      return 'Goal restored.';
     }
     case 'blocks-reset': {
       const { ids } = kinds[k].parse(payload);
       for (const id of ids) await execute(user, id, 'reset');
       return ids.length === 1
-        ? 'Block restored.'
-        : `${ids.length} blocks restored.`;
+        ? 'Goal restored.'
+        : `${ids.length} goals restored.`;
     }
     case 'restore-prep-item': {
       const p = kinds[k].parse(payload);
@@ -292,7 +292,7 @@ export async function restore(
         const task = await tx.timeBlock.findFirst({
           where: { id: p.id, dailyPlan: { userId: user.id } },
         });
-        if (!task) throw new Error('The block no longer exists.');
+        if (!task) throw new Error('The goal no longer exists.');
         for (const session of p.sessions)
           await restoreSessionIn(tx, user.id, task.id, session);
         if (p.completedAt)
@@ -304,7 +304,7 @@ export async function restore(
             },
           });
       });
-      return 'Block restored.';
+      return 'Goal restored.';
     }
     case 'problem-unhide': {
       await unhideProblem(user, kinds[k].parse(payload).id);
@@ -424,7 +424,7 @@ export async function restore(
     case 'cancel-block': {
       const { id } = kinds[k].parse(payload);
       await execute(user, id, 'cancel');
-      return 'Block cancelled.';
+      return 'Goal cancelled.';
     }
     case 'remove-priority': {
       const { id } = kinds[k].parse(payload);
@@ -472,9 +472,9 @@ export async function restore(
       const b = await db().timeBlock.findFirst({
         where: { id: p.id, dailyPlan: { userId: user.id } },
       });
-      if (!b) throw new Error('This block is no longer on your plan.');
+      if (!b) throw new Error('This goal is no longer on your plan.');
       if (b.updatedAt.toISOString() !== p.version)
-        throw new Error('This block changed since; nothing was moved back.');
+        throw new Error('This goal changed since; nothing was moved back.');
       await saveBlock(
         user,
         {
@@ -492,7 +492,7 @@ export async function restore(
         false,
         p.version,
       );
-      return 'Block back in its slot.';
+      return 'Goal back in its slot.';
     }
     case 'unreview-day': {
       const p = kinds[k].parse(payload);
@@ -518,7 +518,7 @@ export async function restore(
       const p = kinds[k].parse(payload);
       for (const id of p.ids) await execute(user, id, 'cancel');
       await reopenProposal(user, p.messageId, p.proposalId);
-      return p.ids.length === 1 ? 'Block cancelled.' : 'Blocks cancelled.';
+      return p.ids.length === 1 ? 'Goal cancelled.' : 'Goals cancelled.';
     }
     case 'remove-application': {
       await deleteApplication(user, kinds[k].parse(payload).id);

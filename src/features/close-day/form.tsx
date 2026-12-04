@@ -184,7 +184,7 @@ export function CloseDayForm({
             );
           })
         ) : (
-          <p>Nothing left. Every block has a decision.</p>
+          <p>Nothing left. Every goal has a decision.</p>
         )}
       </section>
       {running && (

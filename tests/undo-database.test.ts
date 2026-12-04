@@ -171,7 +171,7 @@ describe.skipIf(!url)('undo restores what a one-click action removed', () => {
         .status,
     ).toBe('SKIPPED');
     expect(await restore(user, 'block-reset', { id: block.id })).toBe(
-      'Block restored.',
+      'Goal restored.',
     );
     expect(
       (await prisma.timeBlock.findUniqueOrThrow({ where: { id: block.id } }))

@@ -129,7 +129,7 @@ export async function ownedBlock(
       dailyPlan: true,
     },
   });
-  if (!block) throw new Error('This block no longer exists. Reload the page.');
+  if (!block) throw new Error('This goal no longer exists. Reload the page.');
   return block;
 }
 export async function clearBlockReminders(

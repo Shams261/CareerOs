@@ -231,7 +231,7 @@ describe.skipIf(!url)('Rumi’s cards (WI-103, PostgreSQL)', () => {
     await expect(applyRequest(user, id, cards[0].id, now)).rejects.toThrow(
       /already applied/,
     );
-    expect(await undo(id, cards[0].id)).toBe('Block back in its slot.');
+    expect(await undo(id, cards[0].id)).toBe('Goal back in its slot.');
     const back = await prisma.timeBlock.findUnique({ where: { id: b.id } });
     expect(back!.plannedStart).toEqual(b.plannedStart);
     // The card is open again and applies against the block as it is now.

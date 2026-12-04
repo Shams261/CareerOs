@@ -61,7 +61,7 @@ export async function executeIn(
       );
     }
     if (!['PLANNED', 'IN_PROGRESS'].includes(b.status))
-      throw new Error('Reset this block before starting it.');
+      throw new Error('Reset this goal before starting it.');
     const recordedAhead = await tx.actualSession.findFirst({
       where: { userId: user.id, endedAt: { gt: now } },
     });
@@ -90,7 +90,7 @@ export async function executeIn(
     if (['skip', 'cancel', 'reset'].includes(action) && ownSession)
       throw new Error('Pause the running session before changing its status.');
     if (action === 'stop' && !ownSession)
-      throw new Error('No running session is linked to this block.');
+      throw new Error('No running session is linked to this goal.');
     if (ownSession && ['stop', 'complete'].includes(action)) {
       if (now <= ownSession.startedAt)
         throw new Error('Wait a moment before stopping the session.');

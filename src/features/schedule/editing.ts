@@ -75,7 +75,7 @@ export async function saveBlockIn(
   if (existing) {
     if (existing.updatedAt.toISOString() !== version)
       throw new Error(
-        'This block changed in another tab. Reload before editing.',
+        'This goal changed in another tab. Reload before editing.',
       );
     if (existing.sessions.some((s) => !s.endedAt))
       throw new Error('Pause the running session before editing its plan.');
@@ -132,7 +132,7 @@ async function blockTarget(
   if (target === undefined) return {};
   if (target === '') return { dsaProblemId: null, roadmapItemId: null };
   if (existing?.interviewRoundId)
-    throw new Error('An interview block cannot also be for a problem.');
+    throw new Error('An interview cannot also be for a problem.');
   const [kind, id] = target.split(':');
   if (kind === 'problem') {
     const found = await tx.dsaProblem.findFirst({
@@ -313,7 +313,7 @@ export async function saveRoutine(
         lines.length
           ? lines
           : [
-              'No planned blocks will change. Day-specific changes and recorded time are kept.',
+              'No planned goals will change. Day-specific changes and recorded time are kept.',
             ],
       );
     if (!options.allowOverlap)

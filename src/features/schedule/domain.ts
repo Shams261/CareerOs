@@ -50,7 +50,7 @@ export function interval(
     plannedEnd = localInstant(endDay, end, zone);
   if (plannedEnd <= plannedStart)
     throw new Error(
-      'End must be after start. Choose the next end date for an overnight block.',
+      'End must be after start. Choose the next end date for an overnight goal.',
     );
   return { plannedStart, plannedEnd };
 }

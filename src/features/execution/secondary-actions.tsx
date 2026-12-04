@@ -88,7 +88,7 @@ export function SkipStep({
       >
         Skip<span className="sr-only">: {title}</span>
       </button>
-      <span className="skip-popover" role="group" aria-label="Skip this block">
+      <span className="skip-popover" role="group" aria-label="Skip this goal">
         <input
           className="reason"
           name="reason"
@@ -105,7 +105,7 @@ export function SkipStep({
         />
         <span className="actions">
           <button className="button small" name="action" value="skip">
-            Skip block<span className="sr-only">: {title}</span>
+            Skip goal<span className="sr-only">: {title}</span>
           </button>
           <button
             type="button"

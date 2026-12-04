@@ -271,7 +271,7 @@ function heavyCards(i: NoticedInput, today: string): NoticedCard[] {
         kind: 'heavy' as const,
         title: `${word} plans ${hours(planned)} of study; you usually record about ${hours(usual)}`,
         context: 'A lighter plan is easier to finish',
-        action: { label: 'Open Plan', href: `/calendar?date=${day}` },
+        action: { label: 'Open Goal', href: `/calendar?date=${day}` },
       },
     ];
   });

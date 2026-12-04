@@ -252,7 +252,7 @@ describe('Rumi noticed', () => {
       expect.objectContaining({
         key: 'heavy:2026-10-28',
         title: 'Tomorrow plans 6h of study; you usually record about 2h',
-        action: { label: 'Open Plan', href: '/calendar?date=2026-10-28' },
+        action: { label: 'Open Goal', href: '/calendar?date=2026-10-28' },
       }),
     ]);
     expect(

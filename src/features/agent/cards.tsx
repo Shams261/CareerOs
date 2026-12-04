@@ -213,7 +213,7 @@ export function ProposalCard({
         (adding ? (
           <form
             className="rumi-plan-add"
-            aria-label="Add a block to this plan"
+            aria-label="Add a goal to this plan"
             onSubmit={(e) => {
               e.preventDefault();
               const f = new FormData(e.currentTarget);
@@ -253,7 +253,7 @@ export function ProposalCard({
             className="link-button rumi-plan-add-link"
             onClick={() => setAdding(true)}
           >
-            + Add a block
+            + Add a goal
           </button>
         ))}
       <FeedbackOutlet channel={channel} />
@@ -261,7 +261,7 @@ export function ProposalCard({
         <p className="rumi-card-done">
           Added.{' '}
           <Link href={where} prefetch={false} className="link">
-            Open {proposal.day === today ? 'Today' : 'Plan'}
+            Open {proposal.day === today ? 'Today' : 'Goal'}
           </Link>
         </p>
       ) : status === 'dismissed' ? (

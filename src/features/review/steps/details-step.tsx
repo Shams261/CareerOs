@@ -15,7 +15,7 @@ export function DetailsStep({ v }: { v: ReviewView }) {
       <section className="card" aria-labelledby="execution-heading">
         <h2 id="execution-heading">Execution</h2>
         <dl className="job-facts">
-          <Fact label="Planned blocks" value={s.totals.planned} />
+          <Fact label="Planned goals" value={s.totals.planned} />
           <Fact label="Done" value={s.totals.completed} />
           <Fact label="Skipped" value={s.totals.skipped} />
           <Fact label="Cancelled" value={s.totals.cancelled} />

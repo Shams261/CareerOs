@@ -148,7 +148,7 @@ describe('blockFacts and factsLine', () => {
       plannedMinutes: 45 * 3 + 60,
     });
     expect(factsLine(facts)).toBe(
-      '4 blocks planned · 1 done · 1 not recorded · 1 recorded, needs update · 3h 15m planned',
+      '4 goals planned · 1 done · 1 not recorded · 1 recorded, needs update · 3h 15m planned',
     );
   });
   it('reads "Nothing planned" for an empty day and the singular for one block', () => {
@@ -160,6 +160,6 @@ describe('blockFacts and factsLine', () => {
           now,
         ),
       ),
-    ).toBe('1 block planned · 30 min planned');
+    ).toBe('1 goal planned · 30 min planned');
   });
 });

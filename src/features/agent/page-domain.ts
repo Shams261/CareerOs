@@ -62,7 +62,7 @@ const BY_PLACE: Record<Place, readonly string[]> = {
     'Which problem should I do next?',
     'Which problems are due for revision?',
     'Which pattern am I weakest at?',
-    'Plan a practice block for me today',
+    'Plan a practice goal for me today',
   ],
   jobs: [
     'Which application needs me next?',

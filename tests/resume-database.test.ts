@@ -123,7 +123,7 @@ describe.skipIf(!url)(
       const running = await block(user.id, 'PLANNED');
       await session(user.id, running.id, '2026-10-28T22:00:00Z', null);
       await expect(deleteBlock(user, running.id)).rejects.toThrow(
-        'Pause the running session before deleting its block.',
+        'Pause the running session before deleting its goal.',
       );
       await prisma.actualSession.updateMany({
         where: { taskId: running.id },
@@ -137,7 +137,7 @@ describe.skipIf(!url)(
         '2026-10-28T22:05:00Z',
       );
       await expect(deleteBlock(user, theirs.id)).rejects.toThrow(
-        'This block is no longer on your plan.',
+        'This goal is no longer on your plan.',
       );
       expect(
         await prisma.actualSession.count({ where: { taskId: theirs.id } }),

@@ -127,7 +127,7 @@ export async function GoogleCalendarPanel({
         {noticeNode}
         <p className="status-line">
           <span>
-            Shows your planned blocks in a separate{' '}
+            Shows your planned goals in a separate{' '}
             <strong>{conn?.calendarName ?? 'Silsila'}</strong> calendar in your
             Google account. Only that calendar is ever touched.
           </span>
