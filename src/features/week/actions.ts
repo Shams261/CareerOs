@@ -1,0 +1,81 @@
+'use server';
+import { z } from 'zod';
+import { runAction } from '@/server/action';
+import { owner } from '@/server/db';
+import type { ActionState } from '@/lib/action-state';
+import { plural } from '@/lib/copy';
+import {
+  addLinkedGoal,
+  addOwnGoal,
+  pinGoalDay,
+  removeWeekGoal,
+  setWeekGoalDone,
+  settleGoal,
+  settleWeek,
+} from './service';
+
+const perform = (work: () => Promise<string>) =>
+  runAction(work, { area: 'week' });
+const id = (form: FormData) => z.string().min(1).parse(form.get('id'));
+
+/** A goal for this week in the owner's own words. */
+export async function addWeekGoalAction(_s: ActionState, form: FormData) {
+  return perform(async () => {
+    const g = await addOwnGoal(await owner(), Object.fromEntries(form));
+    return `Added to this week: ${g.title}.`;
+  });
+}
+
+/** "Add to this week" on a problem or a roadmap item. */
+export async function addLinkedGoalAction(_s: ActionState, form: FormData) {
+  return perform(async () => {
+    await addLinkedGoal(await owner(), Object.fromEntries(form));
+    return 'Added to this week’s goals.';
+  });
+}
+
+/** One change to a goal of the week: done, not done, removed, or put on a day. */
+export async function weekGoalAction(_s: ActionState, form: FormData) {
+  return perform(async () => {
+    const user = await owner();
+    const op = z
+      .enum(['done', 'undo', 'remove', 'day', 'anyday'])
+      .parse(form.get('op'));
+    if (op === 'remove') {
+      const g = await removeWeekGoal(user, id(form));
+      return `Removed: ${g.title}.`;
+    }
+    if (op === 'day' || op === 'anyday') {
+      await pinGoalDay(user, {
+        goalId: id(form),
+        day: op === 'day' ? form.get('day') : '',
+      });
+      return op === 'day'
+        ? 'Added to that day.'
+        : 'Left for any day this week.';
+    }
+    await setWeekGoalDone(user, id(form), op === 'done');
+    return op === 'done' ? 'Goal done.' : 'Back to open.';
+  });
+}
+
+/** Carry or Drop, for one goal of a week that ended or for all that are left. */
+export async function settleAction(_s: ActionState, form: FormData) {
+  return perform(async () => {
+    const user = await owner();
+    const decision = z.enum(['carry', 'drop']).parse(form.get('decision'));
+    const one = form.get('id');
+    if (one) {
+      await settleGoal(user, String(one), decision);
+      return decision === 'carry' ? 'Carried to this week.' : 'Dropped.';
+    }
+    const n = await settleWeek(
+      user,
+      z.iso.date().parse(form.get('weekStart')),
+      decision,
+    );
+    return decision === 'carry'
+      ? `${plural(n, 'goal')} carried to this week.`
+      : `${plural(n, 'goal')} dropped.`;
+  });
+}

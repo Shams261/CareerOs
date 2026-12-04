@@ -40,6 +40,8 @@ export type WeekGoalView = {
   unit: string | null;
   /** Units logged on `today`. */
   loggedToday: number;
+  /** The latest units logged, for the one acknowledgement Today gives. */
+  lastLogged: { at: Date; count: number } | null;
   done: boolean;
   completedAt: Date | null;
   settledAt: Date | null;
@@ -65,7 +67,10 @@ export async function weekGoals(
     where: inWeek(user.id, weekStart),
     orderBy: [{ ordering: 'asc' }, { createdAt: 'asc' }],
     include: {
-      entries: { select: { day: true, count: true } },
+      entries: {
+        select: { day: true, count: true, createdAt: true },
+        orderBy: { createdAt: 'asc' },
+      },
       dsaProblem: { select: { id: true, title: true } },
       roadmapItem: {
         select: {
@@ -149,6 +154,12 @@ export async function weekGoals(
       loggedToday: g.entries
         .filter((e) => key(e.day) === today)
         .reduce((n, e) => n + e.count, 0),
+      lastLogged: g.entries.length
+        ? {
+            at: g.entries[g.entries.length - 1].createdAt,
+            count: g.entries[g.entries.length - 1].count,
+          }
+        : null,
       done: !!g.completedAt,
       completedAt: g.completedAt,
       settledAt: g.settledAt,
@@ -171,4 +182,65 @@ export async function weekGoals(
         })),
     };
   });
+}
+
+/**
+ * Earlier weeks' listed goals as counts (WI-152), newest first, for Progress. A goal counts as
+ * done by the `completedAt` recorded when it was fulfilled, so reopening a topic later or
+ * carrying a goal forward never changes what an earlier week shows. A week with no goals is
+ * left out. One statement.
+ */
+export async function weekHistory(
+  user: ScheduleUser,
+  weekStart: string,
+  weeks = 8,
+) {
+  const from = shiftDay(weekStart, -7 * weeks);
+  const rows = await db().weekGoal.findMany({
+    where: {
+      userId: user.id,
+      listed: true,
+      OR: [
+        { weekStart: { gte: date(from), lt: date(weekStart) } },
+        // Written by a release before WI-152: for the week after its review's.
+        {
+          weekStart: null,
+          review: {
+            weekStart: {
+              gte: date(shiftDay(from, -7)),
+              lt: date(shiftDay(weekStart, -7)),
+            },
+          },
+        },
+      ],
+    },
+    select: {
+      weekStart: true,
+      completedAt: true,
+      carriedTo: { select: { id: true } },
+      review: { select: { weekStart: true } },
+    },
+  });
+  const byWeek = new Map<
+    string,
+    { weekStart: string; total: number; done: number; carried: number }
+  >();
+  for (const g of rows) {
+    const week = g.weekStart
+      ? key(g.weekStart)
+      : shiftDay(key(g.review!.weekStart), 7);
+    const w = byWeek.get(week) ?? {
+      weekStart: week,
+      total: 0,
+      done: 0,
+      carried: 0,
+    };
+    w.total++;
+    if (g.completedAt) w.done++;
+    else if (g.carriedTo) w.carried++;
+    byWeek.set(week, w);
+  }
+  return [...byWeek.values()].sort((a, b) =>
+    b.weekStart.localeCompare(a.weekStart),
+  );
 }

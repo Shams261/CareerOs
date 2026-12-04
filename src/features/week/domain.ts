@@ -147,3 +147,21 @@ export function lastWeekLine(
   const done = listed.filter((g) => g.done).length;
   return `Last week: ${done} of ${listed.length} done. ${left} left.`;
 }
+
+/**
+ * The week's goals as one line of facts for Rumi (WI-152): the same count Today and Goal show,
+ * with the open goals by name, so the three never disagree. Null when the week has no goals.
+ */
+export function weekFactsLine(
+  goals: { listed: boolean; done: boolean; title: string }[],
+  weekStart: string,
+  today: string,
+) {
+  const line = weekLine(weekFact(goals, weekStart, today));
+  if (!line) return null;
+  const open = goals
+    .filter((g) => g.listed && !g.done)
+    .slice(0, MAX_WEEK_GOALS)
+    .map((g) => `“${g.title}”`);
+  return `This week’s goals: ${line}.${open.length ? ` Still open: ${open.join(', ')}.` : ''}`;
+}

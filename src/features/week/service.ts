@@ -348,6 +348,21 @@ export async function logGoalWorkIn(
  * Puts an open goal on a day of its week while it has no time (`day` empty: any day). A day
  * after its week carries it there instead, see `settleGoalIn`.
  */
+export async function pinGoalDay(
+  user: ScheduleUser,
+  raw: unknown,
+  now = new Date(),
+) {
+  const input = z
+    .object({
+      goalId: z.string().min(1),
+      day: z.preprocess((v) => (v == null ? '' : v), z.string()),
+    })
+    .parse(raw);
+  return locked(user.id, (tx) =>
+    pinGoalDayIn(tx, user, input.goalId, input.day, now),
+  );
+}
 export async function pinGoalDayIn(
   tx: Tx,
   user: ScheduleUser,

@@ -13,7 +13,8 @@ import {
   settleGoal,
   settleWeek,
 } from '../src/features/week/service';
-import { weekGoals } from '../src/features/week/page-data';
+import { weekGoals, weekHistory } from '../src/features/week/page-data';
+import { practiceDay } from '../src/features/dsa/page-data';
 import { weekFact, weekLine } from '../src/features/week/domain';
 import {
   addDayGoal,
@@ -239,7 +240,7 @@ describe.skipIf(!url)('this week’s goals (WI-152)', () => {
     expect(
       (
         await prisma.weekGoalEntry.findMany({
-          where: { weekGoalId: made.goalId },
+          where: { weekGoalId: made.goalId! },
           orderBy: { day: 'asc' },
         })
       ).map((e) => [e.day.toISOString().slice(0, 10), e.count]),
@@ -581,6 +582,84 @@ describe.skipIf(!url)('this week’s goals (WI-152)', () => {
     expect(
       (await weekGoals(u, '2026-12-14', sun)).map((g) => [g.title, g.day]),
     ).toEqual([['Late one', '2026-12-14']]);
+    // Progress reads the earlier weeks as they were recorded: the carry changed neither.
+    expect(await weekHistory(u, '2026-12-14')).toEqual([
+      { weekStart: '2026-12-07', total: 2, done: 1, carried: 1 },
+      { weekStart: WEEK, total: 3, done: 1, carried: 1 },
+    ]);
+    // Another owner's weeks are their own.
+    expect(await weekHistory(other, '2026-12-14')).toEqual([]);
+  });
+
+  it('a past day takes a goal at the time it was for, and is never one of a week’s goals', async () => {
+    const u = await owner();
+    // The day's review and Log time need a past day's goal; it has to say when it was.
+    await expect(
+      addDayGoal(u, { title: 'Heaps reading', day: '2026-12-03' }, at(0)),
+    ).rejects.toThrow('A past day needs the time the goal was for.');
+    const made = await addDayGoal(
+      u,
+      {
+        title: 'Heaps reading',
+        day: '2026-12-03',
+        startLocal: '09:00',
+        durationMinutes: '25',
+        listed: 'true',
+      },
+      at(0),
+    );
+    expect(made).toMatchObject({ goalId: null, started: false });
+    const [block] = await blocksOf(u.id);
+    expect(block).toMatchObject({
+      id: made.blockId,
+      title: 'Heaps reading',
+      category: 'OTHER',
+      weekGoalId: null,
+    });
+    expect(block.dailyPlan.date.toISOString().slice(0, 10)).toBe('2026-12-03');
+    expect(await weekGoals(u, WEEK, at(0))).toEqual([]);
+    // It cannot be started "now": a session belongs to today.
+    await expect(
+      addDayGoal(
+        u,
+        { title: 'Late', day: '2026-12-03', startLocal: '10:00', start: '1' },
+        at(0),
+      ),
+    ).rejects.toThrow('only start now when it is for today');
+  });
+
+  it('gives Practice today’s work in order: what is running, what is planned, what has no time', async () => {
+    const u = await owner();
+    const p = await practice(u);
+    // Nothing planned: nothing to offer from the day.
+    expect(await practiceDay(u, at(0))).toEqual({ blocks: [], untimed: [] });
+    // One of the week's goals for a problem, set for today with no time.
+    const g = await addLinkedGoal(
+      u,
+      { target: `problem:${p.problemId}`, day: FRI },
+      at(0),
+    );
+    expect((await practiceDay(u, at(0))).untimed).toEqual([
+      { kind: 'problem', id: p.problemId, title: 'Two Sum' },
+    ]);
+    // Start gives it its place on today's list: it is on the list, not offered twice.
+    const run = await startGoal(u, { goalId: g.id }, at(5));
+    let day = await practiceDay(u, at(6));
+    expect(day.untimed).toEqual([]);
+    expect(day.blocks).toMatchObject([
+      { kind: 'problem', id: p.problemId, blockId: run.blockId, running: true },
+    ]);
+    // Paused after twelve minutes: an unfinished session, with what it recorded.
+    await execute(u, run.blockId, 'stop', undefined, at(17));
+    day = await practiceDay(u, at(18));
+    expect(day.blocks).toMatchObject([{ running: false, recorded: 12 }]);
+    // A goal that names no problem or lesson is not Practice's to offer.
+    await addDayGoal(u, { title: 'Practise English', day: FRI }, at(20));
+    expect((await practiceDay(u, at(21))).untimed).toEqual([]);
+    expect(await practiceDay(other, at(21))).toEqual({
+      blocks: [],
+      untimed: [],
+    });
   });
 
   it('keeps recorded work and every owner’s goals to themselves', async () => {

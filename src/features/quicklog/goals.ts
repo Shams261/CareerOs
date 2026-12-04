@@ -338,9 +338,35 @@ export async function addDayGoal(
   const input = dayGoalInput.parse(raw);
   const today = dayKey(now, user.timezone);
   const day = input.day ?? today;
-  if (day < today) throw new UserError('Choose today or a later day.');
   if (input.start && day !== today)
     throw new UserError('A goal can only start now when it is for today.');
+  // A past day keeps what it always could (the day's review and Log time need it): a goal at
+  // the time it was planned for. It is that day's alone, never one of a week's goals.
+  if (day < today) {
+    if (!input.startLocal)
+      throw new UserError('A past day needs the time the goal was for.');
+    const past = await locked(user.id, (tx) =>
+      saveBlockIn(
+        tx,
+        user,
+        {
+          title: input.title,
+          category: input.category ?? NO_KIND,
+          goalId: input.goalId ?? undefined,
+          priority: 2,
+          description: '',
+          ...timedWindow(day, input.startLocal!, input.durationMinutes ?? 30),
+        },
+        input.allowOverlap,
+      ),
+    );
+    return {
+      goalId: null,
+      blockId: past.id as string | undefined,
+      started: false,
+      title: input.title,
+    };
+  }
   return locked(user.id, async (tx) => {
     const timed = !!input.startLocal && !input.start;
     const goal = await addOwnGoalIn(
@@ -379,11 +405,74 @@ export async function addDayGoal(
     if (input.start)
       blockId = (await startGoalIn(tx, user, { goalId: goal.id }, now)).blockId;
     return {
-      goalId: goal.id,
+      goalId: goal.id as string | null,
       blockId,
       started: input.start,
       title: goal.title,
     };
+  });
+}
+
+/**
+ * "Add to a day": one of the week's goals goes on a day of its week. With a time it gets an
+ * occurrence there (a block that names the goal, or its problem or lesson); without one it
+ * waits on that day. Scheduled on three days it is still one goal.
+ */
+export async function scheduleGoal(
+  user: ScheduleUser,
+  raw: unknown,
+  now = new Date(),
+) {
+  const input = z
+    .object({
+      goalId: z.string().min(1),
+      day: z.iso.date(),
+      startLocal: z.preprocess(blank, localTime.optional()),
+      minutes: z.preprocess(
+        blank,
+        z.coerce.number().int().min(5).max(600).optional(),
+      ),
+      allowOverlap: z.preprocess((v) => v === 'on' || v === true, z.boolean()),
+    })
+    .parse(raw);
+  if (input.day < dayKey(now, user.timezone))
+    throw new UserError('Choose today or a later day.');
+  return locked(user.id, async (tx) => {
+    const g = await ownedGoal(tx, user.id, input.goalId);
+    if (g.completedAt) throw new UserError('This goal is already done.');
+    if (!input.startLocal) {
+      await pinGoalDayIn(tx, user, g.id, input.day, now);
+      return { goalId: g.id, day: input.day, blockId: undefined };
+    }
+    const week = g.weekStart?.toISOString().slice(0, 10);
+    if (week && (input.day < week || input.day >= shiftDay(week, 7)))
+      throw new UserError('Choose a day in the goal’s week.');
+    const target = targetOf(g);
+    const t = target ? await resolveTarget(tx, user.id, target) : null;
+    const made = await saveBlockIn(
+      tx,
+      user,
+      {
+        title: t?.title.slice(0, 160) ?? g.title,
+        category: t?.category ?? g.category ?? NO_KIND,
+        goalId: g.goalId ?? undefined,
+        priority: 2,
+        description: '',
+        ...timedWindow(
+          input.day,
+          input.startLocal,
+          input.minutes ?? g.durationMinutes ?? 30,
+        ),
+        ...(t ? { target: t.target } : {}),
+      },
+      input.allowOverlap,
+    );
+    if (!t)
+      await tx.timeBlock.update({
+        where: { id: made.id },
+        data: { weekGoalId: g.id },
+      });
+    return { goalId: g.id, day: input.day, blockId: made.id };
   });
 }
 

@@ -284,7 +284,11 @@ export async function logWork(
   const input = z
     .object({
       title: z.string().trim().min(1, 'Say what you worked on.').max(160),
-      category: z.string().trim().min(1).max(80),
+      // The owner's own word for the kind; none is "Other", never a guess at DSA (WI-152).
+      category: z.preprocess(
+        (v) => (typeof v === 'string' && v.trim() ? v : 'OTHER'),
+        z.string().trim().min(1).max(80),
+      ),
       minutes: z.coerce.number().int().min(5).max(600),
       endLocal: endLocalInput,
     })
