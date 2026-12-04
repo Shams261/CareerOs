@@ -1,4 +1,5 @@
 import 'server-only';
+import { activeTarget } from '@/features/goals/service';
 /**
  * The week draft (WI-107, Rumi 3 · E3). From Weekly review, once next week is prepared from
  * the routines: code gathers the goal, next week's taken time (routines and interviews as
@@ -157,11 +158,8 @@ export async function draftWeek(
       })),
     ),
     getPatterns(user, now),
-    db().goal.findFirst({
-      where: { userId: user.id, status: 'ACTIVE' },
-      orderBy: [{ targetDate: { sort: 'asc', nulls: 'last' } }],
-      select: { title: true, targetDate: true, targetRole: true },
-    }),
+    // The active Target, by the one rule Today and Goal use (WI-152).
+    activeTarget(user, now),
     memoryRows(user),
     db().aiSetting.findUnique({
       where: { userId: user.id },
@@ -199,7 +197,7 @@ export async function draftWeek(
         goal: goal
           ? {
               title: goal.title,
-              by: goal.targetDate?.toISOString().slice(0, 10) ?? null,
+              by: goal.targetDate,
               role: goal.targetRole,
             }
           : null,

@@ -1,4 +1,5 @@
 import 'server-only';
+import { activeTarget } from '@/features/goals/service';
 import { streakFacts } from '@/features/streak/domain';
 import { streakFor } from '@/features/streak/service';
 import type { StreamEvent } from '@/features/ai/stream';
@@ -256,12 +257,8 @@ export async function sendMessage(
   const today = dayKey(now, user.timezone);
   const [rows, goal, style, nudges, streak] = await Promise.all([
     memoryRows(user),
-    // The nearest active goal with a date, else any active goal (WI-060).
-    db().goal.findFirst({
-      where: { userId: user.id, status: 'ACTIVE' },
-      orderBy: [{ targetDate: { sort: 'asc', nulls: 'last' } }],
-      select: { title: true, targetDate: true, targetRole: true },
-    }),
+    // The active Target, by the one rule Today and Goal use (WI-152).
+    activeTarget(user, now),
     rumiStyle(user),
     db().studyNudgeSetting.findUnique({
       where: { userId: user.id },
@@ -301,7 +298,7 @@ export async function sendMessage(
         goal: goal
           ? {
               title: goal.title,
-              targetDate: goal.targetDate?.toISOString().slice(0, 10) ?? null,
+              targetDate: goal.targetDate,
               targetRole: goal.targetRole,
             }
           : null,

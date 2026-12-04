@@ -27,6 +27,11 @@ import { saveBlock } from '../src/features/schedule/editing';
 import { saveProblem, saveTopic } from '../src/features/dsa/service';
 import { applyItemOp } from '../src/features/roadmap/service';
 import { weekReview } from '../src/features/review/service';
+import {
+  activeTarget,
+  setActiveTarget,
+  targets,
+} from '../src/features/goals/service';
 
 const url = process.env.TEST_DATABASE_URL;
 describe.skipIf(!url)('this week’s goals (WI-152)', () => {
@@ -630,6 +635,60 @@ describe.skipIf(!url)('this week’s goals (WI-152)', () => {
         at(5),
       ),
     ).rejects.toThrow('later than now');
+  });
+
+  it('names one active Target for Today, Goal and Rumi: the owner’s choice, else the nearest to come', async () => {
+    const u = await owner();
+    // No Target at all: nothing leads, and a goal for the day is still added and started.
+    expect((await targets(u, at(0))).lead).toBeNull();
+    expect(await activeTarget(u, at(0))).toBeNull();
+    const free = await addDayGoal(
+      u,
+      { title: 'Revise notes', start: '1' },
+      at(0),
+    );
+    expect(free.started).toBe(true);
+    const goal = (
+      title: string,
+      targetDate: string | null,
+      status = 'ACTIVE',
+    ) =>
+      prisma.goal.create({
+        data: {
+          userId: u.id,
+          title,
+          category: 'Career',
+          status: status as 'ACTIVE',
+          targetDate: targetDate ? new Date(targetDate) : null,
+        },
+      });
+    const passed = await goal('Finish the theory portion', '2026-11-15');
+    const offer = await goal('Offer from a product company', '2026-12-31');
+    const later = await goal('Move teams', '2027-06-30');
+    const closed = await goal('Old one', '2026-12-10', 'ARCHIVED');
+    // The nearest still to come, not the one whose date has passed.
+    expect((await targets(u, at(1))).lead?.id).toBe(offer.id);
+    expect(await activeTarget(u, at(1))).toEqual({
+      title: 'Offer from a product company',
+      targetDate: '2026-12-31',
+      targetRole: null,
+    });
+    // The owner's choice wins, for Rumi as for the pages.
+    await setActiveTarget(u, later.id);
+    expect((await targets(u, at(2))).lead?.id).toBe(later.id);
+    expect((await activeTarget(u, at(2)))?.title).toBe('Move teams');
+    // Only an active Target of the owner's own can be chosen.
+    await expect(setActiveTarget(u, closed.id)).rejects.toThrow(
+      'active target',
+    );
+    await expect(setActiveTarget(other, later.id)).rejects.toThrow('not found');
+    // Deleting the chosen one goes back to the rule; clearing the choice does too.
+    await prisma.goal.delete({ where: { id: later.id } });
+    expect((await targets(u, at(3))).lead?.id).toBe(offer.id);
+    await setActiveTarget(u, passed.id);
+    expect((await targets(u, at(4))).lead?.id).toBe(passed.id);
+    await setActiveTarget(u, '');
+    expect((await targets(u, at(5))).lead?.id).toBe(offer.id);
   });
 
   it('is the same list the Weekly Review shows: one source for goals and priorities', async () => {

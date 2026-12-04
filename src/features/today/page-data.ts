@@ -14,6 +14,7 @@ import { noticedFor } from '@/features/noticed/service';
 import { setupState } from '@/features/setup/service';
 import { isDeleted } from '@/features/deletes/domain';
 import { todaysNudge } from '@/features/nudges/service';
+import { targets as ownerTargets } from '@/features/goals/service';
 import { blockBody, blockNudgeOver } from '@/features/nudges/domain';
 import { dayPrint } from '@/features/day-print/domain';
 import { closeDayOpen } from '@/features/close-day/domain';
@@ -65,7 +66,7 @@ export async function todayPage(
     plan,
     sessions,
     running,
-    goals,
+    targetSet,
     routines,
     interviews,
     notes,
@@ -102,8 +103,8 @@ export async function todayPage(
       where: { userId: user.id, endedAt: null },
       include: { task: true },
     }),
-    // Full rows: the block form lists them, and the nearest active one is Today's goal line.
-    db().goal.findMany({ where: { userId: user.id } }),
+    // Full rows: the block form lists them; the active one is Today's Target (WI-152).
+    ownerTargets(user, now),
     db().routineBlock.count({ where: { userId: user.id } }),
     todaysInterviews(user, day),
     isToday ? openNotes(user.id) : Promise.resolve([]),
@@ -141,13 +142,10 @@ export async function todayPage(
   ]);
   // A deleted block stays only for the calendar sync and Undo (WI-060).
   const blocks = (plan?.blocks ?? []).filter((b) => !isDeleted(b));
-  // The goal on Today (WI-060): the nearest active goal by date, edited in a panel here.
-  const nearestGoal =
-    goals
-      .filter((g) => g.status === 'ACTIVE')
-      .sort(
-        (a, b) => +(a.targetDate ?? Infinity) - +(b.targetDate ?? Infinity),
-      )[0] ?? null;
+  // The Target on Today is the active one (WI-152): the owner's choice, else the nearest
+  // still to come. The same rule as Goal and Rumi (`leadGoal`), so they never disagree.
+  const goals = targetSet.goals;
+  const nearestGoal = targetSet.lead;
   const facts = isToday
     ? recentFacts({
         past: pastBlocks.map((b) => ({
