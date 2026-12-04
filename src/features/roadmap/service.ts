@@ -486,6 +486,9 @@ async function loadRevisionDue(user: ScheduleUser, now = new Date()) {
       status: 'DONE',
       nextRevisionAt: { lte: new Date(today) },
       roadmap: { archivedAt: null },
+      // A reference reading or the orientation guide is read once; it never comes due as
+      // recall (WI-152). Other roadmaps' items have no role.
+      OR: [{ practiceRole: null }, { practiceRole: { not: 'RESOURCE' } }],
     },
     select: {
       id: true,

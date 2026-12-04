@@ -29,23 +29,49 @@ export const VIEW_LABEL: Record<View, string> = {
   advanced: PHASE_LABEL.ADVANCED,
   all: 'All problems',
 };
-export const PHASE_COOKIE = 'silsila-practice-phase';
 const isView = (v: string | undefined): v is View =>
   !!v && (VIEWS as readonly string[]).includes(v);
 
 /**
- * The view to show: the URL's phase when it names one, else the one this browser remembers,
- * else Essentials. A workspace with nothing classified has no phases and shows every problem.
+ * The view to show: the URL's phase when it names one, else the phase the work is in (WI-152:
+ * the recommendation's own phase, so Practice opens where the next thing is and never on the
+ * tab that happened to be open last), else Essentials. A workspace with nothing classified has
+ * no phases and shows every problem.
  */
 export function chooseView(
   asked: string | undefined,
-  remembered: string | undefined,
+  working: string | null | undefined,
   phased: boolean,
 ): View {
   if (!phased) return 'all';
   if (isView(asked)) return asked;
-  if (isView(remembered)) return remembered;
-  return 'essentials';
+  return isView(working ?? undefined) ? (working as View) : 'essentials';
+}
+
+/**
+ * Reference readings and the orientation guide are read once (WI-152): marking one done never
+ * brings it back as recall. Explanations, concepts, exercises and drills do come back.
+ */
+export const recalls = (role: string | null | undefined) => role !== 'RESOURCE';
+
+/** The view a problem or a lesson is listed in: its phase, or every problem when it has none. */
+export function viewOfTarget(
+  target: { kind: 'problem' | 'lesson'; id: string } | null,
+  input: {
+    problems: { id: string; phase: Phase | null }[];
+    lessons: { id: string; topicId: string | null }[];
+    topics: WorkTopic[];
+  },
+): View | null {
+  if (!target) return null;
+  if (target.kind === 'problem') {
+    const p = input.problems.find((x) => x.id === target.id);
+    return p ? (p.phase ? viewOf(p.phase) : 'all') : null;
+  }
+  const l = input.lessons.find((x) => x.id === target.id);
+  if (!l) return null;
+  const t = input.topics.find((x) => x.id === l.topicId);
+  return viewOf(t ? lessonPhase(t.name) : 'ESSENTIALS');
 }
 
 export const LEVELS = ['EASY', 'MEDIUM', 'HARD'] as const;
@@ -81,7 +107,10 @@ const label = (d: Date) => d.toISOString().slice(0, 10);
 const problemDue = (p: WorkProblem, day: string) =>
   p.attemptsCount > 0 && !!p.nextRevisionAt && label(p.nextRevisionAt) <= day;
 const lessonDue = (l: WorkLesson, day: string) =>
-  l.status === 'DONE' && !!l.nextRevisionAt && label(l.nextRevisionAt) <= day;
+  recalls(l.role) &&
+  l.status === 'DONE' &&
+  !!l.nextRevisionAt &&
+  label(l.nextRevisionAt) <= day;
 
 /** The phase a pattern's own lessons are shown in. */
 const lessonPhase = (topicName: string): Phase =>
@@ -280,9 +309,12 @@ export function practiceWorkspace<
     }
     return null;
   };
-  let next = nextIn(phased ? phase : null);
-  if (!next && phased && view === 'all')
-    next = PHASES.map((p) => nextIn(p)).find(Boolean) ?? null;
+  // Over the whole bank the phases are walked in order (WI-152): the curriculum's next lesson
+  // or problem comes before a problem of the owner's that has no phase yet.
+  const next =
+    phased && view === 'all'
+      ? (PHASES.map((p) => nextIn(p)).find(Boolean) ?? nextIn(null))
+      : nextIn(phased ? phase : null);
 
   // Due today, across every phase: it never depends on the open view or a filter.
   const confRank = { RED: 0, YELLOW: 1, GREEN: 2 };

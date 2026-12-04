@@ -9,7 +9,6 @@ import {
   CircleDot,
   ExternalLink,
 } from 'lucide-react';
-import { CopyTopic } from './copy-topic';
 
 type GroupRow = {
   id: string;
@@ -69,8 +68,6 @@ export type Group = {
     done: number;
     total: number;
   } | null;
-  /** The text "Copy topic for ChatGPT" copies; absent where there is nothing to study. */
-  copy?: string | null;
 };
 
 const tone = { RED: 'danger', YELLOW: 'warning', GREEN: 'success' } as const;
@@ -150,7 +147,7 @@ export function PatternGroups({
               className="problem-group-rows"
               hidden={!isOpen}
             >
-              {(g.about || g.copy || !!g.prerequisites?.length) && (
+              {(g.about || !!g.prerequisites?.length) && (
                 <div className="col-span-full flex flex-col gap-2 border-b border-divider px-0 py-3 text-[0.9rem] text-ink-2">
                   {g.about && <p className="m-0">{g.about}</p>}
                   {!!g.prerequisites?.length && (
@@ -166,7 +163,6 @@ export function PatternGroups({
                       ))}
                     </p>
                   )}
-                  {g.copy && <CopyTopic text={g.copy} />}
                 </div>
               )}
               {!!g.learn?.length && (

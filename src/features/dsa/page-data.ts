@@ -1,12 +1,9 @@
 import 'server-only';
 import { db } from '@/server/db';
-import { minutes } from '@/lib/time';
+import { dayKey, minutes } from '@/lib/time';
 import { memo } from '@/server/memo';
 import type { ScheduleUser } from '@/server/lock';
 import { DSA_ROADMAP_KEY, HREF_SELECT, itemHref } from '@/lib/item-href';
-import { dsaSnapshot } from './service';
-import { lessonOrder, patternLabel } from './manifest';
-import { chooseView, practiceWorkspace } from './workspace';
 
 /** The tab's name for a problem; null when it is not the owner's (WI-090). */
 export const problemName = (user: ScheduleUser, id: string) =>
@@ -199,48 +196,79 @@ export async function finishedSession(
 }
 
 /**
- * The one next thing in Practice, for Today's "Now" (WI-150): the next lesson not done, then
- * the next problem not tried, in the phase this browser has open (Essentials by default).
- * Built from the same snapshots and the same view model as Practice, so the two never differ.
+ * Today's work that names a Practice problem or lesson (WI-152): the open goals on today's
+ * list with what is recorded on each, and today's goals without a time. It feeds the one
+ * recommendation, so it is never cached: it reads the day's goals and the running session.
  */
-export async function practiceNext(
-  user: ScheduleUser,
-  day: string,
-  remembered: string | undefined,
-) {
-  const [{ problems, topics, currentTopic }, curriculum, solved] =
-    await Promise.all([
-      dsaSnapshot(user),
-      practiceLessons(user),
-      solvedIndependently(user),
-    ]);
-  const lessons = (curriculum?.items ?? []).map((l) => ({
-    ...l,
-    role: l.practiceRole!,
-    topicId: l.dsaTopicId,
-    ordering: lessonOrder(l.slug, l.ordering),
+export async function practiceDay(user: ScheduleUser, now: Date) {
+  const today = new Date(dayKey(now, user.timezone));
+  const lesson = { roadmap: { key: DSA_ROADMAP_KEY }, dsaProblemId: null };
+  const [blocks, goals] = await Promise.all([
+    db().timeBlock.findMany({
+      where: {
+        dailyPlan: { userId: user.id, date: today },
+        status: { in: ['PLANNED', 'IN_PROGRESS'] },
+        OR: [{ dsaProblemId: { not: null } }, { roadmapItem: lesson }],
+      },
+      orderBy: { plannedStart: 'asc' },
+      select: {
+        id: true,
+        plannedStart: true,
+        dsaProblemId: true,
+        roadmapItemId: true,
+        dsaProblem: { select: { title: true } },
+        roadmapItem: { select: { title: true } },
+        sessions: { select: { startedAt: true, endedAt: true } },
+      },
+    }),
+    db().weekGoal.findMany({
+      where: {
+        userId: user.id,
+        day: today,
+        completedAt: null,
+        settledAt: null,
+        OR: [{ dsaProblemId: { not: null } }, { roadmapItem: lesson }],
+      },
+      orderBy: [{ ordering: 'asc' }, { createdAt: 'asc' }],
+      select: {
+        dsaProblemId: true,
+        roadmapItemId: true,
+        dsaProblem: { select: { title: true } },
+        roadmapItem: { select: { title: true } },
+      },
+    }),
+  ]);
+  const target = (r: {
+    dsaProblemId: string | null;
+    roadmapItemId: string | null;
+    dsaProblem: { title: string } | null;
+    roadmapItem: { title: string } | null;
+  }) =>
+    r.dsaProblemId
+      ? {
+          kind: 'problem' as const,
+          id: r.dsaProblemId,
+          title: r.dsaProblem?.title ?? '',
+        }
+      : {
+          kind: 'lesson' as const,
+          id: r.roadmapItemId!,
+          title: r.roadmapItem?.title ?? '',
+        };
+  const timed = blocks.map((b) => ({
+    ...target(b),
+    blockId: b.id,
+    start: b.plannedStart,
+    running: b.sessions.some((x) => !x.endedAt),
+    recorded: b.sessions.reduce(
+      (n, x) => n + (x.endedAt ? minutes(x.startedAt, x.endedAt) : 0),
+      0,
+    ),
   }));
-  const phased = problems.some((p) => p.phase) || lessons.length > 0;
-  const ws = practiceWorkspace({
-    problems,
-    topics,
-    lessons,
-    solved: new Set(solved),
-    currentTopicId: currentTopic?.id ?? null,
-    day,
-    view: chooseView(undefined, remembered, phased),
-  });
-  return ws.next
-    ? {
-        kind: ws.next.kind,
-        id: ws.next.id,
-        title: ws.next.title,
-        pattern: patternLabel(ws.next.topic.name),
-        href:
-          ws.next.kind === 'lesson'
-            ? `/dsa/learn/${ws.next.id}`
-            : `/dsa/${ws.next.id}`,
-        due: ws.due.problems.length + ws.due.lessons.length,
-      }
-    : null;
+  // A goal that already has a time today is on the list above; it is not offered twice.
+  const onList = new Set(timed.map((t) => `${t.kind}:${t.id}`));
+  return {
+    blocks: timed,
+    untimed: goals.map(target).filter((t) => !onList.has(`${t.kind}:${t.id}`)),
+  };
 }

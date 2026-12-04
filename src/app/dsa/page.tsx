@@ -3,7 +3,6 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { owner } from '@/server/db';
 import { dsaSnapshot } from '@/features/dsa/service';
-import { cookies } from 'next/headers';
 import {
   ladderLine,
   ladderState,
@@ -14,13 +13,15 @@ import {
 import {
   chooseView,
   LEVELS,
-  PHASE_COOKIE,
   practiceWorkspace,
+  recalls,
   VIEW_LABEL,
   VIEWS,
+  viewOfTarget,
   type Level,
   type View,
 } from '@/features/dsa/workspace';
+import { recommend, relevantDue } from '@/features/dsa/recommend';
 import {
   PHASE_LABEL,
   PHASE_PURPOSE,
@@ -29,7 +30,6 @@ import {
   type Phase,
 } from '@/features/dsa/manifest';
 import { PhaseTabs } from '@/features/dsa/phase-tabs';
-import { DEFAULT_SCENARIOS, renderPrompt } from '@/features/roadmap/domain';
 import { TopicForm, ProblemForm } from '@/features/dsa/forms';
 import { LibraryFilters } from '@/features/dsa/library-filters';
 import { PatternGroups, type Group } from '@/features/dsa/pattern-groups';
@@ -41,10 +41,14 @@ import { makeCurrentAction } from '@/features/dsa/actions';
 import { Disclosure } from '@/components/disclosure';
 import { PanelButton, SidePanel } from '@/components/side-panel';
 import { UtilityMenu } from '@/components/utility-menu';
-import { dayKey } from '@/lib/time';
+import { dayKey, hhmm } from '@/lib/time';
 import { resourceUrl } from '@/lib/validation';
 import { formatInTimeZone } from 'date-fns-tz';
-import { practiceLessons, solvedIndependently } from '@/features/dsa/page-data';
+import {
+  practiceDay,
+  practiceLessons,
+  solvedIndependently,
+} from '@/features/dsa/page-data';
 export const metadata = { title: 'Practice' };
 
 const tone = { RED: 'danger', YELLOW: 'warning', GREEN: 'success' } as const;
@@ -74,11 +78,11 @@ export default async function Dsa({
     now = new Date(),
     day = dayKey(now, user.timezone);
   const { problems, topics, currentTopic } = await dsaSnapshot(user);
-  const [curriculum, solvedIds, jar, running] = await Promise.all([
+  const [curriculum, solvedIds, running, dayWork] = await Promise.all([
     practiceLessons(user),
     solvedIndependently(user),
-    cookies(),
     runningSession(user),
+    practiceDay(user, now),
   ]);
   const lessons = (curriculum?.items ?? []).map((l) => ({
     ...l,
@@ -97,16 +101,36 @@ export default async function Dsa({
     : '';
   const scope = query.scope === 'all' ? 'all' : 'phase';
   const phased = problems.some((p) => p.phase) || lessons.length > 0;
-  const view = chooseView(query.phase, jar.get(PHASE_COOKIE)?.value, phased);
-  // The view model (WI-147): counts over whole phases, rows under the filters, one next
-  // action, and what is due today across every phase.
-  const ws = practiceWorkspace({
+  const bank = {
     problems,
     topics,
     lessons,
     solved: new Set(solvedIds),
     currentTopicId: currentTopic?.id ?? null,
     day,
+  };
+  // The whole bank first (WI-152): what is due and what comes next do not depend on a tab,
+  // and the page opens on the phase the recommended work is in.
+  const whole = practiceWorkspace({ ...bank, view: 'all' });
+  const offer = (next: typeof whole.next) =>
+    recommend({
+      blocks: dayWork.blocks,
+      untimed: dayWork.untimed,
+      due: relevantDue(
+        whole.due,
+        whole.next?.topic.id ?? currentTopic?.id ?? null,
+      ),
+      next,
+    });
+  const view = chooseView(
+    query.phase,
+    viewOfTarget(offer(whole.next), bank),
+    phased,
+  );
+  // The view model (WI-147): counts over whole phases, rows under the filters, the next
+  // lesson or problem of the open phase, and what is due today across every phase.
+  const ws = practiceWorkspace({
+    ...bank,
     view,
     q,
     scope,
@@ -114,7 +138,10 @@ export default async function Dsa({
     level,
   });
   const filtering = ws.filtering;
-  const nextAction = ws.next;
+  const nextAction = ws.next ?? whole.next;
+  // The one recommendation: an unfinished session, what is planned today, due recall, then
+  // the next lesson or problem (of the open phase while it has one).
+  const rec = offer(nextAction);
   const workingTopic = nextAction?.topic ?? currentTopic;
   const queue = ws.due.problems;
   const dueCount = queue.length + ws.due.lessons.length;
@@ -155,10 +182,8 @@ export default async function Dsa({
       techniques: p.techniques,
     };
   };
-  const promptScenario = DEFAULT_SCENARIOS[0];
   const groups: Group[] = ws.groups.map((g) => {
     const platforms = new Set(g.rows.map((p) => p.platform.trim()));
-    const study = g.learn.length > 0 || g.rows.length > 0;
     return {
       id: g.topic.id,
       name: g.label,
@@ -193,6 +218,7 @@ export default async function Dsa({
               kind: ROLE_LABEL[l.role] ?? 'Lesson',
               minutes: l.estimateMinutes,
               due:
+                recalls(l.role) &&
                 l.status === 'DONE' &&
                 !!l.nextRevisionAt &&
                 l.nextRevisionAt.toISOString().slice(0, 10) <= day,
@@ -207,32 +233,6 @@ export default async function Dsa({
                   done: g.fundamentals.done,
                   total: g.fundamentals.total,
                 }
-              : null,
-            // Built from the curriculum's own template, like every Copy prompt.
-            copy: study
-              ? renderPrompt(
-                  curriculum?.promptTemplate,
-                  { title: curriculum?.title ?? 'DSA practice' },
-                  {
-                    title: g.label,
-                    section: ws.phase ? PHASE_LABEL[ws.phase] : 'All problems',
-                    priority: 1,
-                    scope: [
-                      g.about,
-                      g.learn.length
-                        ? `Lessons: ${g.learn.map((l) => l.title).join('; ')}`
-                        : null,
-                      g.rows.length
-                        ? `Problems: ${g.rows.map((p) => `${p.title} (${p.difficulty.toLowerCase()})`).join('; ')}`
-                        : null,
-                    ]
-                      .filter(Boolean)
-                      .join('\n'),
-                    checkpoint:
-                      'I can explain this pattern, recognise it in a new problem, and solve its problems on my own.',
-                  },
-                  promptScenario,
-                )
               : null,
           }
         : {}),
@@ -269,11 +269,28 @@ export default async function Dsa({
         : `${ws.phases[PHASE_OF[v]].solved} of ${ws.phases[PHASE_OF[v]].total} solved`,
     href: viewHref(v),
   }));
-  const nextHref = nextAction
-    ? nextAction.kind === 'lesson'
-      ? `/dsa/learn/${nextAction.id}`
-      : `/dsa/${nextAction.id}`
+  const recHref = rec
+    ? rec.kind === 'lesson'
+      ? `/dsa/learn/${rec.id}`
+      : `/dsa/${rec.id}`
     : null;
+  // A session running on something else: Practice offers no second Start.
+  const busyElsewhere = !!running && !rec?.running;
+  const recEyebrow = !rec
+    ? ''
+    : rec.reason === 'unfinished'
+      ? rec.running
+        ? 'Continue · session running'
+        : `Continue · ${rec.recorded} min so far`
+      : rec.reason === 'planned'
+        ? rec.start
+          ? `Planned today · ${hhmm(rec.start, user.timezone)}`
+          : 'Planned today'
+        : rec.reason === 'due'
+          ? `Due for recall${dueCount > 1 ? ` · 1 of ${dueCount}` : ''}`
+          : workingTopic
+            ? `Next · ${patternLabel(workingTopic.name)}`
+            : 'Next';
   const counts = (items: typeof problems) =>
     (['GREEN', 'YELLOW', 'RED'] as const)
       .map((c) => [items.filter((p) => p.confidence === c).length, c] as const)
@@ -342,38 +359,40 @@ export default async function Dsa({
         </section>
       ) : (
         <>
-          {phased && (
-            <PhaseTabs tabs={tabs} current={view} cookie={PHASE_COOKIE} />
-          )}
-          {/* One facts line (WI-093). Since WI-147 it leads with the open phase's progress:
-              distinct problems solved on the owner's own over every active problem of the
-              phase, whatever the filters; the other measures follow, each on its own. */}
-          {/* Next (WI-150): the one thing to do, started from here. */}
-          {nextAction && nextHref && (
+          {phased && <PhaseTabs tabs={tabs} current={view} />}
+          {/* One recommendation (WI-152): an unfinished session, what is planned for today,
+              recall that is due, then the next lesson or problem. One Start, here. */}
+          {rec && recHref && (
             <section
               className="card mb-4 flex flex-wrap items-center gap-x-4 gap-y-3 p-4"
               aria-label="Next in Practice"
+              id="due-today-heading"
             >
               <div className="min-w-0 flex-1 basis-64">
-                <p className="eyebrow m-0">
-                  {workingTopic ? patternLabel(workingTopic.name) : 'Next'}
-                </p>
+                <p className="eyebrow m-0">{recEyebrow}</p>
                 <Link
                   className="mt-1 block text-[1.1rem] font-semibold text-ink no-underline hover:underline"
-                  href={nextHref}
+                  href={recHref}
                   prefetch={false}
                 >
-                  {nextAction.kind === 'lesson'
-                    ? 'Next lesson'
-                    : 'Next problem'}{' '}
-                  · {nextAction.title}
+                  {rec.kind === 'lesson' ? 'Lesson' : 'Problem'} · {rec.title}
                 </Link>
               </div>
-              {!running && (
-                <StartTarget
-                  target={`${nextAction.kind}:${nextAction.id}`}
-                  title={nextAction.title}
-                />
+              {rec.reason === 'unfinished' && rec.blockId ? (
+                <Link
+                  className="button"
+                  href={`/focus?block=${rec.blockId}`}
+                  prefetch={false}
+                >
+                  {rec.running ? 'Open the session' : 'Resume'}
+                </Link>
+              ) : (
+                !busyElsewhere && (
+                  <StartTarget
+                    target={`${rec.kind}:${rec.id}`}
+                    title={rec.title}
+                  />
+                )
               )}
             </section>
           )}
@@ -419,37 +438,6 @@ export default async function Dsa({
               size={56}
             />
           </div>
-          {/* Due today, across every phase (WI-147), as one line since WI-150: the first
-              thing to revise and the way to the rest. */}
-          {dueCount > 0 && (
-            <section
-              className="card mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 p-4"
-              aria-labelledby="due-today-heading"
-            >
-              <h2 id="due-today-heading" className="m-0 text-[1rem]">
-                Due today · {dueCount}
-              </h2>
-              <span className="min-w-0 flex-1 basis-56 text-ink-2">
-                {queue[0]?.title ?? ws.due.lessons[0]?.title}
-              </span>
-              <Link
-                prefetch={false}
-                className="button secondary small"
-                href={
-                  queue[0]
-                    ? `/dsa/${queue[0].id}`
-                    : `/dsa/learn/${ws.due.lessons[0].id}`
-                }
-              >
-                Revise now
-              </Link>
-              {dueCount > 1 && (
-                <PanelButton panel="revision-queue" className="link-button">
-                  See all {dueCount}
-                </PanelButton>
-              )}
-            </section>
-          )}
           <SidePanel
             id="revision-queue"
             title={`Due for revision · ${dueCount}`}
