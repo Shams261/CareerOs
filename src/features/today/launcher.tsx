@@ -1,5 +1,3 @@
-import { RumiPose } from '@/features/agent/pose';
-import type { Pose } from '@/features/agent/mascot';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { ActionForm } from '@/components/action-form';
@@ -15,8 +13,6 @@ import { clock } from '@/features/execution/ring';
 import { stopUnlinkedAction } from '@/features/schedule/actions';
 import { ExecutionControls } from '@/features/schedule/forms';
 import { categoryGroup } from '@/lib/categories';
-import { letGoDayAction } from './actions';
-
 import type { TimeBlock } from '@/generated/prisma/client';
 import {
   blockTitle,
@@ -31,12 +27,19 @@ import {
   recordedText,
   type BlockLike,
 } from '@/features/schedule/row';
-import { PanelButton, PressButton } from './panels';
+import { PanelButton } from './panels';
+
+/** The launcher's own states. The rest of Today's top is in `hero.tsx` (WI-152). */
+export type LiveState = Extract<
+  LauncherState,
+  { kind: 'running' | 'current' | 'next' }
+>;
 
 /**
  * The compact focus launcher: one surface, one primary action on the right, the timer
  * above it while a session runs. Its child order never changes between states so a save
- * re-renders it in place.
+ * re-renders it in place. Since WI-152 it is shown only while there is a session in hand or a
+ * goal that is on or next; the other states of Today's top are in `hero.tsx`.
  */
 export function Launcher({
   state,
@@ -44,50 +47,25 @@ export function Launcher({
   rounds,
   zone,
   now,
-  closing = false,
-  closed = false,
-  closedLine = '',
-  quiet = null,
 }: {
-  state: LauncherState;
+  /** A session in hand, a goal that is on now, or the next one (WI-152). */
+  state: LiveState;
   blocks: TimeBlock[];
   rounds: RoundLike[];
   zone: string;
   now: Date;
-  /** From the stop time, the end of the day is Close the day (WI-029). */
-  closing?: boolean;
-  /** The day was closed or reviewed. */
-  closed?: boolean;
-  /** The closed day's facts ("3 blocks completed · 1 min recorded · 1h 40m planned"). */
-  closedLine?: string;
-  /** Yesterday's blocks when none of them was recorded: the launcher says so (WI-059). */
-  quiet?: { day: string; planned: number; recorded: number } | null;
 }) {
   const full = (id: string) => blocks.find((b) => b.id === id) ?? null;
   const roundOf = (block: { interviewRoundId: string | null } | null) =>
     block?.interviewRoundId
       ? (rounds.find((r) => r.id === block.interviewRoundId) ?? null)
       : null;
-  // A quiet yesterday (the facts line already states it) keeps its blocks one link from being
-  // let go (WI-059). Until WI-092 the link sat under a "For today" pick; the pick is gone.
-  const letGo = quiet ? (
-    <ActionForm
-      action={letGoDayAction}
-      label="Let go of yesterday's blocks"
-      broadcast="blocks"
-      className="launcher-letgo"
-    >
-      <input type="hidden" name="day" value={quiet.day} />
-      <Button variant="link">Let go of yesterday&apos;s blocks</Button>
-    </ActionForm>
-  ) : null;
   let eyebrow = '',
     title = '',
     context: React.ReactNode = null,
     action: React.ReactNode = null,
     next: React.ReactNode = null,
-    timer: React.ReactNode = null,
-    pose: Pose | null = null;
+    timer: React.ReactNode = null;
   const prepLink = (round: RoundLike) => (
     <Link
       className="link"
@@ -201,13 +179,26 @@ export function Launcher({
       </>
     );
     action = (
-      <ExecutionControls
-        block={block}
-        current
-        launcher
-        primaryOnly
-        resume={paused}
-      />
+      <>
+        <ExecutionControls
+          block={block}
+          current
+          launcher
+          primaryOnly
+          resume={paused}
+        />
+        {/* Start and Move (WI-152): Move opens the goal's day, start and length. An
+            interview is moved from its application, where the round is. */}
+        {!round && (
+          <PanelButton
+            panel={`block:${block.id}`}
+            focus="edit"
+            className="button secondary"
+          >
+            Move
+          </PanelButton>
+        )}
+      </>
     );
     // The time left, held, in the running countdown's place (WI-070).
     if (paused) {
@@ -238,47 +229,6 @@ export function Launcher({
     }
     if (state.kind === 'current' && state.next)
       next = `Next: ${state.next.title} · ${hhmm(state.next.plannedStart, zone)}`;
-  } else if (closing && (state.kind === 'reconcile' || state.kind === 'done')) {
-    const open = state.kind === 'reconcile' ? state.blocks.length : 0;
-    eyebrow = 'End of the day';
-    title = 'Close the day';
-    context = open
-      ? `${open} block${open === 1 ? '' : 's'} without a decision yet`
-      : 'Every block has a decision';
-    action = (
-      <PanelButton panel="review" className="button">
-        Close the day
-      </PanelButton>
-    );
-  } else if (state.kind === 'reconcile') {
-    eyebrow = 'Earlier today';
-    title = 'Update earlier blocks';
-    context = `${state.blocks.length} block${state.blocks.length === 1 ? '' : 's'} without a decision yet`;
-    action = (
-      <a className="button" href={`#block-${state.blocks[0].id}`}>
-        Update earlier blocks
-      </a>
-    );
-    next = letGo;
-  } else if (closed && state.kind === 'done') {
-    // The day is reviewed: its facts, the review one link away, and room for a late block.
-    eyebrow = 'Day closed';
-    title = 'The day is closed';
-    pose = 'stretch-break';
-    context = closedLine || 'Every block has a decision.';
-    next = (
-      <PanelButton panel="review" className="link-button">
-        Edit review
-      </PanelButton>
-    );
-    action = <PressButton press="add-block">Add a block</PressButton>;
-  } else {
-    eyebrow = 'Nothing more planned';
-    title = 'That is the plan for today';
-    pose = 'meditating';
-    context = 'Add a block if something comes up; the review is in the header.';
-    action = <PressButton press="add-block">Add a block</PressButton>;
-    next = letGo;
   }
   const live = state.kind === 'running';
   return (
@@ -293,12 +243,9 @@ export function Launcher({
         </p>
         <h2>{title}</h2>
         <p className="launcher-meta">{context}</p>
-        {/* A div, not a p: the next line may hold a form (Let go of yesterday's blocks), and a
-            form inside a p is invalid HTML that broke Today's hydration (WI-145). */}
         <div className="launcher-next">{next}</div>
       </div>
       <div className="launcher-side">
-        {pose && <RumiPose pose={pose} size={84} className="launcher-pose" />}
         {timer}
         <div className="launcher-action">{action}</div>
       </div>

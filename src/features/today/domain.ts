@@ -95,7 +95,7 @@ export function daySummary(
 /** "1 block completed · 59 min recorded · 2h 15m planned". A fact line, never a score. */
 export function summaryLine(s: ReturnType<typeof daySummary>) {
   return [
-    `${s.completed} block${s.completed === 1 ? '' : 's'} completed`,
+    `${s.completed} goal${s.completed === 1 ? '' : 's'} completed`,
     `${formatDuration(s.recordedMinutes)} recorded`,
     `${formatDuration(s.plannedMinutes)} planned`,
   ].join(' · ');
@@ -503,7 +503,7 @@ export const quietYesterday = (f: RecentFacts) =>
 export function factsLine(f: RecentFacts) {
   return [
     f.yesterday
-      ? `Yesterday: ${f.yesterday.recorded} of ${f.yesterday.planned} block${f.yesterday.planned === 1 ? '' : 's'} recorded`
+      ? `Yesterday: ${f.yesterday.recorded} of ${f.yesterday.planned} goal${f.yesterday.planned === 1 ? '' : 's'} recorded`
       : null,
     f.week.plannedMinutes || f.week.recordedMinutes
       ? `This week: ${formatDuration(f.week.recordedMinutes)} recorded of ${formatDuration(f.week.plannedMinutes)} planned`
@@ -579,8 +579,9 @@ export function nextSlot(
 }
 
 /**
- * "3 blocks · 2 still ahead" on today or a coming day; on a past day what is left is a
- * decision, so "2 blocks · 1 to decide" or "2 blocks · all decided" (WI-098).
+ * "3 goals · 2 still ahead" on today or a coming day; on a past day what is left is a
+ * decision, so "2 goals · 1 to decide" or "2 goals · all decided" (WI-098; the word is goal
+ * since WI-152).
  */
 export function planCountLine(
   blocks: { status: string; plannedEnd: Date }[],
@@ -588,9 +589,9 @@ export function planCountLine(
   past: boolean,
 ) {
   const live = blocks.filter((b) => b.status !== 'CANCELLED');
-  // Only cancelled blocks: say so instead of "0 blocks · none left ahead" (WI-066).
+  // Only cancelled ones: say so instead of "0 goals · none left ahead" (WI-066).
   if (!live.length) return `Nothing planned · ${blocks.length} cancelled`;
-  const count = `${live.length} block${live.length === 1 ? '' : 's'}`;
+  const count = `${live.length} goal${live.length === 1 ? '' : 's'}`;
   if (past) {
     const undecided = live.filter(
       (b) => b.status === 'PLANNED' || b.status === 'IN_PROGRESS',

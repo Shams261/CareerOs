@@ -87,6 +87,8 @@ export function streakState(input: {
   return {
     /** Whole days since the last day that counted (0 when today counts); null if none ever did. */
     idleDays: days.length ? daysApart(days[days.length - 1], today) : null,
+    /** The last day that counted; null if none ever did. The Restart offer is about the gap after it. */
+    lastCounted: days[days.length - 1] ?? null,
     /** Days in a row, today included once it counts. */
     current: run,
     best,

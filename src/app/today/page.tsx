@@ -9,25 +9,37 @@ import { owner } from '@/server/db';
 import { shiftDay } from '@/lib/day';
 import { CategoryOptions } from '@/features/schedule/forms';
 import { ExecutionRefresh } from '@/features/execution/refresh';
-import { quietYesterday, summaryLine } from '@/features/today/domain';
 import { Launcher } from '@/features/today/launcher';
 import { Agenda } from '@/features/today/agenda';
 import { NudgeCard } from '@/features/nudges/card';
 import { DayPrintCard } from '@/features/day-print/print';
 import { todayPage } from '@/features/today/page-data';
+import { quietYesterday } from '@/features/today/domain';
 import { TodayHead } from '@/features/today/sections/head';
 import { GoalPanel } from '@/features/today/sections/goal-panel';
-import { TodayRail } from '@/features/today/sections/rail';
 import { DayPanels } from '@/features/today/sections/day-panels';
-import { StreakCard } from '@/features/streak/card';
-import { NowNext } from '@/features/today/now-next';
+import { aiConfig } from '@/lib/env';
+import { HomeCard, WeekLine } from '@/features/today/home-card';
+import { DoneBanner } from '@/features/today/done-banner';
+import {
+  DoneHero,
+  EmptyHero,
+  GoalHero,
+  PassedHero,
+} from '@/features/today/hero';
+import { UntimedGoals } from '@/features/today/untimed';
+import { WeekSide } from '@/features/today/week-side';
+import { AddGoalForm } from '@/features/quicklog/goal-form';
+import { MAX_WEEK_GOALS } from '@/features/week/domain';
 
 export const metadata = { title: 'Today' };
 
 /**
- * Today as an agenda (WI-020): a compact launcher, the day as an open list, one bounded
- * "needs attention" list, and the review, activity and notes behind panels opened on demand.
- * Its reads come from one loader (WI-128); the streamed parts keep their own Suspense.
+ * Today (WI-020; reshaped in WI-152, ADR-036): a short header card (greeting, quotation, the
+ * one streak), where the week stands, the goal that is on or next with its one action, the
+ * day's goals as a list, and this week's goals beside it. What needs attention is behind the
+ * bell; the review, activity and notes open in panels. Its reads come from one loader (WI-128);
+ * the streamed parts keep their own Suspense.
  */
 export default async function Today({
   searchParams,
@@ -35,14 +47,33 @@ export default async function Today({
   searchParams: Promise<{ date?: string }>;
 }) {
   const v = await todayPage(await owner(), await searchParams, new Date());
-  const { user, now, day, today, isToday, state, facts } = v;
+  const { user, now, day, today, isToday, state, hero } = v;
+  const passed =
+    hero?.kind === 'passed'
+      ? (v.blocks.find((b) => b.id === hero.blockId) ?? null)
+      : null;
+  const heroGoal =
+    hero?.kind === 'goal'
+      ? (v.week.find((g) => g.id === hero.goalId) ?? null)
+      : null;
+  // This week's goals that are open and not yet on today's list: they can be chosen for today.
+  const weekOpen = v.week.filter((g) => g.listed && !g.done).length;
+  const live =
+    state &&
+    (state.kind === 'running' ||
+      state.kind === 'current' ||
+      state.kind === 'next')
+      ? state
+      : null;
+  // Yesterday had goals and none was recorded: they stay one link from being let go.
+  const quietDay = v.facts && quietYesterday(v.facts) ? v.yesterday : null;
   return (
     <>
       <ExecutionRefresh />
       <PageShortcuts
         shortcuts={[
-          { key: 'n', label: 'Add a block', press: 'add-block' },
-          { key: 's', label: 'Start the current block', press: 'start' },
+          { key: 'n', label: 'Add a goal', press: 'add-block' },
+          { key: 's', label: 'Start the current goal', press: 'start' },
           { key: 't', label: 'Go to today', href: '/today' },
         ]}
         prev={`/today?date=${shiftDay(day, -1)}`}
@@ -77,53 +108,64 @@ export default async function Today({
           {v.generationError && (
             <p role="alert" className="form-message mb-5">
               This week could not be planned: {v.generationError}. Check your
-              routines on Plan.
+              routines on Goal.
             </p>
           )}
-          {/* The streak, always in view on Today (WI-150). */}
-          {isToday && (
-            <Suspense
-              fallback={
-                // The card's own room while it loads, so the page below does not jump (WI-151).
-                <div className="card mb-4 min-h-[6.5rem]" aria-hidden="true" />
-              }
-            >
-              <StreakCard user={user} now={now} />
-            </Suspense>
-          )}
-          {/* Now, first (WI-150): the block that is on or next, with its one action. */}
-          {state && (
+          {/* Greeting, quotation and the one streak, then where the week stands (WI-152). */}
+          {isToday && <HomeCard v={v} />}
+          {isToday && <WeekLine v={v} />}
+          {/* A goal just finished is acknowledged once, above what comes next. */}
+          {v.banner && <DoneBanner banner={v.banner} />}
+          {/* The top of Today is in one of four states (WI-152): a goal that is on or next,
+              a goal whose time has passed, a goal with no time, or an empty day. Each has one
+              primary action, and on a phone it is on the first screen. */}
+          {hero?.kind === 'launcher' && live && (
             <div className="today-workspace">
               <Launcher
-                state={state}
+                state={live}
                 blocks={v.blocks}
                 rounds={v.rounds}
                 zone={user.timezone}
                 now={now}
-                closing={v.closing}
-                closed={v.reviewed}
-                closedLine={summaryLine(v.summary)}
-                quiet={
-                  facts?.yesterday && quietYesterday(facts)
-                    ? { ...facts.yesterday, day: v.yesterday }
-                    : null
-                }
               />
             </div>
           )}
-          {/* Now (WI-150): the next thing to practise, started from here. */}
-          {isToday && !v.running && !v.closing && (
-            <Suspense fallback={null}>
-              <NowNext user={user} now={now} />
-            </Suspense>
+          {hero?.kind === 'passed' && passed && (
+            <PassedHero
+              block={passed}
+              goal={
+                v.week.find(
+                  (g) => g.kind === 'own' && g.id === passed.weekGoalId,
+                ) ?? null
+              }
+              zone={user.timezone}
+            />
           )}
-          {/* Outside the card: the answer stays visible after the card closes. */}
+          {hero?.kind === 'goal' && heroGoal && (
+            <GoalHero goal={heroGoal} tomorrow={shiftDay(today, 1)} />
+          )}
+          {hero?.kind === 'empty' && (
+            <EmptyHero
+              weekOpen={weekOpen}
+              rumi={!!aiConfig()}
+              quietDay={quietDay}
+            />
+          )}
+          {hero?.kind === 'done' && (
+            <DoneHero
+              done={v.goalsToday.done}
+              planned={v.goalsToday.planned}
+              weekOpen={weekOpen}
+              quietDay={quietDay}
+            />
+          )}
+          {/* The morning brief stays on Today (WI-152). Outside the card: the answer stays
+              visible after the card closes. */}
           {isToday && <FeedbackOutlet channel="nudge" className="mb-4" />}
           {v.nudge && (
             <NudgeCard nudge={v.nudge} day={day} block={v.nudgeBlock} />
           )}
-          {/* The Day Print (WI-033): a closed day's records as a picture, unless removed.
-              Today's sits in the rail (WI-082); a past day's leads the column. */}
+          {/* The Day Print (WI-033): a closed past day's records as a picture, unless removed. */}
           <FeedbackOutlet channel="day-print" className="mb-4" />
           {v.closedPrint && !isToday && (
             <DayPrintCard
@@ -148,8 +190,24 @@ export default async function Today({
               launcherBlockId={v.launcherBlockId}
               targets={v.targets}
               hasRoutines={v.routines > 0}
+              addForm={
+                <AddGoalForm
+                  day={day}
+                  today={today}
+                  room={v.week.filter((g) => g.listed).length < MAX_WEEK_GOALS}
+                />
+              }
+              untimed={
+                <UntimedGoals
+                  goals={v.untimed}
+                  day={day}
+                  today={today}
+                  heroGoalId={hero?.kind === 'goal' ? hero.goalId : null}
+                />
+              }
+              untimedCount={v.untimed.length}
             />
-            {isToday && <TodayRail v={v} />}
+            {isToday && <WeekSide v={v} />}
           </div>
           <DayPanels v={v} />
         </>

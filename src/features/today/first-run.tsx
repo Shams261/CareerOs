@@ -5,13 +5,13 @@ import { ArrowRight, CalendarClock, Check, Circle, Plus } from 'lucide-react';
 import { FeedbackOutlet } from '@/components/feedback-outlet';
 import { formatInTimeZone } from 'date-fns-tz';
 import type { ScheduleUser } from '@/server/lock';
-import { BlockForm, RoutineForm } from '@/features/schedule/forms';
+import { RoutineForm } from '@/features/schedule/forms';
+import { AddGoalForm } from '@/features/quicklog/goal-form';
 import { ROUTINE_TEMPLATES } from '@/features/schedule/templates';
 import { GoalForm } from '@/features/roadmap/forms';
 import { hideFirstStepsAction } from './actions';
 import { FIRST_STEPS_COOKIE } from './first-steps-cookie';
 import { firstSteps } from './home';
-import { nextSlot } from './domain';
 import { dayPart } from './daily-line';
 import { DailyLine } from './daily-line-card';
 import { PanelButton, SidePanel } from './panels';
@@ -20,7 +20,7 @@ import { cn } from '@/lib/utils';
 
 /**
  * Today for an empty account (WI-065, ADR-027): one welcoming action, three optional steps
- * and a calm empty day. Nothing is required: Plan my first focus opens the block form (WI-072)
+ * and a calm empty day. Nothing is required: Add my first goal opens the goal form (WI-152)
  * and the steps (goal, study times, a learning focus) open in panels. The 20-minute pick under
  * it left with the For today picks (WI-092).
  */
@@ -48,8 +48,6 @@ export async function FirstRunToday({
     hasRoutine: false,
     hasFocus: focus,
   });
-  // A new block starts at the next quarter hour, never at a time already gone (WI-066).
-  const slot = nextSlot(new Date(), user.timezone, day);
   const part = dayPart(
     Number(formatInTimeZone(new Date(), user.timezone, 'H')),
   );
@@ -93,7 +91,7 @@ export async function FirstRunToday({
             </p>
             <div className="welcome-actions">
               <PanelButton panel="add-block" className="button">
-                Plan my first focus <ArrowRight size={16} aria-hidden="true" />
+                Add my first goal <ArrowRight size={16} aria-hidden="true" />
               </PanelButton>
             </div>
           </section>
@@ -112,7 +110,7 @@ export async function FirstRunToday({
                 className="link-button agenda-add-button"
                 data-shortcut="add-block"
               >
-                <Plus size={16} aria-hidden="true" /> Add a block
+                <Plus size={16} aria-hidden="true" /> Add a goal
               </PanelButton>
             </div>
             <FeedbackOutlet channel="blocks" className="mb-3" />
@@ -128,8 +126,8 @@ export async function FirstRunToday({
                   Nothing scheduled yet
                 </p>
                 <p className="muted m-0">
-                  Add one focus block, or leave today open. Your next step shows
-                  here when you are ready.
+                  Add one goal, or leave today open. Your next step shows here
+                  when you are ready.
                 </p>
               </div>
             </div>
@@ -204,16 +202,11 @@ export async function FirstRunToday({
         )}
       </div>
       {/* A centred modal with its own scroll (WI-069), the same form as Today's. */}
-      <SidePanel id="add-block" title="Add a block" variant="modal">
-        <BlockForm
-          day={day}
-          zone={user.timezone}
-          goals={goals}
-          defaultStart={slot.start}
-          defaultEnd={slot.end}
-        />
+      {/* The first goal needs only a title (WI-152): no time, no kind and no target. */}
+      <SidePanel id="add-block" title="Add a goal" variant="modal">
+        <AddGoalForm day={day} today={day} room />
       </SidePanel>
-      <SidePanel id="first-goal" title="Choose your goal" variant="modal">
+      <SidePanel id="first-goal" title="Choose your target" variant="modal">
         <GoalForm compact />
       </SidePanel>
       <SidePanel id="first-times" title="Set your study times" variant="modal">

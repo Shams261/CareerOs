@@ -2,7 +2,7 @@ import 'server-only';
 import { db, type owner } from '@/server/db';
 import { ownerWords } from '@/lib/action-error';
 import { dayBounds, dayKey, hhmm, weekdayDate } from '@/lib/time';
-import { shiftDay } from '@/lib/day';
+import { shiftDay, weekOf } from '@/lib/day';
 import { generateThroughSunday } from '@/features/schedule/service';
 import { dateInput } from '@/features/schedule/domain';
 import { blockTargets } from '@/features/schedule/page-data';
@@ -15,6 +15,10 @@ import { setupState } from '@/features/setup/service';
 import { isDeleted } from '@/features/deletes/domain';
 import { todaysNudge } from '@/features/nudges/service';
 import { targets as ownerTargets } from '@/features/goals/service';
+import { weekGoals } from '@/features/week/page-data';
+import { weekFact } from '@/features/week/domain';
+import { blockResolution, recordedMinutes } from '@/features/schedule/row';
+import { doneBanner, forDay, homeHero, untimedGoals } from './home-goals';
 import { blockBody, blockNudgeOver } from '@/features/nudges/domain';
 import { dayPrint } from '@/features/day-print/domain';
 import { closeDayOpen } from '@/features/close-day/domain';
@@ -74,6 +78,7 @@ export async function todayPage(
     stop,
     pastBlocks,
     weekSessions,
+    weekRows,
   ] = await Promise.all([
     (isToday
       ? generateThroughSunday(user, today).catch((error) => {
@@ -139,6 +144,8 @@ export async function todayPage(
           select: { startedAt: true, endedAt: true },
         })
       : Promise.resolve([]),
+    // The goals of the day's week (WI-152): the week's list and the day's goals without a time.
+    weekGoals(user, weekOf(day), now),
   ]);
   // A deleted block stays only for the calendar sync and Undo (WI-060).
   const blocks = (plan?.blocks ?? []).filter((b) => !isDeleted(b));
@@ -235,7 +242,66 @@ export async function todayPage(
       rested: letGo ? !!plan?.restAt : false,
       now,
     });
+  // Home (WI-152): the day's goals without a time, the four states of the top, and the one
+  // acknowledgement after a goal. All derived from the records just read.
+  const untimed = untimedGoals(weekRows, day, user.timezone, isToday);
+  // A goal is counted once: by its row on the day's list when it has one, else here. A goal
+  // with a session behind it that is still to finish today (two of five) is not done yet.
+  const onList = (g: (typeof untimed)[number]) =>
+    g.occurrences.some((o) => o.day === day);
+  const unfinished = untimed.filter(
+    (g) => !g.done && onList(g) && forDay(g, day),
+  ).length;
+  const goalsToday = {
+    planned:
+      summary.planned +
+      untimed.filter((g) => !onList(g) && (g.day === day || g.done)).length,
+    done:
+      Math.max(0, summary.completed - unfinished) +
+      untimed.filter((g) => g.done && !onList(g)).length,
+  };
+  const weekNow = isToday ? weekFact(weekRows, weekOf(today), today) : null;
+  const passed = isToday
+    ? blocks
+        .filter(
+          (b) =>
+            !b.interviewRoundId && blockResolution(b, now) === 'not-recorded',
+        )
+        .sort((a, b) => +a.plannedStart - +b.plannedStart)
+    : [];
+  const hero =
+    isToday && state
+      ? homeHero({
+          launcher: state.kind,
+          passed,
+          untimed,
+          today,
+          planned: goalsToday.planned,
+        })
+      : null;
+  const banner = isToday
+    ? doneBanner({
+        blocks: blocks.map((b) => ({
+          id: b.id,
+          title: b.title,
+          status: b.status,
+          completedAt: b.completedAt,
+          weekGoalId: b.weekGoalId,
+          minutes: recordedMinutes(b, now),
+        })),
+        goals: weekRows,
+        now,
+        today: goalsToday,
+        week: weekNow,
+      })
+    : null;
   return {
+    week: weekRows,
+    untimed,
+    goalsToday,
+    weekNow,
+    hero,
+    banner,
     user,
     now,
     today,
@@ -276,7 +342,9 @@ export async function todayPage(
           ? state.block.id
           : null,
     // Until the first routine exists Today is a single card with one job.
-    firstRun: isToday && !routines && !blocks.length && !running,
+    // Since WI-152 a goal with no time is no block: a day that has one is not a first run.
+    firstRun:
+      isToday && !routines && !blocks.length && !running && !weekRows.length,
     reviewed,
     closing,
     preview,

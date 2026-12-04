@@ -1,6 +1,13 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["scripts/*.{ts,mjs}", "e2e/**/*.ts", "tests/**/*.ts"],
+  "entry": [
+    "scripts/*.{ts,mjs}",
+    "e2e/**/*.ts",
+    "tests/**/*.ts",
+    "src/features/noticed/rows.tsx",
+    "src/features/noticed/actions.ts",
+    "src/features/day-print/live.tsx"
+  ],
   "project": [
     "src/**/*.{ts,tsx}",
     "scripts/**/*.{ts,mjs}",

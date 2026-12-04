@@ -16,32 +16,56 @@ export const SESSION_MINUTES = 5;
 async function read(user: ScheduleUser, now: Date) {
   const today = dayKey(now, user.timezone);
   const since = dayBounds(shiftDay(today, -WINDOW_DAYS), user.timezone).start;
-  const [sessions, attempts, items, repairs, owner] = await Promise.all([
-    db().actualSession.findMany({
-      where: {
-        userId: user.id,
-        startedAt: { gte: since },
-        endedAt: { not: null },
-      },
-      select: { startedAt: true, endedAt: true },
-    }),
-    db().dsaAttempt.findMany({
-      where: { userId: user.id, attemptedAt: { gte: since } },
-      select: { attemptedAt: true, solvedIndependently: true, problemId: true },
-    }),
-    db().roadmapItem.findMany({
-      where: { userId: user.id, completedAt: { gte: since } },
-      select: { completedAt: true },
-    }),
-    db().streakRepair.findMany({
-      where: { userId: user.id },
-      select: { day: true },
-    }),
-    db().user.findUnique({
-      where: { id: user.id },
-      select: { weeklyTarget: true },
-    }),
-  ]);
+  const [sessions, attempts, items, repairs, owner, entries, ownGoals] =
+    await Promise.all([
+      db().actualSession.findMany({
+        where: {
+          userId: user.id,
+          startedAt: { gte: since },
+          endedAt: { not: null },
+        },
+        select: { startedAt: true, endedAt: true },
+      }),
+      db().dsaAttempt.findMany({
+        where: { userId: user.id, attemptedAt: { gte: since } },
+        select: {
+          attemptedAt: true,
+          solvedIndependently: true,
+          problemId: true,
+        },
+      }),
+      db().roadmapItem.findMany({
+        where: { userId: user.id, completedAt: { gte: since } },
+        select: { completedAt: true },
+      }),
+      db().streakRepair.findMany({
+        where: { userId: user.id },
+        select: { day: true },
+      }),
+      db().user.findUnique({
+        where: { id: user.id },
+        select: { weeklyTarget: true },
+      }),
+      // WI-152: work logged on the owner's own goals counts like a problem or a lesson does,
+      // so a day of maths questions or English practice is a day that counts.
+      db().weekGoalEntry.findMany({
+        where: {
+          userId: user.id,
+          day: { gte: new Date(shiftDay(today, -WINDOW_DAYS)) },
+        },
+        select: { day: true },
+      }),
+      db().weekGoal.findMany({
+        where: {
+          userId: user.id,
+          completedAt: { gte: since },
+          dsaProblemId: null,
+          roadmapItemId: null,
+          target: null,
+        },
+        select: { completedAt: true },
+      }),
+    ]);
   const facts = new Map<string, DayFact>();
   const at = (day: string) => {
     let f = facts.get(day);
@@ -57,6 +81,11 @@ async function read(user: ScheduleUser, now: Date) {
   for (const a of attempts)
     at(dayKey(a.attemptedAt, user.timezone)).logged += 1;
   for (const i of items) at(dayKey(i.completedAt!, user.timezone)).logged += 1;
+  // Units logged on a counted goal belong to the day they were done on; an uncounted goal of
+  // the owner's own to the day it was finished.
+  for (const e of entries) at(e.day.toISOString().slice(0, 10)).logged += 1;
+  for (const g of ownGoals)
+    at(dayKey(g.completedAt!, user.timezone)).logged += 1;
   const state = streakState({
     facts,
     repairs: new Set(repairs.map((r) => r.day.toISOString().slice(0, 10))),

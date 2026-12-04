@@ -8,14 +8,12 @@ import { shiftDay } from '@/lib/day';
 import { PanelButton, PressButton } from './panels';
 import { LiveMinutes } from './live-summary';
 import { UtilityMenu } from '@/components/utility-menu';
-import { DailyLine } from './daily-line-card';
-import type { DayPart } from './daily-line';
 
 /**
- * The Today header (WI-063, WI-065): the heading with the date and the day arrows, one More menu
- * for the utilities (date, Activity, Notes, Add, Review day, Edit goal), a short cheer line and
- * the day's facts as chips. Close the Day stays outside More in the evening, since it is the
- * day's decision. "Add a block" also lives in the agenda heading.
+ * The Today header (WI-063, WI-065; WI-152): the heading with the date and the day arrows, the
+ * bell, and one More menu for the utilities (date, Activity, Notes, Log, Add, the day's review,
+ * Edit target). Today's own facts are in its header card under this; "Add a goal" also lives
+ * with the day's list.
  */
 export function TodayHeader({
   day,
@@ -29,10 +27,8 @@ export function TodayHeader({
   reviewed,
   closing = false,
   rested = false,
-  cheer = '',
-  goalChip = null,
   goalAction = null,
-  daily = null,
+  bell = null,
 }: {
   day: string;
   today: string;
@@ -53,14 +49,10 @@ export function TodayHeader({
   closing?: boolean;
   /** The owner marked this day as rest (WI-028). */
   rested?: boolean;
-  /** One short line under the title that cheers the facts on (WI-065); today only. */
-  cheer?: string;
-  /** The goal as a chip that opens its panel (WI-065); today only. */
-  goalChip?: ReactNode;
-  /** Edit goal or Set a goal, kept in More (WI-063). */
+  /** Edit target or Set a target, kept in More (WI-063). */
   goalAction?: ReactNode;
-  /** The greeting and the day's quotation, with the part of the day for the tint (WI-073). */
-  daily?: { part: DayPart; name: string | null } | null;
+  /** The bell that opens what needs attention (WI-152); today only. */
+  bell?: ReactNode;
 }) {
   const isToday = day === today;
   return (
@@ -107,14 +99,7 @@ export function TodayHeader({
             )}
           </nav>
         </div>
-        {closing && reviewed === false && (
-          <PanelButton
-            panel="review"
-            className="button secondary small phone:hidden"
-          >
-            Close the day
-          </PanelButton>
-        )}
+        {bell}
         <UtilityMenu>
           <span className="today-util-date">
             <DateJump key={day} value={day} path="/today" label="Open a date" />
@@ -135,65 +120,52 @@ export function TodayHeader({
             </PanelButton>
           )}
           <PressButton press="add-block" className="button secondary">
-            <Plus size={14} aria-hidden="true" /> Add a block
+            <Plus size={14} aria-hidden="true" /> Add a goal
           </PressButton>
-          {/* On a phone the header has no room for it beside the date (WI-151). */}
-          {closing && reviewed === false && (
-            <PanelButton
-              panel="review"
-              className="button secondary hidden phone:inline-flex"
-            >
-              Close the day
-            </PanelButton>
-          )}
-          {reviewed !== null && !(closing && reviewed === false) && (
+          {/* The day's review, one entry (WI-152): from the stop time it closes the day. It
+              no longer takes the header or the top of the page. */}
+          {reviewed !== null && (
             <PanelButton panel="review" className="button secondary">
-              {reviewed ? 'Edit review' : 'Review day'}
+              {closing && !reviewed
+                ? 'Close the day'
+                : reviewed
+                  ? 'Edit review'
+                  : 'Review day'}
             </PanelButton>
           )}
           {goalAction}
         </UtilityMenu>
       </div>
-      {/* The band (WI-075): the greeting large, the quotation and a clock, today only. */}
-      {isToday && daily && (
-        <DailyLine
-          day={day}
-          part={daily.part}
-          name={daily.name}
-          zone={zone}
-          dateLabel={formatInTimeZone(bounds.start, zone, 'EEEE · d MMMM')}
-        />
+      {/* Today's facts are in its header card (WI-152); another day keeps one line. */}
+      {!isToday && (
+        <p className="today-facts" aria-label="The day in numbers">
+          <span className="today-fact">
+            <strong>
+              <LiveMinutes
+                minutes={summary.recordedMinutes}
+                running={running}
+                renderedAt={renderedAt}
+                day={day}
+              />
+            </strong>{' '}
+            recorded
+          </span>
+          <span className="today-fact">
+            {summary.planned ? (
+              <>
+                <strong>
+                  {summary.completed} of {summary.planned}
+                </strong>{' '}
+                goal{summary.planned === 1 ? '' : 's'}
+              </>
+            ) : (
+              'Nothing planned'
+            )}
+          </span>
+          {reviewed && <span className="pill success">Reviewed</span>}
+          {rested && <span className="pill">Rest day</span>}
+        </p>
       )}
-      {/* The facts as one line (WI-077), the cheer at its end. */}
-      <p className="today-facts" aria-label="The day in numbers">
-        <span className="today-fact">
-          <strong>
-            <LiveMinutes
-              minutes={summary.recordedMinutes}
-              running={running}
-              renderedAt={renderedAt}
-              day={day}
-            />
-          </strong>{' '}
-          focused
-        </span>
-        <span className="today-fact">
-          {summary.planned ? (
-            <>
-              <strong>
-                {summary.completed} of {summary.planned}
-              </strong>{' '}
-              block{summary.planned === 1 ? '' : 's'}
-            </>
-          ) : (
-            'Nothing planned'
-          )}
-        </span>
-        {goalChip && <span className="today-fact">{goalChip}</span>}
-        {reviewed && <span className="pill success">Reviewed</span>}
-        {rested && <span className="pill">Rest day</span>}
-        {cheer && <span className="today-facts-cheer">{cheer}</span>}
-      </p>
       <FeedbackOutlet channel="review" className="mt-2" />
     </header>
   );

@@ -53,8 +53,9 @@ export async function restartAction(): Promise<ActionState> {
   return runAction(
     async () => {
       const done = await restart(await owner());
-      (await cookies()).set(RESTARTED_COOKIE, done.day, browserCookie(2));
-      return `Restarted. ${plural(done.blocks, 'old block')} let go, ${plural(done.reminders, 'reminder')} cleared. Today is day one.`;
+      // Kept for the gap, not the day (WI-152): the offer came back the next morning.
+      (await cookies()).set(RESTARTED_COOKIE, done.day, browserCookie(60));
+      return `Restarted. ${plural(done.blocks, 'old goal')} let go, ${plural(done.reminders, 'reminder')} cleared. Today is day one.`;
     },
     { area: 'streak' },
   );

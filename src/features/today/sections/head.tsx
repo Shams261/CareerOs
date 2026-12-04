@@ -1,12 +1,11 @@
-import { formatInTimeZone } from 'date-fns-tz';
+import { Suspense } from 'react';
 import { TodayHeader } from '../header';
 import { PanelButton } from '../panels';
-import { headerLine } from '../home';
-import { dayPart } from '../daily-line';
-import { targetLabel } from '@/features/roadmap/domain';
+import { AttentionBell, AttentionSkeleton } from '../attention';
+import { AttentionBoundary } from '../attention-boundary';
 import type { TodayView } from '../page-data';
 
-/** Today's header with its facts, the cheer, the goal chip and the daily line (WI-065, WI-073). */
+/** Today's header: the title row with the bell and More (WI-152). */
 export function TodayHead({ v }: { v: TodayView }) {
   const {
     user,
@@ -36,47 +35,25 @@ export function TodayHead({ v }: { v: TodayView }) {
       reviewed={day > today ? null : reviewed}
       closing={closing}
       rested={!!plan?.restAt}
-      cheer={
-        isToday
-          ? headerLine({
-              completed: summary.completed,
-              planned: summary.planned,
-              day,
-            })
-          : ''
-      }
-      goalChip={
-        isToday ? (
-          <PanelButton panel="goal" className="today-fact-button">
-            {nearestGoal ? (
-              <>
-                <strong>
-                  {targetLabel(
-                    nearestGoal.targetDate?.toISOString().slice(0, 10) ?? null,
-                    today,
-                  ).replace(/ left$/, '')}
-                </strong>{' '}
-                to your goal
-              </>
-            ) : (
-              <strong>Set a goal</strong>
-            )}
-          </PanelButton>
-        ) : null
-      }
-      daily={
-        isToday
-          ? {
-              part: dayPart(Number(formatInTimeZone(now, user.timezone, 'H'))),
-              name: user.name,
-            }
-          : null
-      }
       goalAction={
         isToday ? (
           <PanelButton panel="goal" className="link-button today-util">
-            {nearestGoal ? 'Edit goal' : 'Set a goal'}
+            {nearestGoal ? 'Edit target' : 'Set a target'}
           </PanelButton>
+        ) : null
+      }
+      bell={
+        isToday ? (
+          <AttentionBoundary>
+            <Suspense fallback={<AttentionSkeleton />}>
+              <AttentionBell
+                user={user}
+                now={now}
+                interviews={v.rounds}
+                blocks={v.blocks}
+              />
+            </Suspense>
+          </AttentionBoundary>
         ) : null
       }
     />

@@ -2221,9 +2221,6 @@ a.problem-title:hover {
     margin-top: 4px;
   }
 }
-@media (max-width: 1100px) {
-  /* Closing the day comes first in the aside once it drops under the timeline. */
-}
 
 .problem-open {
   padding: 5px;
@@ -3188,9 +3185,7 @@ a.attention-link:hover .attention-title {
   align-items: center;
   justify-content: center;
 }
-.attention-count.is-phone {
-  display: none;
-}
+
 /* One tint per source, as the owner's reference colours them. */
 .attention-row[data-source='practice'] {
   --tile-bg: #eee6f7;
@@ -3255,13 +3250,7 @@ a.attention-link:hover .attention-title {
   color: var(--ink-2);
   margin: 8px 0;
 }
-.attention-more {
-  margin: 16px 0 0;
-  font-size: 17px;
-}
-.attention-more .link-button {
-  text-decoration: none;
-}
+
 .attention-pager {
   display: flex;
   justify-content: space-between;
@@ -3421,23 +3410,8 @@ a.attention-link:hover .attention-title {
   .today-utils.is-open .today-utils-items {
     display: flex;
   }
-  .attention-preview,
-  .attention-count {
-    display: none;
-  }
 }
 @media (max-width: 700px) {
-  .attention-preview {
-    display: block;
-  }
-  .attention-count.is-phone {
-    display: inline;
-  }
-  .attention-preview > li:nth-child(n + 3),
-  .attention-preview[data-phone-rows='1'] > li:nth-child(n + 2),
-  .attention-preview[data-phone-rows='0'] > li {
-    display: none;
-  }
   .launcher {
     grid-template-columns: 1fr;
     padding: 16px;
@@ -5925,25 +5899,6 @@ button.attention-link {
 }
 
 /* This week on the Roadmap overview (WI-048): the weekly mix, reusing the format rows. */
-.week-mix {
-  margin-bottom: 18px;
-}
-.week-mix .section-head {
-  margin-bottom: 4px;
-}
-.week-ready {
-  font-size: 13px;
-  margin: 0 0 10px;
-}
-.week-count {
-  font-weight: 500;
-  font-size: 13px;
-  color: var(--muted);
-  margin-left: 6px;
-}
-.week-count.is-met {
-  color: var(--success);
-}
 
 /* Today's header on a phone (WI-049): one row of title, short date, arrows and More; the
    date field moves into More, so the launcher sits higher. */
@@ -6169,23 +6124,12 @@ button.attention-link {
   font-size: 13px;
 }
 
-/* WI-059: Today's facts line, the launcher's Let go, and the Done check. */
+/* WI-059: Today's facts line and the Done check. */
 .today-facts {
   margin: 4px 0 0;
   font-size: 14px;
   font-weight: 500;
   color: var(--ink-2);
-}
-.launcher-next .launcher-letgo,
-.launcher-next .launcher-letgo fieldset {
-  display: inline;
-  margin: 0 0 0 12px;
-  padding: 0;
-  border: 0;
-}
-/* WI-092: the link stands alone in the launcher's next line. */
-.launcher-next > .launcher-letgo:first-child {
-  margin-left: 0;
 }
 @media (prefers-reduced-motion: no-preference) {
   .agenda-row.is-just-done .agenda-status svg {
@@ -6592,9 +6536,6 @@ html[data-panel-open] .rumi-fab-wrap {
     --pose: 92px;
     width: 92px !important;
     right: 12px;
-  }
-  .launcher-pose {
-    display: none;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -7086,32 +7027,11 @@ html[data-panel-open] .rumi-fab-wrap {
   font-size: 15px;
   color: var(--foreground);
 }
-.today-fact-button {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-  text-decoration: underline;
-  text-decoration-color: var(--border-strong);
-  text-underline-offset: 3px;
-}
-.today-fact-button:hover {
-  color: var(--primary);
-}
-.today-fact-button:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
+
 .today-facts .pill {
   margin-left: 10px;
 }
-.today-facts-cheer {
-  margin-left: 24px;
-  color: var(--ink-2);
-}
+
 /* WI-077: the day's blocks as chips, settled rows folded, compact rows on Today. */
 .plan-chips {
   display: flex;
@@ -7250,11 +7170,7 @@ html[data-panel-open] .rumi-fab-wrap {
   .today-facts {
     font-size: 13px;
   }
-  .today-facts-cheer {
-    flex-basis: 100%;
-    margin-left: 0;
-    padding-left: 0;
-  }
+
   .agenda.is-compact .agenda-body {
     display: block;
   }
@@ -7285,12 +7201,9 @@ html[data-panel-open] .rumi-fab-wrap {
   margin: 2px 0 0;
   font-size: 14px;
 }
-.week-card {
-  margin-bottom: 24px;
-}
+
 /* A rail card that opens somewhere (WI-080): the link in its corner reaches over the whole
    card, so the card is the target and the corner says where it goes. */
-.week-card,
 .live-print {
   position: relative;
 }
@@ -7307,11 +7220,9 @@ html[data-panel-open] .rumi-fab-wrap {
   position: absolute;
   inset: 0;
 }
-.week-card:has(.rail-card-link:hover),
 .live-print:has(.rail-card-link:hover) {
   border-color: var(--border-strong);
 }
-.week-card:has(.rail-card-link:focus-visible),
 .live-print:has(.rail-card-link:focus-visible) {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
@@ -7344,40 +7255,13 @@ html[data-panel-open] .rumi-fab-wrap {
   margin: 0;
   font-size: 18px;
 }
-.week-bar {
-  height: 6px;
-  margin: 12px 0 10px;
-  border-radius: var(--radius-pill);
-  background: var(--subtle);
-  overflow: hidden;
-}
-.week-bar-fill {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--primary);
-}
+
 .week-line {
   margin: 0;
   font-size: 14px;
   font-weight: 500;
 }
-.week-facts {
-  margin: 6px 0 0;
-  font-size: 13px;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .week-bar-fill {
-    transition: width var(--motion-slow) var(--motion-easing);
-  }
-  /* A milestone crossed: the bar glows once and the line rises in; nothing loops. */
-  .week-card.is-celebrating .week-bar-fill {
-    animation: week-glow 1.6s var(--motion-easing) 1;
-  }
-  .week-card.is-celebrating .week-line {
-    animation: week-rise 0.6s var(--motion-easing) 1;
-  }
-}
+
 @keyframes week-glow {
   0% {
     box-shadow: 0 0 0 0 var(--primary-soft);
@@ -9045,12 +8929,7 @@ html {
   text-decoration: underline;
 }
 /* Targets of 24 px and more on a phone: the goal fact, the card links, View full schedule. */
-.today-fact-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.28em;
-  min-height: 28px;
-}
+
 .rail-card-link {
   min-height: 24px;
 }

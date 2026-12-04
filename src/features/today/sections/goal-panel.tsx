@@ -10,7 +10,7 @@ export function GoalPanel({ v }: { v: TodayView }) {
   return (
     <SidePanel
       id="goal"
-      title={nearestGoal ? 'Edit goal' : 'Set a goal'}
+      title={nearestGoal ? 'Edit target' : 'Set a target'}
       variant="modal"
     >
       {/* A new goal is the short form; editing shows status, so it can be marked done. */}
@@ -20,8 +20,8 @@ export function GoalPanel({ v }: { v: TodayView }) {
           <ConfirmDelete
             action={deleteGoalAction}
             id={nearestGoal.id}
-            label="Delete goal"
-            question={`Delete the goal ${nearestGoal.title}? Its roadmaps, routines and blocks stay, no longer linked to it.`}
+            label="Delete target"
+            question={`Delete the target ${nearestGoal.title}? Its roadmaps, routines and goals stay, no longer linked to it.`}
           />
         </div>
       )}

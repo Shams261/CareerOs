@@ -24,7 +24,7 @@ const icons = {
 } as const;
 
 /** One attention row: a neutral icon tile, the category label, title, due context, one way on. */
-export function AttentionRow({ item }: { item: AttentionItem }) {
+function AttentionRow({ item }: { item: AttentionItem }) {
   const Icon = icons[item.source];
   const body = (
     <>
