@@ -2,7 +2,11 @@ import Link from 'next/link';
 import { Flame } from 'lucide-react';
 import { owner } from '@/server/db';
 import { plural } from '@/lib/copy';
-import { weekdayDate } from '@/lib/time';
+import { dayKey, weekdayDate } from '@/lib/time';
+import { weekOf } from '@/lib/day';
+import { weekFact, weekLine } from '@/features/week/domain';
+import { weekGoals, weekHistory } from '@/features/week/page-data';
+import { shortWeekLabel } from '@/features/review/labels';
 import { recordedText } from '@/features/schedule/row';
 import { DAY_MINUTES, MAX_POINTS, POINT_EVERY } from '@/features/streak/domain';
 import { SESSION_MINUTES, streakFor } from '@/features/streak/service';
@@ -18,14 +22,22 @@ export const metadata = { title: 'Progress' };
 /**
  * Progress (WI-150, ADR-035): the streak, the week's commitment, this week's counts, the
  * owner's own bests and the season, on one page. Every number is counted from the records.
+ * Since WI-152 (ADR-036) it leads the week with this week's goals and keeps the earlier
+ * weeks' counts as they were recorded; the Weekly review opens from its head.
  */
 export default async function Progress() {
   const user = await owner();
   const now = new Date();
-  const [s, season] = await Promise.all([
+  const today = dayKey(now, user.timezone);
+  const week = weekOf(today);
+  const [s, season, goals, history] = await Promise.all([
     streakFor(user, now),
     lookBack(user, now),
+    weekGoals(user, week, now),
+    weekHistory(user, week),
   ]);
+  const listed = goals.filter((g) => g.listed);
+  const fact = weekFact(goals, week, today);
   const left = Math.max(0, s.commitment.target - s.commitment.done);
   const facts: [string, string][] = [
     [String(s.thisWeek.solved), 'solved on your own'],
@@ -89,6 +101,65 @@ export default async function Progress() {
                 : 'No point is saved, so it starts again from today.'}
             </p>
             {s.points > 0 && <BridgeForm ready={s.canBridge} />}
+          </div>
+        )}
+      </section>
+      {/* This week's goals (WI-152): one goal counts once, however many days it is on. */}
+      <section
+        className="card mb-5 flex flex-col gap-3 p-5"
+        aria-labelledby="goals-h"
+      >
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 id="goals-h" className="m-0">
+            This week’s goals{fact.total ? `: ${weekLine(fact)}` : ''}
+          </h2>
+          <Link className="link" href="/calendar" prefetch={false}>
+            {fact.total ? 'Open Goal' : 'Choose this week’s goals'}
+          </Link>
+        </div>
+        {listed.length > 0 && (
+          <ul className="m-0 flex list-none flex-col p-0">
+            {listed.map((g) => (
+              <li
+                key={g.id}
+                className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 border-t border-divider py-2"
+              >
+                <span
+                  className={
+                    g.done
+                      ? 'text-ink-2 [overflow-wrap:anywhere]'
+                      : 'font-semibold text-ink [overflow-wrap:anywhere]'
+                  }
+                >
+                  {g.title}
+                </span>
+                <span className="text-[0.9rem] text-ink-2">
+                  {g.done
+                    ? 'Done'
+                    : g.progress
+                      ? `${g.progress.done} of ${g.progress.target}${g.unit ? ` ${g.unit}` : ''}`
+                      : 'Open'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {history.length > 0 && (
+          <div>
+            <h3 className="m-0 mb-1 text-[0.78rem] font-semibold tracking-wide text-meta uppercase">
+              Earlier weeks
+            </h3>
+            <ul className="m-0 flex list-none flex-wrap gap-x-6 gap-y-1 p-0 text-[0.92rem] text-ink-2">
+              {history.map((w) => (
+                <li key={w.weekStart}>
+                  {shortWeekLabel(w.weekStart)}:{' '}
+                  <b className="text-ink">
+                    {w.done} of {w.total}
+                  </b>
+                  {w.carried ? ` · ${w.carried} carried` : ''}
+                </li>
+              ))}
+            </ul>
           </div>
         )}
       </section>
