@@ -54,7 +54,7 @@ Nothing is dropped or renamed, so the release that is live today runs against th
 
 These were taken to keep moving. Each is one line to change.
 
-1. **A goal with no kind is "busy" to Rumi.** ADR-024 lets Rumi read titles of study and job goals only. A goal typed with no kind is saved as `OTHER` (the brief: never silently DSA), so Rumi sees its time and not its words, and cannot move it. I did not widen what is sent to the model. Choose: keep it, or let Rumi read every goal the owner adds.
+1. **Decided on 2026-12-04: Rumi reads the goals the owner added.** A goal typed with no kind is saved as `OTHER` (never silently DSA). Under ADR-024 Rumi saw such a goal only as "busy". The owner chose to let Rumi read it: a goal that is one of a week's goals or has no kind goes by name (`goalVisible`); a routine's block of another kind is still "busy". The privacy page and `docs/engineering/security.md` say so.
 2. **The streak counts a logged goal.** Two maths questions logged with no timer count the day. Without this a person with no problems or lessons could never keep a streak by logging.
 3. **"Offline" was read as "away from the app's timer".** Work done elsewhere is recorded afterwards with a count or with Log what I did and its end time. The app still needs a connection; a queue for writes made with no network is not built.
 4. **Practice no longer remembers the last tab.** `/dsa` opens the phase of the recommended work. A phase in the address still wins.

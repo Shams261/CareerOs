@@ -10,6 +10,7 @@ import {
   MAX_ROUNDS,
   readToolCall,
   systemPrompt,
+  goalVisible,
   titleVisible,
   toolContent,
   TOOL_NAMES,
@@ -162,6 +163,17 @@ describe('what is sent', () => {
     for (const c of ['WORK', 'GYM', 'PERSONAL', 'Family'])
       expect(titleVisible(c, study)).toBe(false);
     expect(titleVisible('Backend', ['DSA'])).toBe(false);
+  });
+  it('also sends the goals the owner added, and still not a routine’s other blocks (WI-152)', () => {
+    const study = ['DSA'];
+    // A goal with no kind, and one of the week's goals of any kind.
+    expect(goalVisible({ category: 'OTHER' }, study)).toBe(true);
+    expect(goalVisible({ category: 'English', weekGoalId: 'g1' }, study)).toBe(
+      true,
+    );
+    expect(goalVisible({ category: 'DSA' }, study)).toBe(true);
+    for (const category of ['WORK', 'GYM', 'PERSONAL', 'Family'])
+      expect(goalVisible({ category, weekGoalId: null }, study)).toBe(false);
   });
   it('tells the model the date, the rules and the owner’s lines', () => {
     const prompt = systemPrompt({

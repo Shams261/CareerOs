@@ -18,7 +18,7 @@ import { locked, type ScheduleUser } from '@/server/lock';
 import { saveBlockIn } from '@/features/schedule/editing';
 import { routineOccurrence } from '@/features/schedule/domain';
 import { weekDays } from '@/lib/day';
-import { titleVisible } from './domain';
+import { goalVisible, titleVisible } from './domain';
 import { AGENT_NAME } from '@/features/agent/constants';
 import { keepLineIn } from './memory-service';
 import {
@@ -55,6 +55,7 @@ export async function takenOn(
     select: {
       title: true,
       category: true,
+      weekGoalId: true,
       plannedStart: true,
       plannedEnd: true,
     },
@@ -62,11 +63,7 @@ export async function takenOn(
   return rows.map((r) => ({
     start: r.plannedStart,
     end: r.plannedEnd,
-    label: takenLabel(
-      r,
-      titleVisible(r.category, study) && !isTestNamed(r.title),
-      zone,
-    ),
+    label: takenLabel(r, goalVisible(r, study) && !isTestNamed(r.title), zone),
   }));
 }
 

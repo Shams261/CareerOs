@@ -8,7 +8,7 @@ import { interviewTypes } from '@/features/jobs/domain';
 import { z } from 'zod';
 import { MODEL, PINNED_PROVIDER, PRICE } from '@/features/ai/domain';
 import { BANNED_WORDS } from '@/lib/copy';
-import { isFocusCategory } from '@/lib/categories';
+import { categoryKey, isFocusCategory } from '@/lib/categories';
 import { PROPOSAL_BLOCKS, proposeArgs, suggestArgs } from './plan-domain';
 import { REQUESTS_PER_ANSWER, requestArgs } from './request-domain';
 import {
@@ -70,6 +70,20 @@ export const ACTIVITY_DAYS = 28;
  * always with DSA, Technical and job search.
  */
 export const titleVisible = isFocusCategory;
+
+/**
+ * Whether a planned goal's title may be read (WI-152, the owner's decision of 2026-12-04):
+ * a study or job goal as before, and also any goal the owner added as a goal: one of the
+ * week's goals (`weekGoalId`) or one with no kind (`OTHER`). A routine's block with another
+ * kind (work, gym, personal) is still only "busy".
+ */
+export const goalVisible = (
+  b: { category: string; weekGoalId?: string | null },
+  study: string[],
+) =>
+  titleVisible(b.category, study) ||
+  !!b.weekGoalId ||
+  categoryKey(b.category) === 'OTHER';
 
 export type ToolCall = {
   id: string;
@@ -133,7 +147,7 @@ const fn = (
 export const TOOLS = [
   fn(
     'get_today',
-    'Today: the local time, each block with its time, kind, title (study and job blocks only) and state, recorded minutes, a running session, and whether today is a rest day or closed.',
+    'Today: the local time, each block with its time, kind, title (study and job blocks and the goals the owner added; other routine blocks only as busy) and state, recorded minutes, a running session, and whether today is a rest day or closed.',
   ),
   fn(
     'get_schedule',
@@ -451,7 +465,7 @@ export function systemPrompt({
     `You cannot plan beyond ${planAhead ?? planUntil}; for later days, say what to plan then.`,
     'After each answer you keep notes of what the owner states about themselves (a goal, a habit, a preference, a situation) in "Rumi knows", which they can see and remove in Settings; never ask them to repeat what is already there.',
     'An interview prep doc with web research is made from the application’s page in Jobs (Prepare with Rumi); you cannot search the web. Read existing docs with get_prep_docs, for example to plan from one. When the owner says an interview invite arrived, tell them to open that application in Jobs, press Prepare with Rumi and choose "I have the invite": the invite is read there, its rounds can be added, and the doc can plan the days until the interview.',
-    'Some things are never visible to you: the owner’s notes, check-in notes, interview reflections, compensation and contacts. Blocks outside study and job search show only as busy.',
+    'Some things are never visible to you: the owner’s notes, check-in notes, interview reflections, compensation and contacts. Routine blocks outside study and job search show only as busy; the goals the owner added are visible by name.',
     // WI-150 (ADR-035): the streak is the owner's own rule, so its word is theirs to hear.
     `${STYLE_LINES[style]} Never shame, never give a score, and never use these words: ${BANNED_WORDS.filter((w) => w !== 'streak').join(', ')}.`,
     'For practice problems give hints, patterns and questions to think about, never a full solution in code unless the owner asks for one.',
