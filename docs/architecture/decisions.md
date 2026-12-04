@@ -798,3 +798,35 @@ Persona, banned words, the never-read fields, the write classes and the model ar
 - A lock screen now shows times and the streak. Titles stay off it.
 - The run looks back 400 days; nothing older changes it.
 - An existing Google event gets the popup only when its block next changes.
+
+## ADR-036 — One shape: a Target, this week's goals, today's goals
+
+**Status:** Accepted (2026-12-04, the owner's decisions after the product audit of that day and the review of `Silsila-Keep-Remove.pdf`; WI-152). Amends ADR-021 (Close the Day as the main card of the day), ADR-027 (Today's cheer line and the facts under the title), ADR-032 (Practice remembered its open phase) and ADR-035 (the streak card on Today, the sessions commitment there, the evening wrap as a push every evening, "Practice shows less").
+
+**Context.** The audit rated the engineering 8.5 of 10 and the product 5. The idea had stayed simple while the screens had not: on a phone the first action of Today was below the fold, "week" meant five different things, a planned time and the thing to study were recorded apart, the owner had four goals and Today showed an expired one, and thirteen kinds of reminder existed where five had no switch. The owner asked for one shape that a school student, a college student, a developer or a shift worker would understand, while sign-in stays the owner's alone.
+
+**Decision.**
+
+- **Three levels, one idea.** A **Target** (the large, dated aim; the `Goal` model) → **this week's goals** (seven at most) → **today's goals**. A person can start at any level: a goal for today needs only its words. No Target, roadmap, week list, kind, number or time is required.
+- **The words on screen.** A planned block is a "goal"; the `Goal` model's own screens say "Target". The menu is Home (`/today`), Goal (`/calendar`), Practice, Progress, Roadmap, Jobs, Ask Rumi, Settings; on a phone Home, Goal, Practice, Progress and More. Routes, ids, CSS names and the calendar sync keep their names.
+- **One table for the week.** This week's goals are the rows of `WeeklyPriority` (the Prisma model `WeekGoal` is mapped onto it), keyed by the owner's Monday. A Weekly Review's priorities for the week after it are the same rows, so a priority and a week's goal can never be two records. A row written before this release has no `weekStart` and is read through its review.
+- **A goal is one of three things**: a Practice problem, a roadmap item, or the owner's own words. Its occurrences are the blocks of its week: by `TimeBlock.weekGoalId` for the owner's own, and for a problem or an item the blocks that name the same problem or item, so nothing is linked twice. A goal on three days is one goal.
+- **Every goal has the same Start, Done and Move.** Start makes today's occurrence or uses the one that is there; a second press, a refresh or a second tab reaches the same occurrence and the same session. A goal with no time is not a block: it is a row with a day, shown on that day until it is started, done or moved.
+- **Partial work is recorded as it happened.** A goal may count units ("5 questions"). Units are logged in `WeekGoalEntry` (append-only, one per request id); two of five leaves the goal open, Move takes the rest to another day and today's work stays on today. Moving past Sunday carries the goal into the next week as a new row that starts from what was done; the earlier row keeps its own record.
+- **Fulfilment is recorded when it happens** (`completedAt`) and never recomputed: "Practise X" by any recorded attempt, "Solve X independently" only by an attempt solved alone, a roadmap item's goal by the item being marked done, the owner's own goal by its press or its last unit. Reopening a topic or carrying a goal later changes no earlier week.
+- **One active Target.** The owner's chosen one while it is active, else the nearest dated one still to come, else an undated one by priority, else none (`leadGoal`). Today, Goal and Rumi read the same rule.
+- **Home has four states**, each with one primary action that is on the first screen of a phone: nothing planned (Add a goal; Choose from this week and Plan with Rumi beside it), a goal that is on or next (Start and Move), a goal just finished (the specific work is acknowledged once, then the next goal), and a goal whose planned time has passed (Already done, Start a shorter session, or Move; it never says time is left). The page rechecks the time when the tab comes back.
+- **One compact streak on Today**, inside its header card; the layout's chip steps aside there. The saved points, the sessions commitment and the bests are on Progress.
+- **A day also counts with a goal logged**: units logged on a goal that day, or the owner's own goal finished that day. ADR-035's rule (25 minutes, or a problem or lesson logged) is otherwise unchanged; a goal that names no problem or lesson would never count without this.
+- **What needs attention is behind a bell** in Today's header. Its number counts only what can be acted on; several plain reminders read as one line and are not in the number. "Rumi noticed" lines are no longer shown.
+- **Practice makes one recommendation**, in this order: a session that is running or paused, what is planned for today, recall that is due (the working pattern's first), then the next lesson or problem. A reference reading or the orientation guide never comes due as recall. The page opens on the phase the recommended work is in; a phase in the address still wins. The per-pattern "Copy topic for ChatGPT" is gone; the prompt stays on a problem's and a lesson's own page.
+- **Reminders say less.** Nothing is pushed on a day with nothing planned. Rumi's plan and wrap count this week's goals, never a title. The evening wrap reaches the lock screen only as a recovery: something planned today still has no record and no work was logged; never on a rest day or a closed day, never over a running session, never in quiet hours. While Rumi's reminders are on, the older evening check-in stays quiet, so there is one evening push at most. Any reminder that is still switched on is listed in Settings with its own Turn off. Interview reminders are unchanged.
+
+**Consequences.**
+
+- `WeeklyPriority.reviewId` becomes optional and the table gains columns; nothing is dropped, so the previous release runs against the migrated database. The review's limit of five priorities becomes the week's seven.
+- The streak can now count a day with no session and no attempt. That is the owner's rule extended to goals that are not problems.
+- A completed occurrence of a counted goal does not finish the goal; Today keeps the goal open until its units are logged.
+- Features are hidden, not deleted: the Rumi noticed rows, Today's live Day Print, the launcher's end-of-day states and the fixed-mix "This week" of the Roadmap page have no entry point. Their code stays until WI-153 decides.
+- Public sign-up, onboarding, the Practice and Jobs switches and the wider merge of reminder types are not part of this decision (WI-153 and later).
+- "Offline" in the brief was read as work done away from the app or its timer. The app still needs a connection to record it.

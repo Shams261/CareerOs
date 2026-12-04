@@ -1,0 +1,102 @@
+# WI-152 handoff: one shape (a Target, this week's goals, today's goals)
+
+Date: 2026-12-04. Migration `20261204000000_week_goals` (additive). Branch `feat/wi-152-simple-shape`, cut from `main` at `392f9f2`. Nothing is pushed, merged or deployed, and production was not touched. Decision record: [ADR-036](architecture/decisions.md#adr-036--one-shape-a-target-this-weeks-goals-todays-goals).
+
+## 1. Why
+
+On 2026-12-04 the owner asked for the product to be judged as a product manager, a staff engineer and a lead designer would, and for the whiteboard plan to be applied so that any person (a school or college student, a developer, a shift worker) can use it. The audit rated the engineering 8.5 of 10 and the product 5: the first action of Today was below a phone's first screen, "week" meant five things, the time and the thing to study were recorded apart, and four goals competed. The owner approved the direction of `output/shape/Silsila-Keep-Remove.pdf` and then set the final requirements in a written brief. Where the two differ, the brief won (for one: no push on a day with nothing planned).
+
+## 2. What changed
+
+| Area             | Before                                                                                                    | Now                                                                                                                                                                                                                                                  |
+| ---------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Words and menu   | "Block", "Plan", "Goal" for the dated aim; Today, Plan, Roadmap, Practice, Progress, Jobs, Settings, Rumi | A planned block is a "goal"; the dated aim is the "Target"; Home, Goal, Practice, Progress, Roadmap, Jobs, Ask Rumi, Settings (phone bar: Home, Goal, Practice, Progress). Routes are unchanged                                                      |
+| Adding a goal    | Title, kind, start and end; the kind defaulted to a study kind                                            | Only the words are required. Time, length, a number ("5 questions") and a kind are optional. "Add and start" begins it at once. A draft keeps title, kind and length together                                                                        |
+| A goal's actions | Start on a block, a problem or a lesson; nothing for a goal in the owner's own words                      | The same Start, Done and Move on every goal. Start reaches one occurrence and one session however often it is pressed                                                                                                                                |
+| Partial work     | Not possible                                                                                              | A counted goal logs units: two of five keeps it open, Move takes the rest to another day, today keeps what was done                                                                                                                                  |
+| The week         | Five meanings; a review's priorities were their own list of five                                          | One list of seven on Goal, on Home's side and in the Weekly Review (the same rows). Add to a day, Carry or Drop when the week ends. A goal on three days counts once                                                                                 |
+| Fulfilment       | Not tracked for a week                                                                                    | "Practise X": any attempt. "Solve X independently": an attempt solved alone. A roadmap item: marked done. Recorded when it happens; a later reopen or carry changes no earlier week                                                                  |
+| The Target       | Four goals; Today showed the nearest date, which had passed                                               | One active Target by one rule for Today, Goal and Rumi: the owner's choice, else the nearest still to come, else an undated one. The card moved from Roadmap to Goal                                                                                 |
+| Home             | Streak card, Now, Next in Practice, Today so far, End of the day, Needs attention, the setup card         | One header card (greeting, quotation, one streak, the day in a line), the week in one line, then one of four tops, the day's list, the week's goals beside it. Needs attention is behind a bell                                                      |
+| Time that passed | "Up next" and "75 minutes left" could show for a morning block in the afternoon                           | "Planned time has passed" with Already done, Start a shorter session and Move. The page rechecks when the tab comes back                                                                                                                             |
+| Reschedule       | Day behind More; no word on routines                                                                      | Day, start and length are shown at once; a routine's occurrence says the change is for this day only                                                                                                                                                 |
+| Log what I did   | In More; always "ended now"                                                                               | A link under the day's list; "Ended at" takes the real end                                                                                                                                                                                           |
+| Practice         | Next was always the first lesson not done; the page opened the last tab; 19 Copy topic buttons on a tab   | One recommendation: an unfinished session, today's planned item, due recall, the next lesson or problem. The page opens on that work's phase. Readings and the orientation guide never come due. The prompt stays on a problem's and a lesson's page |
+| Reminders        | The wrap pushed every evening; two evening pushes were possible; five kinds had no switch                 | The plan and the wrap count the week's goals. Nothing on a day with nothing planned. One evening push at most, only when something planned has no record. Every reminder that is still on has a Turn off                                             |
+| Progress         | Streak, sessions, bests, season                                                                           | This week's goals lead, with the earlier weeks as they were recorded. The Weekly Review link stays in the head                                                                                                                                       |
+| The streak       | 25 minutes or a problem or lesson logged                                                                  | The same, and a day also counts with units logged on a goal or the owner's own goal finished that day                                                                                                                                                |
+
+Rules kept: nothing completes or logs by itself; attempts and units are append-only; a session belongs to a block and actual time is never counted twice; the roadmap never writes to Practice; a push names no goal, company or note; the calendar sync and Undo work as before.
+
+## 3. Data and the migration
+
+`20261204000000_week_goals` only adds:
+
+- `WeeklyPriority`: `weekStart`, `category`, `goalId`, `target`, `targetUnit`, `startCount`, `listed`, `day`, `durationMinutes`, `dsaProblemId`, `roadmapItemId`, `independent`, `settledAt`, `carriedFromId`; `reviewId` becomes optional. Existing rows get `weekStart` = their review's week + 7 days.
+- A new table `WeekGoalEntry` (units logged on a goal).
+- `TimeBlock.weekGoalId` and `User.activeGoalId`.
+- Five CHECK constraints (one link at most, `weekStart` a Monday, `day` inside its week, counts not negative).
+
+Nothing is dropped or renamed, so the release that is live today runs against the migrated database.
+
+**Rollout (the owner, before the merge, as for WI-147 and WI-150):**
+
+1. A backup of production and `pnpm db:restore:verify <file>` on it (`docs/engineering/backup-restore.md`).
+2. `pnpm db:deploy` against production from the workstation. It takes well under a second on the present data (one small table is altered and backfilled).
+3. Check `https://usesilsila.me/api/health` still answers with the old release, then push, wait for CI and merge. Render deploys `main`; its health check needs the migration to be there first.
+
+**Rollback:**
+
+- Code only: revert the merge. The old release ignores the new columns and the new table. Goals made in the meantime stay in the database; the old Weekly Review shows only the rows that have a `reviewId`.
+- Schema, only if the columns themselves must go: restore the backup of step 1. There is no down migration, by the project's rule.
+
+## 4. Decisions for the owner
+
+These were taken to keep moving. Each is one line to change.
+
+1. **A goal with no kind is "busy" to Rumi.** ADR-024 lets Rumi read titles of study and job goals only. A goal typed with no kind is saved as `OTHER` (the brief: never silently DSA), so Rumi sees its time and not its words, and cannot move it. I did not widen what is sent to the model. Choose: keep it, or let Rumi read every goal the owner adds.
+2. **The streak counts a logged goal.** Two maths questions logged with no timer count the day. Without this a person with no problems or lessons could never keep a streak by logging.
+3. **"Offline" was read as "away from the app's timer".** Work done elsewhere is recorded afterwards with a count or with Log what I did and its end time. The app still needs a connection; a queue for writes made with no network is not built.
+4. **Practice no longer remembers the last tab.** `/dsa` opens the phase of the recommended work. A phase in the address still wins.
+5. **The evening wrap is quiet on most days.** It is still written to the inbox every evening; it is pushed only as a recovery. The older Study nudges evening recap follows the same rule.
+6. **The menu says Home, the page's heading says Today.**
+7. **The review's limit is seven, not five**, because its priorities and the week's goals are one list.
+
+## 5. Hidden, not deleted (for WI-153)
+
+No entry point since this item; the code and its tests stay:
+
+- `src/features/noticed/rows.tsx`, `noticed/actions.ts` (Rumi noticed on Today) and `src/features/day-print/live.tsx` (the live rings). They are listed in `knip.json` so CI does not flag them.
+- `weekProgress`, `headerLine` and `factsLine` in `src/features/today/home.ts` and `domain.ts` (the cheer line and the facts line): only their tests call them.
+- `WEEKLY_MIX` and `weekPlan` (`src/features/roadmap/week.ts`): the fixed-mix "This week" panel left the Roadmap page.
+- Gone for good in this item: `streak/card.tsx`, `today/now-next.tsx`, `today/week-card.tsx`, `today/sections/rail.tsx`, `dsa/copy-topic.tsx`, and the launcher's end-of-day and reconcile states.
+
+## 6. Verification
+
+| Check                               | Result                                                                                                                                                                                                                                                                                                                           |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm lint`, `pnpm typecheck`, knip | clean                                                                                                                                                                                                                                                                                                                            |
+| `pnpm test:ci`                      | 177 files, 1011 tests (965 before this item)                                                                                                                                                                                                                                                                                     |
+| `pnpm build`, `pnpm docs:check`     | clean                                                                                                                                                                                                                                                                                                                            |
+| `git diff --check`                  | clean                                                                                                                                                                                                                                                                                                                            |
+| Journeys                            | 27 of 27 in Chromium, WebKit and Firefox (25 before: two new, the others in the new words)                                                                                                                                                                                                                                       |
+| Migration                           | every migration on a new database; `prisma migrate diff --exit-code`: no difference; the upgrade from `20261203000000_v2_streak` with rows in place (`tests/week-goals-migration.test.ts`); seed twice                                                                                                                           |
+| Screenshots                         | desktop (1440 px) and phone (390 x 844) of the first screen, Home's four states and the Goal page, in `output/wi-152/shots/` (not committed; `output/wi-152/shots.spec.ts` makes them on a new database). On the phone the primary action ends at 620 to 746 px of 844 in every state, with no sideways scroll (`measures.json`) |
+
+New tests: `week-goals-domain`, `week-goals-database` (the student's five questions, a simple goal, seven at most, Practise against Solve independently, one count for three days, Carry and Drop, a past day, another owner's ids, the active Target, one list with the Weekly Review, Practice's day), `week-goals-migration`, `goals-lead`, `home-goals` (the four states, the acknowledgement, what stays on a day), `practice-recommend`, and new cases in `rumi-reminders` and `rumi-reminders-database` (the week's count, the recovery push, a closed day).
+
+Tests changed on purpose: expected strings where "block" became "goal" or "Goal" became "Target"; the review's limit (five to seven); the evening wrap's test now ends the session that was still running at 21:00 (a running session is no longer interrupted).
+
+The release demo is one journey in `e2e/journeys.spec.ts` ("a student adds a goal with no target or roadmap, logs two of five, moves the rest and finishes it"): Today, the week's count and Progress are read after each step. The engineer's flow is at the end of the Practice journey: a scheduled problem becomes one of the week's goals, Practice recommends it as today's planned item, Start uses its place on today's list, and the attempt fulfils "Practise two sum".
+
+Not checked: the installed app on the Android phone; a real lock screen; the Sunday branch of the student's journey (it is written, and runs only on a Sunday).
+
+## 7. Remaining gaps
+
+1. Commits are grouped by area and the gate was run on the branch's tip; a commit in the middle may not pass on its own (the copy change touches files of several areas).
+2. Moving a goal that has a time uses the block's Reschedule panel (one occurrence); "Move" on a goal with no time moves the goal. The two could be one control.
+3. A counted goal with a time has no count field on its row in the day's list; the count is on the goal at the top of Home, on Home's list of goals for any time, and on Goal.
+4. Today's header counts a goal by its row on the day's list. A goal whose session ended with units still to log reads as not done, which is right, and shows in two places (its finished session under Earlier, and the goal itself).
+5. Reminder kinds are still thirteen. This item changed when they push, not how many there are (WI-153).
+6. Public sign-up, a first-run for a new person, the Practice and Jobs switches and deleting what section 5 lists are not built, by the brief.
+7. The default curriculum bundle is still to be rebuilt and published (WI-148's open step); unchanged here.
