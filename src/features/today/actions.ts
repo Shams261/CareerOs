@@ -5,7 +5,9 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { owner } from '@/server/db';
 import { forgetAll } from '@/server/memo';
-import { failure } from '@/server/action';
+import { failure, runAction } from '@/server/action';
+import { dayKey } from '@/lib/time';
+import { BELL_COOKIE, writeRest } from './bell';
 import { syncSoon } from '@/features/calendar/background';
 import type { ActionState } from '@/lib/action-state';
 import { dateInput } from '@/features/schedule/domain';
@@ -45,4 +47,32 @@ export async function letGoDayAction(
           : failure(error, 'today', 'Could not let them go. Try again.'),
     };
   }
+}
+
+/**
+ * "Not today" on a to-do in the bell, or "Hide all for today": it rests until the owner's
+ * tomorrow in this browser. Nothing is recorded; the work is still to do.
+ */
+export async function restToDoAction(
+  _s: ActionState,
+  f: FormData,
+): Promise<ActionState> {
+  return runAction(
+    async () => {
+      const user = await owner();
+      const id = z.string().min(1).max(120).parse(f.get('id'));
+      const jar = await cookies();
+      jar.set(
+        BELL_COOKIE,
+        writeRest(
+          jar.get(BELL_COOKIE)?.value,
+          dayKey(new Date(), user.timezone),
+          id,
+        ),
+        browserCookie(2),
+      );
+      return id === '*' ? 'Hidden until tomorrow.' : 'Not today.';
+    },
+    { area: 'today' },
+  );
 }

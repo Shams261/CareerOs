@@ -8,18 +8,19 @@ import { revisionDue } from '@/features/roadmap/service';
 import { weeklyReviewOpen } from '@/features/review/service';
 import type { ScheduleUser } from '@/server/lock';
 import { dayKey } from '@/lib/time';
+import { cookies } from 'next/headers';
 import { attentionItems, type RoundLike } from './domain';
-import { AttentionPages } from './attention-rows';
+import { BellLists } from './attention-rows';
+import { BELL_COOKIE, bellView, bellWhen, readRest } from './bell';
 import { PanelButton, SidePanel } from './panels';
-import { attentionReminders } from './reads';
+import { bellNotifications } from './reads';
 
 /**
- * What needs attention, behind a bell in Today's header (WI-152; the owner asked what the card
- * on the page was for). The list is the same one, from the memoized snapshots: each source
- * loads independently and a failed one is named. The number on the bell counts only what can
- * be acted on: a reminder that only informs (and several of them read as one line) is in the
- * list and not in the count, and "Rumi noticed" lines are no longer shown. Rendered behind its
- * own Suspense and error boundary, so the header never waits for it.
+ * The bell in Today's header (WI-152; two lists since 2026-12-04). Notifications: what was
+ * sent in the last seven days, Rumi's reminders included, with Mark all read. To do: what
+ * waits to be done, from the memoized snapshots, each with Not today. The number counts the
+ * unread notifications and the to-dos that are not resting. Rendered behind its own Suspense
+ * and error boundary, so the header never waits for it.
  */
 export async function AttentionBell({
   user,
@@ -44,7 +45,7 @@ export async function AttentionBell({
       revisionDue(user, now),
       dsaSnapshot(user),
       weeklyReviewOpen(user, now),
-      attentionReminders(user, now),
+      bellNotifications(user, now),
     ],
   );
   const failed = [
@@ -92,68 +93,56 @@ export async function AttentionBell({
             ),
           }))
         : [],
-    notifications: reminders.status === 'fulfilled' ? reminders.value : [],
+    // Notifications have their own list; a to-do is never a reminder's row.
+    notifications: [],
     weeklyDue: weekly.status === 'fulfilled' && weekly.value,
     blocks,
   });
-  // WI-150: several plain reminders read as one line that clears them together.
-  const plain = all.filter((i) => i.source === 'notification');
-  const items =
-    plain.length > 1
-      ? [
-          ...all.filter((i) => i.source !== 'notification'),
-          {
-            ...plain[0],
-            id: 'fold:reminders',
-            title: `${plain.length} reminders`,
-            context: `Latest: ${plain[0].title}`,
-            href: null,
-            notificationIds: plain.flatMap((i) => i.notificationIds),
-          },
-        ]
-      : all;
-  // Only what can be acted on is counted: a plain reminder informs and is read, not done.
-  const actionable = items.filter((i) => i.source !== 'notification').length;
+  const today = dayKey(now, user.timezone);
+  const view = bellView({
+    notes: reminders.status === 'fulfilled' ? reminders.value : [],
+    todos: all,
+    rest: readRest((await cookies()).get(BELL_COOKIE)?.value, today),
+  });
+  const count = view.count;
   return (
     <>
       <PanelButton
         panel="attention"
         className="button secondary small relative phone:min-w-10 phone:flex-none phone:px-0"
         aria-label={
-          actionable
-            ? `Needs attention: ${actionable}`
-            : items.length
-              ? 'Reminders'
-              : 'Nothing needs attention'
+          count ? `Notifications: ${count} new` : 'Notifications: nothing new'
         }
       >
         <Bell size={17} aria-hidden="true" />
-        {actionable > 0 && (
+        {count > 0 && (
           <span
             aria-hidden="true"
             className="absolute -right-1.5 -top-1.5 grid h-[1.15rem] min-w-[1.15rem] place-items-center rounded-pill bg-primary px-1 text-[0.68rem] font-bold leading-none text-surface"
           >
-            {actionable}
+            {count}
           </span>
         )}
       </PanelButton>
-      <SidePanel
-        id="attention"
-        title={
-          actionable ? `Needs attention · ${actionable}` : 'Needs attention'
-        }
-      >
+      <SidePanel id="attention" title="Notifications">
         <FeedbackOutlet channel="attention" className="mb-2" />
         {failed.map((name) => (
           <p className="form-message" role="status" key={name}>
             {name} couldn’t load. Retry by reloading.
           </p>
         ))}
-        {!items.length && !failed.length ? (
-          <p className="attention-empty">Nothing needs your attention.</p>
-        ) : (
-          <AttentionPages items={items} />
-        )}
+        <BellLists
+          notes={view.notes.map((n) => ({
+            id: n.id,
+            title: n.title,
+            body: n.body === n.title ? '' : n.body,
+            when: bellWhen(n.scheduledFor, now, user.timezone),
+            unread: !n.readAt,
+          }))}
+          unread={view.unread}
+          todos={view.todos}
+          resting={view.resting}
+        />
       </SidePanel>
     </>
   );

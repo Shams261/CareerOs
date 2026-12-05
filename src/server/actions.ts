@@ -57,3 +57,26 @@ export async function readNotificationAction(
     { area: 'notifications' },
   );
 }
+
+/** "Mark all read" in the bell: every notification that was already due, for this owner. */
+export async function readAllNotificationsAction(
+  _state: ActionState,
+  _form: FormData,
+): Promise<ActionState> {
+  void _form;
+  return runAction(
+    async () => {
+      const user = await owner();
+      const done = await db().notificationLog.updateMany({
+        where: {
+          userId: user.id,
+          readAt: null,
+          scheduledFor: { lte: new Date() },
+        },
+        data: { readAt: new Date() },
+      });
+      return done.count ? 'All marked read.' : 'Nothing was unread.';
+    },
+    { area: 'notifications' },
+  );
+}
