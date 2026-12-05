@@ -187,7 +187,7 @@ async function addBlock(
     },
     action: action(
       'add_block',
-      'Block added',
+      'Goal added',
       `${b.day === today ? 'Today' : weekdayDate(b.day)} · ${b.start}–${b.end} · ${b.title} · ${kind}`,
       { kind: 'cancel-block', payload: { id: saved.id } },
     ),

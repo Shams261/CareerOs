@@ -19,7 +19,7 @@ export async function hideFirstStepsAction() {
   revalidatePath('/today');
 }
 
-/** "Let go of yesterday's blocks" on Today's launcher (WI-059), with Undo. */
+/** "Let go of yesterday's goals" under Today's top (WI-059, WI-152), with Undo. */
 export async function letGoDayAction(
   _s: ActionState,
   f: FormData,
@@ -34,7 +34,7 @@ export async function letGoDayAction(
     if (!ids.length) return { ok: true, message: 'Nothing left to let go of.' };
     return {
       ok: true,
-      message: `Let go of ${ids.length} block${ids.length === 1 ? '' : 's'}.`,
+      message: `Let go of ${ids.length} goal${ids.length === 1 ? '' : 's'}.`,
       undo: { kind: 'blocks-reset', payload: { ids } },
     };
   } catch (error) {

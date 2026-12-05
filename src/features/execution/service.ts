@@ -8,6 +8,7 @@ import { localTime } from '@/lib/validation';
 import { db } from '@/server/db';
 import { hhmm, minutes } from '@/lib/time';
 import { completedLine } from '@/features/schedule/row';
+import { fulfilFromBlockIn, reopenFromBlockIn } from '@/features/week/service';
 import {
   appendNote,
   INTENTION_MAX,
@@ -60,7 +61,7 @@ export async function executeIn(
       );
     }
     if (!['PLANNED', 'IN_PROGRESS'].includes(b.status))
-      throw new Error('Reset this block before starting it.');
+      throw new Error('Reset this goal before starting it.');
     const recordedAhead = await tx.actualSession.findFirst({
       where: { userId: user.id, endedAt: { gt: now } },
     });
@@ -89,7 +90,7 @@ export async function executeIn(
     if (['skip', 'cancel', 'reset'].includes(action) && ownSession)
       throw new Error('Pause the running session before changing its status.');
     if (action === 'stop' && !ownSession)
-      throw new Error('No running session is linked to this block.');
+      throw new Error('No running session is linked to this goal.');
     if (ownSession && ['stop', 'complete'].includes(action)) {
       if (now <= ownSession.startedAt)
         throw new Error('Wait a moment before stopping the session.');
@@ -123,6 +124,12 @@ export async function executeIn(
           action === 'skip' ? z.string().max(300).parse(reason) : null,
       },
     });
+    // The block is an occurrence of one of the week's goals (WI-152): completing it completes
+    // an uncounted goal of the owner's own, and resetting that occurrence reopens it.
+    if (b.weekGoalId && action === 'complete')
+      await fulfilFromBlockIn(tx, user.id, b.weekGoalId, now);
+    if (b.weekGoalId && action === 'reset')
+      await reopenFromBlockIn(tx, user.id, b.weekGoalId, b.id);
   }
   await clearBlockReminders(tx, user.id, id);
 }

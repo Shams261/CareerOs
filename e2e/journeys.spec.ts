@@ -5,7 +5,8 @@ import { appEnv } from './env';
 
 /**
  * The core journeys of a fresh workspace (WI-052), in order, as the owner signed in through the
- * fake Google: setup, a block through Focus, the roadmap, a job loop, Rumi's plan and Settings.
+ * fake Google: setup, a goal with no target or roadmap from its first press to its last unit
+ * (WI-152), a goal through Focus, the roadmap, a job loop, Rumi's plan and Settings.
  * Each page is checked with axe (WCAG 2.2 AA) and at phone width for horizontal overflow.
  */
 test.describe.configure({ mode: 'serial' });
@@ -39,7 +40,7 @@ async function fitsPhone(page: Page, path: string) {
   await page.setViewportSize(size);
 }
 
-test('a new workspace starts with the welcome, its three steps and the first routine', async ({
+test('a new workspace starts with the welcome and its three steps', async ({
   page,
 }) => {
   // An empty account (WI-065): one welcoming action and three optional steps, no form forced.
@@ -48,16 +49,146 @@ test('a new workspace starts with the welcome, its three steps and the first rou
     page.getByRole('heading', { name: 'Start small. Build your rhythm.' }),
   ).toBeVisible();
   await expect(
-    page.getByRole('button', { name: /Plan my first focus/ }),
+    page.getByRole('button', { name: /Add my first goal/ }),
   ).toBeVisible();
   const steps = page.getByRole('region', { name: 'Your first 3 steps' });
   await expect(steps).toContainText('0 of 3');
   await accessible(page);
   await fitsPhone(page, '/today');
+});
 
-  // The first routine from the steps, every day, early enough to never sit on today's clock.
-  await steps
-    .getByRole('button', { name: 'Add: Set your study times' })
+test('a student adds a goal with no target or roadmap, logs two of five, moves the rest and finishes it', async ({
+  page,
+}) => {
+  // WI-152, the release demo as one journey. Nothing but a title is required: no Target, no
+  // roadmap, no kind, no time. Today, the week's count and Progress are read at each step.
+  const goal = 'Finish five maths questions';
+  const sunday = new Date(`${ownerDay(0)}T12:00:00Z`).getUTCDay() === 0;
+  await page.goto('/today');
+  await page.getByRole('button', { name: /Add my first goal/ }).click();
+  const form = page.getByRole('form', { name: 'Add a goal' });
+  await form.getByLabel('What is the goal?').fill(goal);
+  await form.getByRole('button', { name: 'More: how many, kind' }).click();
+  await form.getByLabel(/^How many\?/).fill('5');
+  await form.getByLabel('Of what').fill('questions');
+  await accessible(page);
+  // Add and start: the goal, its occurrence for today and its session begin together.
+  await form.getByRole('button', { name: 'Add and start' }).click();
+  await page.waitForURL(/\/focus\?block=/);
+  await expect(
+    page.getByRole('heading', { name: goal, level: 1 }),
+  ).toBeVisible();
+  const focus = page.url();
+
+  // Today while it runs: one occurrence and one timer, however often the page is opened.
+  await page.goto('/today');
+  await expect(page.locator('li.agenda-row', { hasText: goal })).toHaveCount(1);
+  await expect(
+    page.getByRole('region', { name: 'Current focus' }),
+  ).toContainText('In session');
+  await expect(page.getByText(/^This week:/)).toContainText('0 of 1 goal');
+  await page.goto(focus);
+  await page.getByRole('button', { name: /^Complete/ }).click();
+  await page.waitForURL(/\/today/);
+
+  // The session is acknowledged as work, not as the goal: nothing is logged on it yet.
+  const banner = page.getByRole('status', { name: 'Goal done' });
+  await expect(banner).toContainText(`Worked on: ${goal}`);
+  await expect(banner).toContainText('0 of 5 questions');
+  // The goal is still today's, with its one Start, its count and its Move.
+  const hero = page.getByRole('region', { name: 'Next goal' });
+  await expect(hero).toContainText(goal);
+  await expect(hero).toContainText('0 of 5 questions');
+  await expect(
+    page.getByRole('button', { name: `Start: ${goal}` }),
+  ).toHaveCount(1);
+  await accessible(page);
+  // On a phone the goal and its one action are on the first screen, under a header that
+  // still shows the date beside the bell.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await expect(
+    page.getByRole('button', { name: `Start: ${goal}` }),
+  ).toBeInViewport({ ratio: 1 });
+  expect(
+    await page
+      .locator('.today-head .today-date')
+      .evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).toBe(true);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.reload();
+
+  // Two were done away from the app: recorded without a timer. The goal stays open.
+  await hero.getByLabel('How many questions done').fill('2');
+  await hero.getByRole('button', { name: `Log done: ${goal}` }).click();
+  await expect(banner).toContainText(
+    `Logged: ${goal} · 2 of 5 questions · 3 left`,
+  );
+  await expect(hero).toContainText('2 of 5 questions');
+  await expect(page.getByText(/^This week:/)).toContainText('0 of 1 goal');
+  // Logged work counts the day.
+  await expect(
+    page.getByRole('region', { name: 'Today at a glance' }),
+  ).toContainText('Today counts');
+  await page.goto('/progress');
+  const progress = page.getByRole('region', { name: /^This week’s goals/ });
+  await expect(progress).toContainText('0 of 1 goal');
+  await expect(progress).toContainText(goal);
+  await expect(progress).toContainText('2 of 5 questions');
+
+  // The other three move to tomorrow. What was done today stays on today.
+  await page.goto('/today');
+  await hero.getByRole('button', { name: `Move: ${goal}` }).click();
+  await hero.getByRole('button', { name: 'Move', exact: true }).click();
+  await expect(hero).toHaveCount(0);
+  const anyTime = page.getByRole('list', { name: 'Goals for any time' });
+  await expect(anyTime).toContainText(goal);
+  await expect(anyTime).toContainText('2 done today');
+  await expect(page.locator('li.agenda-row', { hasText: goal })).toContainText(
+    'Done',
+  );
+  await accessible(page);
+  await fitsPhone(page, '/today');
+
+  // Tomorrow's three are finished from the week's list: the goal is done, counted once.
+  const tomorrow = ownerDay(1);
+  await page.goto(`/today?date=${tomorrow}`);
+  await expect(
+    page.getByRole('list', { name: 'Goals for any time' }),
+  ).toContainText(goal);
+  await page.goto(`/calendar?date=${tomorrow}`);
+  const week = page.getByRole('region', { name: /week’s goals$/ });
+  await expect(week).toContainText('2 of 5 questions');
+  await expect(week.getByLabel('How many questions done')).toHaveValue('3');
+  await week.getByRole('button', { name: `Done: ${goal}` }).click();
+  await expect(week).toContainText('5 of 5 questions');
+  await expect(week).toContainText('1 of 1 goal');
+  await accessible(page);
+  await page.goto('/today');
+  await expect(banner).toContainText(`Goal done: ${goal} · 5 of 5 questions`);
+  // On a Sunday tomorrow is next week: the goal was carried there, and this week keeps what
+  // it recorded.
+  if (!sunday) {
+    await expect(page.getByText(/^This week:/)).toContainText('1 of 1 goal');
+    await page.goto('/progress');
+    await expect(progress).toContainText('1 of 1 goal');
+    await expect(progress).toContainText('Done');
+  }
+});
+
+test('the first routine fills the week from Goal', async ({ page }) => {
+  // Every day, early enough to never sit on today's clock.
+  await page.goto('/calendar');
+  await expect(
+    page.getByRole('heading', { name: 'Goal', level: 1 }),
+  ).toBeVisible();
+  // A Target is optional: the page says so and plans the week without one.
+  await expect(
+    page.getByRole('heading', { name: 'No target yet' }),
+  ).toBeVisible();
+  await page
+    .getByRole('button', { name: /Add routine/ })
+    .first()
     .click();
   const routine = page.getByRole('form', { name: 'Add routine' });
   await routine.getByLabel('Title').fill('Morning DSA');
@@ -65,9 +196,18 @@ test('a new workspace starts with the welcome, its three steps and the first rou
   await routine.getByLabel('Start time').fill('05:00');
   await routine.getByLabel('End time').fill('05:30');
   await routine.getByRole('button', { name: 'Add routine' }).click();
-  // The day now has a plan: Today's timeline, and the setup steps in the rail.
+  // The routine is listed at once; it fills the days still to come, never a time that passed.
+  await expect(page.getByRole('dialog', { name: 'Routines' })).toContainText(
+    /Morning DSA.*05:00–05:30/,
+  );
+  await page.keyboard.press('Escape');
   await expect(
-    page.getByRole('heading', { name: "Today's plan" }),
+    page.getByRole('region', { name: "The week's plan" }),
+  ).toContainText('Morning DSA');
+  await accessible(page);
+  await page.goto('/today');
+  await expect(
+    page.getByRole('heading', { name: "Today's goals" }),
   ).toBeVisible();
   await expect(
     page.getByRole('region', { name: 'Make Silsila yours' }),
@@ -75,16 +215,17 @@ test('a new workspace starts with the welcome, its three steps and the first rou
   await accessible(page);
 });
 
-test('a block for today runs through Focus to Done', async ({ page }) => {
+test('a goal for today runs through Focus to Done', async ({ page }) => {
   await page.goto('/today');
-  await page.getByRole('button', { name: 'Add a block' }).first().click();
-  const form = page.getByRole('form', { name: 'Add a block' });
-  await form.getByLabel('Title').fill('Graphs: BFS practice');
-  await form.getByLabel('Start time').fill('00:05');
-  // The end reads as a line until "change" opens its field (WI-071).
-  await form.getByRole('button', { name: 'change' }).click();
-  await form.getByLabel('End time').fill('00:35');
-  await form.getByRole('button', { name: 'Add block' }).click();
+  await page.getByRole('button', { name: 'Add a goal' }).first().click();
+  const form = page.getByRole('form', { name: 'Add a goal' });
+  await form.getByLabel('What is the goal?').fill('Graphs: BFS practice');
+  // A time is optional; with one the goal is on the day's list at that time. The kind is
+  // optional too: a study kind is what lets Rumi read the goal's title (ADR-024).
+  await form.getByLabel(/^Start time/).fill('00:05');
+  await form.getByRole('button', { name: 'More: how many, kind' }).click();
+  await form.getByLabel(/^Kind/).fill('DSA');
+  await form.getByRole('button', { name: 'Add goal' }).click();
   const row = page.locator('li.agenda-row', {
     hasText: 'Graphs: BFS practice',
   });
@@ -104,12 +245,18 @@ test('a block for today runs through Focus to Done', async ({ page }) => {
   await expect(
     page.locator('li.agenda-row', { hasText: 'Graphs: BFS practice' }),
   ).toContainText('Done');
+  // The finished goal is acknowledged once, by name (WI-152).
+  await expect(page.getByRole('status', { name: 'Goal done' })).toContainText(
+    'Goal done: Graphs: BFS practice',
+  );
 });
 
 test('a roadmap item is added and marked done', async ({ page }) => {
   await page.goto('/roadmap');
-  // The goal card leads the page (WI-088), with its form while no goal is set.
-  await expect(page.getByRole('heading', { name: 'Set a goal' })).toBeVisible();
+  // The Target moved to Goal (WI-152): this page is the roadmaps alone.
+  await expect(
+    page.getByRole('heading', { name: 'Roadmap', level: 1 }),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Add your own roadmap' }).click();
   await page.getByLabel('Title').fill('System design');
   await page.getByRole('button', { name: 'Create roadmap' }).click();
@@ -360,15 +507,17 @@ test('Rumi adds an application on a card, and Undo removes it', async ({
 });
 
 test('a move card is applied and undone', async ({ page }) => {
-  // A block for today, then Rumi's card moves it; nothing moves before the press.
+  // A goal for today, then Rumi's card moves it; nothing moves before the press.
   await page.goto('/today');
-  await page.getByRole('button', { name: 'Add a block' }).first().click();
-  const form = page.getByRole('form', { name: 'Add a block' });
-  await form.getByLabel('Title').fill('Heaps: top-k practice');
-  await form.getByLabel('Start time').fill('00:40');
-  await form.getByRole('button', { name: 'change' }).click();
-  await form.getByLabel('End time').fill('01:00');
-  await form.getByRole('button', { name: 'Add block' }).click();
+  await page.getByRole('button', { name: 'Add a goal' }).first().click();
+  const form = page.getByRole('form', { name: 'Add a goal' });
+  await form.getByLabel('What is the goal?').fill('Heaps: top-k practice');
+  await form.getByLabel(/^Start time/).fill('00:40');
+  await form.getByText('15 min', { exact: true }).click();
+  // Rumi reads and moves study and job goals only; any other goal is "busy" to it.
+  await form.getByRole('button', { name: 'More: how many, kind' }).click();
+  await form.getByLabel(/^Kind/).fill('DSA');
+  await form.getByRole('button', { name: 'Add goal' }).click();
   await expect(
     page.locator('li.agenda-row', { hasText: 'Heaps: top-k practice' }),
   ).toBeVisible();
@@ -382,12 +531,12 @@ test('a move card is applied and undone', async ({ page }) => {
   // The chat names its conversation in the URL after the answer; wait for it, so a later
   // page.goto is never cut short by that replace (a WebKit flake seen in WI-145).
   await page.waitForURL(/\/rumi\?c=/);
-  await expect(card).toContainText('From Today · 00:40–01:00');
+  await expect(card).toContainText('From Today · 00:40–00:55');
   await accessible(page);
-  await card.getByRole('button', { name: 'Move block' }).click();
+  await card.getByRole('button', { name: 'Move goal' }).click();
   await expect(card).toContainText('Moved.');
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.getByText('Block back in its slot.')).toBeVisible();
+  await expect(page.getByText('Goal back in its slot.')).toBeVisible();
   await page.goto('/today');
   await expect(
     page.locator('li.agenda-row', { hasText: 'Heaps: top-k practice' }),
@@ -600,7 +749,8 @@ test('the weekly review walks its three steps and closes the week', async ({
   await page.getByRole('button', { name: 'Add priority' }).click();
   const row = page.locator('.prep-item', { hasText: 'Finish Sliding Window' });
   await expect(row).toBeVisible();
-  await expect(page.locator('#priorities-heading')).toContainText('1 of 5');
+  // A review's priorities are the goals of the week after it: the same seven (WI-152).
+  await expect(page.locator('#priorities-heading')).toContainText('1 of 7');
   await page
     .getByRole('button', { name: 'Remove: Finish Sliding Window' })
     .click();
@@ -650,7 +800,7 @@ test('Rumi writes the morning line and Reply prefills the drawer', async ({
   await panel.getByLabel('Send a morning line on study days').check();
   await panel.getByLabel('Time', { exact: true }).fill(time);
   await panel.getByLabel(/^One line from today/).check();
-  await panel.getByLabel('Mornings only on days with a study block').uncheck();
+  await panel.getByLabel('Mornings only on days with a study goal').uncheck();
   for (const d of ['Sat', 'Sun'])
     await panel.getByLabel(d, { exact: true }).check();
   await panel.getByLabel('Quiet from').fill('00:00');
@@ -735,9 +885,7 @@ test('the week draft adds a day and Undo takes it back', async ({ page }) => {
   await card.getByRole('button', { name: /to plan$/ }).click();
   await expect(card).toContainText('Added.');
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(
-    page.getByText(/Block cancelled|Blocks cancelled/),
-  ).toBeVisible();
+  await expect(page.getByText(/Goal cancelled|Goals cancelled/)).toBeVisible();
 });
 
 test('Settings saves the dark theme and stays accessible', async ({ page }) => {
@@ -782,18 +930,44 @@ const ownerDay = (offset: number) => {
   return d.toISOString().slice(0, 10);
 };
 
-test('Plan shows the week, its routines and the weeks around it', async ({
+test('Goal shows the target, the week’s goals, the days and the routines', async ({
   page,
 }) => {
-  // WI-133: Plan had no journey. The week as one list, the Routines panel, ‹ › between weeks.
+  // WI-133 gave Plan its journey; since WI-152 the page is Goal: the Target, this week's
+  // goals, the week day by day, the Routines panel and ‹ › between weeks.
   await page.goto('/calendar');
   await expect(
-    page.getByRole('heading', { name: 'Plan', level: 1 }),
+    page.getByRole('heading', { name: 'Goal', level: 1 }),
   ).toBeVisible();
   await expect(
     page.getByRole('region', { name: "The week's plan" }),
   ).toContainText('Graphs: BFS practice');
+  // A goal for the week in the owner's own words, with the same Start, Done and Add to a day.
+  const week = page.getByRole('region', { name: /week’s goals$/ });
+  await week
+    .getByRole('form', { name: 'Add a goal for this week' })
+    .getByLabel('A goal for this week')
+    .fill('Read two chapters of the networking book');
+  await week
+    .getByRole('form', { name: 'Add a goal for this week' })
+    .getByRole('button', { name: 'Add goal' })
+    .click();
+  await expect(week).toContainText('Read two chapters of the networking book');
+  await expect(
+    week.getByRole('button', {
+      name: 'Start: Read two chapters of the networking book',
+    }),
+  ).toBeVisible();
   await accessible(page);
+  // One press finishes a goal that has no number; Remove takes an open one off the list.
+  await week
+    .getByRole('button', {
+      name: 'Done: Read two chapters of the networking book',
+    })
+    .click();
+  await expect(week).toContainText(
+    'Read two chapters of the networking book (done)',
+  );
   await page
     .getByRole('button', { name: /^Routines/ })
     .first()
@@ -812,22 +986,33 @@ test('Plan shows the week, its routines and the weeks around it', async ({
   await expect(
     page.getByRole('region', { name: "The week's plan" }),
   ).toContainText('Graphs: BFS practice');
+  // The Target is set here and is the one Today shows (WI-152).
+  await page.getByRole('button', { name: 'Set a target' }).click();
+  const target = page.getByRole('form', { name: 'Add target' });
+  await target.getByLabel('Target', { exact: true }).fill('Backend offer');
+  await target.getByRole('button', { name: 'Add target' }).click();
+  await page.keyboard.press('Escape');
+  await expect(
+    page.getByRole('heading', { name: 'Backend offer' }),
+  ).toBeVisible();
   await fitsPhone(page, '/calendar');
 });
 
-test('a past day closes with each block left decided', async ({ page }) => {
-  // WI-133: Close the Day (WI-029) had no journey. Yesterday gets a block nobody recorded,
-  // then Close the day lets it go and the day reads as reviewed.
+test('a past day closes with each goal left decided', async ({ page }) => {
+  // WI-133: Close the Day (WI-029) had no journey. Yesterday gets a goal nobody recorded,
+  // then Close the day lets it go and the day reads as reviewed. Since WI-152 the day's
+  // review opens from More, never from the top of the page.
   const yesterday = ownerDay(-1);
   await page.goto(`/today?date=${yesterday}`);
-  await page.getByRole('button', { name: 'Add a block' }).first().click();
-  const form = page.getByRole('form', { name: 'Add a block' });
-  await form.getByLabel('Title').fill('Heaps reading');
-  await form.getByLabel('Start time').fill('09:00');
-  await form.getByRole('button', { name: 'Add block' }).click();
+  await page.getByRole('button', { name: 'Add a goal' }).first().click();
+  const form = page.getByRole('form', { name: 'Add a goal' });
+  await form.getByLabel('What is the goal?').fill('Heaps reading');
+  await form.getByLabel(/^Start time/).fill('09:00');
+  await form.getByRole('button', { name: 'Add goal' }).click();
   await expect(
     page.locator('li.agenda-row', { hasText: 'Heaps reading' }),
   ).toBeVisible();
+  await page.getByRole('button', { name: 'More', exact: true }).first().click();
   await page.getByRole('button', { name: 'Close the day' }).first().click();
   const panel = page.getByRole('dialog', { name: 'Close the day' });
   await expect(panel).toContainText('What happened');
@@ -857,8 +1042,9 @@ test('⌘K opens a place and adds a note', async ({ page }) => {
   const bar = page.getByRole('dialog', { name: 'Command bar' });
   await expect(bar).toBeVisible();
   await accessible(page);
+  // The page is Goal now; its old name still finds it.
   await bar.getByRole('combobox').fill('plan');
-  await bar.getByRole('option', { name: /Go to · Plan/ }).click();
+  await bar.getByRole('option', { name: /Go to · Goal/ }).click();
   await page.waitForURL(/\/calendar/);
   await page.keyboard.press('ControlOrMeta+k');
   await bar.getByRole('combobox').fill('Call the recruiter back');
@@ -935,9 +1121,15 @@ test('Practice holds the DSA curriculum: three phases, lessons, due today and th
   await expect(page.locator('.practice-facts')).toContainText(
     '0 of 133 solved independently',
   );
-  // One next action: the first lesson not done.
-  await expect(page.getByRole('link', { name: /^Next lesson/ })).toBeVisible();
-  // A pattern opens from the keyboard: Learn, then Practice, with the topic to copy.
+  // One recommendation (WI-152): nothing is unfinished, planned for today or due, so it is
+  // the first lesson not done.
+  await expect(
+    page
+      .getByRole('region', { name: 'Next in Practice' })
+      .getByRole('link', { name: /^Lesson · / }),
+  ).toBeVisible();
+  // A pattern opens from the keyboard: Learn, then Practice. The prompt to copy lives on a
+  // problem's or a lesson's own page, never on every pattern of the overview.
   const band = page.getByRole('button', { name: /^Two Pointers/ });
   await band.focus();
   if ((await band.getAttribute('aria-expanded')) !== 'true')
@@ -949,8 +1141,8 @@ test('Practice holds the DSA curriculum: three phases, lessons, due today and th
   ).toContainText('pattern two pointers');
   await expect(pattern.getByText('Practice', { exact: true })).toBeVisible();
   await expect(
-    pattern.getByRole('button', { name: 'Copy topic for ChatGPT' }),
-  ).toBeVisible();
+    page.getByRole('button', { name: 'Copy topic for ChatGPT' }),
+  ).toHaveCount(0);
   await expect(pattern.locator('.problem-line').first()).toBeVisible();
   await accessible(page);
 
@@ -964,7 +1156,8 @@ test('Practice holds the DSA curriculum: three phases, lessons, due today and th
   await expect(page).toHaveURL(/scope=all/);
   await expect(page.locator('.problem-line')).toHaveCount(3);
 
-  // The phase is the address: shareable, remembered, and an explicit one wins.
+  // The phase is the address: shareable, and an explicit one wins. Without one the page opens
+  // where the recommended work is (WI-152), never on the tab that was open last.
   await page.goto('/dsa');
   await phases.getByRole('link', { name: /Variations/ }).click();
   await expect(page).toHaveURL(/phase=variations/);
@@ -973,7 +1166,7 @@ test('Practice holds the DSA curriculum: three phases, lessons, due today and th
   ).toBeVisible();
   await page.goto('/dsa');
   await expect(
-    phases.getByRole('link', { name: /Variations/ }),
+    phases.getByRole('link', { name: /Essentials/ }),
   ).toHaveAttribute('aria-current', 'page');
   await page.goto('/dsa?phase=advanced');
   await expect(phases.getByRole('link', { name: /Advanced/ })).toHaveAttribute(
@@ -1032,6 +1225,44 @@ test('Practice holds the DSA curriculum: three phases, lessons, due today and th
   await expect(
     page.getByRole('link', { name: 'Open the problem: two sum', exact: true }),
   ).toBeVisible();
+
+  // WI-152, the engineer's flow: a scheduled Practice item is one of the week's goals and
+  // runs through the same Start as anyone's goal. It is today's planned item, so Practice
+  // recommends it before any recall or the next lesson.
+  await page
+    .getByRole('link', { name: 'Open the problem: two sum', exact: true })
+    .click();
+  await page.getByRole('button', { name: 'Add to this week' }).click();
+  await expect(page.getByText('Added to this week’s goals.')).toBeVisible();
+  await page.goto('/today');
+  // Already on today's list: the week's list says so and offers no second Start.
+  const side = page.getByRole('complementary', { name: 'This week’s goals' });
+  await expect(side).toContainText('Practise two sum');
+  await expect(side).toContainText('Scheduled today');
+  await page.goto('/dsa');
+  const rec = page.getByRole('region', { name: 'Next in Practice' });
+  await expect(rec).toContainText('Planned today · 05:15');
+  await expect(
+    rec.getByRole('link', { name: 'Problem · two sum' }),
+  ).toBeVisible();
+  await rec.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.waitForURL(/\/focus\?block=/);
+  await page.getByRole('button', { name: /^Complete/ }).click();
+  await page.waitForURL(/\/dsa\/[a-z0-9]+\?block=/);
+  await page.getByRole('button', { name: /^On my own/ }).click();
+  await expect(page.getByText(/Saved as Solid/)).toBeVisible();
+  // Start used the goal's own place on today's list: there is still one, and it is done
+  // (finished goals fold into "Earlier").
+  await page.goto('/today');
+  await page.getByRole('button', { name: /^Earlier · \d+ done/ }).click();
+  await expect(
+    page.getByRole('button', { name: 'Details: two sum', exact: true }),
+  ).toHaveCount(1);
+  // "Practise two sum" is met by the recorded attempt; the week counts it once.
+  await page.goto('/calendar');
+  await expect(
+    page.getByRole('region', { name: /week’s goals$/ }),
+  ).toContainText('Practise two sum (done)');
   await fitsPhone(page, '/dsa?phase=essentials');
   await fitsPhone(page, `/dsa/learn/${ids.lessonId}`);
 });
@@ -1122,26 +1353,44 @@ test('a practical engineering item: copy the exercise prompt, schedule, finish w
   );
 });
 
-test('Version 2: the streak, Now on Today, Progress, the reminders switch and a smaller Practice', async ({
+test('Version 2: one streak on Today, the bell, Progress, the reminders switch and a smaller Practice', async ({
   page,
 }) => {
   // The streak is on every page beside the logo and leads to Progress (WI-150). The journeys
   // before this one recorded an attempt today, so today counts.
   await page.goto('/today');
-  const card = page.getByRole('region', { name: /^(Day \d+|No streak yet)$/ });
-  await expect(card).toContainText('Today counts.');
-  await expect(card.getByRole('list', { name: 'This week' })).toBeVisible();
-  await expect(card).toContainText(/\d+ of 5\s+sessions this week/);
-  // Now: the next thing in Practice, with its own Start.
-  const now = page.getByRole('region', { name: /./ }).filter({
-    hasText: 'Next in Practice',
-  });
+  // One compact streak on Today (WI-152), inside its header card; the sidebar's chip steps
+  // aside here and shows on every other page.
+  const glance = page.getByRole('region', { name: 'Today at a glance' });
+  await expect(glance).toContainText('Today counts');
+  await expect(glance.getByRole('list', { name: 'This week' })).toBeVisible();
   await expect(
-    now.getByRole('button', { name: 'Start', exact: true }),
-  ).toBeVisible();
+    page.getByRole('link', { name: /^Streak: day \d+/ }),
+  ).toBeHidden();
+  // This week's goals beside the day's list, with the same count as the line above it.
+  await expect(
+    page.getByRole('complementary', { name: 'This week’s goals' }),
+  ).toContainText(/\d of \d goals?/);
+  // What needs attention is behind the bell, never a card on the page.
+  await page
+    .getByRole('button', {
+      name: /^(Needs attention|Reminders|Nothing needs attention)/,
+    })
+    .click();
+  const attention = page.getByRole('dialog', { name: /^Needs attention/ });
+  await expect(attention).toBeVisible();
+  await accessible(page);
+  await page.keyboard.press('Escape');
+  await expect(attention).toBeHidden();
+  // Log what I did stays in view under the day's list, with the time the work ended.
+  await page.getByRole('button', { name: 'Log what I did' }).first().click();
+  const log = page.getByRole('dialog', { name: 'Log what I did' });
+  await expect(log.getByLabel('Ended at')).toBeVisible();
+  await page.keyboard.press('Escape');
   await accessible(page);
   await fitsPhone(page, '/today');
 
+  await page.goto('/jobs');
   await page.getByRole('link', { name: /^Streak: day \d+/ }).click();
   await expect(page).toHaveURL(/\/progress$/);
   await expect(
@@ -1151,6 +1400,10 @@ test('Version 2: the streak, Now on Today, Progress, the reminders switch and a 
     page.getByRole('heading', { name: /This week: \d+ of 5 sessions/ }),
   ).toBeVisible();
   await expect(page.getByText('solved on your own')).toBeVisible();
+  // This week's goals lead the week (WI-152): one goal counts once, however many days.
+  await expect(
+    page.getByRole('heading', { name: /^This week’s goals: \d of \d goals?/ }),
+  ).toBeVisible();
   // The commitment is the owner's own number.
   await page.getByRole('button', { name: 'Change the commitment' }).click();
   await page.getByLabel('Sessions a week').selectOption('4');
@@ -1180,11 +1433,12 @@ test('Version 2: the streak, Now on Today, Progress, the reminders switch and a 
   await expect(row).toContainText('On');
   await accessible(page);
 
-  // Practice: one Next strip with Start, filters behind one link, tags only after an attempt.
+  // Practice: one recommendation with Start, filters behind one link, tags only after an
+  // attempt.
   await page.goto('/dsa?phase=essentials');
   const next = page.getByRole('region', { name: 'Next in Practice' });
   await expect(
-    next.getByRole('link', { name: /^Next (lesson|problem) · / }),
+    next.getByRole('link', { name: /^(Lesson|Problem) · / }),
   ).toBeVisible();
   await expect(
     next.getByRole('button', { name: 'Start', exact: true }),
@@ -1256,14 +1510,14 @@ test('every page loads without a page error, a console error or a CSP violation'
   ]) {
     await page.goto(path);
     await expect(page).toHaveTitle(/\S/);
-    // The case that broke: yesterday is quiet after the close-day journey (one block, none
-    // recorded), so Today's launcher holds the "Let go" form whenever no block is ahead.
+    // The case that broke: yesterday is quiet after the close-day journey (one goal, none
+    // recorded), so the top of Today holds the "Let go" form whenever no goal is ahead.
     if (path === '/today')
       test.info().annotations.push({
         type: 'let-go form on Today',
         description: String(
           await page
-            .getByRole('button', { name: "Let go of yesterday's blocks" })
+            .getByRole('button', { name: "Let go of yesterday's goals" })
             .count(),
         ),
       });

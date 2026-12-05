@@ -45,6 +45,7 @@ import {
 } from '@/features/dsa/page-data';
 import { QuickAttempt } from '@/features/quicklog/quick-attempt';
 import { StartTarget } from '@/features/quicklog/start-button';
+import { AddToWeek } from '@/features/week/add-form';
 import { Disclosure } from '@/components/disclosure';
 import { PHASE_LABEL, patternLabel } from '@/features/dsa/manifest';
 import { inPractice } from '@/lib/item-href';
@@ -178,6 +179,10 @@ export default async function Problem({
             >
               <ExternalLink size={16} aria-hidden="true" /> Open on {p.platform}
             </a>
+          )}
+          {/* One of this week's goals in one press (WI-152): to practise, or to solve alone. */}
+          {!p.hiddenAt && (
+            <AddToWeek target={`problem:${p.id}`} title={p.title} problem />
           )}
           <MoreMenu label={`More for ${p.title}`}>
             {!p.hiddenAt && (

@@ -1,6 +1,10 @@
 import 'server-only';
+import { activeTarget } from '@/features/goals/service';
 import { streakFacts } from '@/features/streak/domain';
 import { streakFor } from '@/features/streak/service';
+import { weekGoals } from '@/features/week/page-data';
+import { weekFactsLine } from '@/features/week/domain';
+import { weekOf } from '@/lib/day';
 import type { StreamEvent } from '@/features/ai/stream';
 import { pageRef } from './page-domain';
 import { pageInput } from './page-schema';
@@ -254,14 +258,10 @@ export async function sendMessage(
     return { conversationId: id, history: history.reverse() };
   });
   const today = dayKey(now, user.timezone);
-  const [rows, goal, style, nudges, streak] = await Promise.all([
+  const [rows, goal, style, nudges, streak, week] = await Promise.all([
     memoryRows(user),
-    // The nearest active goal with a date, else any active goal (WI-060).
-    db().goal.findFirst({
-      where: { userId: user.id, status: 'ACTIVE' },
-      orderBy: [{ targetDate: { sort: 'asc', nulls: 'last' } }],
-      select: { title: true, targetDate: true, targetRole: true },
-    }),
+    // The active Target, by the one rule Today and Goal use (WI-152).
+    activeTarget(user, now),
     rumiStyle(user),
     db().studyNudgeSetting.findUnique({
       where: { userId: user.id },
@@ -269,6 +269,8 @@ export async function sendMessage(
     }),
     // WI-150: the streak and the week travel with every question, as facts.
     streakFor(user, now),
+    // WI-152: this week's goals, the same count Today and Goal show.
+    weekGoals(user, weekOf(dayKey(now, user.timezone)), now),
   ]);
   // The lines Rumi wrote today (WI-101) travel as data while Rumi writes them.
   const written = nudges?.rumiLines ? await linesToday(user, today) : [];
@@ -295,13 +297,22 @@ export async function sendMessage(
         memory,
         style,
         linesToday: written,
-        streak: streakFacts(streak),
+        streak: [
+          streakFacts(streak),
+          weekFactsLine(
+            week,
+            weekOf(dayKey(now, user.timezone)),
+            dayKey(now, user.timezone),
+          ),
+        ]
+          .filter(Boolean)
+          .join(' '),
         planUntil: planWindow(dayKey(now, user.timezone)).last,
         planAhead: planAhead(dayKey(now, user.timezone)).last,
         goal: goal
           ? {
               title: goal.title,
-              targetDate: goal.targetDate?.toISOString().slice(0, 10) ?? null,
+              targetDate: goal.targetDate,
               targetRole: goal.targetRole,
             }
           : null,

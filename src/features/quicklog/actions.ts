@@ -7,6 +7,15 @@ import { dayKey, shortDate } from '@/lib/time';
 import { syncSoon } from '@/features/calendar/background';
 import { confidenceWord, ladderLine, ladderState } from '@/features/dsa/domain';
 import { logWork, quickAttempt, startTarget } from './service';
+import {
+  addDayGoal,
+  finishGoal,
+  moveGoal,
+  scheduleGoal,
+  startGoal,
+} from './goals';
+import { progressWords } from '@/features/week/domain';
+import { weekdayDate } from '@/lib/time';
 
 const perform = (work: () => Promise<string>) =>
   runAction(work, {
@@ -54,5 +63,70 @@ export async function logWorkAction(_state: ActionState, form: FormData) {
   return perform(async () => {
     await logWork(await owner(), Object.fromEntries(form));
     return `Logged ${Number(form.get('minutes'))} min · ${String(form.get('title') ?? '').trim()}.`;
+  });
+}
+
+const focusUrl = (run: { blockId: string; minutes: number }) =>
+  `/focus?block=${encodeURIComponent(run.blockId)}&minutes=${run.minutes}`;
+
+/**
+ * "Add a goal" (WI-152): a title is enough. "Add and start" opens Focus already running; a
+ * refusal (another session is running) shows beside the button and the goal is not added.
+ */
+export async function addGoalAction(_state: ActionState, form: FormData) {
+  let to = '';
+  const added = await perform(async () => {
+    const made = await addDayGoal(await owner(), Object.fromEntries(form));
+    if (made.started && made.blockId)
+      to = focusUrl({
+        blockId: made.blockId,
+        minutes: Number(form.get('durationMinutes')) || 25,
+      });
+    return `Added: ${made.title}.`;
+  });
+  if (!added.ok || !to) return added;
+  redirect(to);
+}
+
+/** Start one of the goals now, and open Focus already running. */
+export async function startGoalAction(_state: ActionState, form: FormData) {
+  let to = '';
+  const started = await perform(async () => {
+    to = focusUrl(await startGoal(await owner(), Object.fromEntries(form)));
+    return 'Started.';
+  });
+  if (!started.ok) return started;
+  redirect(to);
+}
+
+/** Done, with or without the timer; a counted goal takes how many. */
+export async function finishGoalAction(_state: ActionState, form: FormData) {
+  return perform(async () => {
+    const done = await finishGoal(await owner(), Object.fromEntries(form));
+    const unit = String(form.get('unit') ?? '') || null;
+    if (!done.progress) return 'Goal done.';
+    const words = progressWords(done.progress, unit);
+    return done.done
+      ? `Goal done: ${words}.`
+      : `Logged ${done.added}. ${words} done, ${done.progress.left} left.`;
+  });
+}
+
+/** Move a goal to another day; what was done today stays on today. */
+export async function moveGoalAction(_state: ActionState, form: FormData) {
+  return perform(async () => {
+    const moved = await moveGoal(await owner(), Object.fromEntries(form));
+    return moved.carried
+      ? `Carried to next week, on ${weekdayDate(moved.day)}.`
+      : `Moved to ${weekdayDate(moved.day)}.`;
+  });
+}
+
+/** "Add to a day": with a time it is on that day's plan, without one it waits there. */
+export async function scheduleGoalAction(_state: ActionState, form: FormData) {
+  return perform(async () => {
+    const planned = await scheduleGoal(await owner(), Object.fromEntries(form));
+    const at = String(form.get('startLocal') ?? '');
+    return `On ${weekdayDate(planned.day)}${at ? ` at ${at}` : ''}.`;
   });
 }

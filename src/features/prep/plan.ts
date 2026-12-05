@@ -54,7 +54,7 @@ export async function planFromDoc(
   for (let d = today; d <= until; d = shiftDay(d, 1)) days.push(d);
   if (!days.length)
     throw new Error(
-      'The interview is too close to plan study blocks before it.',
+      'The interview is too close to plan study goals before it.',
     );
   const [study, pattern] = await Promise.all([
     studyKinds(user.id),

@@ -7,14 +7,21 @@ import { PushControls } from '@/features/push/controls';
 import { LearningReminderForm } from '@/features/learning/forms';
 import { JobReminderForm } from '@/features/jobs/forms';
 import { SettingRow } from '../rows';
-import { RumiRemindersToggle } from '@/features/reminders/toggle';
+import {
+  RumiRemindersToggle,
+  TurnOffReminder,
+} from '@/features/reminders/toggle';
+import { isOtherReminder, OTHER_REMINDERS } from '@/features/reminders/domain';
 import { NudgeSettingsForm } from '@/features/nudges/forms';
 import { nudgeContext } from '@/features/nudges/domain';
 import { readLineLanguage } from '@/features/nudges/domain';
 import { reminderContext } from '../domain';
 import type { SettingsView } from '../page-data';
 
-/** Reminders: this device, Study nudges and the four reminders, each with its panel. */
+/**
+ * Reminders: this device, Rumi's reminders, Study nudges and the four reminders with a panel,
+ * then any other reminder that is still switched on, with its own Turn off (WI-152).
+ */
 export function RemindersGroup({ v }: { v: SettingsView }) {
   const {
     today,
@@ -65,7 +72,7 @@ export function RemindersGroup({ v }: { v: SettingsView }) {
           source="notification"
           icon={<Bell size={22} />}
           label="Rumi’s reminders"
-          title="The day’s plan an hour before the first block, 30 minutes before each block, and 10 minutes after a start that passed"
+          title="The day’s plan an hour before the first goal, 30 minutes before each goal, and 10 minutes after a start that passed"
           context={`${v.user.rumiReminders ? 'On' : 'Off'} · with your streak and a quotation${sent(['STUDY_MORNING', 'UPCOMING_BLOCK', 'STUDY_BLOCK'])}`}
           control={<RumiRemindersToggle on={v.user.rumiReminders} />}
         />
@@ -73,7 +80,7 @@ export function RemindersGroup({ v }: { v: SettingsView }) {
           source="notification"
           icon={<Bell size={22} />}
           label="Study nudges"
-          title="A morning plan, a block-start nudge and an evening check-in"
+          title="A morning plan, a start nudge and an evening check-in"
           context={`${nudgeContext(nudges)}${nudgesPaused ? ' · Paused' : ''}${sent(['STUDY_MORNING', 'STUDY_MIDDAY', 'STUDY_EVENING', 'STUDY_BLOCK'])}`}
           panel="reminder-study"
         />
@@ -111,13 +118,31 @@ export function RemindersGroup({ v }: { v: SettingsView }) {
           panel="reminder-jobs"
           focus="interview"
         />
+        {/* WI-152: a reminder from an earlier release that is still switched on can fire, so
+            it is listed with its own way to turn it off. */}
+        {v.otherReminders.filter(isOtherReminder).map((type) => (
+          <SettingRow
+            key={type}
+            source="notification"
+            icon={<Bell size={22} />}
+            label={OTHER_REMINDERS[type].label}
+            title={OTHER_REMINDERS[type].title}
+            context={`On${sent([type])}`}
+            control={
+              <TurnOffReminder
+                type={type}
+                label={OTHER_REMINDERS[type].label}
+              />
+            }
+          />
+        ))}
       </ul>
       <SidePanel id="reminder-study" title="Study nudges">
         <p className="status-line">
           <span>
             Off by default · a morning line and an evening check-in, four hours
-            apart, plus one block-start nudge a day · never during a focus
-            session · the lock screen never names a task
+            apart, plus one start nudge a day · never during a focus session ·
+            the lock screen never names a task
           </span>
         </p>
         <NudgeSettingsForm

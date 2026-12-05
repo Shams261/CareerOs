@@ -222,7 +222,7 @@ describe.skipIf(!url)('Rumi writes are owner-scoped (PostgreSQL)', () => {
       {
         id: 'w2',
         tool: 'add_block',
-        label: 'Block added',
+        label: 'Goal added',
         detail: 'x',
         undo: { kind: 'cancel-block', payload: { id: theirs.block.id } },
         status: 'done',

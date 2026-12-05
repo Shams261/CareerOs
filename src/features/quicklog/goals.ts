@@ -1,0 +1,490 @@
+import 'server-only';
+import { z } from 'zod';
+import type { Prisma } from '@/generated/prisma/client';
+import { locked, type ScheduleUser } from '@/server/lock';
+import { UserError } from '@/lib/action-error';
+import { dayKey, hhmm } from '@/lib/time';
+import { localTime } from '@/lib/validation';
+import { shiftDay, weekOf } from '@/lib/day';
+import { saveBlockIn } from '@/features/schedule/editing';
+import { executeIn } from '@/features/execution/service';
+import { goalKind, ownGoalInput } from '@/features/week/domain';
+import {
+  addOwnGoalIn,
+  logGoalWorkIn,
+  pinGoalDayIn,
+} from '@/features/week/service';
+import {
+  endedAt,
+  floorMinute,
+  recordPast,
+  resolveTarget,
+  startOccurrenceIn,
+  windowFields,
+} from './service';
+
+type Tx = Prisma.TransactionClient;
+const date = (d: string) => new Date(d);
+const blank = (v: unknown) => (v === '' || v == null ? undefined : v);
+const OPEN = {
+  in: ['PLANNED', 'IN_PROGRESS'] as ('PLANNED' | 'IN_PROGRESS')[],
+};
+/** The kind a block is given when the owner chose none: never a guess at DSA. */
+const NO_KIND = 'OTHER';
+
+/**
+ * Every goal works the same way (WI-152, ADR-036): Start, Done and Move, whether it is a
+ * Practice problem, a roadmap item or the owner's own words. A goal needs no time: starting
+ * it makes today's occurrence (or uses the one already there), and work done away from the
+ * timer is recorded on the day it was done. The records underneath are the ones Silsila
+ * already keeps: a block for the occurrence, a session for the time, and for a counted goal
+ * its logged units.
+ */
+async function ownedGoal(tx: Tx, userId: string, id: string) {
+  const g = await tx.weekGoal.findFirst({ where: { id, userId } });
+  if (!g) throw new Error('Goal not found in your workspace.');
+  return g;
+}
+const targetOf = (g: {
+  dsaProblemId: string | null;
+  roadmapItemId: string | null;
+}) =>
+  g.dsaProblemId
+    ? `problem:${g.dsaProblemId}`
+    : g.roadmapItemId
+      ? `lesson:${g.roadmapItemId}`
+      : null;
+
+/** The open occurrences of a goal on one day: by the goal's link, or by its problem or item. */
+function openOccurrences(
+  tx: Tx,
+  userId: string,
+  g: { id: string; dsaProblemId: string | null; roadmapItemId: string | null },
+  day: string,
+) {
+  return tx.timeBlock.findMany({
+    where: {
+      dailyPlan: { userId, date: date(day) },
+      status: OPEN,
+      ...(g.dsaProblemId
+        ? { dsaProblemId: g.dsaProblemId }
+        : g.roadmapItemId
+          ? { roadmapItemId: g.roadmapItemId }
+          : { weekGoalId: g.id }),
+    },
+    orderBy: { plannedStart: 'asc' },
+    include: { sessions: { select: { endedAt: true } } },
+  });
+}
+
+/**
+ * Start a goal now. A problem's or an item's goal starts as its problem or lesson does. The
+ * owner's own goal starts its occurrence on today's plan, or a new one from now for the
+ * goal's length. A session already running for the goal is returned as it is.
+ */
+export async function startGoal(
+  user: ScheduleUser,
+  raw: unknown,
+  now = new Date(),
+) {
+  const input = z
+    .object({
+      goalId: z.string().min(1),
+      minutes: z.preprocess(
+        blank,
+        z.coerce.number().int().min(5).max(180).optional(),
+      ),
+    })
+    .parse(raw);
+  return locked(user.id, (tx) => startGoalIn(tx, user, input, now));
+}
+async function startGoalIn(
+  tx: Tx,
+  user: ScheduleUser,
+  input: { goalId: string; minutes?: number },
+  now: Date,
+) {
+  const g = await ownedGoal(tx, user.id, input.goalId);
+  if (g.completedAt) throw new UserError('This goal is already done.');
+  const minutes = input.minutes ?? g.durationMinutes ?? 25;
+  const target = targetOf(g);
+  if (target)
+    return startOccurrenceIn(
+      tx,
+      user,
+      await resolveTarget(tx, user.id, target),
+      minutes,
+      now,
+    );
+  const running = await tx.actualSession.findFirst({
+    where: { userId: user.id, endedAt: null, task: { weekGoalId: g.id } },
+    select: { taskId: true },
+  });
+  if (running?.taskId) return { blockId: running.taskId, minutes };
+  const today = dayKey(now, user.timezone);
+  const [planned] = await openOccurrences(tx, user.id, g, today);
+  let blockId = planned?.id;
+  if (!blockId) {
+    const start = floorMinute(now);
+    const made = await saveBlockIn(
+      tx,
+      user,
+      {
+        title: g.title,
+        category: g.category ?? NO_KIND,
+        goalId: g.goalId ?? undefined,
+        priority: 2,
+        description: '',
+        ...windowFields(
+          start,
+          new Date(+start + minutes * 60_000),
+          user.timezone,
+        ),
+      },
+      true,
+    );
+    await tx.timeBlock.update({
+      where: { id: made.id },
+      data: { weekGoalId: g.id },
+    });
+    blockId = made.id;
+  }
+  await executeIn(tx, user, blockId, 'start', '', now);
+  return { blockId, minutes };
+}
+
+const finishInput = z.object({
+  goalId: z.string().min(1),
+  requestId: z.uuid(),
+  /** Units done, for a counted goal. */
+  count: z.preprocess(
+    blank,
+    z.coerce.number().int().min(1).max(1000).optional(),
+  ),
+  /** Time spent, when the owner says so; logged ending at `endLocal` (now unless given). */
+  minutes: z.preprocess(
+    blank,
+    z.coerce.number().int().min(5).max(600).optional(),
+  ),
+  endLocal: z.preprocess(blank, localTime.optional()),
+});
+
+/**
+ * Done, with or without the timer: the owner's own goal is finished, or units of a counted
+ * one are ("2 of 5"). Today's occurrence is marked done, so the day's work stays recorded; a
+ * counted goal stays open until its units are done. Time is logged only when it is given.
+ * A problem's or an item's goal is recorded on its problem or topic instead.
+ */
+export async function finishGoal(
+  user: ScheduleUser,
+  raw: unknown,
+  now = new Date(),
+) {
+  const input = finishInput.parse(raw);
+  const end = input.minutes ? endedAt(input.endLocal, user, now) : now;
+  return locked(user.id, async (tx) => {
+    const g = await ownedGoal(tx, user.id, input.goalId);
+    if (goalKind(g) !== 'own')
+      throw new UserError(
+        'This goal follows its problem or topic. Record it there.',
+      );
+    const today = dayKey(now, user.timezone);
+    let progress: { done: number; target: number; left: number } | null = null;
+    let added = 0;
+    if (g.target) {
+      if (!input.count) throw new UserError('Say how many you finished.');
+      const logged = await logGoalWorkIn(
+        tx,
+        user,
+        {
+          goalId: g.id,
+          count: input.count,
+          requestId: input.requestId,
+          day: today,
+        },
+        now,
+      );
+      progress = logged.progress;
+      added = logged.added;
+      // The same submission again: everything below was done the first time.
+      if (!added)
+        return { goalId: g.id, done: !progress.left, progress, added };
+    } else if (g.completedAt)
+      return { goalId: g.id, done: true, progress, added };
+    else
+      await tx.weekGoal.update({
+        where: { id: g.id },
+        data: { completedAt: now },
+      });
+    // Today's occurrences are done for today. A running session is stopped with it.
+    for (const b of await openOccurrences(tx, user.id, g, today))
+      await tx.actualSession
+        .updateMany({
+          where: { taskId: b.id, endedAt: null },
+          data: { endedAt: now },
+        })
+        .then(() =>
+          tx.timeBlock.update({
+            where: { id: b.id },
+            data: { status: 'COMPLETED', completedAt: now, isOverride: true },
+          }),
+        );
+    if (input.minutes)
+      await recordPast(
+        tx,
+        user,
+        {
+          title: g.title,
+          category: g.category ?? NO_KIND,
+          minutes: input.minutes,
+          weekGoalId: g.id,
+        },
+        end,
+      );
+    return {
+      goalId: g.id,
+      done: g.target ? !progress!.left : true,
+      progress,
+      added,
+    };
+  });
+}
+
+/**
+ * Move a goal to another day. What was done today stays on today: an occurrence with time on
+ * it is closed as done for the day, an untouched one moves to the same time on the new day,
+ * and the goal itself stays open there. A day after the goal's week carries it into that week.
+ */
+export async function moveGoal(
+  user: ScheduleUser,
+  raw: unknown,
+  now = new Date(),
+) {
+  const input = z
+    .object({ goalId: z.string().min(1), day: z.iso.date() })
+    .parse(raw);
+  const today = dayKey(now, user.timezone);
+  if (input.day <= today)
+    throw new UserError('Choose a later day to move it to.');
+  return locked(user.id, async (tx) => {
+    const g = await ownedGoal(tx, user.id, input.goalId);
+    if (g.completedAt) throw new UserError('This goal is already done.');
+    const from = g.day ? g.day.toISOString().slice(0, 10) : today;
+    let moved = 0;
+    for (const b of await openOccurrences(tx, user.id, g, from)) {
+      if (b.sessions.some((s) => !s.endedAt))
+        throw new UserError(
+          'Pause the running session before moving the goal.',
+        );
+      if (b.sessions.length) {
+        await tx.timeBlock.update({
+          where: { id: b.id },
+          data: { status: 'COMPLETED', completedAt: now, isOverride: true },
+        });
+        continue;
+      }
+      const overnight =
+        dayKey(b.plannedEnd, user.timezone) >
+        dayKey(b.plannedStart, user.timezone);
+      await saveBlockIn(
+        tx,
+        user,
+        {
+          id: b.id,
+          title: b.title,
+          description: b.description ?? '',
+          category: b.category,
+          goalId: b.goalId ?? '',
+          priority: b.priority,
+          day: input.day,
+          startLocal: hhmm(b.plannedStart, user.timezone),
+          endDay: overnight ? shiftDay(input.day, 1) : input.day,
+          endLocal: hhmm(b.plannedEnd, user.timezone),
+        },
+        true,
+        b.updatedAt.toISOString(),
+      );
+      moved += 1;
+    }
+    const goal = await pinGoalDayIn(tx, user, g.id, input.day, now);
+    return {
+      goalId: goal.id,
+      day: input.day,
+      carried: goal.id !== g.id,
+      moved,
+    };
+  });
+}
+
+const dayGoalInput = ownGoalInput.extend({
+  day: z.preprocess(blank, z.iso.date().optional()),
+  /** A time makes an occurrence on the day; none leaves the goal for any time that day. */
+  startLocal: z.preprocess(blank, localTime.optional()),
+  allowOverlap: z.preprocess((v) => v === 'on' || v === true, z.boolean()),
+  /** "Add and start": the goal starts at once. */
+  start: z.preprocess((v) => v === '1' || v === true, z.boolean()),
+});
+
+/**
+ * "Add a goal" for a day. A title is enough: no target, no roadmap, no kind and no time are
+ * needed. With a time it gets its occurrence on that day; without one it waits on that day
+ * until it is started or done. `start` begins it at once.
+ */
+export async function addDayGoal(
+  user: ScheduleUser,
+  raw: unknown,
+  now = new Date(),
+) {
+  const input = dayGoalInput.parse(raw);
+  const today = dayKey(now, user.timezone);
+  const day = input.day ?? today;
+  if (input.start && day !== today)
+    throw new UserError('A goal can only start now when it is for today.');
+  // A past day keeps what it always could (the day's review and Log time need it): a goal at
+  // the time it was planned for. It is that day's alone, never one of a week's goals.
+  if (day < today) {
+    if (!input.startLocal)
+      throw new UserError('A past day needs the time the goal was for.');
+    const past = await locked(user.id, (tx) =>
+      saveBlockIn(
+        tx,
+        user,
+        {
+          title: input.title,
+          category: input.category ?? NO_KIND,
+          goalId: input.goalId ?? undefined,
+          priority: 2,
+          description: '',
+          ...timedWindow(day, input.startLocal!, input.durationMinutes ?? 30),
+        },
+        input.allowOverlap,
+      ),
+    );
+    return {
+      goalId: null,
+      blockId: past.id as string | undefined,
+      started: false,
+      title: input.title,
+    };
+  }
+  return locked(user.id, async (tx) => {
+    const timed = !!input.startLocal && !input.start;
+    const goal = await addOwnGoalIn(
+      tx,
+      user,
+      {
+        ...input,
+        weekStart: weekOf(day),
+        // An occurrence holds the day of a timed goal; an untimed one waits on its day.
+        day: timed ? undefined : day,
+      },
+      now,
+    );
+    let blockId: string | undefined;
+    if (timed) {
+      const minutes = input.durationMinutes ?? 30;
+      const made = await saveBlockIn(
+        tx,
+        user,
+        {
+          title: goal.title,
+          category: goal.category ?? NO_KIND,
+          goalId: goal.goalId ?? undefined,
+          priority: 2,
+          description: '',
+          ...timedWindow(day, input.startLocal!, minutes),
+        },
+        input.allowOverlap,
+      );
+      await tx.timeBlock.update({
+        where: { id: made.id },
+        data: { weekGoalId: goal.id },
+      });
+      blockId = made.id;
+    }
+    if (input.start)
+      blockId = (await startGoalIn(tx, user, { goalId: goal.id }, now)).blockId;
+    return {
+      goalId: goal.id as string | null,
+      blockId,
+      started: input.start,
+      title: goal.title,
+    };
+  });
+}
+
+/**
+ * "Add to a day": one of the week's goals goes on a day of its week. With a time it gets an
+ * occurrence there (a block that names the goal, or its problem or lesson); without one it
+ * waits on that day. Scheduled on three days it is still one goal.
+ */
+export async function scheduleGoal(
+  user: ScheduleUser,
+  raw: unknown,
+  now = new Date(),
+) {
+  const input = z
+    .object({
+      goalId: z.string().min(1),
+      day: z.iso.date(),
+      startLocal: z.preprocess(blank, localTime.optional()),
+      minutes: z.preprocess(
+        blank,
+        z.coerce.number().int().min(5).max(600).optional(),
+      ),
+      allowOverlap: z.preprocess((v) => v === 'on' || v === true, z.boolean()),
+    })
+    .parse(raw);
+  if (input.day < dayKey(now, user.timezone))
+    throw new UserError('Choose today or a later day.');
+  return locked(user.id, async (tx) => {
+    const g = await ownedGoal(tx, user.id, input.goalId);
+    if (g.completedAt) throw new UserError('This goal is already done.');
+    if (!input.startLocal) {
+      await pinGoalDayIn(tx, user, g.id, input.day, now);
+      return { goalId: g.id, day: input.day, blockId: undefined };
+    }
+    const week = g.weekStart?.toISOString().slice(0, 10);
+    if (week && (input.day < week || input.day >= shiftDay(week, 7)))
+      throw new UserError('Choose a day in the goal’s week.');
+    const target = targetOf(g);
+    const t = target ? await resolveTarget(tx, user.id, target) : null;
+    const made = await saveBlockIn(
+      tx,
+      user,
+      {
+        title: t?.title.slice(0, 160) ?? g.title,
+        category: t?.category ?? g.category ?? NO_KIND,
+        goalId: g.goalId ?? undefined,
+        priority: 2,
+        description: '',
+        ...timedWindow(
+          input.day,
+          input.startLocal,
+          input.minutes ?? g.durationMinutes ?? 30,
+        ),
+        ...(t ? { target: t.target } : {}),
+      },
+      input.allowOverlap,
+    );
+    if (!t)
+      await tx.timeBlock.update({
+        where: { id: made.id },
+        data: { weekGoalId: g.id },
+      });
+    return { goalId: g.id, day: input.day, blockId: made.id };
+  });
+}
+
+/** A window of `minutes` from a local time on a day; it may end on the next day. */
+function timedWindow(day: string, startLocal: string, minutes: number) {
+  const [h, m] = startLocal.split(':').map(Number);
+  const total = h * 60 + m + minutes;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return {
+    day,
+    startLocal,
+    endDay: total >= 1440 ? shiftDay(day, 1) : day,
+    endLocal: `${pad(Math.floor((total % 1440) / 60))}:${pad(total % 60)}`,
+  };
+}

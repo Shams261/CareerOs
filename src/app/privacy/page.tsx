@@ -148,28 +148,28 @@ export default async function Privacy() {
         Ask Rumi (optional) sends, on the same endpoint and only when the owner
         asks a question, that question, the last messages of the conversation,
         the &ldquo;Rumi knows&rdquo; lines, and compact summaries Rumi reads
-        from the owner&rsquo;s records: the schedule (blocks outside study and
-        job search only as &ldquo;busy&rdquo;), recorded minutes per kind,
-        roadmaps with Study AI on, practice confidence and recent attempts, and
-        active applications with upcoming rounds and their prep item titles.
-        Notes, check-in notes, interview reflections, compensation, contacts,
-        interviewer names and job descriptions are never sent. When the owner
-        asks for it, Rumi makes three small changes itself (a note in the
-        owner&rsquo;s words, one block in free time this week, a rest day), two
-        in one answer at most, each with an Undo under the answer. Bigger
-        changes (moving or deleting a study block, an application&rsquo;s stage,
-        a practice attempt, a draft of a day&rsquo;s review the owner edits)
-        come as cards that only the owner&rsquo;s press applies, after Silsila
-        checks the record has not changed since. When the owner turns on
-        &ldquo;Rumi writes the lines&rdquo; under Study nudges, the same
-        endpoint writes one short line for the morning, the afternoon and the
-        evening from those same summaries, once each; the line is shown on Today
-        and in the inbox, the lock screen only ever carries a general sentence
-        and, on some devices, a fixed picture of Rumi, and a line that fails
-        Silsila&rsquo;s checks is replaced by the fixed text. On a press in
-        Weekly review, the same endpoint writes two sentences on the week from
-        its schedule and recorded minutes; they are kept only if the owner
-        presses Keep.
+        from the owner&rsquo;s records: the schedule (study and job goals and
+        the goals the owner added by name; other routine blocks only as
+        &ldquo;busy&rdquo;), recorded minutes per kind, roadmaps with Study AI
+        on, practice confidence and recent attempts, and active applications
+        with upcoming rounds and their prep item titles. Notes, check-in notes,
+        interview reflections, compensation, contacts, interviewer names and job
+        descriptions are never sent. When the owner asks for it, Rumi makes
+        three small changes itself (a note in the owner&rsquo;s words, one block
+        in free time this week, a rest day), two in one answer at most, each
+        with an Undo under the answer. Bigger changes (moving or deleting a
+        study block, an application&rsquo;s stage, a practice attempt, a draft
+        of a day&rsquo;s review the owner edits) come as cards that only the
+        owner&rsquo;s press applies, after Silsila checks the record has not
+        changed since. When the owner turns on &ldquo;Rumi writes the
+        lines&rdquo; under Study nudges, the same endpoint writes one short line
+        for the morning, the afternoon and the evening from those same
+        summaries, once each; the line is shown on Today and in the inbox, the
+        lock screen only ever carries a general sentence and, on some devices, a
+        fixed picture of Rumi, and a line that fails Silsila&rsquo;s checks is
+        replaced by the fixed text. On a press in Weekly review, the same
+        endpoint writes two sentences on the week from its schedule and recorded
+        minutes; they are kept only if the owner presses Keep.
       </p>
       <p>
         Voice (optional, off until the owner consents in Settings → Voice) uses

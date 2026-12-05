@@ -50,7 +50,7 @@ describe('Facts on Today (WI-059)', () => {
     expect(facts.yesterday).toEqual({ planned: 2, recorded: 0 });
     expect(quietYesterday(facts)).toBe(true);
     expect(factsLine(facts)).toBe(
-      'Yesterday: 0 of 2 blocks recorded · This week: 1h 15m recorded of 5h 30m planned',
+      'Yesterday: 0 of 2 goals recorded · This week: 1h 15m recorded of 5h 30m planned',
     );
     // Nothing planned yesterday: no yesterday fact, and not quiet.
     const none = recentFacts({

@@ -29,6 +29,19 @@ The owner's rules for step 3 (2026-12-02):
 
 What WI-150 left for later is listed in its handoff (`docs/WI-150-HANDOFF.md`, "Not built").
 
+## The simple shape: the owner's decisions of 2026-12-04
+
+After the product audit of 2026-12-04 (the product rated 5 of 10, the engineering 8.5) the owner approved one shape for anyone who studies or works toward something: a **Target**, **this week's goals**, **today's goals** ([ADR-036](../architecture/decisions.md#adr-036--one-shape-a-target-this-weeks-goals-todays-goals)). The shape is for any person; sign-in stays the owner's. Features that lost their entry point are hidden first and deleted later.
+
+| Item   | What                                                                                                                                                             | State                                 |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| WI-152 | The shape itself: goals with Start, Done and Move, the Goal page, Home in four states, one Practice recommendation, fewer pushes, Progress with the week's goals | Built; waits for the owner's review   |
+| WI-153 | Reminders from thirteen kinds to about four; switches for Practice and Jobs; a first screen for a new person (their own kinds, their timezone)                   | Not started                           |
+| WI-153 | Delete what WI-152 hid, once two weeks of use show nothing is missed (list in `docs/WI-152-HANDOFF.md`)                                                          | Not started                           |
+| Later  | Sign-up for other people (their own data, their own AI spend)                                                                                                    | Not planned yet; a project of its own |
+
+Questions WI-152 leaves for the owner are in its handoff ("Decisions for the owner").
+
 ## Still open from the audit of 2026-11-02: measures and owner checks
 
 | Item                                            | User problem                                                                                     | Value                                  | Priority | Complexity | Dependencies              | Risks                                                                              |

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   remindersDue,
   reminderText,
+  weekWords,
+  wrapDelivery,
   wrapText,
   type ReminderBlock,
 } from '@/features/reminders/domain';
@@ -94,7 +96,7 @@ describe('Rumi’s reminders (WI-150): told before, called out after', () => {
     expect(text.body).toContain('09:00 DSA practice · 14:00 System design');
     expect(text.body).toContain('Streak: Day 6. Aaj ka din abhi khula hai.');
     expect(text.body).toContain('“Well begun is half done.” — Aristotle');
-    expect(text.push).toContain('Aaj 2 blocks hain, pehla 09:00 par.');
+    expect(text.push).toContain('Aaj 2 goals hain, pehla 09:00 par.');
     expect(text.push).not.toMatch(/DSA practice|System design/);
   });
 
@@ -104,7 +106,7 @@ describe('Rumi’s reminders (WI-150): told before, called out after', () => {
       { ...ctx, now: t('13:35') },
     );
     expect(soon.title).toBe('25 minute mein: System design');
-    expect(soon.push).toMatch(/^14:00 ka block 25 minute mein shuru hoga\./);
+    expect(soon.push).toMatch(/^14:00 ka goal 25 minute mein shuru hoga\./);
     const late = reminderText(
       { kind: 'late', block: day[0] },
       { ...ctx, now: t('09:12'), streak: { current: 0, todayCounts: false } },
@@ -113,7 +115,7 @@ describe('Rumi’s reminders (WI-150): told before, called out after', () => {
       'DSA practice 09:00 par shuru hona tha. 12 minute nikal gaye',
     );
     expect(late.push).toMatch(
-      /^09:00 ka block shuru nahi hua\. 12 minute nikal gaye\./,
+      /^09:00 ka goal shuru nahi hua\. 12 minute nikal gaye\./,
     );
     expect(late.push).toContain('Streak abhi shuru nahi hua');
     for (const x of [soon, late])
@@ -129,7 +131,7 @@ describe('Rumi’s reminders (WI-150): told before, called out after', () => {
     });
     expect(done.title).toBe('Aaj ka saar');
     expect(done.text).toBe(
-      'Aaj ka din gin liya gaya: 50 minute record hue. Streak: Day 6. Kal pehla block 09:00 par hai.',
+      'Aaj ka din gin liya gaya: 50 minute record hue. Streak: Day 6. Kal pehla goal 09:00 par hai.',
     );
     const open = wrapText({
       streak: { current: 6, todayCounts: false },
@@ -140,7 +142,7 @@ describe('Rumi’s reminders (WI-150): told before, called out after', () => {
     expect(open.title).toBe('Aaj abhi khula hai');
     expect(open.text).toContain('12 of 25 minute');
     expect(open.text).toContain('warna Day 6 yahin rukega');
-    expect(open.text).toContain('Kal ke liye koi block nahi hai');
+    expect(open.text).toContain('Kal ke liye koi goal nahi hai');
     expect(open.text).toContain(
       'Is hafte: 3 of 5 sessions, 2 problems apne dum par. Vaade se 2 kam.',
     );
@@ -154,6 +156,69 @@ describe('Rumi’s reminders (WI-150): told before, called out after', () => {
     ).toContain('1 problem apne dum par. Vaada poora hua.');
   });
 
+  it('counts this week’s goals in the plan and the wrap, never a title (WI-152)', () => {
+    const week = { total: 5, done: 2, left: 3, daysLeft: 4 };
+    // The morning counts today; the evening counts the days after it.
+    expect(weekWords(week)).toBe(
+      'Is hafte: 5 mein se 2 goals ho gaye, 3 bache, 4 din baaki.',
+    );
+    expect(weekWords(week, true)).toBe(
+      'Is hafte: 5 mein se 2 goals ho gaye, 3 bache, 3 din baaki.',
+    );
+    expect(weekWords({ total: 3, done: 1, left: 2, daysLeft: 1 }, true)).toBe(
+      'Is hafte: 3 mein se 1 goal ho gaya, 2 bache, hafta aaj khatam hota hai.',
+    );
+    expect(weekWords({ total: 2, done: 2, left: 0, daysLeft: 3 })).toBe(
+      'Is hafte: 2 mein se 2 goals ho gaye. Hafte ke goals poore hue.',
+    );
+    // A week with no goals adds nothing.
+    expect(weekWords({ total: 0, done: 0, left: 0, daysLeft: 5 })).toBe('');
+    expect(weekWords(null)).toBe('');
+    const [plan] = remindersDue({
+      blocks: day,
+      now: t('08:00'),
+      running: false,
+      off: false,
+    });
+    const text = reminderText(plan, { ...ctx, now: t('08:00'), week });
+    for (const words of [text.body, text.push])
+      expect(words).toContain('3 bache, 4 din baaki.');
+    expect(text.push).not.toMatch(/DSA practice|System design/);
+    // In the wrap the goals' count is the week's one line, on a Sunday too.
+    const wrap = wrapText({
+      streak: { current: 6, todayCounts: true },
+      todayMinutes: 50,
+      tomorrowFirst: '09:00',
+      week: { done: 3, target: 5, solved: 2 },
+      goals: week,
+    });
+    expect(wrap.text).toContain('3 bache, 3 din baaki.');
+    expect(wrap.text).not.toContain('sessions');
+  });
+
+  it('sends the evening wrap to the lock screen only as a recovery (WI-152)', () => {
+    const base = {
+      unrecorded: 1,
+      todayCounts: false,
+      running: false,
+      rested: false,
+      closed: false,
+      quiet: false,
+    };
+    // Something planned still has no record and nothing was logged: the one evening push.
+    expect(wrapDelivery(base)).toBe('push');
+    // Nothing was planned, or everything has a record: a summary in the inbox, no push.
+    expect(wrapDelivery({ ...base, unrecorded: 0 })).toBe('inbox');
+    // Work was already logged today.
+    expect(wrapDelivery({ ...base, todayCounts: true })).toBe('inbox');
+    expect(wrapDelivery({ ...base, quiet: true })).toBe('inbox');
+    // A running session is never interrupted; the wrap waits for it.
+    expect(wrapDelivery({ ...base, running: true })).toBe('wait');
+    // A rest day and a closed day get nothing.
+    expect(wrapDelivery({ ...base, rested: true })).toBe('none');
+    expect(wrapDelivery({ ...base, closed: true })).toBe('none');
+  });
+
   it('a push carries Rumi’s line only from a row the reminder job marked', () => {
     const row = {
       id: 'n1',
@@ -162,7 +227,7 @@ describe('Rumi’s reminders (WI-150): told before, called out after', () => {
       dedupeKey: 'u:UPCOMING_BLOCK:e:o',
     };
     expect(JSON.parse(pushPayload(row)).body).toBe(
-      'A planned block starts soon.',
+      'A planned goal starts soon.',
     );
     expect(
       JSON.parse(

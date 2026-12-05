@@ -7,6 +7,7 @@ import { PendingRegion } from '@/components/pending-region';
 import { PanelButton, SidePanel } from '@/components/side-panel';
 import { ScheduleTargetForm } from '@/features/schedule/target-form';
 import { StartTarget } from '@/features/quicklog/start-button';
+import { AddToWeek } from '@/features/week/add-form';
 import { revisionContext } from '@/features/attention/domain';
 import { LinkOptionsProvider } from '@/features/roadmap/item-form';
 import { WeekItems, type Row } from '@/features/roadmap/week-items';
@@ -155,6 +156,9 @@ export default async function Lesson({
             >
               Schedule
             </PanelButton>
+            {current && current.status !== 'DONE' && (
+              <AddToWeek target={`lesson:${lesson.id}`} title={current.title} />
+            )}
             {current && current.status !== 'DONE' && (
               <StartTarget
                 target={`lesson:${lesson.id}`}

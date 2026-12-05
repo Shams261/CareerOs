@@ -129,7 +129,7 @@ export async function todayCommands(
     {
       id: 'today:add-block',
       group: 'Today',
-      verb: 'Add a block',
+      verb: 'Add a goal',
       title: '',
       href: '/today',
       press: '[data-shortcut="add-block"]',

@@ -16,10 +16,10 @@ describe("Today's home (WI-065)", () => {
       "Today's plan is done. Well kept.",
     );
     expect(headerLine({ completed: 1, planned: 3, day: '2026-10-28' })).toBe(
-      'One block done today. It counts.',
+      'One goal done today. It counts.',
     );
     expect(headerLine({ completed: 2, planned: 4, day: '2026-10-28' })).toBe(
-      '2 blocks done today. Keep the rhythm.',
+      '2 goals done today. Keep the rhythm.',
     );
     const quiet = headerLine({ completed: 0, planned: 2, day: '2026-10-28' });
     expect(QUIET_LINES).toContain(quiet);
@@ -32,7 +32,7 @@ describe("Today's home (WI-065)", () => {
     expect(weekProgress({ done: 0, planned: 0 })).toMatchObject({
       ratio: 0,
       milestone: 'none',
-      line: 'Plan a few blocks and the week fills in here.',
+      line: 'Plan a few goals and the week fills in here.',
     });
     expect(weekProgress({ done: 0, planned: 4 }).milestone).toBe('none');
     expect(weekProgress({ done: 1, planned: 4 })).toMatchObject({

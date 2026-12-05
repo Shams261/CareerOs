@@ -1,0 +1,129 @@
+import { randomUUID } from 'node:crypto';
+import Link from 'next/link';
+import { Check } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { weekdayDate } from '@/lib/time';
+import { progressWords } from '@/features/week/domain';
+import type { WeekGoalView } from '@/features/week/page-data';
+import { forDay } from './home-goals';
+import {
+  FinishGoal,
+  MoveGoal,
+  StartGoal,
+} from '@/features/quicklog/goal-controls';
+
+/**
+ * Today's goals that have no time (WI-152): the same Start, Done and Move as a timed goal.
+ * The goal the top of the page already offers has no second Start here. A goal that work was
+ * logged on today stays in view with what was done, after the rest moved to another day.
+ */
+export function UntimedGoals({
+  goals,
+  day,
+  today,
+  heroGoalId,
+}: {
+  goals: WeekGoalView[];
+  day: string;
+  today: string;
+  /** The goal the top of the page offers: its Start is there. */
+  heroGoalId: string | null;
+}) {
+  if (!goals.length) return null;
+  const tomorrow = new Date(`${today}T12:00:00Z`);
+  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+  const next = tomorrow.toISOString().slice(0, 10);
+  return (
+    <ol
+      className="m-0 mb-2 flex list-none flex-col p-0"
+      aria-label="Goals for any time"
+    >
+      {goals.map((g) => {
+        const here = forDay(g, day);
+        const open = !g.done && here && day === today;
+        const facts = [
+          g.source,
+          g.progress ? progressWords(g.progress, g.unit) : null,
+          g.loggedToday > 0 && day === today
+            ? `${g.loggedToday} done today`
+            : null,
+          !g.done && !here && g.day
+            ? `the rest is on ${weekdayDate(g.day)}`
+            : null,
+          g.done ? 'done' : !open && here ? 'any time' : null,
+        ].filter(Boolean);
+        return (
+          <li
+            key={g.id}
+            className="grid grid-cols-[1.25rem_minmax(0,1fr)] items-start gap-x-3 border-t border-divider py-3 first:border-t-0"
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                'mt-1 grid size-[1.15rem] place-items-center rounded-full border-[1.6px]',
+                g.done
+                  ? 'border-success bg-success text-surface'
+                  : g.loggedToday > 0
+                    ? 'border-warning'
+                    : 'border-border',
+              )}
+            >
+              {g.done && <Check size={12} strokeWidth={3} />}
+            </span>
+            <div className="min-w-0">
+              <p
+                className={cn(
+                  'm-0 font-semibold [overflow-wrap:anywhere]',
+                  g.done && 'font-medium text-meta',
+                )}
+              >
+                {g.href ? (
+                  <Link className="link" href={g.href} prefetch={false}>
+                    {g.title}
+                  </Link>
+                ) : (
+                  g.title
+                )}
+              </p>
+              <p className="m-0 text-[0.85rem] text-meta">
+                {facts.join(' · ')}
+              </p>
+              {/* The goal the top of the page offers has its Start, Done and Move there. */}
+              {open && g.id !== heroGoalId && (
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <StartGoal goalId={g.id} title={g.title} small />
+                  {g.kind === 'own' ? (
+                    <FinishGoal
+                      goalId={g.id}
+                      title={g.title}
+                      requestId={randomUUID()}
+                      left={g.progress?.left}
+                      unit={g.unit}
+                      small
+                    />
+                  ) : (
+                    g.href && (
+                      <Link
+                        className="button secondary small"
+                        href={g.href}
+                        prefetch={false}
+                      >
+                        {g.kind === 'problem' ? 'Record an attempt' : 'Open'}
+                      </Link>
+                    )
+                  )}
+                  <MoveGoal
+                    goalId={g.id}
+                    title={g.title}
+                    tomorrow={next}
+                    small
+                  />
+                </div>
+              )}
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}

@@ -125,7 +125,7 @@ export async function reviewPage(
     ),
     // The review looks back: › stops at this week (WI-097).
     hasNext: monday < thisWeek,
-    priorities: w.review?.priorities ?? [],
+    priorities: w.priorities,
     lastQuote: w.lastReview ? lastReviewQuote(w.lastReview) : null,
     status,
     weekWord: w.isCurrent

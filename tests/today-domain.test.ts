@@ -119,7 +119,7 @@ describe('day summary', () => {
       noon,
     );
     expect(summaryLine(s)).toBe(
-      '0 blocks completed · 59 min recorded · 0 min planned',
+      '0 goals completed · 59 min recorded · 0 min planned',
     );
     expect(formatDuration(135)).toBe('2h 15m');
     expect(formatDuration(120)).toBe('2h');
@@ -708,14 +708,14 @@ describe("the plan's count line and the launcher's wait (WI-098)", () => {
       b('PLANNED', '2026-10-31T23:00:00Z'),
       b('CANCELLED', '2026-10-31T23:30:00Z'),
     ];
-    expect(planCountLine(blocks, now, false)).toBe('3 blocks · 1 still ahead');
-    expect(planCountLine(blocks, now, true)).toBe('3 blocks · 2 to decide');
+    expect(planCountLine(blocks, now, false)).toBe('3 goals · 1 still ahead');
+    expect(planCountLine(blocks, now, true)).toBe('3 goals · 2 to decide');
     expect(
       planCountLine([b('COMPLETED', '2026-10-30T12:00:00Z')], now, true),
-    ).toBe('1 block · all decided');
+    ).toBe('1 goal · all decided');
     expect(
       planCountLine([b('COMPLETED', '2026-10-31T12:00:00Z')], now, false),
-    ).toBe('1 block · none left ahead');
+    ).toBe('1 goal · none left ahead');
     expect(
       planCountLine([b('CANCELLED', '2026-10-31T12:00:00Z')], now, false),
     ).toBe('Nothing planned · 1 cancelled');

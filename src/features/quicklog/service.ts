@@ -2,7 +2,14 @@ import 'server-only';
 import { z } from 'zod';
 import type { Prisma } from '@/generated/prisma/client';
 import { locked, type ScheduleUser } from '@/server/lock';
-import { dayKey, hhmm, minutes as minutesBetween } from '@/lib/time';
+import {
+  dayKey,
+  hhmm,
+  localInstant,
+  minutes as minutesBetween,
+} from '@/lib/time';
+import { localTime } from '@/lib/validation';
+import { UserError } from '@/lib/action-error';
 import { DSA_ROADMAP_KEY } from '@/lib/item-href';
 import { saveBlockIn } from '@/features/schedule/editing';
 import { executeIn } from '@/features/execution/service';
@@ -23,10 +30,11 @@ const target = z
   .max(80)
   .regex(/^(problem|lesson):[A-Za-z0-9_-]+$/, 'Unknown target.');
 const RESULT = { YES: 'GREEN', PARTIAL: 'YELLOW', NO: 'RED' } as const;
-const floorMinute = (d: Date) => new Date(Math.floor(+d / 60_000) * 60_000);
+export const floorMinute = (d: Date) =>
+  new Date(Math.floor(+d / 60_000) * 60_000);
 
 /** What a target is called and which kind of work it is; a question item is its problem. */
-async function resolveTarget(tx: Tx, userId: string, value: string) {
+export async function resolveTarget(tx: Tx, userId: string, value: string) {
   const [kind, id] = value.split(':');
   if (kind === 'lesson') {
     const item = await tx.roadmapItem.findFirst({
@@ -60,7 +68,7 @@ async function resolveTarget(tx: Tx, userId: string, value: string) {
 }
 
 /** The block form's own fields for a window in the owner's zone. */
-const windowFields = (start: Date, end: Date, zone: string) => ({
+export const windowFields = (start: Date, end: Date, zone: string) => ({
   day: dayKey(start, zone),
   endDay: dayKey(end, zone),
   startLocal: hhmm(start, zone),
@@ -86,28 +94,64 @@ export async function startTarget(
     .parse(raw);
   return locked(user.id, async (tx) => {
     const t = await resolveTarget(tx, user.id, input.target);
-    const [kind, id] = t.target.split(':');
-    const link =
-      kind === 'problem'
-        ? { dsaProblemId: id, roadmapItemId: null }
-        : { dsaProblemId: null, roadmapItemId: id };
+    return startOccurrenceIn(tx, user, t, input.minutes, now);
+  });
+}
+
+/**
+ * The occurrence a Start belongs to, and its session, inside the caller's lock (WI-152). In
+ * order: the session already running for this very target (a double tap, a refresh or a second
+ * tab starts nothing new); the block already on today's plan for it; the untargeted block that
+ * is on now; else a new block from now.
+ */
+export async function startOccurrenceIn(
+  tx: Tx,
+  user: ScheduleUser,
+  t: { target: string; title: string; category: string },
+  minutes: number,
+  now: Date,
+) {
+  const [kind, id] = t.target.split(':');
+  const link =
+    kind === 'problem'
+      ? { dsaProblemId: id, roadmapItemId: null }
+      : { dsaProblemId: null, roadmapItemId: id };
+  const same =
+    kind === 'problem' ? { dsaProblemId: id } : { roadmapItemId: id };
+  const running = await tx.actualSession.findFirst({
+    where: { userId: user.id, endedAt: null, task: same },
+    select: { taskId: true },
+  });
+  if (running?.taskId) return { blockId: running.taskId, minutes };
+  const today = {
+    userId: user.id,
+    date: new Date(dayKey(now, user.timezone)),
+  };
+  const open = {
+    in: ['PLANNED', 'IN_PROGRESS'] as ('PLANNED' | 'IN_PROGRESS')[],
+  };
+  const planned = await tx.timeBlock.findFirst({
+    where: { dailyPlan: today, status: open, ...same },
+    orderBy: { plannedStart: 'asc' },
+    select: { id: true },
+  });
+  let blockId: string;
+  if (planned) blockId = planned.id;
+  else {
     const current = await tx.timeBlock.findFirst({
       where: {
-        dailyPlan: {
-          userId: user.id,
-          date: new Date(dayKey(now, user.timezone)),
-        },
-        status: { in: ['PLANNED', 'IN_PROGRESS'] },
+        dailyPlan: today,
+        status: open,
         plannedStart: { lte: now },
         plannedEnd: { gt: now },
         interviewRoundId: null,
         dsaProblemId: null,
         roadmapItemId: null,
+        weekGoalId: null,
       },
       orderBy: { plannedStart: 'asc' },
       select: { id: true },
     });
-    let blockId: string;
     if (current) {
       await tx.timeBlock.update({
         where: { id: current.id },
@@ -126,7 +170,7 @@ export async function startTarget(
           description: '',
           ...windowFields(
             start,
-            new Date(+start + input.minutes * 60_000),
+            new Date(+start + minutes * 60_000),
             user.timezone,
           ),
           target: t.target,
@@ -136,23 +180,30 @@ export async function startTarget(
       );
       blockId = made.id;
     }
-    await executeIn(tx, user, blockId, 'start', '', now);
-    return { blockId, minutes: input.minutes };
-  });
+  }
+  await executeIn(tx, user, blockId, 'start', '', now);
+  return { blockId, minutes };
 }
 
 /**
- * Work already done, as one record: a completed block and its session, ending now. Refused
- * when it would overlap time already recorded (planned and actual time are separate records,
- * and actual time is never counted twice).
+ * Work already done, as one record: a completed block and its session, ending at `end` (now
+ * unless the owner says when it ended). Refused when it would overlap time already recorded
+ * (planned and actual time are separate records, and actual time is never counted twice).
  */
-async function recordPast(
+export async function recordPast(
   tx: Tx,
   user: ScheduleUser,
-  work: { title: string; category: string; minutes: number; target?: string },
-  now: Date,
+  work: {
+    title: string;
+    category: string;
+    minutes: number;
+    target?: string;
+    /** The week's goal this work is an occurrence of (WI-152). */
+    weekGoalId?: string;
+  },
+  end: Date,
 ) {
-  const end = floorMinute(now);
+  end = floorMinute(end);
   const start = new Date(+end - work.minutes * 60_000);
   const overlap = await tx.actualSession.findFirst({
     where: {
@@ -165,7 +216,7 @@ async function recordPast(
   if (overlap)
     throw new Error(
       overlap.endedAt
-        ? `That overlaps time already recorded until ${hhmm(overlap.endedAt, user.timezone)}. Choose fewer minutes.`
+        ? `That overlaps time already recorded until ${hhmm(overlap.endedAt, user.timezone)}. Choose fewer minutes, or an end time before it began.`
         : 'A session is running. Stop it first, then log this.',
     );
   const made = await saveBlockIn(
@@ -193,12 +244,38 @@ async function recordPast(
   });
   await tx.timeBlock.update({
     where: { id: made.id },
-    data: { status: 'COMPLETED', completedAt: end },
+    data: {
+      status: 'COMPLETED',
+      completedAt: end,
+      ...(work.weekGoalId ? { weekGoalId: work.weekGoalId } : {}),
+    },
   });
   return { blockId: made.id, sessionId: session.id };
 }
 
-/** "Log what I did": a title, a kind and a length, ending now. */
+/**
+ * When logged work ended: now, or the time the owner gives for today ("Ended at"). A time
+ * later than now is refused; so is one the clocks skip.
+ */
+export function endedAt(
+  endLocal: string | undefined,
+  user: ScheduleUser,
+  now: Date,
+) {
+  if (!endLocal) return now;
+  const end = localInstant(dayKey(now, user.timezone), endLocal, user.timezone);
+  if (end > now)
+    throw new UserError(
+      'That end time is later than now. Choose an earlier one.',
+    );
+  return end;
+}
+const endLocalInput = z.preprocess(
+  (v) => (v === '' || v == null ? undefined : v),
+  localTime.optional(),
+);
+
+/** "Log what I did": a title, a kind, a length and when it ended (now unless said). */
 export async function logWork(
   user: ScheduleUser,
   raw: unknown,
@@ -207,11 +284,17 @@ export async function logWork(
   const input = z
     .object({
       title: z.string().trim().min(1, 'Say what you worked on.').max(160),
-      category: z.string().trim().min(1).max(80),
+      // The owner's own word for the kind; none is "Other", never a guess at DSA (WI-152).
+      category: z.preprocess(
+        (v) => (typeof v === 'string' && v.trim() ? v : 'OTHER'),
+        z.string().trim().min(1).max(80),
+      ),
       minutes: z.coerce.number().int().min(5).max(600),
+      endLocal: endLocalInput,
     })
     .parse(raw);
-  return locked(user.id, (tx) => recordPast(tx, user, input, now));
+  const end = endedAt(input.endLocal, user, now);
+  return locked(user.id, (tx) => recordPast(tx, user, input, end));
 }
 
 /**

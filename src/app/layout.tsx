@@ -7,7 +7,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { Navigation } from '@/components/navigation';
 import { RunningNow } from '@/features/execution/running';
-import { HideOnFocus } from '@/features/execution/hide-on-focus';
+import { HideOnFocus, HideOnToday } from '@/features/execution/hide-on-focus';
 import { PresenceBeat } from '@/features/nudges/presence';
 import { RumiDrawer } from '@/features/agent/drawer';
 import { aiConfig } from '@/lib/env';
@@ -93,9 +93,11 @@ export default async function RootLayout({
                 >
                   <BrandLogo />
                 </Link>
-                {/* The streak on every page (WI-150). */}
+                {/* The streak on every page (WI-150); Today shows its own (WI-152). */}
                 <Suspense fallback={null}>
-                  <StreakChip />
+                  <HideOnToday>
+                    <StreakChip />
+                  </HideOnToday>
                 </Suspense>
               </div>
               <CommandButton className="command-button" />

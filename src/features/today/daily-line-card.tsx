@@ -6,16 +6,17 @@ import { clockLabel, dailyQuote, greeting, type DayPart } from './daily-line';
 import styles from './daily-line.module.css';
 
 /**
- * The daily line is a per-browser choice (Settings → Appearance). Since WI-150 it is off until
- * the owner turns it on: Today leads with the streak and Now.
+ * The daily line is a per-browser choice (Settings → Appearance). Since WI-152 (the owner's
+ * whiteboard: greeting, quotation and streak lead Today) it is on until it is turned off; it
+ * was off by default from WI-150 to WI-151. The stored word is "on" or "off".
  */
 const DAILY_LINE_KEY = 'silsila-daily-line';
 const listeners = new Set<() => void>();
 const read = () => {
   try {
-    return localStorage.getItem(DAILY_LINE_KEY) === 'on';
+    return localStorage.getItem(DAILY_LINE_KEY) !== 'off';
   } catch {
-    return false;
+    return true;
   }
 };
 const subscribe = (fn: () => void) => {
@@ -27,7 +28,7 @@ const subscribe = (fn: () => void) => {
   };
 };
 const useDailyLineEnabled = () =>
-  useSyncExternalStore(subscribe, read, () => false);
+  useSyncExternalStore(subscribe, read, () => true);
 
 export function DailyLineToggle({
   label = 'On',
@@ -44,10 +45,12 @@ export function DailyLineToggle({
         checked={enabled}
         onChange={(e) => {
           try {
-            if (e.target.checked) localStorage.setItem(DAILY_LINE_KEY, 'on');
-            else localStorage.removeItem(DAILY_LINE_KEY);
+            localStorage.setItem(
+              DAILY_LINE_KEY,
+              e.target.checked ? 'on' : 'off',
+            );
           } catch {
-            // Storage unavailable: the line simply stays off.
+            // Storage unavailable: the line simply stays on.
           }
           for (const fn of listeners) fn();
         }}
@@ -115,5 +118,34 @@ export function DailyLine({
         </button>
       </p>
     </section>
+  );
+}
+
+/**
+ * The day's quotation as one quiet line in Today's header card (WI-152): the same quotation
+ * and the same per-browser switch as the band, without the band's room. "Another" shows the
+ * next one of the same part of the day; nothing is written.
+ */
+export function QuoteLine({ day, part }: { day: string; part: DayPart }) {
+  const enabled = useDailyLineEnabled();
+  const [offset, setOffset] = useState(0);
+  const quote = dailyQuote(day, part, offset);
+  return (
+    <p
+      className="m-0 text-[0.9rem] italic leading-snug text-ink-2"
+      hidden={!enabled}
+      key={quote.text}
+    >
+      <q>{quote.text}</q>
+      <span className="not-italic text-meta"> {quote.by}</span>
+      <button
+        type="button"
+        className="link-button ml-1 align-middle"
+        onClick={() => setOffset((o) => o + 1)}
+        aria-label="Another quotation"
+      >
+        <RefreshCw size={13} aria-hidden="true" />
+      </button>
+    </p>
   );
 }

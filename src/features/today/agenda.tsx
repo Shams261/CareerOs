@@ -19,6 +19,7 @@ import { BlockRowShell } from '@/features/schedule/block-row';
 import { rowMeta } from '@/features/schedule/row';
 import { categoryGroup } from '@/lib/categories';
 import { dayKey, minutes } from '@/lib/time';
+import type { ReactNode } from 'react';
 import type { ActualSession, TimeBlock } from '@/generated/prisma/client';
 import {
   blockResolution,
@@ -27,7 +28,6 @@ import {
   formatDuration,
   groupAgenda,
   hhmm,
-  nextSlot,
   planCountLine,
   resolutionText,
   type AgendaEntry,
@@ -53,6 +53,12 @@ type Props = {
   hasRoutines?: boolean;
   /** The problem or lesson a block was scheduled for, by block id (WI-147). */
   targets?: Record<string, { href: string; label: string; title: string }>;
+  /** The "Add a goal" form for this day (WI-152). */
+  addForm: ReactNode;
+  /** The day's goals that have no time, above the timed ones (WI-152). */
+  untimed?: ReactNode;
+  /** How many goals the day has without a time: the heading counts them too. */
+  untimedCount?: number;
 };
 
 /** How long after Complete a row still draws its check in (WI-059). */
@@ -68,19 +74,9 @@ const origin = (b: TimeBlock) =>
 
 /** The day as an open list with a timeline rail: Earlier / Now / Later, cancelled apart. */
 export function Agenda(props: Props) {
-  const { entries, day, today, now, zone, goals } = props;
+  const { entries, day, today, now, zone } = props;
   const isToday = day === today;
   const groups = groupAgenda(entries, now, isToday);
-  // Busy means what Save refuses as an overlap: every block not cancelled (WI-068), so the
-  // suggested slot is never one the form then turns down.
-  const slot = nextSlot(
-    now,
-    zone,
-    day,
-    props.blocks
-      .filter((b) => b.status !== 'CANCELLED')
-      .map((b) => ({ start: b.plannedStart, end: b.plannedEnd })),
-  );
   // Earlier folds its settled rows into one line (WI-077); open rows stay above it.
   const earlier = isToday
     ? earlierFold(groups.earlier, now)
@@ -118,7 +114,7 @@ export function Agenda(props: Props) {
         {/* Today's plan as one timeline (WI-065): Done, Up next, Planned, Cancelled apart. */}
         <div className="agenda-head-text">
           <h2 id="agenda-heading" className="agenda-heading">
-            {isToday ? "Today's plan" : 'The plan for this day'}
+            {isToday ? "Today's goals" : "This day's goals"}
           </h2>
           {props.blocks.length > 0 && (
             <p className="muted agenda-sub">
@@ -132,21 +128,16 @@ export function Agenda(props: Props) {
           className="link-button agenda-add-button"
           data-shortcut="add-block"
         >
-          <Plus size={16} aria-hidden="true" /> Add a block
+          <Plus size={16} aria-hidden="true" /> Add a goal
         </PanelButton>
-        <SidePanel id="add-block" title="Add a block" variant="modal">
-          <BlockForm
-            day={day}
-            zone={zone}
-            goals={goals}
-            defaultStart={slot.start}
-            defaultEnd={slot.end}
-          />
+        <SidePanel id="add-block" title="Add a goal" variant="modal">
+          {props.addForm}
         </SidePanel>
       </div>
       <FeedbackOutlet channel="blocks" className="mb-3" />
+      {props.untimed}
       {chips.length > 1 && (
-        <ol className="plain-list plan-chips" aria-label="The day's blocks">
+        <ol className="plain-list plan-chips" aria-label="The day's goals">
           {chips.map(({ entry, resolution }) => (
             <li key={entry.key}>
               <PanelButton
@@ -170,17 +161,16 @@ export function Agenda(props: Props) {
           <ol className="plain-list agenda-rows">{rows(earlier.folded)}</ol>
         </EarlierFold>
       )}
-      {!entries.length && (
+      {/* Today's own empty state is the card above the list (WI-152). */}
+      {!entries.length && !props.untimedCount && !isToday && (
         <p className="empty">
-          {isToday
-            ? 'Nothing planned for today.'
-            : day < today
-              ? 'Nothing was planned for this day.'
-              : 'Nothing planned yet.'}{' '}
+          {day < today
+            ? 'Nothing was planned for this day.'
+            : 'Nothing planned yet.'}{' '}
           <Link className="link" href="/calendar" prefetch={false}>
             {props.hasRoutines
-              ? 'Open the week on Plan'
-              : 'Set up routines on Plan'}{' '}
+              ? 'Open the week on Goal'
+              : 'Set up routines on Goal'}{' '}
             <ArrowRight size={14} aria-hidden="true" />
           </Link>
         </p>
@@ -201,6 +191,14 @@ export function Agenda(props: Props) {
           ) : null,
         )}
       </ol>
+      {/* Work already done is one visible link from the list (WI-152), not only in More. */}
+      {isToday && (
+        <p className="m-0 mt-3">
+          <PanelButton panel="log-work" className="link-button">
+            Log what I did
+          </PanelButton>
+        </p>
+      )}
       {groups.cancelled.length > 0 && (
         <Disclosure
           variant="link"
@@ -481,7 +479,7 @@ function BlockRow({
               <ConfirmDelete
                 action={deleteBlockAction}
                 id={block.id}
-                label="Delete this block"
+                label="Delete this goal"
                 question={`Delete ${title} and its ${sessionLength(recorded, true)} recorded?`}
                 broadcast="blocks"
                 closeOnSuccess
@@ -495,7 +493,7 @@ function BlockRow({
               >
                 <input type="hidden" name="id" value={block.id} />
                 <Button variant="destructive" className="small">
-                  Delete this block
+                  Delete this goal
                 </Button>
               </ActionForm>
             )}

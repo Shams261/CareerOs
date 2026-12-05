@@ -1,6 +1,6 @@
 import { ActionForm } from '@/components/action-form';
 import { FeedbackOutlet } from '@/components/feedback-outlet';
-import type { WeeklyPriority, WeeklyReview } from '@/generated/prisma/client';
+import type { WeekGoal, WeeklyReview } from '@/generated/prisma/client';
 import {
   prepareNextWeekAction,
   completeReviewAction,
@@ -66,7 +66,7 @@ export function PriorityList({
   priorities,
   editable,
 }: {
-  priorities: WeeklyPriority[];
+  priorities: WeekGoal[];
   editable: boolean;
 }) {
   if (!priorities.length)

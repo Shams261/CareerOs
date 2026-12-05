@@ -206,7 +206,7 @@ export function ActionForm({
         <FormResult.Provider value={state}>{children}</FormResult.Provider>
         {state.preview && (
           <div className="preview">
-            <strong>Review affected blocks</strong>
+            <strong>Review affected goals</strong>
             <ul>
               {state.preview.map((line, i) => (
                 <li key={i}>{line}</li>

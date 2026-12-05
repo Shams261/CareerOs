@@ -154,7 +154,8 @@ model User {
   authSessions       Session[]
   pushSubscriptions  PushSubscription[]
   weeklyReviews      WeeklyReview[]
-  weeklyPriorities   WeeklyPriority[]
+  weekGoals          WeekGoal[]
+  weekGoalEntries    WeekGoalEntry[]
   calendarConnection CalendarConnection?
   calendarConflicts  CalendarSyncConflict[]
   jobActivities      JobActivity[]
@@ -174,12 +175,15 @@ model User {
   dayPrint           Boolean?
   /// WI-150: the week's commitment in sessions, set by the owner (1 to 14).
   weeklyTarget       Int                      @default(5)
+  /// WI-152: the Target the owner chose as active. Null: the nearest upcoming one is used.
+  activeGoalId       String?
+  activeGoal         Goal?                    @relation("ActiveTarget", fields: [activeGoalId], references: [id], onDelete: SetNull)
   /// WI-150: Rumi's reminders (the day's plan, before each block, and after a missed start).
   /// Off for a new workspace; the migration turned them on for the owner who asked for them.
   rumiReminders      Boolean                  @default(false)
   createdAt          DateTime                 @default(now()) @db.Timestamptz(3)
   updatedAt          DateTime                 @updatedAt @db.Timestamptz(3)
-  goals              Goal[]
+  goals              Goal[]                   @relation("GoalOwner")
   roadmaps           Roadmap[]
   roadmapItems       RoadmapItem[]
   quickNotes         QuickNote[]
@@ -223,27 +227,29 @@ model StreakRepair {
 }
 
 model Goal {
-  weeklyPriorities WeeklyPriority[]
-  roadmaps         Roadmap[]
-  subjects         LearningSubject[]
-  id               String            @id @default(cuid())
-  userId           String
-  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  title            String
-  description      String?
-  category         String
-  status           GoalStatus        @default(ACTIVE)
-  targetDate       DateTime?         @db.Date
+  weekGoals   WeekGoal[]
+  /// The workspaces whose owner chose this goal as the active Target (WI-152).
+  activeFor   User[]            @relation("ActiveTarget")
+  roadmaps    Roadmap[]
+  subjects    LearningSubject[]
+  id          String            @id @default(cuid())
+  userId      String
+  user        User              @relation("GoalOwner", fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  category    String
+  status      GoalStatus        @default(ACTIVE)
+  targetDate  DateTime?         @db.Date
   /// The role this goal aims at ("Backend engineer, product company"), shown with the goal (WI-060).
-  targetRole       String?
-  priority         Int               @default(2)
-  createdAt        DateTime          @default(now()) @db.Timestamptz(3)
-  updatedAt        DateTime          @updatedAt @db.Timestamptz(3)
-  blocks           TimeBlock[]
-  sessions         ActualSession[]
-  topics           LearningTopic[]
-  resources        Resource[]
-  routines         RoutineBlock[]
+  targetRole  String?
+  priority    Int               @default(2)
+  createdAt   DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime          @updatedAt @db.Timestamptz(3)
+  blocks      TimeBlock[]
+  sessions    ActualSession[]
+  topics      LearningTopic[]
+  resources   Resource[]
+  routines    RoutineBlock[]
 
   @@index([userId, status])
 }
@@ -299,6 +305,10 @@ model TimeBlock {
   dsaProblem              DsaProblem?            @relation(fields: [dsaProblemId], references: [id], onDelete: SetNull)
   roadmapItemId           String?
   roadmapItem             RoadmapItem?           @relation(fields: [roadmapItemId], references: [id], onDelete: SetNull)
+  /// WI-152: the week's goal this block is an occurrence of. A goal scheduled on three days has
+  /// three blocks and is still one goal.
+  weekGoalId              String?
+  weekGoal                WeekGoal?              @relation(fields: [weekGoalId], references: [id], onDelete: SetNull)
   calendarConflicts       CalendarSyncConflict[]
   occurrenceDate          DateTime?              @db.Date
   isOverride              Boolean                @default(false)
@@ -314,6 +324,7 @@ model TimeBlock {
   @@index([dailyPlanId, plannedStart])
   @@index([dsaProblemId])
   @@index([roadmapItemId])
+  @@index([weekGoalId])
 }
 
 model ActualSession {
@@ -350,6 +361,7 @@ model DsaTopic {
 }
 
 model DsaProblem {
+  weekGoals         WeekGoal[]
   prepItems         InterviewPrepItem[]
   roadmapItems      RoadmapItem[]
   attempts          DsaAttempt[]
@@ -857,43 +869,102 @@ model CalendarSyncConflict {
 
 /// The owner's written weekly review. Metrics are derived live from source data, never copied here.
 model WeeklyReview {
-  id             String           @id @default(cuid())
+  id             String     @id @default(cuid())
   userId         String
-  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   /// Owner-local Monday of the reviewed week.
-  weekStart      DateTime         @db.Date
+  weekStart      DateTime   @db.Date
   biggestWin     String?
   biggestBlocker String?
   lessons        String?
   nextWeekChange String?
   carryForward   String?
-  completedAt    DateTime?        @db.Timestamptz(3)
-  createdAt      DateTime         @default(now()) @db.Timestamptz(3)
-  updatedAt      DateTime         @updatedAt @db.Timestamptz(3)
-  priorities     WeeklyPriority[]
+  completedAt    DateTime?  @db.Timestamptz(3)
+  createdAt      DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime   @updatedAt @db.Timestamptz(3)
+  priorities     WeekGoal[]
 
   @@unique([userId, weekStart])
 }
 
-/// Up to five priorities chosen during a review for the following week.
-model WeeklyPriority {
-  id          String       @id @default(cuid())
-  userId      String
-  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  reviewId    String
-  review      WeeklyReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
-  title       String
-  category    String?
-  goalId      String?
-  goal        Goal?        @relation(fields: [goalId], references: [id], onDelete: SetNull)
-  target      Int?
-  targetUnit  String?
-  ordering    Int
-  completedAt DateTime?    @db.Timestamptz(3)
-  createdAt   DateTime     @default(now()) @db.Timestamptz(3)
-  updatedAt   DateTime     @updatedAt @db.Timestamptz(3)
+/// One of the week's goals (WI-152, ADR-036): the short list of things to finish in one of the
+/// owner's Monday-to-Sunday weeks, and a day's goal that has no time yet. One table holds both
+/// what the Weekly Review called priorities and what Today and Goal call goals, so a goal is
+/// never kept twice. The table keeps its first name.
+model WeekGoal {
+  id              String          @id @default(cuid())
+  userId          String
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The review a priority was added from, before WI-152. Not written any more.
+  reviewId        String?
+  review          WeeklyReview?   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  /// The owner's Monday of the week this goal is for. Null only on a row written by a release
+  /// before WI-152: such a row is for the week after its review's.
+  weekStart       DateTime?       @db.Date
+  title           String
+  category        String?
+  goalId          String?
+  goal            Goal?           @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  /// How many units finish the goal ("5 questions"). Null: one press completes it.
+  target          Int?
+  targetUnit      String?
+  /// Units already done when the goal was carried into this week.
+  startCount      Int             @default(0)
+  ordering        Int
+  /// When the goal was fulfilled. Kept as recorded: reopening a topic later does not clear it.
+  completedAt     DateTime?       @db.Timestamptz(3)
+  /// In the week's list (seven at most). False: a goal for one day only.
+  listed          Boolean         @default(true)
+  /// The day the goal is for while it has no time: it shows on that day without an occurrence.
+  day             DateTime?       @db.Date
+  /// The length Start gives its occurrence.
+  durationMinutes Int?
+  /// What the goal is, at most one of a problem or a roadmap item (CHECK week_goal_one_link).
+  dsaProblemId    String?
+  dsaProblem      DsaProblem?     @relation(fields: [dsaProblemId], references: [id], onDelete: SetNull)
+  roadmapItemId   String?
+  roadmapItem     RoadmapItem?    @relation(fields: [roadmapItemId], references: [id], onDelete: SetNull)
+  /// A problem's goal that asks for an independent solve; otherwise any recorded attempt fulfils it.
+  independent     Boolean         @default(false)
+  /// Carry or Drop was answered when its week ended.
+  settledAt       DateTime?       @db.Timestamptz(3)
+  /// The goal of an earlier week that this one continues.
+  carriedFromId   String?         @unique
+  carriedFrom     WeekGoal?       @relation("CarriedGoal", fields: [carriedFromId], references: [id], onDelete: SetNull)
+  carriedTo       WeekGoal?       @relation("CarriedGoal")
+  blocks          TimeBlock[]
+  entries         WeekGoalEntry[]
+  createdAt       DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime        @updatedAt @db.Timestamptz(3)
 
+  @@unique([userId, weekStart, dsaProblemId])
+  @@unique([userId, weekStart, roadmapItemId])
   @@index([reviewId, ordering])
+  @@index([userId, weekStart, ordering])
+  @@index([dsaProblemId])
+  @@index([roadmapItemId])
+  @@map("WeeklyPriority")
+}
+
+/// Work logged on one of the owner's own goals on one day (WI-152): "2 of 5 questions", or the
+/// one press that finished it. Append-only. A counted goal's progress is its entries added up,
+/// so a day's work stays recorded when the rest moves to another day.
+model WeekGoalEntry {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  weekGoalId String
+  weekGoal   WeekGoal @relation(fields: [weekGoalId], references: [id], onDelete: Cascade)
+  /// The owner's day the work was done.
+  day        DateTime @db.Date
+  count      Int
+  /// The submission that wrote it: a second press of the same one writes nothing.
+  requestId  String
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([userId, requestId])
+  @@index([weekGoalId, day])
+  @@index([userId, day])
 }
 
 /// Server-side owner session. Only a SHA-256 hash of the cookie token is stored.
@@ -973,6 +1044,7 @@ model Roadmap {
 }
 
 model RoadmapItem {
+  weekGoals        WeekGoal[]
   id               String            @id @default(cuid())
   userId           String
   user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)

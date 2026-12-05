@@ -36,7 +36,7 @@ import { applyItemOpIn, saveGoalIn } from '@/features/roadmap/service';
 import { goalInput } from '@/features/roadmap/domain';
 import { recordAttemptIn } from '@/features/dsa/service';
 import { categoryGroup } from '@/lib/categories';
-import { titleVisible } from './domain';
+import { goalVisible } from './domain';
 import { AGENT_NAME } from '@/features/agent/constants';
 import { checkBlocks, planWindow } from './plan-domain';
 import { takenOn } from './plans';
@@ -123,8 +123,10 @@ export async function prepareRequest(
     ]);
     if (!b || b.status === 'CANCELLED')
       return refused('That block is not on the plan.');
-    if (!titleVisible(b.category, study) || isTestNamed(b.title))
-      return refused(`${AGENT_NAME} changes only study and job blocks.`);
+    if (!goalVisible(b, study) || isTestNamed(b.title))
+      return refused(
+        `${AGENT_NAME} changes only study and job blocks and your own goals.`,
+      );
     if (b.interviewRoundId)
       return refused(
         'An interview block follows its round: change the round in Jobs.',

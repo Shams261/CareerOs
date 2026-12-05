@@ -66,10 +66,10 @@ export async function deleteBlockIn(
     where: { id, dailyPlan: { userId: user.id } },
     include: { sessions: { orderBy: { startedAt: 'asc' } } },
   });
-  if (!block) throw new Error('This block is no longer on your plan.');
+  if (!block) throw new Error('This goal is no longer on your plan.');
   // Its recorded time goes with it in the same step (WI-070); Undo brings both back.
   if (block.sessions.some((s) => !s.endedAt))
-    throw new Error('Pause the running session before deleting its block.');
+    throw new Error('Pause the running session before deleting its goal.');
   const sessions = await takeSessions(tx, user.id, block.sessions);
   await tx.timeBlock.update({
     where: { id },

@@ -38,8 +38,8 @@ export function WeekStep({ v }: { v: ReviewView }) {
           <p className="eyebrow">Start here</p>
           <h2 id="week-heading">Nothing planned this week</h2>
           <p>
-            Once blocks are planned, this shows planned against recorded time
-            for each day, and what is left to decide.
+            Once goals are planned, this shows planned against recorded time for
+            each day, and what is left to decide.
           </p>
           <div className="actions">
             <Link className="button" href="/calendar" prefetch={false}>
@@ -176,7 +176,7 @@ export function WeekStep({ v }: { v: ReviewView }) {
                 href={`/calendar?date=${monday}`}
                 prefetch={false}
               >
-                See every day on Plan
+                See every day on Goal
               </Link>
               <Link prefetch={false} className="button" href={href('reflect')}>
                 Next: Reflect <ArrowRight size={14} aria-hidden="true" />

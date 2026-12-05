@@ -32,7 +32,7 @@ export function GoalForm({
   return (
     <ActionForm
       action={goalAction}
-      label={goal ? `Edit goal ${goal.title}` : 'Add goal'}
+      label={goal ? `Edit target ${goal.title}` : 'Add target'}
       className="dsa-form"
       resetOnSuccess={!goal}
       draft={goal ? undefined : 'goal:new'}
@@ -41,7 +41,7 @@ export function GoalForm({
       <div className="form-grid">
         {/* The goal's own words take the full width (WI-066). */}
         <label className="form-wide">
-          Goal
+          Target
           <input
             name="title"
             required
@@ -116,7 +116,7 @@ export function GoalForm({
           <option key={c} value={c} />
         ))}
       </datalist>
-      <Button>{goal ? 'Save goal' : 'Add goal'}</Button>
+      <Button>{goal ? 'Save target' : 'Add target'}</Button>
     </ActionForm>
   );
 }
@@ -152,9 +152,9 @@ export function RoadmapForm({
         {/* A default roadmap belongs to no goal (WI-064). */}
         {!roadmap?.curriculum && (
           <label>
-            Goal
+            Target
             <select name="goalId" defaultValue={roadmap?.goalId ?? ''}>
-              <option value="">No goal</option>
+              <option value="">No target</option>
               {goals.map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.title}

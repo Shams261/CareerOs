@@ -258,7 +258,7 @@ function Begin({ block }: { block: FocusBlock }) {
     return (
       <section className="focus-card">
         <p>
-          Focus starts a session, and sessions start on the block&apos;s own day
+          Focus starts a session, and sessions start on the goal&apos;s own day
           while it is still planned.
         </p>
         <Link className="button secondary" href="/today" prefetch={false}>

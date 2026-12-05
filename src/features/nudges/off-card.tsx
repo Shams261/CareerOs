@@ -24,7 +24,7 @@ export async function NudgesOffCard({ user }: { user: ScheduleUser }) {
       <BellOff size={18} aria-hidden="true" className="nudges-off-icon" />
       <div>
         <h2 id="nudges-off-heading">Study nudges are off</h2>
-        <p>No morning plan, block-start nudge or evening check-in is sent.</p>
+        <p>No morning plan, start nudge or evening check-in is sent.</p>
         <div className="actions">
           <Link
             className="button secondary small"

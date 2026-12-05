@@ -128,7 +128,8 @@ describe.skipIf(!url)('weekly review loop (PostgreSQL)', () => {
     ).toEqual([WEEK]);
   });
 
-  it('limits priorities to five with a dense, owner-scoped order', async () => {
+  // Since WI-152 a review's priorities are the goals of the week after it: seven at most.
+  it('limits priorities to seven with a dense, owner-scoped order', async () => {
     const week = '2026-09-28';
     const titles = [
       'Sliding Window',
@@ -136,6 +137,8 @@ describe.skipIf(!url)('weekly review loop (PostgreSQL)', () => {
       'Applications',
       'SD mock',
       'Gym',
+      'Reading',
+      'Walk',
     ];
     for (const t of titles)
       await addPriority(user, {
@@ -145,14 +148,15 @@ describe.skipIf(!url)('weekly review loop (PostgreSQL)', () => {
         targetUnit: t === 'Gym' ? 'sessions' : '',
       });
     await expect(
-      addPriority(user, { weekStart: week, title: 'Sixth' }),
-    ).rejects.toThrow('5 priorities');
+      addPriority(user, { weekStart: week, title: 'Eighth' }),
+    ).rejects.toThrow('7 goals');
     await expect(
       addPriority(user, { weekStart: week, title: 'x', goalId: 'not-mine' }),
     ).rejects.toThrow();
     const list = () =>
-      prisma.weeklyPriority.findMany({
-        where: { review: { userId: user.id, weekStart: new Date(week) } },
+      prisma.weekGoal.findMany({
+        // Chosen in the review of `week`, so they belong to the week after it.
+        where: { userId: user.id, weekStart: new Date('2026-10-05') },
         orderBy: { ordering: 'asc' },
       });
     const items = await list();
@@ -168,9 +172,11 @@ describe.skipIf(!url)('weekly review loop (PostgreSQL)', () => {
       'Generics',
       'SD mock',
       'Gym',
+      'Reading',
+      'Walk',
     ]);
     await removePriority(user, items[1].id);
-    expect((await list()).map((p) => p.ordering)).toEqual([0, 1, 2, 3]);
+    expect((await list()).map((p) => p.ordering)).toEqual([0, 1, 2, 3, 4, 5]);
     await setPriorityDone(user, items[0].id, true, NOW);
     await setPriorityDone(user, items[0].id, true, new Date(+NOW + 1000));
     expect((await list())[0].completedAt).toEqual(NOW);
@@ -186,7 +192,14 @@ describe.skipIf(!url)('weekly review loop (PostgreSQL)', () => {
       (await weekReview(user, '2026-10-05', NOW)).commitments.map(
         (p) => p.title,
       ),
-    ).toEqual(['Sliding Window', 'Applications', 'SD mock', 'Gym']);
+    ).toEqual([
+      'Sliding Window',
+      'Applications',
+      'SD mock',
+      'Gym',
+      'Reading',
+      'Walk',
+    ]);
   });
 
   it('derives the week live from source data across modules', async () => {

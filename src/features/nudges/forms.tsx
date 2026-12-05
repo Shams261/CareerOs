@@ -77,7 +77,7 @@ export function NudgeSettingsForm({
           <p className="nudge-copy">“{MORNING_LINES[0]}”</p>
         </fieldset>
         <fieldset className="nudge-mode">
-          <legend>When a study block starts</legend>
+          <legend>When a study goal starts</legend>
           <label className="check">
             <input
               type="checkbox"
@@ -112,7 +112,7 @@ export function NudgeSettingsForm({
               name="eveningEnabled"
               defaultChecked={setting.eveningEnabled}
             />
-            Only when a study block passed and no session is recorded
+            Only when a study goal passed and no session is recorded
           </label>
           <label>
             Not before
@@ -153,7 +153,7 @@ export function NudgeSettingsForm({
                 name="middayEnabled"
                 defaultChecked={setting.middayEnabled}
               />
-              An afternoon line while a study block is still ahead
+              An afternoon line while a study goal is still ahead
             </label>
             <label>
               Afternoon time
@@ -202,7 +202,7 @@ export function NudgeSettingsForm({
             name="onlyStudyDays"
             defaultChecked={setting.onlyStudyDays}
           />
-          Mornings only on days with a study block
+          Mornings only on days with a study goal
         </label>
         <fieldset className="nudge-days">
           <legend>Study categories</legend>

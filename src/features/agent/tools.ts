@@ -21,6 +21,7 @@ import { latestPrepDocs } from '@/features/prep/service';
 import {
   ACTIVITY_DAYS,
   SCHEDULE_SPAN,
+  goalVisible,
   titleVisible,
   type ToolName,
 } from './domain';
@@ -38,6 +39,7 @@ const blockSelect = {
   plannedStart: true,
   plannedEnd: true,
   interviewRoundId: true,
+  weekGoalId: true,
   sessions: { select: { id: true, startedAt: true, endedAt: true } },
   dailyPlan: { select: { date: true } },
 } as const;
@@ -49,6 +51,7 @@ type Block = {
   plannedStart: Date;
   plannedEnd: Date;
   interviewRoundId: string | null;
+  weekGoalId?: string | null;
   sessions: { id: string; startedAt: Date; endedAt: Date | null }[];
 };
 
@@ -63,10 +66,13 @@ export async function studyKinds(userId: string) {
     : DEFAULT_NUDGES.studyCategories;
 }
 
-/** One block as sent: study and job blocks with kind, title and state; the rest only "busy". */
+/**
+ * One block as sent: study and job blocks and the owner's own goals with kind, title and
+ * state (`goalVisible`); the rest only "busy".
+ */
 function blockOut(b: Block, now: Date, zone: string, study: string[]) {
   const time = span(b.plannedStart, b.plannedEnd, zone);
-  if (!titleVisible(b.category, study) || isTestNamed(b.title))
+  if (!goalVisible(b, study) || isTestNamed(b.title))
     return { time, busy: true };
   const recorded = b.sessions.reduce(
     (n, s) => n + minutes(s.startedAt, s.endedAt ?? now),

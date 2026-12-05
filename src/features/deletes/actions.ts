@@ -161,7 +161,7 @@ export async function deleteGoalAction(
     const user = await owner();
     const title = await deleteGoal(user, id(f));
     refresh(['/roadmap', '/today', '/review']);
-    return { ok: true, message: `Deleted the goal ${title}.` };
+    return { ok: true, message: `Deleted the target ${title}.` };
   } catch (error) {
     return failed(error);
   }

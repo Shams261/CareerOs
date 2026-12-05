@@ -166,7 +166,7 @@ export function QuickBlockFields({
             name="description"
             maxLength={1000}
             defaultValue={defaultNote}
-            placeholder="What this block is for"
+            placeholder="What this goal is for"
             autoFocus={!defaultNote}
           />
         </label>

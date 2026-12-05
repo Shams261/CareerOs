@@ -18,7 +18,7 @@ const perform = (work: () => Promise<Done>) =>
 export async function goalAction(_s: ActionState, f: FormData) {
   return perform(async () => {
     await saveGoal(await owner(), Object.fromEntries(f));
-    return f.get('id') ? 'Goal saved.' : 'Goal added.';
+    return f.get('id') ? 'Target saved.' : 'Target added.';
   });
 }
 export async function roadmapAction(_s: ActionState, f: FormData) {

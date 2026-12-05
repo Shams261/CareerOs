@@ -2,14 +2,14 @@ import type { Prisma } from '../src/generated/prisma/client';
 import { weekOf } from '../src/lib/day';
 import { shiftDay } from '../src/lib/day';
 
-/** New seed owners only: last week's completed review, whose priorities are this week's focus. */
+/** New seed owners only: last week's completed review, and this week's goals chosen in it. */
 export async function seedReview(
   tx: Prisma.TransactionClient,
   userId: string,
   day: string,
 ) {
   const lastWeek = shiftDay(weekOf(day), -7);
-  const review = await tx.weeklyReview.create({
+  await tx.weeklyReview.create({
     data: {
       userId,
       weekStart: new Date(lastWeek),
@@ -27,10 +27,11 @@ export async function seedReview(
     ['Review TypeScript Generics', 'TECHNICAL', null, null],
     ['Submit targeted applications', 'JOB_SEARCH', 5, 'applications'],
   ].entries())
-    await tx.weeklyPriority.create({
+    await tx.weekGoal.create({
       data: {
         userId,
-        reviewId: review.id,
+        // The goals of the week after the review's: this week (WI-152).
+        weekStart: new Date(weekOf(day)),
         title: title as string,
         category: category as string,
         target: target as number | null,

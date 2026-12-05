@@ -99,8 +99,8 @@ export const REQUEST_WORDS: Record<
   string,
   { eyebrow: string; apply: string; done: string }
 > = {
-  move_block: { eyebrow: 'Move', apply: 'Move block', done: 'Moved.' },
-  delete_block: { eyebrow: 'Delete', apply: 'Delete block', done: 'Deleted.' },
+  move_block: { eyebrow: 'Move', apply: 'Move goal', done: 'Moved.' },
+  delete_block: { eyebrow: 'Delete', apply: 'Delete goal', done: 'Deleted.' },
   change_stage: {
     eyebrow: 'Stage',
     apply: 'Change stage',
@@ -127,7 +127,7 @@ export const REQUEST_WORDS: Record<
     apply: 'Add interview',
     done: 'Interview added.',
   },
-  set_goal: { eyebrow: 'Goal', apply: 'Set goal', done: 'Goal set.' },
+  set_goal: { eyebrow: 'Target', apply: 'Set target', done: 'Target set.' },
 };
 
 export type LinePart = 'morning' | 'midday' | 'evening';

@@ -1,4 +1,5 @@
 import 'server-only';
+import { activeTarget } from '@/features/goals/service';
 import { formatInTimeZone } from 'date-fns-tz';
 import { db } from '@/server/db';
 import { aiConfig } from '@/lib/env';
@@ -135,11 +136,8 @@ async function writeLine(
   }
   const [rows, goal, setting, ai] = await Promise.all([
     memoryRows(user),
-    db().goal.findFirst({
-      where: { userId: user.id, status: 'ACTIVE' },
-      orderBy: [{ targetDate: { sort: 'asc', nulls: 'last' } }],
-      select: { title: true, targetDate: true, targetRole: true },
-    }),
+    // The active Target, by the one rule Today and Goal use (WI-152).
+    activeTarget(user, now),
     agentSetting(user),
     db().aiSetting.findUnique({
       where: { userId: user.id },
@@ -165,7 +163,7 @@ async function writeLine(
       time: hhmm(now, user.timezone),
       name: user.name?.split(' ')[0] ?? null,
       goal: goal
-        ? `${goal.title}${goal.targetDate ? `, by ${goal.targetDate.toISOString().slice(0, 10)}` : ''}${goal.targetRole ? `, aiming at ${goal.targetRole}` : ''}`
+        ? `${goal.title}${goal.targetDate ? `, by ${goal.targetDate}` : ''}${goal.targetRole ? `, aiming at ${goal.targetRole}` : ''}`
         : null,
       memory,
       reads,

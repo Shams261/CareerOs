@@ -204,6 +204,8 @@ export async function processStudyNudges(
     title: string,
     body: string,
     blockId: string | null,
+    /** Kept in the inbox without a push: a summary, not something to act on (WI-152). */
+    silent = false,
   ) => {
     const metadata = {
       ...(blockId ? { blockId } : {}),
@@ -219,7 +221,7 @@ export async function processStudyNudges(
         body,
         scheduledFor: now,
         dedupeKey,
-        inAppOnly: quiet,
+        inAppOnly: quiet || silent,
         metadata: Object.keys(metadata).length ? metadata : undefined,
       },
     });
@@ -264,7 +266,8 @@ export async function processStudyNudges(
       ahead.id,
     );
   if (s.rumiLines) {
-    // The evening recap (WI-101) comes on every active evening, with the block left if any.
+    // The evening recap (WI-101) comes on every active evening, with the goal left if any;
+    // it reaches the lock screen only while one is left (WI-152).
     const recap = recapDue(s, facts, now, zone);
     if (recap) {
       const tomorrow = (await studyOn(shiftDay(day, 1))).find(
@@ -290,6 +293,8 @@ export async function processStudyNudges(
         'This evening',
         recapBody(minutes, recap.left, tomorrow ?? null, day, zone),
         recap.left?.id ?? null,
+        // The evening push is a recovery only (WI-152): with nothing left it is a summary.
+        !recap.left,
       );
     }
   } else {

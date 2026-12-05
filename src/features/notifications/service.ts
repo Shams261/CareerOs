@@ -16,6 +16,7 @@ import { weekdayDate } from '@/lib/time';
 import { processStudyNudges, nudgeKey } from '@/features/nudges/service';
 import { isStudyCategory } from '@/lib/categories';
 import { nudgeSetting } from '@/features/nudges/service';
+import { inQuietHours } from '@/features/nudges/domain';
 import { settleRevisionsIn } from '@/features/dsa/service';
 import { processRumiReminders } from '@/features/reminders/service';
 import { streakFor } from '@/features/streak/service';
@@ -25,13 +26,24 @@ export async function processNotifications(now = new Date()) {
   });
   let candidates = 0;
   for (const user of users) {
-    // Rumi's reminders (WI-150) speak for the day's plan, the coming block and a start that
-    // passed; while they are on, the older reminders for the same three moments stay quiet.
+    // Rumi's reminders (WI-150) speak for the day's plan, the coming goal, a start that passed
+    // and the evening; while they are on, the older reminders for those moments stay quiet.
     const rumi = user.rumiReminders;
     const streak = rumi ? await streakFor(user, now) : null;
     await locked(user.id, async (tx) => {
+      const nudges = nudgeSetting(user.studyNudges);
       if (streak)
-        candidates += await processRumiReminders(tx, user, streak, now);
+        candidates += await processRumiReminders(
+          tx,
+          user,
+          streak,
+          now,
+          inQuietHours(
+            hhmm(now, user.timezone),
+            nudges.quietStart,
+            nudges.quietEnd,
+          ),
+        );
       // Study Nudges first (WI-028): the daily reminder below stays in the inbox on an evening
       // that already had a study check-in, so the owner is never pushed twice for one thing.
       candidates += await processStudyNudges(
@@ -42,11 +54,12 @@ export async function processNotifications(now = new Date()) {
               ...user.studyNudges,
               morningEnabled: false,
               blockStartEnabled: false,
+              // One evening push at most (WI-152): Rumi's wrap is the evening's word.
+              eveningEnabled: false,
             }
           : user.studyNudges,
         now,
       );
-      const nudges = nudgeSetting(user.studyNudges);
       for (const pref of user.preferences) {
         const day = dayKey(now, pref.timezone);
         const plan = await tx.dailyPlan.findUnique({

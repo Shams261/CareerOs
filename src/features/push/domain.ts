@@ -29,8 +29,8 @@ export function notificationPath(type: string, dedupeKey: string) {
  * reminder stays in the inbox and on Today, which only show once the device is unlocked.
  */
 export const LOCK_SCREEN_TEXT: Record<string, string> = {
-  UPCOMING_BLOCK: 'A planned block starts soon.',
-  OVERDUE_TASK: 'A planned block has no session recorded yet.',
+  UPCOMING_BLOCK: 'A planned goal starts soon.',
+  OVERDUE_TASK: 'A planned goal has no session recorded yet.',
   DAILY_PROGRESS: 'Ready to review your day?',
   MISSED_CHECK_IN: 'Your daily check-in is waiting.',
   JOB_FOLLOW_UP: 'A job follow-up is due.',
@@ -42,7 +42,7 @@ export const LOCK_SCREEN_TEXT: Record<string, string> = {
     'You don’t need a perfect day—just a first step. Your plan is here when you’re ready.',
   STUDY_EVENING:
     'I don’t see a study session recorded for today yet. Would a short session still help, or would you rather move it?',
-  STUDY_BLOCK: 'A study block has started. Open Silsila to begin or move it.',
+  STUDY_BLOCK: 'A study goal has started. Open Silsila to begin or move it.',
   // WI-101: Rumi's afternoon line; the line itself stays in the app.
   STUDY_MIDDAY: 'Rumi has a line for the afternoon.',
 };

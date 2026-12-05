@@ -15,6 +15,7 @@ import {
 } from './domain';
 import { isDsa } from '@/lib/categories';
 import { followPractice } from '@/features/roadmap/follow';
+import { fulfilFromAttemptIn } from '@/features/week/service';
 import type { Prisma } from '@/generated/prisma/client';
 async function ownedProblem(
   tx: Prisma.TransactionClient,
@@ -204,6 +205,15 @@ export async function recordAttemptIn(
     },
   });
   await followPractice(tx, user.id, { problemId: problem.id }, now);
+  // This week's goal for the problem (WI-152): "Practise" is met by any attempt, "Solve
+  // independently" by one solved on the owner's own. The attempt itself is as recorded.
+  await fulfilFromAttemptIn(
+    tx,
+    user,
+    problem.id,
+    input.solvedIndependently,
+    now,
+  );
   return attempt;
 }
 /** Moves the open step to another day by hand (the later steps keep their own days). */

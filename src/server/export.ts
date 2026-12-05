@@ -34,6 +34,7 @@ export async function exportOwnerData(userId: string, now = new Date()) {
     prep,
     jobActivities,
     reviews,
+    weekGoals,
     preferences,
     notifications,
     calendar,
@@ -82,7 +83,13 @@ export async function exportOwnerData(userId: string, now = new Date()) {
     db().interviewRound.findMany(own),
     db().interviewPrepItem.findMany(own),
     db().jobActivity.findMany(own),
-    db().weeklyReview.findMany({ ...own, include: { priorities: true } }),
+    db().weeklyReview.findMany(own),
+    // WI-152: every week's goals (what a review called priorities) with their logged units.
+    db().weekGoal.findMany({
+      ...own,
+      orderBy: [{ weekStart: 'asc' }, { ordering: 'asc' }],
+      include: { entries: { orderBy: { createdAt: 'asc' } } },
+    }),
     db().notificationPreference.findMany(own),
     db().notificationLog.findMany({
       ...own,
@@ -160,6 +167,7 @@ export async function exportOwnerData(userId: string, now = new Date()) {
       (r) => !r.learningTopicId && !r.jobApplicationId,
     ),
     weeklyReviews: reviews,
+    weekGoals,
     notificationPreferences: preferences,
     studyNudges,
     revisionCards,

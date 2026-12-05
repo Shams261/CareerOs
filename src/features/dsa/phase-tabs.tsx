@@ -1,6 +1,4 @@
-'use client';
 import Link from 'next/link';
-import { useEffect } from 'react';
 import { cn } from '@/lib/utils';
 
 export type PhaseTab = {
@@ -13,22 +11,17 @@ export type PhaseTab = {
 
 /**
  * The three phases and the whole bank as links (WI-147): each is its own address, so a phase
- * can be bookmarked and shared, and Back returns to the one before. Nothing is locked. The
- * open phase is remembered in this browser so `/dsa` alone returns to it; a phase named in the
- * address always wins.
+ * can be bookmarked and shared, and Back returns to the one before. Nothing is locked. Since
+ * WI-152 `/dsa` alone opens the phase the recommended work is in, not the tab that was open
+ * last; a phase named in the address always wins.
  */
 export function PhaseTabs({
   tabs,
   current,
-  cookie,
 }: {
   tabs: PhaseTab[];
   current: string;
-  cookie: string;
 }) {
-  useEffect(() => {
-    document.cookie = `${cookie}=${current}; path=/; max-age=31536000; samesite=lax`;
-  }, [cookie, current]);
   return (
     <nav
       aria-label="Practice phases"

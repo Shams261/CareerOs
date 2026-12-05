@@ -4,8 +4,8 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { RumiMark } from '@/features/agent/mark';
 import {
-  Sun,
-  CalendarDays,
+  House,
+  Target,
   Route,
   Code2,
   Briefcase,
@@ -14,29 +14,31 @@ import {
   Ellipsis,
   X,
 } from 'lucide-react';
-// Labels say what you do there; routes are unchanged. Ask Rumi (WI-040) closes the menu since
-// WI-060: Rumi opens from the round button on every page. The phone bar holds the daily places;
-// the rest sit behind More on a phone. Learn (/learn) stays reachable by URL and from item links
-// but is off the menu since WI-012.
+// Labels say what you do there; routes are unchanged. Since WI-152 (ADR-036) the order follows
+// the day: Home (/today), Goal (/calendar: the Target, the week's goals, the days), then where
+// the work is done and seen. Rumi opens from the round button on every page as well. The phone
+// bar holds the daily places; the rest sit behind More on a phone. Learn (/learn) stays
+// reachable by URL and from item links but is off the menu since WI-012.
 /** Rumi's own mark in the menu (WI-111), sized like the line icons beside it. */
 function RumiNavMark({ size }: { size?: number; 'aria-hidden'?: 'true' }) {
   return <RumiMark size={(size ?? 18) + 4} />;
 }
 const items = [
-  ['/today', 'Today', Sun],
-  ['/calendar', 'Plan', CalendarDays],
-  ['/roadmap', 'Roadmap', Route],
+  ['/today', 'Home', House],
+  ['/calendar', 'Goal', Target],
   ['/dsa', 'Practice', Code2],
   ['/progress', 'Progress', TrendingUp],
+  ['/roadmap', 'Roadmap', Route],
   ['/jobs', 'Jobs', Briefcase],
-  ['/settings', 'Settings', Settings],
   ['/rumi', 'Ask Rumi', RumiNavMark],
+  ['/settings', 'Settings', Settings],
 ] as const;
 /**
- * The phone bar: the places used daily. Since WI-150 Practice and Progress are on it; Plan and
- * Jobs sit behind More. Weekly review is reached from Progress.
+ * The phone bar: the places used daily. Since WI-152 they are Home, Goal, Practice and
+ * Progress; Roadmap, Jobs, Rumi and Settings sit behind More. Weekly review is reached from
+ * Progress.
  */
-const PHONE = ['/today', '/dsa', '/roadmap', '/progress'] as const;
+const PHONE = ['/today', '/calendar', '/dsa', '/progress'] as const;
 /** The phone bar's shorter words. */
 const SHORT: Record<string, string> = { '/rumi': 'Rumi' };
 const bar = PHONE.map((href) => items.find((i) => i[0] === href)!);

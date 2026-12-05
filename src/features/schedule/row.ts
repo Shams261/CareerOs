@@ -157,7 +157,7 @@ export function blockFacts(blocks: BlockLike[], now: Date) {
 /** "12 blocks planned · 4 done · 2 not recorded · 1 recorded, needs update · 14h 30m planned"; zeros stay out. */
 export function factsLine(f: ReturnType<typeof blockFacts>) {
   if (!f.planned) return 'Nothing planned';
-  const parts = [`${f.planned} block${f.planned === 1 ? '' : 's'} planned`];
+  const parts = [`${f.planned} goal${f.planned === 1 ? '' : 's'} planned`];
   if (f.done) parts.push(`${f.done} done`);
   if (f.skipped) parts.push(`${f.skipped} skipped`);
   if (f.notRecorded) parts.push(`${f.notRecorded} not recorded`);

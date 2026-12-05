@@ -160,7 +160,7 @@ describe.skipIf(!url)('coach notifications (PostgreSQL)', () => {
     });
     // The lock screen only ever gets the general line.
     expect(JSON.parse(pushPayload(sent[0])).body).toBe(
-      'A study block has started. Open Silsila to begin or move it.',
+      'A study goal has started. Open Silsila to begin or move it.',
     );
     expect(pushPayload(sent[0])).not.toContain('Two pointers');
     expect(JSON.parse(pushPayload(sent[0])).url).toBe('/today#study-nudge');

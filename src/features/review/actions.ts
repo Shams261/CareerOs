@@ -90,7 +90,7 @@ export async function prepareNextWeekAction(_s: ActionState, f: FormData) {
     syncSoon(user);
     revalidatePath('/calendar');
     return r.generated
-      ? `Prepared ${r.generated} day${r.generated === 1 ? '' : 's'}: ${r.blocks} block${r.blocks === 1 ? '' : 's'} scheduled for next week.`
-      : `Next week was already prepared (${r.blocks} blocks). Nothing changed.`;
+      ? `Prepared ${r.generated} day${r.generated === 1 ? '' : 's'}: ${r.blocks} goal${r.blocks === 1 ? '' : 's'} scheduled for next week.`
+      : `Next week was already prepared (${r.blocks} goals). Nothing changed.`;
   });
 }
