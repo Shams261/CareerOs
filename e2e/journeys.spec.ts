@@ -86,7 +86,7 @@ test('a student adds a goal with no target or roadmap, logs two of five, moves t
 
   // Today while it runs: one occurrence and one timer, however often the page is opened.
   await page.goto('/today');
-  await expect(page.locator('li.agenda-row', { hasText: goal })).toHaveCount(1);
+  await expect(page.locator('li[data-row]', { hasText: goal })).toHaveCount(1);
   await expect(
     page.getByRole('region', { name: 'Current focus' }),
   ).toContainText('In session');
@@ -152,7 +152,7 @@ test('a student adds a goal with no target or roadmap, logs two of five, moves t
   const anyTime = page.getByRole('list', { name: 'Goals for any time' });
   await expect(anyTime).toContainText(goal);
   await expect(anyTime).toContainText('2 done today');
-  await expect(page.locator('li.agenda-row', { hasText: goal })).toContainText(
+  await expect(page.locator('li[data-row]', { hasText: goal })).toContainText(
     'Done',
   );
   await accessible(page);
@@ -233,7 +233,7 @@ test('a goal for today runs through Focus to Done', async ({ page }) => {
   await form.getByRole('button', { name: 'More: how many, kind' }).click();
   await form.getByLabel(/^Kind/).fill('DSA');
   await form.getByRole('button', { name: 'Add goal' }).click();
-  const row = page.locator('li.agenda-row', {
+  const row = page.locator('li[data-row]', {
     hasText: 'Graphs: BFS practice',
   });
   // A goal whose time has passed may be the large first row; its place in the list is kept.
@@ -251,7 +251,7 @@ test('a goal for today runs through Focus to Done', async ({ page }) => {
   await page.getByRole('button', { name: /^Done/ }).click();
   await page.waitForURL(/\/today/);
   await expect(
-    page.locator('li.agenda-row', { hasText: 'Graphs: BFS practice' }),
+    page.locator('li[data-row]', { hasText: 'Graphs: BFS practice' }),
   ).toContainText('Done');
   // The finished goal is acknowledged once, by name (WI-152).
   await expect(page.getByRole('status', { name: 'Goal done' })).toContainText(
@@ -344,7 +344,7 @@ test('a problem is added without a link and an attempt is recorded', async ({
   const add = page.getByRole('form', { name: 'Add problem' });
   await add.getByLabel('Title').fill('Two Sum');
   await add.getByRole('button', { name: 'Add problem' }).click();
-  const row = page.locator('.problem-line', { hasText: 'Two Sum' });
+  const row = page.locator('[data-problem]', { hasText: 'Two Sum' });
   await expect(row).toBeVisible();
   await expect(row).toContainText('Unattempted');
   await accessible(page);
@@ -355,11 +355,11 @@ test('a problem is added without a link and an attempt is recorded', async ({
   // One press saves the attempt (WI-149): the answer sets the confidence.
   await page.getByRole('button', { name: /^With hints/ }).click();
   await expect(page.getByText(/Saved as Okay/)).toBeVisible();
-  await expect(page.locator('.facts-strip')).toContainText('Okay');
-  await expect(page.locator('.facts-strip')).toContainText(/Attempts\s*1/);
+  await expect(page.locator('[data-facts]')).toContainText('Okay');
+  await expect(page.locator('[data-facts]')).toContainText(/Attempts\s*1/);
   // The first attempt starts the revision ladder: step 1 in three days (WI-094).
-  await expect(page.locator('.facts-strip')).toContainText('1 of 3');
-  await expect(page.locator('.ladder-step').first()).toContainText(
+  await expect(page.locator('[data-facts]')).toContainText('1 of 3');
+  await expect(page.locator('[data-ladder-step]').first()).toContainText(
     'Revision 1',
   );
   // The detailed form is one link away (WI-091): a chip sets the confidence, Save records it.
@@ -368,7 +368,7 @@ test('a problem is added without a link and an attempt is recorded', async ({
   // The answer chooses the confidence chip (WI-093); the owner can still change it.
   await expect(page.getByRole('radio', { name: 'Okay' })).toBeChecked();
   await page.getByRole('button', { name: 'Save attempt' }).click();
-  await expect(page.locator('.facts-strip')).toContainText(/Attempts\s*2/);
+  await expect(page.locator('[data-facts]')).toContainText(/Attempts\s*2/);
   // The form is fresh again: nothing chosen, no stale confidence.
   await expect(page.getByRole('radio', { name: 'Okay' })).not.toBeChecked();
   await expect(
@@ -388,8 +388,8 @@ test('a problem is added without a link and an attempt is recorded', async ({
   await expect(page.getByText('recorded just now')).toBeVisible();
   await page.getByRole('button', { name: /^On my own/ }).click();
   await expect(page.getByText(/Saved as Solid · \d+ min/)).toBeVisible();
-  await expect(page.locator('.facts-strip')).toContainText('Solid');
-  await expect(page.locator('.facts-strip')).toContainText(/Attempts\s*3/);
+  await expect(page.locator('[data-facts]')).toContainText('Solid');
+  await expect(page.locator('[data-facts]')).toContainText(/Attempts\s*3/);
   await fitsPhone(page, page.url().replace(/^https?:\/\/[^/]+/, ''));
 });
 
@@ -527,7 +527,7 @@ test('a move card is applied and undone', async ({ page }) => {
   await form.getByLabel(/^Kind/).fill('DSA');
   await form.getByRole('button', { name: 'Add goal' }).click();
   await expect(
-    page.locator('li.agenda-row', { hasText: 'Heaps: top-k practice' }),
+    page.locator('li[data-row]', { hasText: 'Heaps: top-k practice' }),
   ).toHaveCount(1);
   await page.goto('/rumi');
   await page
@@ -547,7 +547,7 @@ test('a move card is applied and undone', async ({ page }) => {
   await expect(page.getByText('Goal back in its slot.')).toBeVisible();
   await page.goto('/today');
   await expect(
-    page.locator('li.agenda-row', { hasText: 'Heaps: top-k practice' }),
+    page.locator('li[data-row]', { hasText: 'Heaps: top-k practice' }),
   ).toContainText('00:40');
 });
 
@@ -1054,7 +1054,7 @@ test('a past day closes with each goal left decided', async ({ page }) => {
   await form.getByLabel(/^Start time/).fill('09:00');
   await form.getByRole('button', { name: 'Add goal' }).click();
   await expect(
-    page.locator('li.agenda-row', { hasText: 'Heaps reading' }),
+    page.locator('li[data-row]', { hasText: 'Heaps reading' }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Close the day' }).first().click();
   const panel = page.getByRole('dialog', { name: 'Close the day' });
@@ -1070,7 +1070,7 @@ test('a past day closes with each goal left decided', async ({ page }) => {
     .click();
   await expect(panel).toBeHidden();
   await expect(
-    page.locator('li.agenda-row', { hasText: 'Heaps reading' }),
+    page.locator('li[data-row]', { hasText: 'Heaps reading' }),
   ).toContainText(/Let go|Skipped/);
   await expect(page.getByRole('button', { name: 'Close the day' })).toHaveCount(
     0,
@@ -1112,7 +1112,7 @@ test('Practice holds the DSA curriculum: three phases, lessons, due today and th
   // says where it belongs, which is choosing its phase.
   await page.goto('/dsa');
   await page
-    .locator('.problem-line', { hasText: 'Two Sum' })
+    .locator('[data-problem]', { hasText: 'Two Sum' })
     .getByRole('link', { name: 'Two Sum' })
     .click();
   await page.getByRole('button', { name: 'More for Two Sum' }).click();
@@ -1176,7 +1176,7 @@ test('Practice holds the DSA curriculum: three phases, lessons, due today and th
   if ((await band.getAttribute('aria-expanded')) !== 'true')
     await page.keyboard.press('Enter');
   await expect(band).toHaveAttribute('aria-expanded', 'true');
-  const pattern = page.locator('.problem-group', { has: band });
+  const pattern = page.locator('[data-pattern]', { has: band });
   await expect(
     pattern.getByRole('region', { name: 'Learn Two Pointers' }),
   ).toContainText('pattern two pointers');
@@ -1184,7 +1184,7 @@ test('Practice holds the DSA curriculum: three phases, lessons, due today and th
   await expect(
     page.getByRole('button', { name: 'Copy topic for ChatGPT' }),
   ).toHaveCount(0);
-  await expect(pattern.locator('.problem-line').first()).toBeVisible();
+  await expect(pattern.locator('[data-problem]').first()).toBeVisible();
   await accessible(page);
 
   // A filter narrows the rows and never the progress; the search can widen to every phase.
@@ -1192,10 +1192,10 @@ test('Practice holds the DSA curriculum: three phases, lessons, due today and th
   await expect(page.locator('.practice-facts')).toContainText(
     '0 of 133 solved independently',
   );
-  await expect(page.locator('.problem-line')).toHaveCount(1);
+  await expect(page.locator('[data-problem]')).toHaveCount(1);
   await page.getByLabel('Search all phases').check();
   await expect(page).toHaveURL(/scope=all/);
-  await expect(page.locator('.problem-line')).toHaveCount(3);
+  await expect(page.locator('[data-problem]')).toHaveCount(3);
 
   // The phase is the address: shareable, and an explicit one wins. Without one the page opens
   // where the recommended work is (WI-152), never on the tab that was open last.

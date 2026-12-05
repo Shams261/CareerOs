@@ -1,5 +1,7 @@
 'use client';
 import Link from 'next/link';
+import { cn } from '@/lib/utils';
+import { PRACTICE_PILL, PROBLEM_LINK } from './classes';
 import { confidenceWord } from './words';
 import { useEffect, useState } from 'react';
 import {
@@ -73,6 +75,61 @@ export type Group = {
 const tone = { RED: 'danger', YELLOW: 'warning', GREEN: 'success' } as const;
 const level = { EASY: 'Easy', MEDIUM: 'Medium', HARD: 'Hard' } as const;
 
+// Widths: Tailwind's `max-[1101px]` means "below 1101px", the old rules' "up to 1100px".
+// Hover is `[&:hover]:`, which a touch screen keeps on the last tap as the old rules did.
+
+// The library: four aligned columns (title, difficulty, status, platform), one below 1101px.
+// It dims while a filter's page is on its way (the region is `#library`).
+const TABLE = cn(
+  'grid grid-cols-[minmax(0,1fr)_90px_280px_32px] items-center gap-x-5 gap-y-0 max-[1101px]:grid-cols-[minmax(0,1fr)]',
+  '[#library.is-pending_&]:opacity-[0.55] [#library.is-pending_&]:[transition:opacity_var(--motion-fast)_var(--motion-easing)]',
+);
+// A pattern's band: the name left in ink, its counts and the chevron (WI-058). Narrow
+// screens put the counts under the name.
+const BAND = cn(
+  'col-span-full grid cursor-pointer grid-cols-[1fr_auto_auto] items-center gap-3 border-0 border-t bg-none text-left font-bold text-ink [border-style:solid_none_none]',
+  'max-[1101px]:grid-cols-[1fr_auto]',
+);
+// A closed band is a plain row; only the open one is tinted (WI-093).
+const BAND_CLOSED =
+  'mt-0 rounded-none border-t-divider bg-transparent px-2.5 py-3 [&:hover]:bg-subtle';
+const BAND_OPEN =
+  'mt-3 rounded-sm border-t-transparent bg-primary-soft px-3.5 py-2.5 [&:hover]:[filter:brightness(0.97)]';
+// The owner's current pattern is outlined.
+const BAND_CURRENT = '[box-shadow:inset_0_0_0_1px_var(--primary)]';
+const BAND_NAME =
+  'col-start-1 text-left text-[15px] tracking-[0.2px] max-[1101px]:row-start-1';
+// Secondary ink: meta grey on the open band's tint is under 4.5:1.
+const BAND_PLATFORM = 'ml-2 text-[13px] font-normal text-ink-2';
+const BAND_META =
+  'col-start-2 row-start-1 inline-flex items-center gap-2 text-[13px] font-medium text-ink-2 max-[1101px]:col-start-1 max-[1101px]:row-start-2';
+const BAND_CHEVRON =
+  'col-start-3 justify-self-end [transition:transform_var(--motion-fast)_var(--motion-easing)] max-[1101px]:col-start-2 max-[1101px]:row-start-1';
+
+// A problem's row sits on the table's columns; below 1101px it is the title over one meta line.
+const LINE = cn(
+  'relative col-span-full grid grid-cols-subgrid items-center border-t border-t-divider px-0 py-2.5 [&:hover]:bg-subtle',
+  'max-[1101px]:grid-cols-[minmax(0,1fr)] max-[1101px]:gap-0.5 max-[1101px]:py-[9px]',
+);
+const CELL_TITLE = 'flex min-w-0 items-baseline gap-2 max-[1101px]:flex-wrap';
+const TAG = 'muted text-[13px] whitespace-nowrap';
+// The difficulty and the status are two columns on a desktop, one line on a phone (WI-093).
+const CELL_META =
+  'contents max-[1101px]:flex max-[1101px]:flex-wrap max-[1101px]:items-center max-[1101px]:gap-x-1.5 max-[1101px]:gap-y-1 max-[1101px]:text-[13px]';
+// Difficulty in meta ink (WI-093): colour belongs to the confidence and the due state.
+const CELL_LEVEL =
+  'overflow-hidden text-[13px] text-ellipsis whitespace-nowrap text-meta';
+// On the one meta line a dot goes before the status and before its date.
+const DOT_BEFORE =
+  "max-[1101px]:before:mr-1.5 max-[1101px]:before:text-meta max-[1101px]:before:content-['·']";
+const CELL_STATUS = `inline-flex items-center gap-2.5 whitespace-nowrap max-[1101px]:gap-1.5 ${DOT_BEFORE}`;
+const LADDER_DATE = `min-w-0 text-left text-[13px] whitespace-nowrap tabular-nums ${DOT_BEFORE}`;
+// The platform link sits above the title's link, which reaches over the row (WI-091).
+const CELL_OPEN =
+  'relative z-[1] justify-self-end text-[13px] whitespace-nowrap max-[1101px]:hidden';
+const OPEN_LINK =
+  'inline-flex items-center gap-1 rounded-[4px] px-2 py-1 text-ink-2 no-underline [&:hover]:bg-surface [&:hover]:text-primary';
+
 /**
  * Patterns as bands that open to their problems; the open set starts from `openIds`. A closed
  * band is a plain row and only the open one is tinted (WI-093); the rows carry the title, the
@@ -105,46 +162,62 @@ export function PatternGroups({
       return next;
     });
   return (
-    <div className="problem-table">
+    <div className={TABLE}>
       {groups.map((g) => {
         const isOpen = open.has(g.id);
         return (
           <div
             key={g.id}
             id={`p-${g.id}`}
-            className="problem-group scroll-mt-4"
+            data-pattern
+            className="contents scroll-mt-4"
           >
             <button
               type="button"
-              className={`pattern-band${isOpen ? ' is-open' : ''}${g.current ? ' is-current' : ''}`}
+              className={cn(
+                BAND,
+                isOpen ? BAND_OPEN : BAND_CLOSED,
+                g.current && BAND_CURRENT,
+              )}
               aria-expanded={isOpen}
               aria-controls={`pattern-${g.id}`}
               onClick={() => toggle(g.id)}
             >
-              <span className="pattern-band-name">
+              <span className={BAND_NAME}>
                 {g.name}
                 {g.platform && (
-                  <span className="pattern-band-platform">{g.platform}</span>
+                  <span className={BAND_PLATFORM}>{g.platform}</span>
                 )}
               </span>
-              <span className="pattern-band-meta">
+              <span className={BAND_META}>
                 {g.total !== undefined
                   ? g.total > 0
                     ? `${g.solved ?? 0} of ${g.total} solved`
                     : `${g.learn?.length ?? 0} to learn`
                   : `${g.attempted} of ${g.rows.length} attempted`}
-                {g.due > 0 && <span className="pill warning">{g.due} due</span>}
-                {g.current && <span className="pill success">Current</span>}
+                {g.due > 0 && (
+                  <span className={`pill warning ${PRACTICE_PILL}`}>
+                    {g.due} due
+                  </span>
+                )}
+                {g.current && (
+                  <span className={`pill success ${PRACTICE_PILL}`}>
+                    Current
+                  </span>
+                )}
               </span>
               <ChevronDown
                 size={16}
                 aria-hidden="true"
-                className="pattern-band-chevron"
+                className={cn(
+                  BAND_CHEVRON,
+                  isOpen && '[transform:rotate(180deg)]',
+                )}
               />
             </button>
             <div
               id={`pattern-${g.id}`}
-              className="problem-group-rows"
+              className="col-span-full grid grid-cols-subgrid"
               hidden={!isOpen}
             >
               {(g.about || !!g.prerequisites?.length) && (
@@ -246,40 +319,36 @@ export function PatternGroups({
                   </h3>
                 )}
               {g.rows.map((p) => (
-                <div key={p.id} className="problem-line">
+                <div key={p.id} data-problem className={LINE}>
                   {/* The title's link reaches over the whole row (WI-091); the platform link at
                       the row's end sits above it. */}
-                  <span className="problem-cell-title">
+                  <span className={CELL_TITLE}>
                     <Link
                       prefetch={false}
-                      className="problem-title"
+                      className={`${PROBLEM_LINK} after:absolute after:inset-0 after:content-['']`}
                       href={`/dsa/${p.id}`}
                     >
                       {p.title}
                     </Link>
                     {p.more && !p.phase && (
-                      <span className="muted problem-tag">more practice</span>
+                      <span className={TAG}>more practice</span>
                     )}
-                    {p.phase && (
-                      <span className="muted problem-tag">{p.phase}</span>
-                    )}
+                    {p.phase && <span className={TAG}>{p.phase}</span>}
                     {/* A technique names the way in, so it shows only once the problem has
                         been tried (WI-150). */}
                     {p.attempted &&
                       p.techniques?.map((t) => (
-                        <span key={t} className="muted problem-tag">
+                        <span key={t} className={TAG}>
                           {t}
                         </span>
                       ))}
                   </span>
                   {/* One meta line on a phone, two columns on a desktop (WI-093). */}
-                  <span className="problem-cell-meta">
-                    <span className="problem-cell-level">
-                      {level[p.difficulty]}
-                    </span>
-                    <span className="problem-cell-status">
+                  <span className={CELL_META}>
+                    <span className={CELL_LEVEL}>{level[p.difficulty]}</span>
+                    <span className={CELL_STATUS}>
                       <span
-                        className={`pill ${p.attempted ? tone[p.confidence] : ''}`}
+                        className={`pill ${p.attempted ? tone[p.confidence] : ''} ${PRACTICE_PILL}`}
                       >
                         {p.attempted
                           ? confidenceWord(p.confidence)
@@ -287,17 +356,25 @@ export function PatternGroups({
                       </span>
                       {p.ladder && (
                         <span
-                          className={`problem-date${p.ladder.state === 'due' ? ' is-due' : ''}${p.ladder.missed ? ' is-missed' : ''}`}
+                          className={cn(
+                            LADDER_DATE,
+                            // Due today reads as a warning; a missed step in red until then.
+                            p.ladder.state === 'due'
+                              ? 'font-semibold text-warning-text'
+                              : p.ladder.missed
+                                ? 'text-danger'
+                                : 'text-meta',
+                          )}
                         >
                           {p.ladder.text}
                         </span>
                       )}
                     </span>
                   </span>
-                  <span className="problem-cell-open">
+                  <span className={CELL_OPEN}>
                     {p.url && (
                       <a
-                        className="problem-open"
+                        className={OPEN_LINK}
                         href={p.url}
                         target="_blank"
                         rel="noopener noreferrer"

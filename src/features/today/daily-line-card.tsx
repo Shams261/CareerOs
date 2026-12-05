@@ -107,7 +107,7 @@ export function DailyLine({
   const root = useRef<HTMLElement>(null);
   // While the band shows the date, the header's own date line steps aside (WI-076).
   useEffect(() => {
-    const head = root.current?.closest<HTMLElement>('.today-head, .home-head');
+    const head = root.current?.closest<HTMLElement>('[data-band-host]');
     if (!head) return;
     if (enabled) head.setAttribute('data-band', 'on');
     else head.removeAttribute('data-band');

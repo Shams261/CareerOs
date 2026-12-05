@@ -18,6 +18,11 @@ import { cn } from '@/lib/utils';
 import { MAX_INPUT, parseInput, trace, TRACES, type TraceKind } from './trace';
 
 const PLAY_MS = 1400;
+// One number of the input: its value, its index, and the pointers standing on it.
+const CELL =
+  'grid min-w-10 justify-items-center gap-0.5 rounded-[8px] border px-1 pt-1.5 pb-1';
+// The facts and the stack under the cells read as one quiet line each.
+const FACTS = 'text-[14px] text-ink-2 tabular-nums';
 const query = '(prefers-reduced-motion: reduce)';
 function useReducedMotion() {
   return useSyncExternalStore(
@@ -118,13 +123,13 @@ function Trace({ kind }: { kind: TraceKind }) {
   };
 
   return (
-    <div className="trace">
+    <div className="grid gap-3 [&_p]:m-0">
       <p className="muted">
         Not this problem: {meta.question}
         {kind === 'binary-search' ? ` Target ${target}.` : ''}
       </p>
       <div
-        className={`trace-stage${reduced ? '' : ' is-animated'}`}
+        className="grid gap-2.5 rounded-md border border-border bg-surface-2 p-3.5 focus-visible:[outline:2px_solid_var(--focus)] focus-visible:outline-offset-2"
         tabIndex={0}
         role="group"
         aria-label={`Trace, step ${at + 1} of ${run.steps.length}. Left and right arrows move.`}
@@ -137,7 +142,10 @@ function Trace({ kind }: { kind: TraceKind }) {
           );
         }}
       >
-        <ol className="trace-cells" aria-hidden="true">
+        <ol
+          className="m-0 flex list-none flex-wrap gap-1.5 p-0"
+          aria-hidden="true"
+        >
           {run.input.map((v, i) => {
             const inRange =
               step.range && i >= step.range[0] && i <= step.range[1];
@@ -148,32 +156,45 @@ function Trace({ kind }: { kind: TraceKind }) {
             return (
               <li
                 key={i}
-                className={`trace-cell${inRange ? ' in-range' : ''}${marks.length ? ' is-marked' : ''}${onStack ? ' on-stack' : ''}`}
+                className={cn(
+                  CELL,
+                  // In the window: tinted. On the stack: a dashed teal edge. A pointer on
+                  // it: a bar under the cell. The colours ease unless motion is reduced.
+                  inRange ? 'bg-primary-soft' : 'bg-surface',
+                  inRange || onStack ? 'border-primary' : 'border-border',
+                  onStack && 'border-dashed',
+                  marks.length > 0 &&
+                    '[box-shadow:inset_0_-3px_0_var(--primary)]',
+                  !reduced &&
+                    '[transition:background-color_200ms_ease,border-color_200ms_ease]',
+                )}
               >
-                <span className="trace-value">{v}</span>
-                <span className="trace-index">{i}</span>
-                <span className="trace-mark">{marks.join(' ')}</span>
+                <span className="font-semibold tabular-nums">{v}</span>
+                <span className="text-[11px] text-meta">{i}</span>
+                <span className="min-h-3.5 text-[11px] font-bold text-primary">
+                  {marks.join(' ')}
+                </span>
               </li>
             );
           })}
         </ol>
         {step.stack && (
-          <p className="trace-stack" aria-hidden="true">
+          <p className={FACTS} aria-hidden="true">
             Stack:{' '}
             {step.stack.length
               ? step.stack.map((i) => run.input[i]).join(' ')
               : 'empty'}
           </p>
         )}
-        <p className="trace-facts">{step.facts.join(' · ')}</p>
-        <p className="trace-narration" aria-live="polite">
+        <p className={FACTS}>{step.facts.join(' · ')}</p>
+        <p className="min-h-[3em]" aria-live="polite">
           <span className="muted">
             Step {at + 1} of {run.steps.length}.{' '}
           </span>
           {step.narration}
         </p>
       </div>
-      <div className="actions trace-controls">
+      <div className="actions m-0 [&_.button]:gap-1.5">
         <Button
           type="button"
           className="secondary"
@@ -217,7 +238,7 @@ function Trace({ kind }: { kind: TraceKind }) {
           </Button>
         )}
       </div>
-      <form className="trace-input" onSubmit={apply} noValidate>
+      <form className="grid max-w-[420px] gap-2" onSubmit={apply} noValidate>
         <label>
           Your numbers (up to {MAX_INPUT})
           <input
@@ -238,7 +259,7 @@ function Trace({ kind }: { kind: TraceKind }) {
             />
           </label>
         )}
-        <div className="actions">
+        <div className="actions m-0 items-center">
           <Button type="submit" className="secondary small">
             Trace these
           </Button>

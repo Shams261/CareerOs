@@ -37,7 +37,10 @@ export function AttemptForm({
   return (
     <>
       {note && (
-        <p className="form-success attempt-note-line" role="status">
+        <p
+          className="form-success mx-0 mt-0 mb-3 inline-flex items-center gap-1.5"
+          role="status"
+        >
           <Check size={14} aria-hidden="true" /> {note}
         </p>
       )}
@@ -80,7 +83,7 @@ function AttemptFields({
     <ActionForm
       action={attemptAction}
       label="Record attempt"
-      className="dsa-form attempt-form"
+      className="dsa-form"
       onSettled={(result) => {
         if (result.ok) onSaved(result);
       }}
@@ -114,8 +117,8 @@ function AttemptFields({
       </fieldset>
       {/* The confidence as chips, chosen by the answer and open to change, with the minutes
           beside them (WI-093). */}
-      <div className="attempt-line">
-        <fieldset className="choice-group is-chips">
+      <div className="mx-0 mt-3.5 mb-3 flex flex-wrap items-end gap-x-7 gap-y-3">
+        <fieldset className="choice-group is-chips m-0">
           <legend>Confidence now</legend>
           {(
             [
@@ -143,12 +146,13 @@ function AttemptFields({
             </label>
           ))}
         </fieldset>
-        <label className="attempt-minutes">
+        <label className="m-0">
           Minutes{' '}
           <span className="muted">
             {defaultMinutes ? '(from the session)' : '(optional)'}
           </span>
           <input
+            className="mb-0 w-24"
             name="durationMinutes"
             type="number"
             min="1"
@@ -158,7 +162,7 @@ function AttemptFields({
         </label>
       </div>
       {/* The two notes stay behind links until there is something to write (WI-091). */}
-      <div className="attempt-notes">
+      <div className="mx-0 mt-0 mb-3 flex gap-4 text-[13px] empty:hidden">
         {!mistakeOpen && (
           <Button
             type="button"

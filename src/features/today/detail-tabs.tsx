@@ -17,8 +17,8 @@ export function DetailTabs({
   const [chosen, setChosen] = useState<string | null>(focus);
   const active = items.find((item) => item.key === chosen) ?? null;
   return (
-    <div className="row-tabs">
-      <div className="disclosure-tabs">
+    <div className="mt-3">
+      <div className="flex flex-wrap gap-x-5 gap-y-1">
         {items.map((item) => (
           <button
             type="button"
@@ -38,7 +38,7 @@ export function DetailTabs({
       </div>
       {active && (
         <div
-          className="row-tab-panel"
+          className="mt-2.5"
           data-panel-focus={active.key}
           tabIndex={-1}
           key={active.key}

@@ -68,7 +68,7 @@ function AttentionRow({
         <ActionForm
           action={clearToDoAction}
           broadcast="attention"
-          className="attention-read"
+          className="pb-2 pl-[66px] [&_fieldset]:m-0 [&_fieldset]:border-0 [&_fieldset]:p-0"
         >
           <input type="hidden" name="key" value={todoKey(item)} />
           <Button variant="link" aria-label={`Clear: ${item.title}`}>
@@ -200,7 +200,10 @@ export function AttentionPages({ items }: { items: AttentionItem[] }) {
         ))}
       </ul>
       {view.pages > 1 && (
-        <nav className="attention-pager" aria-label="Attention pages">
+        <nav
+          className="mt-3 flex items-center justify-between gap-3"
+          aria-label="Attention pages"
+        >
           <button
             type="button"
             className="button secondary small"

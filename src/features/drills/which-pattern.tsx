@@ -7,6 +7,18 @@ import { drillResult, type Card, type Pick } from './deck';
 
 const level = { EASY: 'Easy', MEDIUM: 'Medium', HARD: 'Hard' } as const;
 
+// One of the four patterns to pick: a key, the name, and a mark once the card is answered.
+const OPTION =
+  'flex min-h-12 w-full items-center gap-3 rounded-md border bg-none px-3.5 py-2.5 text-left text-ink focus-visible:[outline:2px_solid_var(--focus)] focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-60 [&:hover:not(:disabled)]:border-border-strong';
+// Before the pick every option is the same; after it the answer is green, the owner's own
+// pick keeps a strong edge and the others fade.
+const OPTION_STATE = {
+  open: 'cursor-pointer border-border bg-surface-2',
+  answer: 'cursor-pointer border-success bg-success-soft',
+  picked: 'cursor-pointer border-border-strong bg-surface-2',
+  dim: 'cursor-default border-border bg-surface-2 opacity-60',
+};
+
 /**
  * Which Pattern? (WI-030): one card at a time, four patterns to choose from, then the
  * answer and its signal. The picks stay in this page; nothing is saved or recorded as an
@@ -56,13 +68,13 @@ export function WhichPattern({ deck }: { deck: Card[] }) {
         {result.mixedUp.length ? (
           <>
             <p className="muted">Mixed up</p>
-            <ul className="drill-mixed">
+            <ul className="m-0 pl-[18px]">
               {result.mixedUp.map((pair) => (
                 <li key={pair}>{pair}</li>
               ))}
             </ul>
             <p className="muted">The problems</p>
-            <ul className="drill-missed">
+            <ul className="mx-0 mt-0 mb-4 grid gap-1 pl-[18px]">
               {missed.map((c) => (
                 <li key={c.problemId}>
                   <Link
@@ -107,21 +119,23 @@ export function WhichPattern({ deck }: { deck: Card[] }) {
       <h2 id="drill-title" ref={heading} tabIndex={-1}>
         {card.title}
       </h2>
-      <fieldset className="drill-options">
-        <legend className="muted">Which pattern solves it?</legend>
+      <fieldset className="m-0 grid gap-2 p-0 [border:0]">
+        <legend className="muted mb-1.5 text-[14px]">
+          Which pattern solves it?
+        </legend>
         {card.options.map((option, i) => {
           const state = !picked
-            ? ''
+            ? 'open'
             : option === card.answer
-              ? ' is-answer'
+              ? 'answer'
               : option === picked
-                ? ' is-picked'
-                : ' is-dim';
+                ? 'picked'
+                : 'dim';
           return (
             <button
               key={option}
               type="button"
-              className={`drill-option${state}`}
+              className={`${OPTION} ${OPTION_STATE[state]}`}
               aria-pressed={picked ? option === picked : undefined}
               disabled={!!picked && option !== picked && option !== card.answer}
               onClick={() => choose(option)}
@@ -129,7 +143,7 @@ export function WhichPattern({ deck }: { deck: Card[] }) {
               <span className="drill-key" aria-hidden="true">
                 {i + 1}
               </span>
-              <span>{option}</span>
+              <span className="flex-1">{option}</span>
               {picked && option === card.answer && (
                 <Check size={16} aria-label="The pattern" />
               )}
@@ -142,7 +156,7 @@ export function WhichPattern({ deck }: { deck: Card[] }) {
       </fieldset>
       <div aria-live="polite">
         {picked && (
-          <div className="drill-reveal">
+          <div className="grid gap-1.5 rounded-md bg-surface-2 px-3.5 py-3">
             <p>
               <b>{right ? 'Yes' : 'Not quite'}.</b> {card.answer}
               {card.signal ? `: ${card.signal}` : '.'}

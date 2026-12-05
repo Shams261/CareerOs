@@ -1,4 +1,5 @@
 'use client';
+import { BIG_TIMER } from './timer-class';
 import { useSecondTick } from '@/lib/clock-tick';
 import { clock } from './ring';
 
@@ -75,7 +76,7 @@ export function LiveCountdown({
   return (
     <div className="live-countdown" suppressHydrationWarning>
       <time
-        className="live-timer launcher-timer"
+        className={`live-timer ${BIG_TIMER}`}
         aria-live="off"
         suppressHydrationWarning
       >

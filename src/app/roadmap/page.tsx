@@ -100,7 +100,12 @@ export default async function RoadmapPage() {
             <h2 id="roadmaps-heading" className="agenda-heading">
               Roadmaps{' '}
               {live.length > 0 && (
-                <span className="muted agenda-count">· {live.length}</span>
+                <span
+                  data-part="count"
+                  className="muted text-[15px] font-medium"
+                >
+                  · {live.length}
+                </span>
               )}
             </h2>
           </div>

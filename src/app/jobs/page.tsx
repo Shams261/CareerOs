@@ -1,5 +1,6 @@
 import { RumiPose } from '@/features/agent/pose';
 import Link from 'next/link';
+import { groupLabel } from '@/features/schedule/block-row';
 import { owner } from '@/server/db';
 import { dayKey, hhmm, shortDate, weekdayDate } from '@/lib/time';
 import { funnelSnapshot, jobSnapshot } from '@/features/jobs/service';
@@ -260,7 +261,7 @@ export default async function Jobs({
             {groups.map((g) => (
               <div key={g.stage ?? 'all'} className="jobs-group">
                 {g.stage && (
-                  <p className="agenda-label">
+                  <p data-part="label" className={groupLabel()}>
                     {label(g.stage)} · {g.items.length}
                   </p>
                 )}

@@ -54,11 +54,14 @@ export async function FirstRunToday({
   return (
     <>
       {/* The daily line greets here too (WI-073): the first-run header is Today's header. */}
-      <header className="home-head">
+      <header
+        className="mb-5 data-[band=on]:[&>.eyebrow]:hidden"
+        data-band-host
+      >
         <p className="eyebrow">
           {formatInTimeZone(bounds.start, user.timezone, 'EEEE · d MMMM yyyy')}
         </p>
-        <h1>Today</h1>
+        <h1 className="m-0 mt-1">Today</h1>
         <DailyLine
           day={day}
           part={part}
@@ -71,25 +74,30 @@ export async function FirstRunToday({
           )}
         />
       </header>
-      <div className="home-grid">
-        <div className="home-main">
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(260px,340px)] items-start gap-6 max-[900px]:grid-cols-[minmax(0,1fr)]">
+        <div className="grid min-w-0 gap-5">
           <section
-            className="welcome-hero has-pose"
+            className="relative rounded-[16px] border border-border bg-primary-soft py-7 pr-[164px] pl-[30px] phone:py-[22px] phone:pr-[112px] phone:pl-5"
             aria-labelledby="welcome-heading"
           >
             <RumiPose
               pose="checklist"
               size={128}
-              className="welcome-pose"
+              className="absolute right-[22px] bottom-3.5 phone:right-3 phone:!w-[92px] phone:[--pose:92px]"
               priority
             />
-            <p className="eyebrow welcome-eyebrow">A good place to start</p>
-            <h2 id="welcome-heading">Start small. Build your rhythm.</h2>
-            <p>
+            <p className="eyebrow text-primary">A good place to start</p>
+            <h2
+              id="welcome-heading"
+              className="mt-2 mb-2 text-[clamp(24px,2.6vw,30px)] tracking-[-0.02em]"
+            >
+              Start small. Build your rhythm.
+            </h2>
+            <p className="m-0 mb-5 max-w-[52ch] text-ink-2">
               Choose one thing that matters today. Silsila turns it into a clear
               next step, without filling your day for you.
             </p>
-            <div className="welcome-actions">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-3 [&_.button_svg]:align-[-0.15em]">
               <PanelButton panel="add-block" className="button">
                 Add my first goal <ArrowRight size={16} aria-hidden="true" />
               </PanelButton>
@@ -107,7 +115,8 @@ export async function FirstRunToday({
               </div>
               <PanelButton
                 panel="add-block"
-                className="link-button agenda-add-button"
+                className="link-button inline-flex items-center gap-1 text-[17px] whitespace-nowrap"
+                data-part="add"
                 data-shortcut="add-block"
               >
                 <Plus size={16} aria-hidden="true" /> Add a goal
@@ -132,7 +141,9 @@ export async function FirstRunToday({
               </div>
             </div>
           </section>
-          <p className="home-pace">One next step, at your pace.</p>
+          <p className="m-0 text-[14px] text-meta">
+            One next step, at your pace.
+          </p>
         </div>
         {!hidden && (
           <section

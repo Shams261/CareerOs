@@ -14,7 +14,12 @@ import { weekDays, shiftDay } from '@/lib/day';
 import { RoutineForm, CategoryOptions } from '@/features/schedule/forms';
 import { deleteRoutineAction } from '@/features/schedule/actions';
 import { ConfirmDelete } from '@/components/confirm-delete';
-import { BlockRowShell } from '@/features/schedule/block-row';
+import { cn } from '@/lib/utils';
+import {
+  BlockRowShell,
+  BlockRows,
+  ROW_DETAILS,
+} from '@/features/schedule/block-row';
 import {
   blockResolution,
   blockTitle,
@@ -154,6 +159,7 @@ export default async function Calendar({
           )
         }
         title={title}
+        compact
         quiet={!round && !isFocusCategory(b.category, study)}
         meta={meta}
         // "Skipped: Let go · Skipped" said it twice.
@@ -166,7 +172,11 @@ export default async function Calendar({
         }
         side={
           <Link
-            className="agenda-details phone:inline-grid phone:min-h-10 phone:min-w-10 phone:place-items-center"
+            data-part="details"
+            className={cn(
+              ROW_DETAILS,
+              'phone:inline-grid phone:min-h-10 phone:min-w-10 phone:place-items-center',
+            )}
             href={`/today?date=${day}#block-${b.id}`}
             aria-label={`Open ${title} on Today, ${dayName(day)}`}
             prefetch={false}
@@ -303,10 +313,10 @@ export default async function Calendar({
               label={`${thisWeekShown ? 'Earlier this week' : 'Planned that week'} · ${board.earlier.length}`}
             >
               {/* Rows of other days say the day before the time: "Mon 30 · 07:30" needs its own room. */}
-              <div className="agenda is-compact [&_.agenda-row]:grid-cols-[118px_minmax(9rem,1fr)_minmax(0,auto)] phone:[&_.agenda-row]:grid-cols-[108px_minmax(0,1fr)]">
-                <ol className="plain-list agenda-rows">
+              <div className="[&_[data-row]]:grid-cols-[118px_minmax(9rem,1fr)_minmax(0,auto)] phone:[&_[data-row]]:grid-cols-[108px_minmax(0,1fr)]">
+                <BlockRows>
                   {board.earlier.map((b) => blockRow(b, true))}
-                </ol>
+                </BlockRows>
               </div>
             </Disclosure>
           </div>
@@ -342,12 +352,12 @@ export default async function Calendar({
         </p>
       </section>
       {unplanned && (
-        <div className="week-prepare">
+        <div className="mt-7">
           <PrepareNextWeekForm monday={days[0]} />
         </div>
       )}
       <SidePanel id="routines" title="Routines">
-        <div className="routines-panel">
+        <div>
           <FeedbackOutlet channel="routines" className="mb-3" />
           <Disclosure
             label="Add routine"
@@ -364,7 +374,9 @@ export default async function Calendar({
           {routines.map((r) => (
             <div
               key={r.id}
-              className="routine-row grid-cols-[minmax(0,1fr)_auto_auto]"
+              // A routine's row: its words, Edit and Delete on one line; an open form takes the
+              // whole width under them. The first row keeps a gap under "Add routine".
+              className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-4 gap-y-1 border-t border-border py-4 [&_.disclosure-panel]:col-span-full [&_.muted]:mt-0.5 [&>.disclosure]:contents [.disclosure+&]:mt-4 [.disclosure-panel+&]:mt-4"
             >
               <div>
                 <strong>{r.title}</strong>

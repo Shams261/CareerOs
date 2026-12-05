@@ -48,6 +48,7 @@ import { StartTarget } from '@/features/quicklog/start-button';
 import { AddToWeek } from '@/features/week/add-form';
 import { Disclosure } from '@/components/disclosure';
 import { PHASE_LABEL, patternLabel } from '@/features/dsa/manifest';
+import { PRACTICE_PILL } from '@/features/dsa/classes';
 import { inPractice } from '@/lib/item-href';
 import { ScheduleTargetForm } from '@/features/schedule/target-form';
 /** The tab names the problem; an id that is not the owner's answers 404 (WI-090). */
@@ -63,6 +64,11 @@ export async function generateMetadata({
 }
 
 const tone = { RED: 'danger', YELLOW: 'warning', GREEN: 'success' } as const;
+
+// An attempt: when, then what happened; on a phone the date sits over it.
+const ATTEMPT_ROW =
+  'grid grid-cols-[160px_minmax(0,1fr)] gap-x-5 gap-y-0.5 border-t border-t-divider px-0 py-3 text-[14px] first:[border-top:0] phone:grid-cols-[1fr]';
+const ATTEMPT_NOTE = 'muted mt-0.5 block';
 
 export default async function Problem({
   params,
@@ -252,12 +258,12 @@ export default async function Problem({
           />
         </SidePanel>
       )}
-      <dl className="job-facts facts-strip is-problem">
+      <dl data-facts className="job-facts mb-3 pb-1 [border-bottom:0]">
         <div>
           <dt className="muted">Confidence</dt>
           <dd>
             <span
-              className={`pill ${p.attemptsCount ? tone[p.confidence] : ''}`}
+              className={`pill ${p.attemptsCount ? tone[p.confidence] : ''} ${PRACTICE_PILL}`}
             >
               {p.attemptsCount ? confidenceWord(p.confidence) : 'Unattempted'}
             </span>
@@ -265,7 +271,11 @@ export default async function Problem({
         </div>
         <div>
           <dt className="muted">Revision</dt>
-          <dd className={ladder.state === 'due' ? 'is-due' : ''}>
+          <dd
+            className={
+              ladder.state === 'due' ? 'font-semibold text-warning-text' : ''
+            }
+          >
             {revisionFact}
             {p.revisionManual ? ' (set by hand)' : ''}
           </dd>
@@ -299,23 +309,23 @@ export default async function Problem({
           {!p.attempts.length && <p className="muted">No attempts yet.</p>}
           <ol className="plain-list">
             {p.attempts.map((a) => (
-              <li className="attempt-row" key={a.id}>
-                <span className="attempt-when">{date(a.attemptedAt)}</span>
+              <li className={ATTEMPT_ROW} key={a.id}>
+                <span className="text-[13px] text-meta tabular-nums">
+                  {date(a.attemptedAt)}
+                </span>
                 <span>
-                  <span className={`pill ${tone[a.confidenceAfter]}`}>
+                  <span
+                    className={`pill ${tone[a.confidenceAfter]} ${PRACTICE_PILL}`}
+                  >
                     {confidenceWord(a.confidenceAfter)}
                   </span>{' '}
                   {solvedText[a.solvedIndependently]}
                   {a.durationMinutes ? ` · ${a.durationMinutes} min` : ''}
                   {a.actualSessionId ? ' · during a recorded session' : ''}
                   {a.mistake && (
-                    <span className="muted attempt-note">
-                      Missed: {a.mistake}
-                    </span>
+                    <span className={ATTEMPT_NOTE}>Missed: {a.mistake}</span>
                   )}
-                  {a.notes && (
-                    <span className="muted attempt-note">{a.notes}</span>
-                  )}
+                  {a.notes && <span className={ATTEMPT_NOTE}>{a.notes}</span>}
                 </span>
               </li>
             ))}
@@ -344,7 +354,8 @@ export default async function Problem({
       {!(origin && from) && attempt}
       {origin && (
         <section
-          className="card flat problem-study"
+          // The roadmap's tool card keeps to a column's width here (WI-095).
+          className="card flat [&_.pane-tool.is-prompt]:mt-1 [&_.pane-tool.is-prompt]:max-w-[480px]"
           aria-labelledby="study-heading"
         >
           <div className="section-head">

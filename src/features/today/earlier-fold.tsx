@@ -16,10 +16,10 @@ export function EarlierFold({
   const [open, setOpen] = useState(false);
   const id = useId();
   return (
-    <div className="agenda-earlier-fold">
+    <div data-part="fold" className="mx-0 mt-1 mb-2">
       <button
         type="button"
-        className="disclosure-link"
+        className="disclosure-link text-[14px] text-ink-2"
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}
@@ -28,10 +28,10 @@ export function EarlierFold({
         <ChevronDown
           size={14}
           aria-hidden="true"
-          className="disclosure-chevron"
+          className="disclosure-chevron ml-1"
         />
       </button>
-      <div id={id} hidden={!open} className="agenda-earlier-rows">
+      <div id={id} hidden={!open} className="mt-1">
         {children}
       </div>
     </div>

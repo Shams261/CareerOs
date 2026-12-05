@@ -17,9 +17,16 @@ import {
   ExecutionControls,
   ManualSessionForm,
 } from '@/features/schedule/forms';
-import { BlockRowShell } from '@/features/schedule/block-row';
+import {
+  BlockRowShell,
+  BlockRows,
+  ROW_ACTIONS,
+  ROW_DETAILS,
+  groupLabel,
+} from '@/features/schedule/block-row';
 import { rowMeta } from '@/features/schedule/row';
 import { categoryGroup } from '@/lib/categories';
+import { cn } from '@/lib/utils';
 import { dayKey, minutes } from '@/lib/time';
 import type { ReactNode } from 'react';
 import type { ActualSession, TimeBlock } from '@/generated/prisma/client';
@@ -108,7 +115,12 @@ export function Agenda(props: Props) {
       entry.kind === 'block' ? (
         <BlockRow key={entry.key} entry={entry} {...props} />
       ) : (
-        <RoundRow key={entry.key} round={entry.round} zone={props.zone} />
+        <RoundRow
+          key={entry.key}
+          round={entry.round}
+          zone={props.zone}
+          compact={isToday}
+        />
       ),
     );
   // A group whose only row is the one shown large at the top has nothing left to list.
@@ -118,7 +130,7 @@ export function Agenda(props: Props) {
     ).length;
   return (
     <section
-      className={`agenda${isToday ? ' is-compact' : ''} overflow-hidden rounded-xl border border-border bg-surface`}
+      className="min-w-0 overflow-hidden rounded-xl border border-border bg-surface [grid-area:agenda]"
       aria-labelledby="agenda-heading"
     >
       {/* One card is the whole day (2026-12-04): the heading with its count, the goal that is
@@ -148,7 +160,7 @@ export function Agenda(props: Props) {
         {earlier.folded.length > 0 && (
           <div className="px-2">
             <EarlierFold label={earlier.label}>
-              <ol className="plain-list agenda-rows">{rows(earlier.folded)}</ol>
+              <BlockRows>{rows(earlier.folded)}</BlockRows>
             </EarlierFold>
           </div>
         )}
@@ -165,22 +177,22 @@ export function Agenda(props: Props) {
             </Link>
           </p>
         )}
-        <ol className="plain-list agenda-list">
+        <ol data-part="list" className="plain-list m-0">
           {sections.map(([label, list]) =>
             list.length ? (
-              <li
-                key={label || 'all'}
-                className="agenda-group"
-                hidden={!shown(list)}
-              >
+              <li key={label || 'all'} hidden={!shown(list)}>
                 {label && (
                   <p
-                    className={`agenda-label px-2${label === 'Now' ? ' is-now' : ''}`}
+                    data-part="label"
+                    className={cn(
+                      groupLabel({ now: label === 'Now', compact: isToday }),
+                      'px-2',
+                    )}
                   >
                     {label}
                   </p>
                 )}
-                <ol className="plain-list agenda-rows">{rows(list)}</ol>
+                <BlockRows rail={!isToday}>{rows(list)}</BlockRows>
               </li>
             ) : null,
           )}
@@ -189,15 +201,15 @@ export function Agenda(props: Props) {
           <Disclosure
             variant="link"
             label={`Cancelled · ${groups.cancelled.length}`}
-            className="agenda-cancelled mx-2"
+            className="mx-2 mt-3.5"
           >
-            <ol className="plain-list agenda-rows is-cancelled-list">
+            <BlockRows>
               {groups.cancelled.map((entry) =>
                 entry.kind === 'block' ? (
                   <BlockRow key={entry.key} entry={entry} {...props} />
                 ) : null,
               )}
-            </ol>
+            </BlockRows>
           </Disclosure>
         )}
       </div>
@@ -206,26 +218,39 @@ export function Agenda(props: Props) {
   );
 }
 
-function RoundRow({ round, zone }: { round: RoundLike; zone: string }) {
+function RoundRow({
+  round,
+  zone,
+  compact,
+}: {
+  round: RoundLike;
+  zone: string;
+  compact: boolean;
+}) {
   return (
-    <li className="agenda-row is-interview">
-      <span className="agenda-time">{hhmm(round.scheduledStart, zone)}</span>
-      <span className="agenda-dot" aria-hidden="true" />
-      <div className="agenda-body">
-        <h3 className="agenda-title">
-          <Briefcase size={16} aria-hidden="true" className="category-icon" />
+    <BlockRowShell
+      compact={compact}
+      resolution="interview"
+      time={hhmm(round.scheduledStart, zone)}
+      icon={
+        <Briefcase size={16} aria-hidden="true" className="category-icon" />
+      }
+      title={
+        <>
           {round.company} — {round.title}
-        </h3>
-        <p className="agenda-meta">
+        </>
+      }
+      meta={
+        <>
           Interview
           {round.scheduledEnd
             ? ` · Until ${hhmm(round.scheduledEnd, zone)}`
             : ''}
           {' · not on your schedule'}
-        </p>
-      </div>
-      <div className="agenda-side">
-        <div className="agenda-actions">
+        </>
+      }
+      side={
+        <div data-part="actions" className={ROW_ACTIONS}>
           <Link
             className="link-button"
             href={`/jobs/${round.applicationId}#round-${round.id}`}
@@ -237,8 +262,8 @@ function RoundRow({ round, zone }: { round: RoundLike; zone: string }) {
             <ResourceLink url={round.meetingUrl}>Meeting link</ResourceLink>
           )}
         </div>
-      </div>
-    </li>
+      }
+    />
   );
 }
 
@@ -291,6 +316,7 @@ function BlockRow({
     <BlockRowShell
       id={`block-${block.id}`}
       hidden={props.heroBlockId === block.id}
+      compact={day === today}
       resolution={resolution}
       unresolved={unresolved}
       justDone={
@@ -338,7 +364,7 @@ function BlockRow({
       }
       side={
         <>
-          <div className="agenda-actions">
+          <div data-part="actions" className={ROW_ACTIONS}>
             {round && (
               <Link
                 className="link-button"
@@ -354,7 +380,7 @@ function BlockRow({
               <ActionForm
                 action={executionAction}
                 broadcast="blocks"
-                className="row-decide"
+                className="contents [&_.link-button]:min-h-7 [&_.link-button]:text-[15px] [&_.link-button]:font-medium [&_.link-button]:text-ink-2 [&_.link-button:hover]:text-primary [&_.link-button:hover]:underline"
               >
                 <input type="hidden" name="id" value={block.id} />
                 <input type="hidden" name="reason" value="Let go" />
@@ -373,7 +399,7 @@ function BlockRow({
                 <ActionForm
                   action={executionAction}
                   broadcast="blocks"
-                  className="row-decide"
+                  className="contents [&_.link-button]:min-h-7 [&_.link-button]:text-[15px] [&_.link-button]:font-medium [&_.link-button]:text-ink-2 [&_.link-button:hover]:text-primary [&_.link-button:hover]:underline"
                 >
                   <input type="hidden" name="id" value={block.id} />
                   <button
@@ -430,7 +456,8 @@ function BlockRow({
           </div>
           <PanelButton
             panel={panelId}
-            className="agenda-details"
+            data-part="details"
+            className={ROW_DETAILS}
             aria-label={`Details: ${title}`}
           >
             <ChevronRight size={18} aria-hidden="true" />
@@ -457,13 +484,16 @@ function BlockRow({
         {/* One record (WI-068): however many times the block was paused and resumed, its
             time reads as one total. It goes with the block, in one Delete (WI-070). */}
         {block.sessions.length > 0 && (
-          <section className="row-recorded" aria-label="Recorded time">
+          <section
+            className="mt-3 mb-1 flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-[10px] bg-surface-2 px-3 py-2.5 [&_.inline-delete]:ml-auto [&_p]:m-0"
+            aria-label="Recorded time"
+          >
             <p>
               <strong>Recorded {sessionLength(recorded, allEnded)}</strong>
               {!allEnded && <span className="muted"> · running</span>}
             </p>
             {notes.length > 0 && (
-              <ul className="plain-list row-recorded-notes">
+              <ul className="plain-list basis-full text-[14px] text-ink-2">
                 {notes.map((line) => (
                   <li key={line}>{line}</li>
                 ))}
@@ -497,7 +527,7 @@ function BlockRow({
         {/* One Delete for the block and its time (WI-070). Recorded time asks once, in
             place; either way the modal closes and the Undo above the list brings both back. */}
         {allEnded && (
-          <div className="row-danger">
+          <div className="mt-3 border-t border-divider pt-2.5">
             {block.sessions.length ? (
               <ConfirmDelete
                 action={deleteBlockAction}

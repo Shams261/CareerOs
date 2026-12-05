@@ -29,6 +29,11 @@ import {
   patternLabel,
   type Phase,
 } from '@/features/dsa/manifest';
+import {
+  PRACTICE_PILL,
+  PROBLEM_LINK,
+  PROBLEM_TITLE,
+} from '@/features/dsa/classes';
 import { PhaseTabs } from '@/features/dsa/phase-tabs';
 import { TopicForm, ProblemForm } from '@/features/dsa/forms';
 import { LibraryFilters } from '@/features/dsa/library-filters';
@@ -42,6 +47,7 @@ import { Disclosure } from '@/components/disclosure';
 import { PanelButton, SidePanel } from '@/components/side-panel';
 import { UtilityMenu } from '@/components/utility-menu';
 import { dayKey, hhmm } from '@/lib/time';
+import { cn } from '@/lib/utils';
 import { resourceUrl } from '@/lib/validation';
 import { formatInTimeZone } from 'date-fns-tz';
 import {
@@ -65,6 +71,20 @@ const ROLE_LABEL: Record<string, string> = {
   REVISION: 'Drill',
   RESOURCE: 'Reading',
 };
+// A row of the Due for revision panel: the name, its chips, then a meta line under the name.
+// On a phone the chips go under each other at the row's end.
+const DUE_ROW =
+  'grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-5 gap-y-0.5 border-t border-t-divider px-0 py-3 first:[border-top:0] phone:grid-cols-[minmax(0,1fr)_auto]';
+const DUE_PILL = `${PRACTICE_PILL} phone:col-start-2 phone:row-start-2 phone:justify-self-end`;
+const DUE_DATE =
+  'min-w-14 text-right text-[13px] whitespace-nowrap text-meta tabular-nums';
+const ROW_META = 'muted col-start-1 text-[13px]';
+// A row of the Topics panel: the name wraps, and its actions sit under it from the left; an
+// open Edit form takes the row's whole width.
+const TOPIC_ROW =
+  'grid grid-cols-[minmax(0,1fr)] items-center gap-x-4 gap-y-0.5 border-t border-t-divider px-0 py-3 first:[border-top:0]';
+const TOPIC_ACTIONS =
+  'flex flex-wrap items-center justify-start gap-x-4 gap-y-2 [&_.disclosure-panel]:col-[1/-1] [&_.disclosure-panel]:basis-full [&>.disclosure]:contents';
 const dayLabel = (day: string) =>
   formatInTimeZone(new Date(`${day}T12:00:00Z`), 'UTC', 'd MMM');
 
@@ -321,14 +341,14 @@ export default async function Dsa({
               )}
               <PanelButton
                 panel="add-problem"
-                className="link-button today-util only-phone"
+                className="link-button today-util hidden phone:flex"
               >
                 Add a problem
               </PanelButton>
             </UtilityMenu>
             <PanelButton
               panel="add-problem"
-              className="button secondary only-desktop"
+              className="button secondary phone:hidden"
             >
               Add a problem
             </PanelButton>
@@ -424,7 +444,7 @@ export default async function Dsa({
                 <span>
                   <PanelButton
                     panel="revision-queue"
-                    className="link-button practice-due"
+                    className="link-button text-[length:inherit] font-semibold"
                   >
                     {dueCount} due for revision{' '}
                     <ArrowRight size={14} aria-hidden="true" />
@@ -446,23 +466,23 @@ export default async function Dsa({
               {queue.map((p) => {
                 const ladder = ladderState(p, day);
                 return (
-                  <li className="problem-row" key={p.id}>
+                  <li className={DUE_ROW} key={p.id}>
                     <Link
                       prefetch={false}
-                      className="problem-title"
+                      className={PROBLEM_LINK}
                       href={`/dsa/${p.id}`}
                     >
                       {p.title}
                     </Link>
-                    <span className={`pill ${tone[p.confidence]}`}>
+                    <span className={`pill ${tone[p.confidence]} ${DUE_PILL}`}>
                       {confidenceWord(p.confidence)}
                     </span>
-                    <span className="problem-date">
-                      <span className="pill warning">
+                    <span className={DUE_DATE}>
+                      <span className={`pill warning ${DUE_PILL}`}>
                         {ladderLine(ladder, dayLabel) ?? 'Due today'}
                       </span>
                     </span>
-                    <span className="problem-meta muted">
+                    <span className={ROW_META}>
                       {patternLabel(p.topic.name)} · {p.platform} ·{' '}
                       {p.difficulty.toLowerCase()}
                       {p.phase ? ` · ${PHASE_LABEL[p.phase]}` : ''}
@@ -471,16 +491,18 @@ export default async function Dsa({
                 );
               })}
               {ws.due.lessons.map((l) => (
-                <li className="problem-row" key={l.id}>
+                <li className={DUE_ROW} key={l.id}>
                   <Link
                     prefetch={false}
-                    className="problem-title"
+                    className={PROBLEM_LINK}
                     href={`/dsa/learn/${l.id}`}
                   >
                     {l.title}
                   </Link>
-                  <span className="pill warning">Revise today</span>
-                  <span className="problem-meta muted">
+                  <span className={`pill warning ${DUE_PILL}`}>
+                    Revise today
+                  </span>
+                  <span className={ROW_META}>
                     {ROLE_LABEL[l.role] ?? 'Lesson'}
                   </span>
                 </li>
@@ -557,22 +579,22 @@ export default async function Dsa({
                 const total = problems.filter((p) => p.topicId === t.id).length;
                 const isCurrent = t.id === currentTopic?.id;
                 return (
-                  <li className="topic-row" key={t.id}>
-                    <span>
-                      <span className="problem-title">
+                  <li className={TOPIC_ROW} key={t.id}>
+                    <span className="grid min-w-0 gap-0.5">
+                      <span className={cn(PROBLEM_TITLE, 'whitespace-normal')}>
                         {t.name}
                         {isCurrent && (
                           <span className="pill success">Current</span>
                         )}
                       </span>
-                      <span className="problem-meta muted">
+                      <span className={ROW_META}>
                         {total} problem{total === 1 ? '' : 's'}
                         {mine.length
                           ? ` · ${mine.length} practiced · ${counts(mine)}`
                           : ' · nothing practiced yet'}
                       </span>
                     </span>
-                    <span className="topic-actions">
+                    <span className={TOPIC_ACTIONS}>
                       {
                         <ActionForm action={makeCurrentAction}>
                           <input type="hidden" name="id" value={t.id} />

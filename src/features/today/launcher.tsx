@@ -1,3 +1,5 @@
+import { BIG_TIMER } from '@/features/execution/timer-class';
+import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { ActionForm } from '@/components/action-form';
@@ -93,7 +95,9 @@ export function Launcher({
               : categoryGroup(state.session.category)
             ).replace(/^Other$/, '')}
         {round && <> · {prepLink(round)}</>}
-        {intention && <span className="launcher-intention">“{intention}”</span>}
+        {intention && (
+          <span className="mt-1 block italic text-ink-2">“{intention}”</span>
+        )}
       </>
     );
     // Like Focus (WI-060): time left to the block's target, continuing from the time
@@ -116,7 +120,7 @@ export function Launcher({
     ) : (
       <LiveTimer
         startedAt={state.session.startedAt.toISOString()}
-        className="launcher-timer"
+        className={BIG_TIMER}
       />
     );
     action = block ? (
@@ -210,7 +214,7 @@ export function Launcher({
       const fraction = total > 0 ? Math.min(1, 1 - left / total) : 1;
       timer = (
         <div className="live-countdown is-paused">
-          <time className="live-timer launcher-timer">
+          <time className={`live-timer ${BIG_TIMER} text-ink-2`}>
             {left > 0 ? clock(left) : 'Time is up'}
           </time>
           <span className="live-countdown-of">
@@ -237,21 +241,38 @@ export function Launcher({
   const live = state.kind === 'running';
   return (
     <section
-      className={`launcher${live ? ' is-live' : ''}`}
+      // The first, large row of the day's card: one column, the tint is its wrapper's.
+      className="grid grid-cols-1 items-center gap-x-6 gap-y-2 px-5 py-8 phone:px-4 phone:py-5"
       aria-label="Current focus"
+      data-launcher
     >
-      <div className="launcher-main">
-        <p className="eyebrow launcher-eyebrow">
-          <span className="launcher-dot" aria-hidden="true" />
+      <div className="min-w-0">
+        <p className="eyebrow flex items-center gap-2 text-ink-2">
+          <span
+            className={cn(
+              'size-[9px] rounded-full bg-primary',
+              live ? 'inline-block' : 'hidden',
+            )}
+            aria-hidden="true"
+          />
           {eyebrow}
         </p>
-        <h2>{title}</h2>
-        <p className="launcher-meta">{context}</p>
-        <div className="launcher-next">{next}</div>
+        <h2 className="mt-1 mb-0.5 text-[2rem] tracking-[-0.01em] [overflow-wrap:anywhere] phone:text-[1.375rem]">
+          {title}
+        </h2>
+        <p className="m-0 text-[17px] text-ink-2 [&_.link]:text-[length:inherit] [&_.link]:font-medium [&_.link]:text-primary [&_.link]:no-underline [&_.link:hover]:underline">
+          {context}
+        </p>
+        <div className="mt-3.5 border-t border-divider pt-3 text-[16px] text-ink-2 empty:hidden">
+          {next}
+        </div>
       </div>
-      <div className="launcher-side">
+      <div className="flex max-w-[320px] flex-col items-start gap-2 justify-self-start phone:items-stretch [&_.live-countdown]:justify-items-start">
         {timer}
-        <div className="launcher-action">{action}</div>
+        {/* A result wraps under its button instead of widening the side (WI-066). */}
+        <div className="flex items-center gap-2 [&_.actions]:m-0 [&_.actions]:justify-end phone:[&_.actions]:justify-start [&_.actions_.button:not(.secondary)]:min-h-12 [&_.actions_.button:not(.secondary)]:px-6 [&_.actions_.button:not(.secondary)]:py-0 [&_.actions_.button:not(.secondary)]:text-[17px] phone:[&_.actions_.button:not(.secondary)]:flex-auto [&_.form-success]:max-w-[320px] [&_.form-success]:text-right [&_.form-success]:whitespace-normal">
+          {action}
+        </div>
       </div>
     </section>
   );
