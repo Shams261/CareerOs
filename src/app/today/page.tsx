@@ -85,7 +85,7 @@ export default async function Today({
         ? (passed?.id ?? null)
         : null;
   const top = !isToday ? null : hero?.kind === 'launcher' && live ? (
-    <div className="border-y border-divider bg-primary-soft [&_.launcher]:m-0 [&_.launcher]:rounded-none [&_.launcher]:border-0 [&_.launcher]:bg-transparent [&_.launcher]:px-5 [&_.launcher]:py-8 phone:[&_.launcher]:px-4 phone:[&_.launcher]:py-5 [&_.launcher-eyebrow]:text-ink-2 [&_.launcher]:grid-cols-1 [&_.launcher_h2]:mt-1 [&_.launcher_h2]:text-[2rem] phone:[&_.launcher_h2]:text-[1.375rem] [&_.launcher-side]:justify-self-start [&_.launcher-action]:flex [&_.launcher-action]:items-center [&_.launcher-action]:gap-2">
+    <div className="border-y border-divider bg-primary-soft">
       <Launcher
         state={live}
         blocks={v.blocks}

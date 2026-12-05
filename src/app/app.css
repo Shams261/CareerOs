@@ -1107,10 +1107,6 @@ summary {
 .running-actions .button {
   margin-top: 4px;
 }
-/* The launcher's countdown held at a pause (WI-070): no dot, the bar still. */
-.live-countdown.is-paused .launcher-timer {
-  color: var(--ink-2);
-}
 .live-countdown.is-paused .live-countdown-bar i {
   background: var(--border-strong);
 }
@@ -2658,9 +2654,6 @@ span > svg {
   /* The launcher row keeps its own height; a tall rail grows the agenda row (WI-049). */
   grid-template-rows: auto 1fr;
 }
-.today-workspace > .launcher {
-  grid-area: launcher;
-}
 .today-workspace > .agenda {
   grid-area: agenda;
   min-width: 0;
@@ -2668,97 +2661,6 @@ span > svg {
 .today-rail {
   grid-area: rail;
   min-width: 0;
-}
-/* Launcher: one compact surface; the timer and the primary action on the right. */
-.launcher {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px 24px;
-  align-items: center;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 22px 26px;
-  margin-bottom: 36px;
-}
-.launcher-main {
-  min-width: 0;
-}
-.launcher-eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.launcher-dot {
-  display: none;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--primary);
-}
-.launcher.is-live .launcher-dot {
-  display: inline-block;
-}
-.launcher.is-live .launcher-eyebrow {
-  color: var(--primary);
-}
-.launcher h2 {
-  font-size: 28px;
-  margin: 4px 0 2px;
-  letter-spacing: -0.01em;
-  overflow-wrap: anywhere;
-}
-.launcher-meta {
-  margin: 0;
-  font-size: 17px;
-  color: var(--ink-2);
-}
-.launcher-meta .link {
-  color: var(--primary);
-  font-weight: 500;
-  font-size: inherit;
-  text-decoration: none;
-}
-.launcher-meta .link:hover {
-  text-decoration: underline;
-}
-.launcher-next {
-  margin: 14px 0 0;
-  padding-top: 12px;
-  border-top: 1px solid var(--border-subtle);
-  font-size: 16px;
-  color: var(--ink-2);
-}
-.launcher-next:empty {
-  display: none;
-}
-.launcher-side {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
-}
-.launcher-timer {
-  display: block;
-  font-size: 44px;
-  line-height: 1.1;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-.launcher-timer .live-dot {
-  display: none;
-}
-.launcher-action .actions {
-  margin: 0;
-  justify-content: flex-end;
-}
-.launcher .actions .button:not(.secondary) {
-  min-height: 48px;
-  padding: 0 24px;
-  font-size: 17px;
-}
-.launcher.is-live {
-  border-color: var(--primary);
 }
 /* Agenda: an open list with a timeline rail. */
 .agenda-head {
@@ -3275,7 +3177,6 @@ a.attention-link:hover .attention-title {
   border-color: var(--border);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .launcher,
   .agenda-row,
   .attention-title {
     transition:
@@ -3323,22 +3224,6 @@ a.attention-link:hover .attention-title {
   }
 }
 @media (max-width: 700px) {
-  .launcher {
-    grid-template-columns: 1fr;
-    padding: 16px;
-  }
-  .launcher-side {
-    align-items: stretch;
-  }
-  .launcher-timer {
-    text-align: left;
-  }
-  .launcher .actions {
-    justify-content: flex-start;
-  }
-  .launcher .actions .button:not(.secondary) {
-    flex: 1 1 auto;
-  }
   .agenda-rows::before {
     left: 70px;
   }
@@ -4042,7 +3927,7 @@ button.attention-link {
 }
 @media (max-width: 700px) {
   .shell:has(.focus-card) .running-now,
-  .shell:has(.launcher) .running-now {
+  .shell:has([data-launcher]) .running-now {
     display: none;
   }
 }
@@ -6383,12 +6268,6 @@ html[data-panel-open] .rumi-fab-wrap {
   height: 100%;
   background: var(--primary);
 }
-.launcher-intention {
-  display: block;
-  margin-top: 4px;
-  font-style: italic;
-  color: var(--ink-2);
-}
 @media (max-width: 700px) {
   .live-countdown {
     justify-items: start;
@@ -6700,15 +6579,6 @@ html[data-panel-open] .rumi-fab-wrap {
     margin-top: 4px;
   }
 }
-/* The Up next card: the day's one primary, a little warmer than the rows below it. */
-.today-workspace > .launcher {
-  background: var(--primary-soft);
-  border-color: var(--border);
-  padding: 24px 28px;
-}
-.today-workspace > .launcher h2 {
-  font-size: clamp(22px, 2.2vw, 28px);
-}
 
 /* A rail card that opens somewhere (WI-080): the link in its corner reaches over the whole
    card, so the card is the target and the corner says where it goes. */
@@ -6800,11 +6670,6 @@ html[data-panel-open] .rumi-fab-wrap {
 .agenda-status.is-planned {
   color: var(--muted);
 }
-/* On the Up next tint the meta grey falls under 4.5:1; the eyebrow and meta take ink-2. */
-.today-workspace > .launcher .launcher-eyebrow,
-.today-workspace > .launcher .launcher-meta {
-  color: var(--ink-2);
-}
 
 /* WI-066: in the Activity panel the chain sits under its sentence, not over it. */
 .side-panel .chain,
@@ -6818,16 +6683,6 @@ html[data-panel-open] .rumi-fab-wrap {
 
 .form-grid > .form-wide {
   grid-column: 1 / -1;
-}
-/* A result in the Up next card wraps under its button instead of widening the side and
-   squeezing the title (WI-066). */
-.launcher-side {
-  max-width: 320px;
-}
-.launcher-action .form-success {
-  max-width: 320px;
-  white-space: normal;
-  text-align: right;
 }
 
 /* WI-069: the block forms open in a centred modal with its own scroll, so the page never
