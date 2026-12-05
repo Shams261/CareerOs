@@ -86,7 +86,7 @@ test('a student adds a goal with no target or roadmap, logs two of five, moves t
 
   // Today while it runs: one occurrence and one timer, however often the page is opened.
   await page.goto('/today');
-  await expect(page.locator('li.agenda-row', { hasText: goal })).toHaveCount(1);
+  await expect(page.locator('li[data-row]', { hasText: goal })).toHaveCount(1);
   await expect(
     page.getByRole('region', { name: 'Current focus' }),
   ).toContainText('In session');
@@ -152,7 +152,7 @@ test('a student adds a goal with no target or roadmap, logs two of five, moves t
   const anyTime = page.getByRole('list', { name: 'Goals for any time' });
   await expect(anyTime).toContainText(goal);
   await expect(anyTime).toContainText('2 done today');
-  await expect(page.locator('li.agenda-row', { hasText: goal })).toContainText(
+  await expect(page.locator('li[data-row]', { hasText: goal })).toContainText(
     'Done',
   );
   await accessible(page);
@@ -233,7 +233,7 @@ test('a goal for today runs through Focus to Done', async ({ page }) => {
   await form.getByRole('button', { name: 'More: how many, kind' }).click();
   await form.getByLabel(/^Kind/).fill('DSA');
   await form.getByRole('button', { name: 'Add goal' }).click();
-  const row = page.locator('li.agenda-row', {
+  const row = page.locator('li[data-row]', {
     hasText: 'Graphs: BFS practice',
   });
   // A goal whose time has passed may be the large first row; its place in the list is kept.
@@ -251,7 +251,7 @@ test('a goal for today runs through Focus to Done', async ({ page }) => {
   await page.getByRole('button', { name: /^Done/ }).click();
   await page.waitForURL(/\/today/);
   await expect(
-    page.locator('li.agenda-row', { hasText: 'Graphs: BFS practice' }),
+    page.locator('li[data-row]', { hasText: 'Graphs: BFS practice' }),
   ).toContainText('Done');
   // The finished goal is acknowledged once, by name (WI-152).
   await expect(page.getByRole('status', { name: 'Goal done' })).toContainText(
@@ -527,7 +527,7 @@ test('a move card is applied and undone', async ({ page }) => {
   await form.getByLabel(/^Kind/).fill('DSA');
   await form.getByRole('button', { name: 'Add goal' }).click();
   await expect(
-    page.locator('li.agenda-row', { hasText: 'Heaps: top-k practice' }),
+    page.locator('li[data-row]', { hasText: 'Heaps: top-k practice' }),
   ).toHaveCount(1);
   await page.goto('/rumi');
   await page
@@ -547,7 +547,7 @@ test('a move card is applied and undone', async ({ page }) => {
   await expect(page.getByText('Goal back in its slot.')).toBeVisible();
   await page.goto('/today');
   await expect(
-    page.locator('li.agenda-row', { hasText: 'Heaps: top-k practice' }),
+    page.locator('li[data-row]', { hasText: 'Heaps: top-k practice' }),
   ).toContainText('00:40');
 });
 
@@ -1054,7 +1054,7 @@ test('a past day closes with each goal left decided', async ({ page }) => {
   await form.getByLabel(/^Start time/).fill('09:00');
   await form.getByRole('button', { name: 'Add goal' }).click();
   await expect(
-    page.locator('li.agenda-row', { hasText: 'Heaps reading' }),
+    page.locator('li[data-row]', { hasText: 'Heaps reading' }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Close the day' }).first().click();
   const panel = page.getByRole('dialog', { name: 'Close the day' });
@@ -1070,7 +1070,7 @@ test('a past day closes with each goal left decided', async ({ page }) => {
     .click();
   await expect(panel).toBeHidden();
   await expect(
-    page.locator('li.agenda-row', { hasText: 'Heaps reading' }),
+    page.locator('li[data-row]', { hasText: 'Heaps reading' }),
   ).toContainText(/Let go|Skipped/);
   await expect(page.getByRole('button', { name: 'Close the day' })).toHaveCount(
     0,

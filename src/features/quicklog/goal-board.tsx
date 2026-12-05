@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Check } from 'lucide-react';
 import { ActionForm } from '@/components/action-form';
 import { MoreMenu } from '@/components/more-menu';
+import { BlockRows } from '@/features/schedule/block-row';
 import { cn } from '@/lib/utils';
 import { hhmm, weekdayDate } from '@/lib/time';
 import { progressWords } from '@/features/week/domain';
@@ -70,13 +71,9 @@ export function GoalBoard<B>({
               row.type === 'block' ? (
                 <li
                   key={`b-${(row.block as { id: string }).id}`}
-                  className="agenda is-compact border-t border-divider px-[17px] first:border-t-0 phone:px-2.5 [&_.agenda-row]:list-none"
+                  className="border-t border-divider px-[17px] first:border-t-0 phone:px-2.5 [&_[data-row]]:list-none"
                 >
-                  {/* The compact rules hang on an ancestor: on the list itself the day's
-                      timeline rule stayed and ran through the title (2026-12-05). */}
-                  <ol className="plain-list agenda-rows">
-                    {renderBlock(row.block)}
-                  </ol>
+                  <BlockRows>{renderBlock(row.block)}</BlockRows>
                 </li>
               ) : (
                 <GoalRow

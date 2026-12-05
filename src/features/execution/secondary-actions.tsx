@@ -71,7 +71,7 @@ export function SecondaryActions({
       ref={root}
       className={
         always
-          ? 'relative inline-flex phone:[.agenda-actions_&]:static'
+          ? 'relative inline-flex phone:[[data-part=actions]_&]:static'
           : 'contents'
       }
     >

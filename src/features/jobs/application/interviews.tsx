@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { formatInTimeZone } from 'date-fns-tz';
 import { ChevronRight, X } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { ROW_DETAILS } from '@/features/schedule/block-row';
 import { ConfirmDelete } from '@/components/confirm-delete';
 import {
   deletePrepItemAction,
@@ -292,7 +294,8 @@ export function Interviews({ v }: { v: ApplicationView }) {
               )}
               <PanelButton
                 panel={panelId}
-                className="agenda-details"
+                data-part="details"
+                className={cn(ROW_DETAILS, 'no-underline')}
                 aria-label={`Details: ${r.title}`}
               >
                 <ChevronRight size={18} aria-hidden="true" />

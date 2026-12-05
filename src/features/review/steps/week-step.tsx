@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { ArrowRight, Briefcase } from 'lucide-react';
 import { CategoryIcon } from '@/components/category-icon';
 import { hhmm } from '@/lib/time';
-import { BlockRowShell } from '@/features/schedule/block-row';
+import { BlockRowShell, BlockRows } from '@/features/schedule/block-row';
 import {
   blockResolution,
   blockTitle,
@@ -134,7 +134,12 @@ export function WeekStep({ v }: { v: ReviewView }) {
               {summary.open.length > 0 && (
                 <>
                   <h4>Still to decide</h4>
-                  <ol className="plain-list agenda-rows">
+                  {/* The summary's headings are 17px with a little room under them; a row's
+                      title here is one of them. */}
+                  <BlockRows
+                    rail
+                    className="[&_[data-part=title]]:mb-1 [&_[data-part=title]]:text-[17px]"
+                  >
                     {summary.open.map(({ day, item: b }) => {
                       const resolution = blockResolution(b, now);
                       return (
@@ -163,7 +168,7 @@ export function WeekStep({ v }: { v: ReviewView }) {
                         />
                       );
                     })}
-                  </ol>
+                  </BlockRows>
                   {summary.more > 0 && (
                     <p className="muted">And {summary.more} more.</p>
                   )}

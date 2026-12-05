@@ -115,7 +115,8 @@ export async function FirstRunToday({
               </div>
               <PanelButton
                 panel="add-block"
-                className="link-button agenda-add-button"
+                className="link-button inline-flex items-center gap-1 text-[17px] whitespace-nowrap"
+                data-part="add"
                 data-shortcut="add-block"
               >
                 <Plus size={16} aria-hidden="true" /> Add a goal

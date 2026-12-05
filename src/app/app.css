@@ -2619,10 +2619,6 @@ span > svg {
   /* The launcher row keeps its own height; a tall rail grows the agenda row (WI-049). */
   grid-template-rows: auto 1fr;
 }
-.today-workspace > .agenda {
-  grid-area: agenda;
-  min-width: 0;
-}
 .today-rail {
   grid-area: rail;
   min-width: 0;
@@ -2640,233 +2636,8 @@ span > svg {
   letter-spacing: -0.01em;
   margin: 0;
 }
-.agenda-list {
-  margin: 0;
-}
-.agenda-label {
-  font-size: 13px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  font-weight: 700;
-  color: var(--muted);
-  margin: 16px 0 2px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.agenda-label::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--border);
-}
-.agenda-label.is-now {
-  color: var(--primary);
-}
-.agenda-label.is-now::after {
-  height: 2px;
-  background: var(--primary);
-}
-.agenda-rows {
-  position: relative;
-  margin: 0;
-}
-.agenda-rows::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 124px;
-  width: 2px;
-  background: var(--border);
-}
-.agenda-row {
-  position: relative;
-  display: grid;
-  /* The title keeps room for its words: a long status with two actions used to take the
-     whole row and leave the title one letter wide (WI-151). */
-  grid-template-columns: 92px 24px minmax(9rem, 1fr) minmax(0, auto);
-  gap: 0 18px;
-  align-items: center;
-  padding: 18px 12px 18px 12px;
-  margin: 0 -12px;
-  border-top: 1px solid var(--border-subtle);
-  border-left: 3px solid transparent;
-  border-radius: 0 10px 10px 0;
-}
-.agenda-rows > .agenda-row:first-child {
-  border-top: 0;
-}
-.agenda-row.is-current,
-.agenda-row.is-in-progress {
-  background: var(--row-tint);
-  border-left-color: var(--primary);
-}
-.agenda-time {
-  font-variant-numeric: tabular-nums;
-  font-size: 16px;
-  white-space: nowrap;
-  color: var(--ink-2);
-  text-align: right;
-}
-.agenda-dot {
-  position: relative;
-  z-index: 1;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--surface);
-  border: 2px solid var(--border-strong);
-  justify-self: center;
-}
-.agenda-row.is-done .agenda-dot,
-.agenda-row.is-skipped .agenda-dot {
-  background: var(--border-strong);
-}
-.agenda-row.is-current .agenda-dot,
-.agenda-row.is-in-progress .agenda-dot {
-  background: var(--primary);
-  border-color: var(--primary);
-}
-.agenda-row.is-not-recorded .agenda-dot,
-.agenda-row.is-needs-update .agenda-dot {
-  border-color: var(--border-strong);
-  background: var(--border-strong);
-}
-.agenda-body {
-  min-width: 0;
-}
-.agenda-title {
-  margin: 0;
-  font-size: 19px;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.agenda-title .category-icon {
-  margin-right: 6px;
-  vertical-align: -0.15em;
-  color: var(--ink-2);
-}
-.agenda-row.is-done .agenda-title,
-.agenda-row.is-skipped .agenda-title {
-  color: var(--ink-2);
-}
-.agenda-row.is-cancelled .agenda-title {
-  text-decoration: line-through;
-  color: var(--muted);
-}
-.agenda-row.is-current .agenda-title .category-icon,
-.agenda-row.is-in-progress .agenda-title .category-icon {
-  color: var(--primary);
-}
-.agenda-meta {
-  margin: 3px 0 0;
-  font-size: 16px;
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-.agenda-side {
-  display: grid;
-  grid-template-columns: auto auto;
-  grid-template-areas: 'status details' 'actions details';
-  gap: 4px 10px;
-  align-items: center;
-  justify-items: end;
-}
-.agenda-status {
-  grid-area: status;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 16px;
-  font-weight: 500;
-  color: var(--ink-2);
-  text-align: right;
-}
-.agenda-status svg {
-  flex-shrink: 0;
-}
-.agenda-status.is-done svg {
-  color: var(--success);
-}
-.agenda-status.is-current,
-.agenda-status.is-in-progress {
-  color: var(--primary);
-}
-.agenda-status.is-not-recorded svg,
-.agenda-status.is-needs-update svg {
-  color: var(--warning);
-  fill: var(--warning);
-}
-.agenda-status.is-upcoming {
-  display: none;
-}
-.agenda-actions {
-  grid-area: actions;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 4px 14px;
-  align-items: center;
-}
-.agenda-actions:empty {
-  display: none;
-}
-.agenda-actions form,
-.agenda-actions form > fieldset,
-.agenda-actions .actions {
-  display: contents;
-}
-.agenda-actions .link-button {
-  font-size: 15px;
-  font-weight: 500;
-  text-decoration: none;
-  color: var(--ink-2);
-  min-height: 28px;
-}
-.agenda-actions .link-button:hover {
-  color: var(--primary);
-  text-decoration: underline;
-}
-.agenda-actions .button {
-  min-height: 30px;
-  padding: 3px 10px;
-  font-size: 13px;
-}
-.agenda-actions .form-success,
-.agenda-actions .form-message {
-  flex-basis: 100%;
-  margin: 2px 0 0;
-  text-align: right;
-}
-.agenda-details {
-  grid-area: details;
-  background: none;
-  border: 0;
-  padding: 6px;
-  color: var(--muted);
-  border-radius: 8px;
-  display: inline-flex;
-  min-width: 32px;
-  min-height: 32px;
-  align-items: center;
-  justify-content: center;
-}
-.agenda-details:hover {
-  color: var(--primary);
-  background: var(--subtle);
-}
 /* The row's ⋯ opens a menu under it (WI-071): stacked, never widening the row. */
 /* Inside the menu Skip asks in place, stacked. */
-.agenda-cancelled {
-  margin-top: 14px;
-}
-.is-cancelled-list::before {
-  display: none;
-}
-.agenda .empty {
-  margin-bottom: 12px;
-}
 
 /* Needs attention: a flat list with neutral icon tiles. */
 .attention-head {
@@ -3076,7 +2847,6 @@ a.attention-link:hover .attention-title {
   border-color: var(--border);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .agenda-row,
   .attention-title {
     transition:
       background-color 160ms var(--motion-easing),
@@ -3123,31 +2893,6 @@ a.attention-link:hover .attention-title {
   }
 }
 @media (max-width: 700px) {
-  .agenda-rows::before {
-    left: 70px;
-  }
-  .agenda-row {
-    grid-template-columns: 48px 20px minmax(0, 1fr);
-    gap: 2px 10px;
-    margin: 0 -6px;
-    padding: 12px 6px;
-    align-items: start;
-  }
-  .agenda-time {
-    font-size: 13px;
-    padding-top: 2px;
-  }
-  .agenda-dot {
-    margin-top: 5px;
-  }
-  .agenda-side {
-    grid-column: 3;
-    justify-items: start;
-    grid-template-columns: 1fr auto;
-  }
-  .agenda-actions {
-    justify-content: flex-start;
-  }
   .side-panel {
     width: 100%;
     border-left: 0;
@@ -3157,55 +2902,8 @@ a.attention-link:hover .attention-title {
   }
 }
 
-/* A settled row (done, skipped, cancelled) has only its ⋯ left: keep it on the status line
-   instead of a second line under "Done" (WI-058). */
-@media (min-width: 861px) {
-  .agenda-row:is(.is-done, .is-skipped, .is-cancelled) .agenda-side {
-    grid-template-columns: auto auto auto;
-    grid-template-areas: 'status actions details';
-  }
-}
 /* WI-021: Plan as days. The header, rows and rail come from Today; the strip and the day
    sections are Plan's own. */
-/* Between a phone and a laptop the status column may wrap so the title keeps its room. */
-@media (min-width: 861px) and (max-width: 1099px) {
-  .agenda-row {
-    grid-template-columns: 92px 24px minmax(0, 1fr) minmax(0, 42%);
-  }
-  .agenda-side {
-    justify-self: end;
-  }
-  .agenda-status {
-    white-space: normal;
-    text-align: right;
-  }
-}
-/* Tablets take the phone row: the status and actions sit under the title. */
-@media (min-width: 701px) and (max-width: 860px) {
-  .agenda-rows::before {
-    left: 70px;
-  }
-  .agenda-row {
-    grid-template-columns: 48px 20px minmax(0, 1fr);
-    gap: 2px 10px;
-    align-items: start;
-  }
-  .agenda-time {
-    font-size: 13px;
-    padding-top: 2px;
-  }
-  .agenda-dot {
-    margin-top: 5px;
-  }
-  .agenda-side {
-    grid-column: 3;
-    justify-items: start;
-    grid-template-columns: 1fr auto;
-  }
-  .agenda-actions {
-    justify-content: flex-start;
-  }
-}
 
 /* WI-022: Jobs as moves. The list and the rail reuse Today's workspace and rows. */
 .jobs-workspace.is-today,
@@ -3220,9 +2918,6 @@ a.attention-link:hover .attention-title {
 }
 .jobs-group {
   margin-top: 18px;
-}
-.jobs-group > .agenda-label {
-  margin-bottom: 2px;
 }
 .jobs-main .attention-link {
   grid-template-columns: 48px minmax(0, 1fr) auto 18px;
@@ -3365,9 +3060,6 @@ a.attention-link:hover .attention-title {
   align-items: center;
   gap: 10px;
   justify-self: end;
-}
-.round-side .agenda-details {
-  text-decoration: none;
 }
 .panel-section + .panel-section {
   margin-top: 24px;
@@ -5613,12 +5305,6 @@ button.attention-link {
 .session-row .muted {
   font-size: 13px;
 }
-
-@media (prefers-reduced-motion: no-preference) {
-  .agenda-row.is-just-done .agenda-status svg {
-    animation: silsila-pop 600ms var(--motion-easing) both;
-  }
-}
 .template-chips {
   display: flex;
   flex-wrap: wrap;
@@ -6398,87 +6084,6 @@ html[data-panel-open] .rumi-fab-wrap {
 /* Today's home (WI-065, ADR-027): the empty account's welcome and steps, the facts as chips,
    the Up next card and This week with its thin bar. Tokens only; motion only on request. */
 
-.agenda-earlier-fold {
-  margin: 4px 0 8px;
-}
-.agenda-earlier-fold > .disclosure-link {
-  font-size: 14px;
-  color: var(--ink-2);
-}
-.agenda-earlier-rows {
-  margin-top: 4px;
-}
-.agenda-earlier-fold .disclosure-chevron {
-  margin-left: 4px;
-}
-
-.agenda.is-compact .agenda-heading {
-  font-size: 20px;
-}
-
-.agenda.is-compact .agenda-rows::before {
-  display: none;
-}
-.agenda.is-compact .agenda-row {
-  /* The title keeps room for its words beside a long status and two actions (WI-151). */
-  grid-template-columns: 56px minmax(9rem, 1fr) minmax(0, auto);
-  gap: 0 14px;
-  padding: 10px 12px;
-}
-.agenda.is-compact .agenda-dot {
-  display: none;
-}
-.agenda.is-compact .agenda-time {
-  text-align: left;
-  font-size: 14px;
-}
-.agenda.is-compact .agenda-side {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 4px 8px;
-}
-.agenda.is-compact .agenda-label {
-  font-size: 11px;
-  margin: 12px 0 0;
-}
-.agenda.is-compact .agenda-body {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 8px;
-  min-width: 0;
-}
-.agenda.is-compact .agenda-title {
-  font-size: 16px;
-}
-.agenda.is-compact .agenda-meta {
-  margin: 0;
-  font-size: 13px;
-}
-.agenda.is-compact .agenda-meta::before {
-  content: '· ';
-}
-@media (max-width: 700px) {
-  .agenda.is-compact .agenda-body {
-    display: block;
-  }
-  .agenda.is-compact .agenda-meta::before {
-    content: none;
-  }
-  /* A past row's side (status, Log time, Reschedule, ›) goes under the title on a phone. */
-  .agenda.is-compact .agenda-row {
-    grid-template-columns: 56px minmax(0, 1fr);
-  }
-  .agenda.is-compact .agenda-side {
-    grid-column: 2;
-    flex-wrap: wrap;
-    gap: 4px 10px;
-    margin-top: 4px;
-  }
-}
-
 /* A rail card that opens somewhere (WI-080): the link in its corner reaches over the whole
    card, so the card is the target and the corner says where it goes. */
 .live-print {
@@ -6561,15 +6166,6 @@ html[data-panel-open] .rumi-fab-wrap {
   }
 }
 
-/* Today's timeline words (WI-065): the launcher's block is Up next, the rest Planned. */
-.agenda-status.is-up-next {
-  color: var(--primary);
-  font-weight: 600;
-}
-.agenda-status.is-planned {
-  color: var(--muted);
-}
-
 /* WI-066: in the Activity panel the chain sits under its sentence, not over it. */
 .side-panel .chain,
 [role='dialog'] .chain {
@@ -6620,13 +6216,6 @@ html[data-panel-open] .rumi-fab-wrap {
     max-height: calc(100dvh - 88px - env(safe-area-inset-bottom));
   }
 }
-.agenda-add-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 17px;
-  white-space: nowrap;
-}
 /* A block's recorded time in its modal: one total and one Delete (WI-068). */
 /* A paused pop-out stands still and says so. */
 .focus-pip.is-paused .focus-ring-arc {
@@ -6635,54 +6224,17 @@ html[data-panel-open] .rumi-fab-wrap {
 
 /* WI-071: motion that marks a moment, once, and only without reduced motion. */
 /* Skip asks in a popover under its button; the row keeps its height. */
-
-@media (max-width: 700px) {
-  /* The row's menu hangs from the actions' right edge on a phone (WI-098), so it stays
-     inside the screen whatever the row; WI-072 had anchored it to the ⋯ itself. */
-  .agenda-actions {
-    position: relative;
-  }
-}
 /* Today's rings while the day is open, in the rail. */
 .live-print-svg {
   display: block;
   width: 100%;
   margin: 4px 0 2px;
 }
-/* The burst of dots behind a check that just drew in. */
-.agenda-status {
-  position: relative;
-}
-.done-burst {
-  position: absolute;
-  left: 7px;
-  top: 50%;
-  width: 0;
-  height: 0;
-  pointer-events: none;
-}
-.done-burst i {
-  position: absolute;
-  left: -2px;
-  top: -2px;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--primary);
-  opacity: 0;
-  transform: rotate(calc(var(--n) * 45deg)) translateX(0);
-}
 .focus-done-mark {
   font-size: 44px;
   color: var(--primary);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .done-burst i {
-    animation: done-burst 700ms var(--motion-easing) both;
-  }
-  .agenda-row.is-just-added {
-    animation: row-land 1.2s var(--motion-easing) both;
-  }
   .form-success {
     animation: rise-in 320ms var(--motion-easing) both;
   }
@@ -6807,10 +6359,6 @@ html[data-panel-open] .rumi-fab-wrap {
 
 .roadmap-single > section[aria-labelledby='roadmaps-heading'] {
   margin-top: 34px;
-}
-.agenda-count {
-  font-size: 15px;
-  font-weight: 500;
 }
 .roadmap-bands {
   display: grid;
