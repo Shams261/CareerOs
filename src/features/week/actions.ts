@@ -6,7 +6,6 @@ import type { ActionState } from '@/lib/action-state';
 import { plural } from '@/lib/copy';
 import {
   addLinkedGoal,
-  addOwnGoal,
   pinGoalDay,
   removeWeekGoal,
   setWeekGoalDone,
@@ -17,14 +16,6 @@ import {
 const perform = (work: () => Promise<string>) =>
   runAction(work, { area: 'week' });
 const id = (form: FormData) => z.string().min(1).parse(form.get('id'));
-
-/** A goal for this week in the owner's own words. */
-export async function addWeekGoalAction(_s: ActionState, form: FormData) {
-  return perform(async () => {
-    const g = await addOwnGoal(await owner(), Object.fromEntries(form));
-    return `Added to this week: ${g.title}.`;
-  });
-}
 
 /** "Add to this week" on a problem or a roadmap item. */
 export async function addLinkedGoalAction(_s: ActionState, form: FormData) {

@@ -1,0 +1,306 @@
+import { randomUUID } from 'node:crypto';
+import type { ReactNode } from 'react';
+import Link from 'next/link';
+import { Check } from 'lucide-react';
+import { ActionForm } from '@/components/action-form';
+import { MoreMenu } from '@/components/more-menu';
+import { cn } from '@/lib/utils';
+import { hhmm, weekdayDate } from '@/lib/time';
+import { progressWords } from '@/features/week/domain';
+import { weekGoalAction } from '@/features/week/actions';
+import type { BoardGroup } from '@/features/week/board';
+import type { WeekGoalView } from '@/features/week/page-data';
+import { FinishGoal, StartGoal } from './goal-controls';
+import { moveGoalAction, scheduleGoalAction, startGoalAction } from './actions';
+
+const HEAD =
+  'm-0 px-5 pt-4 pb-1 text-[0.72rem] font-bold tracking-[0.1em] text-meta uppercase phone:px-4';
+const ITEM = 'more-menu-item';
+
+/**
+ * The Goal page's one list (2026-12-05): the week's goals grouped by day, each once. A row has
+ * Done (or "+1 done") and one menu; Start is only on today's goals. The menu moves a goal to
+ * another day or to any day, gives it a time, starts it now, or removes it. A planned row
+ * that is no goal's occurrence (a routine, an interview) is drawn by the page.
+ */
+export function GoalBoard<B>({
+  groups,
+  today,
+  zone,
+  openDays,
+  over,
+  renderBlock,
+}: {
+  groups: BoardGroup<WeekGoalView, B>[];
+  today: string;
+  zone: string;
+  /** The days a goal can still go on: today to the week's Sunday, with their labels. */
+  openDays: { day: string; label: string }[];
+  /** The week is over: its goals are read, not changed. */
+  over: boolean;
+  renderBlock: (block: B) => ReactNode;
+}) {
+  const label = (g: BoardGroup<WeekGoalView, B>) =>
+    g.kind === 'today'
+      ? `Today · ${weekdayDate(g.day!)}`
+      : g.kind === 'day'
+        ? weekdayDate(g.day!)
+        : g.kind === 'any'
+          ? over
+            ? 'Not finished'
+            : 'Any day'
+          : 'Done';
+  return (
+    <>
+      {groups.map((group) => (
+        <section key={group.kind + (group.day ?? '')} aria-label={label(group)}>
+          <h3
+            className={cn(HEAD, group.kind === 'today' && 'text-primary')}
+            id={group.day ? `day-${group.day}` : undefined}
+          >
+            {label(group)}
+          </h3>
+          {!group.rows.length && (
+            <p className="m-0 px-5 pb-3 text-[0.92rem] text-meta phone:px-4">
+              Nothing for today yet.
+            </p>
+          )}
+          <ol className="m-0 list-none p-0">
+            {group.rows.map((row) =>
+              row.type === 'block' ? (
+                <li
+                  key={`b-${(row.block as { id: string }).id}`}
+                  className="border-t border-divider px-3 first:border-t-0 [&_.agenda-row]:list-none"
+                >
+                  <ol className="plain-list agenda-rows agenda is-compact">
+                    {renderBlock(row.block)}
+                  </ol>
+                </li>
+              ) : (
+                <GoalRow
+                  key={row.goal.id}
+                  goal={row.goal}
+                  at={row.at}
+                  timed={!!row.blockId}
+                  was={row.was}
+                  group={group}
+                  today={today}
+                  zone={zone}
+                  openDays={openDays}
+                  over={over}
+                />
+              ),
+            )}
+          </ol>
+        </section>
+      ))}
+    </>
+  );
+}
+
+function GoalRow<B>({
+  goal: g,
+  at,
+  timed,
+  was,
+  group,
+  today,
+  zone,
+  openDays,
+  over,
+}: {
+  goal: WeekGoalView;
+  at: Date | null;
+  timed: boolean;
+  was: string | null;
+  group: BoardGroup<WeekGoalView, B>;
+  today: string;
+  zone: string;
+  openDays: { day: string; label: string }[];
+  over: boolean;
+}) {
+  const facts = [
+    at ? hhmm(at, zone) : null,
+    g.progress ? progressWords(g.progress, g.unit) : null,
+    g.source === 'Your own' ? null : g.source,
+    was ? `was for ${weekdayDate(was)}` : null,
+    g.carried ? 'carried' : null,
+    over && !g.done && g.settledAt ? 'not finished' : null,
+  ].filter(Boolean);
+  const act = !over && !g.done;
+  // Started today and not finished: the same press goes back to its session.
+  const started = g.occurrences.some(
+    (o) => o.status === 'IN_PROGRESS' && o.day === today,
+  );
+  // A goal with a time moves with its time, to a later day; one without goes to any open day.
+  const moveDays = openDays.filter(
+    (d) => d.day !== group.day && (!timed || d.day > today),
+  );
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-divider px-5 py-3 first:border-t-0 phone:px-4">
+      {g.done && (
+        <span
+          aria-hidden="true"
+          className="grid size-[1.15rem] flex-none place-items-center rounded-full bg-success text-surface"
+        >
+          <Check size={12} strokeWidth={3} />
+        </span>
+      )}
+      <div className="min-w-0 flex-1 basis-48">
+        <p
+          className={cn(
+            'm-0 font-semibold [overflow-wrap:anywhere]',
+            g.done && 'font-medium text-meta',
+          )}
+        >
+          {g.href ? (
+            <Link className="link" href={g.href} prefetch={false}>
+              {g.title}
+            </Link>
+          ) : (
+            g.title
+          )}
+          {g.done && <span className="sr-only"> (done)</span>}
+        </p>
+        {facts.length > 0 && (
+          <p className="m-0 text-[0.85rem] text-meta">{facts.join(' · ')}</p>
+        )}
+      </div>
+      {act && (
+        <div className="flex flex-none items-center gap-2">
+          {group.kind === 'today' && (
+            <StartGoal
+              goalId={g.id}
+              title={g.title}
+              small
+              label={started ? 'Continue' : 'Start'}
+            />
+          )}
+          {g.kind === 'own' ? (
+            <FinishGoal
+              goalId={g.id}
+              title={g.title}
+              requestId={randomUUID()}
+              left={g.progress?.left}
+              unit={g.unit}
+              small
+              broadcast="week"
+            />
+          ) : (
+            g.href && (
+              <Link
+                className="button secondary small"
+                href={g.href}
+                prefetch={false}
+              >
+                {g.kind === 'problem' ? 'Record an attempt' : 'Open'}
+              </Link>
+            )
+          )}
+          <MoreMenu label={`More for ${g.title}`}>
+            {(moveDays.length > 0 || (!timed && group.day)) && (
+              <p className="m-0 px-3 pt-2 pb-1 text-[0.7rem] font-bold tracking-[0.1em] text-meta uppercase">
+                Move to
+              </p>
+            )}
+            {moveDays.map((d) =>
+              timed ? (
+                <ActionForm
+                  key={d.day}
+                  action={moveGoalAction}
+                  broadcast="week"
+                >
+                  <input type="hidden" name="goalId" value={g.id} />
+                  <input type="hidden" name="day" value={d.day} />
+                  <button className={ITEM}>{d.label}</button>
+                </ActionForm>
+              ) : (
+                <ActionForm
+                  key={d.day}
+                  action={weekGoalAction}
+                  broadcast="week"
+                >
+                  <input type="hidden" name="id" value={g.id} />
+                  <input type="hidden" name="day" value={d.day} />
+                  <button className={ITEM} name="op" value="day">
+                    {d.label}
+                  </button>
+                </ActionForm>
+              ),
+            )}
+            {!timed && group.day && (
+              <ActionForm action={weekGoalAction} broadcast="week">
+                <input type="hidden" name="id" value={g.id} />
+                <button className={ITEM} name="op" value="anyday">
+                  Any day
+                </button>
+              </ActionForm>
+            )}
+            {!timed && (
+              <ActionForm
+                action={scheduleGoalAction}
+                broadcast="week"
+                label={`Set a time for ${g.title}`}
+              >
+                <input type="hidden" name="goalId" value={g.id} />
+                <input
+                  type="hidden"
+                  name="day"
+                  value={group.day ?? openDays[0]?.day ?? today}
+                />
+                <input type="hidden" name="allowOverlap" value="on" />
+                {/* The menu lays its forms out as its own rows (display: contents), so the
+                    field's box is this element, not the form. */}
+                <div className="mt-1 border-t border-divider px-3 pt-2 pb-2">
+                  <label className="m-0 block text-[0.7rem] font-bold tracking-[0.1em] text-meta uppercase">
+                    Set a time
+                    <span className="mt-1.5 flex items-center gap-2">
+                      <input
+                        type="time"
+                        name="startLocal"
+                        required
+                        className="h-9 min-h-9 w-auto min-w-0 flex-1 rounded-md px-2 text-[0.9rem] font-medium tracking-normal text-ink"
+                      />
+                      <button className="h-9 flex-none cursor-pointer rounded-md border border-border bg-surface px-3 text-[0.85rem] font-semibold tracking-normal text-ink normal-case hover:bg-subtle">
+                        Set
+                      </button>
+                    </span>
+                  </label>
+                </div>
+              </ActionForm>
+            )}
+            {(moveDays.length > 0 || !timed) && (
+              <div role="none" className="my-1 border-t border-divider" />
+            )}
+            {group.kind !== 'today' &&
+              openDays.some((d) => d.day === today) && (
+                <ActionForm
+                  action={startGoalAction}
+                  label={`Start ${g.title} now`}
+                  toast
+                >
+                  <input type="hidden" name="goalId" value={g.id} />
+                  <button className={ITEM} aria-label={`Start now: ${g.title}`}>
+                    Start now
+                  </button>
+                </ActionForm>
+              )}
+            {!g.progress?.done && (
+              <ActionForm action={weekGoalAction} broadcast="week">
+                <input type="hidden" name="id" value={g.id} />
+                <button
+                  className={`${ITEM} danger`}
+                  name="op"
+                  value="remove"
+                  aria-label={`Remove: ${g.title}`}
+                >
+                  Remove
+                </button>
+              </ActionForm>
+            )}
+          </MoreMenu>
+        </div>
+      )}
+    </li>
+  );
+}

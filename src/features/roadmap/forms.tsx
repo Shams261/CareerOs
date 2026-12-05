@@ -1,3 +1,4 @@
+import { FormMore } from '@/components/form-more';
 import { ActionForm } from '@/components/action-form';
 import { TargetDateField } from '@/features/goals/target-date';
 import type { Goal, Roadmap } from '@/generated/prisma/client';
@@ -51,66 +52,72 @@ export function GoalForm({
           />
         </label>
         <TargetDateField defaultValue={target} />
-        <label>
-          Target role (optional)
-          <input
-            name="targetRole"
-            maxLength={120}
-            defaultValue={goal?.targetRole ?? ''}
-            placeholder="Backend engineer, product company"
-          />
-        </label>
-        {/* A quick goal skips the category (WI-064); it keeps its own or "Career". */}
-        {compact ? (
-          <input
-            type="hidden"
-            name="category"
-            value={goal?.category ?? 'Career'}
-          />
-        ) : (
+      </div>
+      {/* The name and the date come first (2026-12-05): anyone can fill those two. What only
+          a job search needs, and how the target is kept, sit behind More and still submit. */}
+      <FormMore label="More: role, category, status, why">
+        <div className="form-grid">
           <label>
-            Category
+            Target role (optional)
             <input
+              name="targetRole"
+              maxLength={120}
+              defaultValue={goal?.targetRole ?? ''}
+              placeholder="Backend engineer, product company"
+            />
+          </label>
+          {/* A quick target skips the category (WI-064); it keeps its own or "Career". */}
+          {compact ? (
+            <input
+              type="hidden"
               name="category"
-              required
-              maxLength={80}
-              list="goal-categories"
-              defaultValue={goal?.category ?? 'Career'}
+              value={goal?.category ?? 'Career'}
+            />
+          ) : (
+            <label>
+              Category
+              <input
+                name="category"
+                required
+                maxLength={80}
+                list="goal-categories"
+                defaultValue={goal?.category ?? 'Career'}
+              />
+            </label>
+          )}
+          {!compact && (
+            <>
+              <label>
+                Status
+                <select name="status" defaultValue={goal?.status ?? 'ACTIVE'}>
+                  <option value="ACTIVE">Active</option>
+                  <option value="PAUSED">Paused</option>
+                  <option value="COMPLETED">Completed</option>
+                  <option value="ARCHIVED">Archived</option>
+                </select>
+              </label>
+              <label>
+                Priority
+                <select name="priority" defaultValue={goal?.priority ?? 2}>
+                  <option value={1}>High</option>
+                  <option value={2}>Normal</option>
+                  <option value={3}>Low</option>
+                </select>
+              </label>
+            </>
+          )}
+        </div>
+        {!compact && (
+          <label>
+            Why it matters
+            <textarea
+              name="description"
+              maxLength={1000}
+              defaultValue={goal?.description ?? ''}
             />
           </label>
         )}
-        {!compact && (
-          <>
-            <label>
-              Status
-              <select name="status" defaultValue={goal?.status ?? 'ACTIVE'}>
-                <option value="ACTIVE">Active</option>
-                <option value="PAUSED">Paused</option>
-                <option value="COMPLETED">Completed</option>
-                <option value="ARCHIVED">Archived</option>
-              </select>
-            </label>
-            <label>
-              Priority
-              <select name="priority" defaultValue={goal?.priority ?? 2}>
-                <option value={1}>High</option>
-                <option value={2}>Normal</option>
-                <option value={3}>Low</option>
-              </select>
-            </label>
-          </>
-        )}
-      </div>
-      {!compact && (
-        <label>
-          Why it matters
-          <textarea
-            name="description"
-            maxLength={1000}
-            defaultValue={goal?.description ?? ''}
-          />
-        </label>
-      )}
+      </FormMore>
       <datalist id="goal-categories">
         {GOAL_CATEGORIES.map((c) => (
           <option key={c} value={c} />

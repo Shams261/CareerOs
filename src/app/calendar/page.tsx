@@ -2,11 +2,9 @@ import Link from 'next/link';
 import { isDeleted } from '@/features/deletes/domain';
 import { openTemplates } from '@/features/schedule/templates';
 import { Briefcase, ChevronLeft, ChevronRight } from 'lucide-react';
-import { formatInTimeZone } from 'date-fns-tz';
 import { Disclosure } from '@/components/disclosure';
 import { PageShortcuts } from '@/components/shortcuts';
 import { CategoryIcon } from '@/components/category-icon';
-import { DateJump } from '@/components/date-jump';
 import { blockSyncView } from '@/features/calendar/domain';
 import { owner } from '@/server/db';
 import { dayKey, hhmm } from '@/lib/time';
@@ -15,54 +13,37 @@ import { weekDays, shiftDay } from '@/lib/day';
 import { RoutineForm, CategoryOptions } from '@/features/schedule/forms';
 import { BlockRowShell } from '@/features/schedule/block-row';
 import {
-  blockFacts,
   blockResolution,
   blockTitle,
-  formatDuration,
   resolutionText,
   rowMeta,
 } from '@/features/schedule/row';
 import { PanelButton, SidePanel } from '@/components/side-panel';
 import { PrepareNextWeekForm } from '@/features/review/forms';
-import {
-  dayName,
-  groupName,
-  weekGroups,
-  weekRange,
-} from '@/features/schedule/week-list';
-import { UtilityMenu } from '@/components/utility-menu';
+import { dayName, weekRange } from '@/features/schedule/week-list';
 import { isFocusCategory } from '@/lib/categories';
 import { planPage } from '@/features/schedule/page-data';
 import { FeedbackOutlet } from '@/components/feedback-outlet';
-import { RumiPose } from '@/features/agent/pose';
 import { plural } from '@/lib/copy';
 import { weekdayDate } from '@/lib/time';
 import { targets } from '@/features/goals/service';
 import { roadmapList } from '@/features/roadmap/service';
-import { TargetCard, TargetsPanel } from '@/features/roadmap/target-card';
+import { TargetLine, TargetsPanel } from '@/features/roadmap/target-card';
+import { weekBoard } from '@/features/week/board';
+import { GoalBoard } from '@/features/quicklog/goal-board';
+import { GoalAddBar } from '@/features/quicklog/goal-add-bar';
 import { weekGoals } from '@/features/week/page-data';
 import {
   MAX_WEEK_GOALS,
   lastWeekLine,
   unsettled,
   weekFact,
-  weekLine,
 } from '@/features/week/domain';
-import { AddWeekGoal } from '@/features/week/add-form';
+import { WeekSuggestions } from '@/features/week/add-form';
 import { LastWeek } from '@/features/week/carry';
-import { WeekGoalList } from '@/features/quicklog/goal-list';
-import { AddGoalForm } from '@/features/quicklog/goal-form';
 export const metadata = { title: 'Goal' };
 
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const label = (day: string, pattern: string) =>
-  formatInTimeZone(new Date(`${day}T12:00:00Z`), 'UTC', pattern);
-const statusText = {
-  CONNECTED: 'connected',
-  REAUTH_REQUIRED: 'reconnect required',
-  ERROR: 'needs attention',
-  DISCONNECTED: 'not connected',
-} as const;
 
 export default async function Calendar({
   searchParams,
@@ -122,27 +103,65 @@ export default async function Calendar({
     (day) => day > thisWeek[6] && !planOf(day)?.generatedAt,
   );
   const weekBlocks = plans.flatMap((p) => p.blocks);
-  // No routine and nothing this week: one card that starts the plan, not seven empty days.
-  const empty = !routines.length && !weekBlocks.length;
-  const dayLine = (day: string) => {
-    const plan = planOf(day);
-    const facts = blockFacts(plan?.blocks ?? [], now);
-    if (!facts.planned)
-      return plan?.generatedAt || day <= thisWeek[6]
-        ? 'Nothing planned'
-        : 'Not planned yet';
-    return `${plural(facts.planned, 'goal')} · ${formatDuration(facts.plannedMinutes)} planned`;
-  };
-  // The week as one list (WI-083): days with blocks and today on their own, empty neighbours
-  // merged into one line.
-  const groups = weekGroups(
-    days.map((day) => ({
-      day,
-      blocks: planOf(day)?.blocks ?? [],
-      line: dayLine(day),
-    })),
+  // One list for the week (2026-12-05): each goal once, under its day; a planned row that is
+  // no goal's occurrence under its day too; the days already past in one fold.
+  const board = weekBoard({
+    goals: weekRows,
+    blocks: weekBlocks
+      .filter((b) => b.status !== 'CANCELLED')
+      .map((b) => ({
+        ...b,
+        day: dayKey(b.plannedStart, user.timezone),
+        start: b.plannedStart,
+      })),
+    days,
     today,
-  );
+  });
+  const blockRow = (b: (typeof weekBlocks)[number]) => {
+    const resolution = blockResolution(b, now);
+    const sync = syncing
+      ? blockSyncView(b, connection.calendarId, connection.excludedCategories)
+      : null;
+    const google =
+      sync && sync !== 'Synced' && sync !== 'Not synced'
+        ? ` · Google: ${sync.toLowerCase()}`
+        : '';
+    const round = roundOf(b);
+    const title = blockTitle(b, round);
+    const day = dayKey(b.plannedStart, user.timezone);
+    return (
+      <BlockRowShell
+        key={b.id}
+        resolution={resolution}
+        unresolved={
+          resolution === 'not-recorded' || resolution === 'needs-update'
+        }
+        time={hhmm(b.plannedStart, user.timezone)}
+        icon={
+          round ? (
+            <Briefcase size={16} aria-hidden="true" className="category-icon" />
+          ) : (
+            <CategoryIcon category={b.category} size={16} />
+          )
+        }
+        title={title}
+        quiet={!round && !isFocusCategory(b.category, study)}
+        meta={`${rowMeta(b, round, now, user.timezone)}${google}`}
+        status={resolutionText[resolution]}
+        side={
+          <Link
+            className="agenda-details"
+            href={`/today?date=${day}#block-${b.id}`}
+            aria-label={`Open ${title} on Today, ${dayName(day)}`}
+            prefetch={false}
+          >
+            <ChevronRight size={18} aria-hidden="true" />
+          </Link>
+        }
+      />
+    );
+  };
+  const leftCount = fact.total - fact.done;
   return (
     <>
       <CategoryOptions />
@@ -154,318 +173,145 @@ export default async function Calendar({
         prev={`/calendar?date=${shiftDay(days[0], -7)}`}
         next={`/calendar?date=${shiftDay(days[0], 7)}`}
       />
-      <header className="today-head">
-        <div className="today-head-row">
-          <div className="today-title">
-            <h1>Goal</h1>
-            <span className="today-date">{weekRange(days)}</span>
-            <nav className="day-nav" aria-label="Week navigation">
-              <Link
-                className="button secondary small day-nav-step"
-                href={`/calendar?date=${shiftDay(days[0], -7)}`}
-                aria-label="Previous week"
-                prefetch={false}
-              >
-                <ChevronLeft size={16} aria-hidden="true" />
-              </Link>
-              <Link
-                className="button secondary small day-nav-step"
-                href={`/calendar?date=${shiftDay(days[0], 7)}`}
-                aria-label="Next week"
-                prefetch={false}
-              >
-                <ChevronRight size={16} aria-hidden="true" />
-              </Link>
-              {!thisWeekShown && (
-                <Link
-                  className="button secondary small"
-                  href="/calendar"
-                  prefetch={false}
-                >
-                  This week
-                </Link>
-              )}
-            </nav>
-          </div>
-          {/* The date field and the routines behind one More, as on Today (WI-083). */}
-          <UtilityMenu>
-            <span className="today-util-date">
-              <DateJump
-                key={selected}
-                value={selected}
-                path="/calendar"
-                label="Open the week containing a date"
-              />
-            </span>
-            <PanelButton
-              panel="routines"
-              className="button secondary"
-              data-shortcut="routines"
+      <header className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <h1 className="m-0 text-[1.9rem] leading-none phone:text-[1.5rem]">
+          Goal
+        </h1>
+        <span className="text-[1.02rem] text-ink-2">{weekRange(days)}</span>
+        <nav className="flex items-center gap-1" aria-label="Week navigation">
+          <Link
+            className="button secondary small inline-grid min-w-9 place-items-center px-0"
+            href={`/calendar?date=${shiftDay(days[0], -7)}`}
+            aria-label="Previous week"
+            prefetch={false}
+          >
+            <ChevronLeft size={16} aria-hidden="true" />
+          </Link>
+          <Link
+            className="button secondary small inline-grid min-w-9 place-items-center px-0"
+            href={`/calendar?date=${shiftDay(days[0], 7)}`}
+            aria-label="Next week"
+            prefetch={false}
+          >
+            <ChevronRight size={16} aria-hidden="true" />
+          </Link>
+          {!thisWeekShown && (
+            <Link
+              className="button secondary small"
+              href="/calendar"
+              prefetch={false}
             >
-              {routines.length
-                ? `Routines · ${routines.length}`
-                : 'Add routine'}
-            </PanelButton>
-          </UtilityMenu>
-        </div>
+              This week
+            </Link>
+          )}
+        </nav>
       </header>
       {generationError && (
         <p role="alert" className="form-message mb-5">
           This week could not be planned from your routines: {generationError}
         </p>
       )}
+      <TargetLine lead={targetSet.lead} today={today} />
       <FeedbackOutlet channel="week" className="mb-3" />
-      <TargetCard
-        goals={targetSet.goals}
-        lead={targetSet.lead}
-        chosenId={targetSet.chosenId}
-        today={today}
-        pose={<RumiPose pose="goal-flag" size={64} className="flex-none" />}
-      />
+      {/* One card is the week (2026-12-05): what is left, the one way to add, and every goal
+          once under its day. */}
       <section
-        className="card mb-5 flex flex-col gap-3 p-5"
+        className="mb-4 rounded-xl border border-border bg-surface"
         aria-labelledby="week-goals-heading"
       >
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 id="week-goals-heading" className="m-0">
-            {thisWeekShown ? 'This week’s goals' : 'The week’s goals'}
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 pt-4 phone:px-4">
+          <h2 id="week-goals-heading" className="m-0 text-[1.35rem]">
+            <span className="sr-only">
+              {thisWeekShown ? 'This week’s goals' : 'The week’s goals'}:{' '}
+            </span>
+            {fact.total
+              ? leftCount
+                ? `${plural(leftCount, 'goal')} left`
+                : 'All goals done'
+              : weekOver
+                ? 'No goals were chosen'
+                : 'No goals yet'}
           </h2>
-          <p className="m-0 text-[0.9rem] text-ink-2">
-            {weekLine(fact) ??
-              (weekOver ? 'None were chosen' : 'None chosen yet')}
-          </p>
+          {fact.total > 0 && (
+            <p className="m-0 text-[0.9rem] text-meta">
+              {fact.done} of {fact.total} done
+              {fact.left > 0 && fact.daysLeft > 0
+                ? ` · ${plural(fact.daysLeft, 'day')} left`
+                : ''}
+            </p>
+          )}
         </div>
-        {thisWeekShown && lastLine && (
-          <LastWeek
-            weekStart={shiftDay(thisWeek[0], -7)}
-            line={lastLine}
-            titles={left.map((g) => g.title)}
-          />
+        {!weekOver && (
+          <div className="px-5 pt-3 pb-2 phone:px-4">
+            <GoalAddBar
+              weekStart={days[0]}
+              days={openDays}
+              room={listed.length < MAX_WEEK_GOALS}
+            />
+            {thisWeekShown && suggestions.length > 0 && (
+              <WeekSuggestions weekStart={days[0]} suggestions={suggestions} />
+            )}
+          </div>
         )}
-        <WeekGoalList
-          goals={listed}
+        {thisWeekShown && lastLine && (
+          <div className="px-5 phone:px-4">
+            <LastWeek
+              weekStart={shiftDay(thisWeek[0], -7)}
+              line={lastLine}
+              titles={left.map((g) => g.title)}
+            />
+          </div>
+        )}
+        <GoalBoard
+          groups={board.groups}
           today={today}
           zone={user.timezone}
-          mode={weekOver ? 'past' : 'goal'}
-          days={openDays}
+          openDays={openDays}
+          over={weekOver}
+          renderBlock={blockRow}
         />
-        {!weekOver && (
-          <AddWeekGoal
-            weekStart={days[0]}
-            room={MAX_WEEK_GOALS - listed.length}
-            suggestions={thisWeekShown ? suggestions : []}
-          />
+        {board.earlier.length > 0 && (
+          <div className="border-t border-divider px-5 py-2 phone:px-4">
+            <Disclosure
+              variant="link"
+              label={`Earlier this week · ${board.earlier.length}`}
+            >
+              <ol className="plain-list agenda-rows agenda is-compact">
+                {board.earlier.map((b) => blockRow(b))}
+              </ol>
+            </Disclosure>
+          </div>
         )}
-      </section>
-      {empty ? (
-        <section
-          className="card setup-card"
-          aria-labelledby="plan-empty-heading"
-        >
-          <p className="eyebrow">Start here</p>
-          <h2 id="plan-empty-heading">No routines yet</h2>
-          <p>
-            A routine fills every week from here on: what, which days, what
-            time. Start with one.
-          </p>
+        {/* Routines, one quiet line: they repeat every week by themselves. */}
+        <p className="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-1 border-t border-divider px-5 py-3 text-[0.88rem] text-meta phone:px-4">
+          <span className="font-semibold text-ink-2">Every week</span>
+          {routines.length ? (
+            <span className="min-w-0 [overflow-wrap:anywhere]">
+              {routines
+                .slice(0, 3)
+                .map(
+                  (r) =>
+                    `${r.title} · ${r.weekdays.map((d) => WEEKDAY[d]).join(' ')} · ${r.startLocal}${r.enabled ? '' : ' · paused'}`,
+                )
+                .join('  ·  ')}
+              {routines.length > 3 ? ` · ${routines.length - 3} more` : ''}
+            </span>
+          ) : (
+            <span>nothing repeats yet</span>
+          )}
           <PanelButton
             panel="routines"
-            className="button"
+            className="link-button text-[0.88rem] font-semibold"
             data-shortcut="routines"
           >
-            Add your first routine
+            {routines.length ? 'Edit routines' : 'Add a routine'}
           </PanelButton>
-        </section>
-      ) : (
-        <>
-          <nav className="week-strip" aria-label="Days of the week">
-            {days.map((day, index) => {
-              const n = planOf(day)?.blocks.filter(
-                (b) => b.status !== 'CANCELLED',
-              ).length;
-              const group = groups.find(
-                (g) => g.days[0] <= day && day <= g.days[g.days.length - 1],
-              );
-              return (
-                <a
-                  key={day}
-                  href={`#day-${group?.days[0] ?? day}`}
-                  className={`week-chip${day === today ? ' is-today' : ''}`}
-                  aria-current={day === today ? 'date' : undefined}
-                >
-                  <strong>
-                    {WEEKDAY[(index + 1) % 7]} {label(day, 'd')}
-                  </strong>
-                  <span className="muted">{n || '—'}</span>
-                </a>
-              );
-            })}
-          </nav>
-          <div className="today-workspace is-today plan-workspace">
-            <section
-              className="agenda is-compact plan-list"
-              aria-label="The week's plan"
-            >
-              <ol className="plain-list agenda-rows">
-                {groups.map((group) => {
-                  const first = group.days[0];
-                  const name = groupName(group);
-                  return [
-                    <li
-                      key={`day-${first}`}
-                      id={`day-${first}`}
-                      className={`plan-dayline${group.isToday ? ' is-today' : ''}`}
-                    >
-                      <h2>
-                        {group.days.length > 1 ? (
-                          name
-                        ) : (
-                          <Link href={`/today?date=${first}`} prefetch={false}>
-                            {name}
-                          </Link>
-                        )}
-                      </h2>
-                      <span className="plan-dayline-meta">
-                        {group.isToday ? `Today · ${group.line}` : group.line}
-                      </span>
-                      {group.isToday && (
-                        <PanelButton
-                          panel="add-block"
-                          className="link-button plan-add"
-                          data-shortcut="add-block"
-                        >
-                          + Add a goal
-                        </PanelButton>
-                      )}
-                    </li>,
-                    ...group.blocks.map((b) => {
-                      const resolution = blockResolution(b, now);
-                      const sync = syncing
-                        ? blockSyncView(
-                            b,
-                            connection.calendarId,
-                            connection.excludedCategories,
-                          )
-                        : null;
-                      const google =
-                        sync && sync !== 'Synced' && sync !== 'Not synced'
-                          ? ` · Google: ${sync.toLowerCase()}`
-                          : '';
-                      const round = roundOf(b);
-                      const title = blockTitle(b, round);
-                      return (
-                        <BlockRowShell
-                          key={b.id}
-                          resolution={resolution}
-                          unresolved={
-                            resolution === 'not-recorded' ||
-                            resolution === 'needs-update'
-                          }
-                          time={hhmm(b.plannedStart, user.timezone)}
-                          icon={
-                            round ? (
-                              <Briefcase
-                                size={16}
-                                aria-hidden="true"
-                                className="category-icon"
-                              />
-                            ) : (
-                              <CategoryIcon category={b.category} size={16} />
-                            )
-                          }
-                          title={title}
-                          quiet={!round && !isFocusCategory(b.category, study)}
-                          meta={`${rowMeta(b, round, now, user.timezone)}${google}`}
-                          status={resolutionText[resolution]}
-                          side={
-                            <Link
-                              className="agenda-details"
-                              href={`/today?date=${first}#block-${b.id}`}
-                              aria-label={`Open ${title} on Today, ${dayName(first)}`}
-                              prefetch={false}
-                            >
-                              <ChevronRight size={18} aria-hidden="true" />
-                            </Link>
-                          }
-                        />
-                      );
-                    }),
-                  ];
-                })}
-              </ol>
-              {unplanned && (
-                <div className="week-prepare">
-                  <PrepareNextWeekForm monday={days[0]} />
-                </div>
-              )}
-            </section>
-            <aside className="today-rail" aria-label="This week and routines">
-              {/* Routines as a card that opens the panel (WI-083), like This week opens Plan. */}
-              <section
-                className="card rail-card routines-card"
-                aria-labelledby="routines-heading"
-              >
-                <div className="week-card-head">
-                  <h2 id="routines-heading">Routines</h2>
-                  <span className="muted">
-                    {routines.length
-                      ? `${routines.filter((r) => r.enabled).length} on`
-                      : 'none yet'}
-                  </span>
-                </div>
-                {routines.length ? (
-                  <ul className="plain-list routine-list">
-                    {routines.slice(0, 5).map((r) => (
-                      <li key={r.id}>
-                        <span className="routine-list-title">{r.title}</span>
-                        <span className="muted">
-                          {r.weekdays.map((d) => WEEKDAY[d]).join(' ')} ·{' '}
-                          {r.startLocal}
-                          {r.enabled ? '' : ' · Paused'}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="week-line">
-                    A routine fills every week from here on.
-                  </p>
-                )}
-                <PanelButton
-                  panel="routines"
-                  className="link-button rail-card-link"
-                >
-                  {routines.length ? 'Routines' : 'Add routine'}{' '}
-                  <ChevronRight size={14} aria-hidden="true" />
-                </PanelButton>
-              </section>
-              <p className="status-line plan-status">
-                <span>
-                  Google Calendar{' '}
-                  {syncing ? statusText[connection.status] : 'not connected'}
-                </span>
-                <Link
-                  prefetch={false}
-                  className="link"
-                  href="/settings#google-heading"
-                >
-                  {syncing ? 'Manage in Settings' : 'Connect in Settings'}
-                </Link>
-              </p>
-            </aside>
-          </div>
-          {/* Adding a goal from Goal (WI-152): the same form as on Today, with its day. */}
-          {!weekOver && (
-            <SidePanel id="add-block" title="Add a goal" variant="modal">
-              <AddGoalForm
-                day={openDays[0].day}
-                today={today}
-                room={listed.length < MAX_WEEK_GOALS}
-                days={openDays}
-              />
-            </SidePanel>
-          )}
-        </>
+        </p>
+      </section>
+      {unplanned && (
+        <div className="week-prepare">
+          <PrepareNextWeekForm monday={days[0]} />
+        </div>
       )}
       <SidePanel id="routines" title="Routines">
         <div className="routines-panel">
@@ -502,7 +348,11 @@ export default async function Calendar({
           ))}
         </div>
       </SidePanel>
-      <TargetsPanel goals={targetSet.goals} />
+      <TargetsPanel
+        goals={targetSet.goals}
+        leadId={targetSet.lead?.id ?? null}
+        chosenId={targetSet.chosenId}
+      />
     </>
   );
 }

@@ -39,6 +39,8 @@ export function MoreMenu({
   }, [open]);
   useEffect(() => {
     if (!open) return;
+    // A row near the foot of the screen (a phone's bar sits there): bring the whole list in.
+    list.current?.scrollIntoView?.({ block: 'nearest' });
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       setOpen(false);
@@ -70,11 +72,16 @@ export function MoreMenu({
       <div
         ref={list}
         id={id}
-        className="more-menu-items"
+        className="more-menu-items scroll-mb-4 phone:scroll-mb-24"
         data-align={start ? 'start' : undefined}
         hidden={!open}
         onClick={(e) => {
-          if ((e.target as HTMLElement).closest('button, a')) setOpen(false);
+          const hit = (e.target as HTMLElement).closest('button, a');
+          if (!hit) return;
+          // A field the browser refuses keeps the list open, so its message has a place to show.
+          const form = hit instanceof HTMLButtonElement ? hit.form : null;
+          if (form && !form.checkValidity()) return;
+          setOpen(false);
         }}
       >
         {children}
