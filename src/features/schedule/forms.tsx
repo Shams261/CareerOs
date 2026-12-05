@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ActionForm } from '@/components/action-form';
 import { FormMore } from '@/components/form-more';
@@ -354,6 +355,7 @@ export function ExecutionControls({
   primaryOnly = false,
   canDelete = false,
   resume = false,
+  extra = null,
 }: {
   block: TimeBlock;
   canStart?: boolean;
@@ -368,6 +370,8 @@ export function ExecutionControls({
   canDelete?: boolean;
   /** Paused (WI-067): recorded time and no running session; Start reads Resume. */
   resume?: boolean;
+  /** More entries for the row's menu (Add time, Details), before its own. */
+  extra?: ReactNode;
 }) {
   const deleteButton = canDelete ? (
     <Button
@@ -451,6 +455,7 @@ export function ExecutionControls({
               ))}
             {!primaryOnly && (
               <SecondaryActions title={block.title} always={more}>
+                {extra}
                 {more && !current && canStart && !hideStart && !running && (
                   <button
                     className="button secondary small"

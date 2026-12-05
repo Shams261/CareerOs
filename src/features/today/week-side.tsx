@@ -1,72 +1,117 @@
-import { Suspense } from 'react';
 import Link from 'next/link';
-import { SetupRail } from '@/features/setup/rail';
-import { NudgesOffCard } from '@/features/nudges/off-card';
-import { ArrowRight } from 'lucide-react';
-import { SidePanel } from './panels';
-import { weekLine } from '@/features/week/domain';
+import { ArrowRight, ChevronRight } from 'lucide-react';
+import { plural } from '@/lib/copy';
+import { targetLabel } from '@/features/roadmap/domain';
 import { WeekGoalList } from '@/features/quicklog/goal-list';
+import { PanelButton, SidePanel } from './panels';
 import type { TodayView } from './page-data';
 
+const LABEL =
+  'm-0 text-[0.72rem] font-bold tracking-[0.1em] text-meta uppercase';
+const TILE =
+  'flex flex-col gap-1 border-b border-divider py-4 first:pt-0 last:border-b-0 phone:rounded-lg phone:border phone:border-border phone:bg-surface-2 phone:p-3 phone:first:pt-3 phone:last:border-b';
+
 /**
- * This week's goals beside today (WI-152): the week's short list, each goal once. A goal
- * already on today's list says "Scheduled today"; the others start from here, so every goal's
- * Start is on Home exactly once. The same list opens as a panel from "Choose from this week".
+ * Beside the day (Home, 2026-12-04): three quiet facts, each one press from its place. This
+ * week's goals as a count with one mark per goal, the Target with the days left, and Notes.
+ * No cards and no lists here: the week's list opens as a panel (and from "Choose from this
+ * week"), where a goal already on today's list says "Scheduled today". On a phone they are
+ * small tiles under the day.
  */
 export function WeekSide({ v }: { v: TodayView }) {
-  const { week, weekNow, today, user } = v;
+  const { week, weekNow, today, user, nearestGoal, notes } = v;
   const listed = week.filter((g) => g.listed);
-  const list = (
-    <WeekGoalList
-      goals={listed}
-      today={today}
-      zone={user.timezone}
-      mode="home"
-    />
-  );
-  const more = (
-    <p className="m-0 mt-2">
-      <Link className="link" href="/calendar" prefetch={false}>
-        {listed.length ? 'Open Goal' : 'Choose this week’s goals'}{' '}
-        <ArrowRight size={14} aria-hidden="true" />
-      </Link>
-    </p>
-  );
+  const target = nearestGoal?.targetDate?.toISOString().slice(0, 10) ?? null;
   return (
     <>
-      <aside className="today-rail" aria-labelledby="week-side-heading">
-        <section className="card rail-card">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-            <h2 id="week-side-heading" className="m-0">
-              This week’s goals
-            </h2>
-            {weekNow && weekLine(weekNow) && (
-              <span className="text-[0.85rem] text-meta">
-                {weekLine(weekNow)}
+      <aside
+        className="today-rail flex flex-col phone:mt-4 phone:mb-16 phone:grid phone:grid-cols-2 phone:gap-2"
+        aria-label="This week, your target and notes"
+      >
+        <section className={TILE} aria-label="This week’s goals">
+          <p className={LABEL}>This week</p>
+          {weekNow?.total ? (
+            <>
+              <PanelButton
+                panel="week-goals"
+                className="link-button text-left text-[1.05rem] font-semibold text-ink no-underline"
+              >
+                {weekNow.done} of {plural(weekNow.total, 'goal')}
+              </PanelButton>
+              <span className="flex gap-1" aria-hidden="true">
+                {[...listed]
+                  .sort((a, b) => Number(b.done) - Number(a.done))
+                  .map((g) => (
+                    <i
+                      key={g.id}
+                      className={`h-1 flex-1 rounded-pill ${g.done ? 'bg-primary' : 'bg-border'}`}
+                    />
+                  ))}
               </span>
-            )}
-          </div>
-          {listed.length ? (
-            list
+              <span className="text-[0.85rem] text-meta">
+                {weekNow.left > 0 && weekNow.daysLeft > 0
+                  ? `${plural(weekNow.daysLeft, 'day')} left`
+                  : weekNow.left
+                    ? 'The week ends today'
+                    : 'All done'}
+              </span>
+            </>
           ) : (
-            <p className="m-0 mt-2 text-[0.92rem] text-ink-2">
-              None chosen yet. A short list for the week keeps each day small.
-            </p>
+            <span className="text-[0.92rem] text-ink-2">None chosen yet</span>
           )}
-          {more}
+          <Link
+            className="link inline-flex items-center gap-1 text-[0.9rem] font-semibold"
+            href="/calendar"
+            prefetch={false}
+          >
+            {weekNow?.total ? 'Open Goal' : 'Choose this week’s goals'}
+            <ArrowRight size={14} aria-hidden="true" />
+          </Link>
         </section>
-        {/* As before WI-152: the setup steps while several are left, and the nudges card
-            only while every study nudge is off. Onboarding is not part of this change. */}
-        <Suspense fallback={null}>
-          <SetupRail user={user} />
-        </Suspense>
-        <Suspense fallback={null}>
-          <NudgesOffCard user={user} />
-        </Suspense>
+        <section className={`${TILE} phone:hidden`} aria-label="Your target">
+          <p className={LABEL}>Target</p>
+          <PanelButton
+            panel="goal"
+            className="link-button text-left text-[1.05rem] font-semibold text-ink no-underline [overflow-wrap:anywhere]"
+          >
+            {nearestGoal ? nearestGoal.title : 'Set a target'}
+          </PanelButton>
+          {nearestGoal && target && (
+            <span className="text-[0.85rem] text-meta">
+              {targetLabel(target, today)}
+            </span>
+          )}
+        </section>
+        <section className={TILE} aria-label="Notes">
+          <p className={LABEL}>Notes</p>
+          <PanelButton
+            panel="notes"
+            className="link-button inline-flex items-center gap-1 text-left text-[0.95rem] font-semibold"
+          >
+            {notes.length ? plural(notes.length, 'note') : 'Write a note'}
+            <ChevronRight size={14} aria-hidden="true" />
+          </PanelButton>
+        </section>
       </aside>
       <SidePanel id="week-goals" title="This week’s goals">
-        {list}
-        {more}
+        {listed.length ? (
+          <WeekGoalList
+            goals={listed}
+            today={today}
+            zone={user.timezone}
+            mode="home"
+          />
+        ) : (
+          <p className="m-0 text-ink-2">
+            None chosen yet. A short list for the week keeps each day small.
+          </p>
+        )}
+        <p className="m-0 mt-2">
+          <Link className="link" href="/calendar" prefetch={false}>
+            {listed.length ? 'Open Goal' : 'Choose this week’s goals'}{' '}
+            <ArrowRight size={14} aria-hidden="true" />
+          </Link>
+        </p>
       </SidePanel>
     </>
   );

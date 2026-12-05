@@ -93,28 +93,26 @@ export function FinishGoal({
       <div className="flex items-center gap-2">
         {left ? (
           <label className="m-0 flex items-center gap-2 text-[0.9rem] text-ink-2">
-            <span className="sr-only">
-              How many {unit ?? ''} did you finish?
-            </span>
+            <span aria-hidden="true">I did</span>
             <input
               type="number"
               name="count"
               min={1}
               max={left}
-              defaultValue={left}
+              defaultValue={1}
               inputMode="numeric"
               className="h-10 min-h-10 w-16 rounded-md px-2 text-center"
               aria-label={`How many${unit ? ` ${unit}` : ''} done`}
             />
-            <span aria-hidden="true">of {left} left</span>
+            <span aria-hidden="true">more</span>
           </label>
         ) : null}
         <Button
           variant={variant}
           className={cn(small && 'small')}
-          aria-label={`${label}: ${title}`}
+          aria-label={`${left ? 'Save' : label}: ${title}`}
         >
-          {label}
+          {left ? 'Save' : label}
         </Button>
       </div>
     </ActionForm>

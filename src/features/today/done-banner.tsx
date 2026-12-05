@@ -1,7 +1,6 @@
 'use client';
 import { useSyncExternalStore } from 'react';
-import { X } from 'lucide-react';
-import { RumiPose } from '@/features/agent/pose';
+import { Check, X } from 'lucide-react';
 
 const KEY = 'silsila-goal-done-seen';
 const listeners = new Set<() => void>();
@@ -27,7 +26,7 @@ const subscribe = (fn: () => void) => {
 export function DoneBanner({
   banner,
 }: {
-  banner: { key: string; title: string; line: string };
+  banner: { key: string; title: string };
 }) {
   const seen = useSyncExternalStore(subscribe, read, () => '');
   if (seen === banner.key) return null;
@@ -35,17 +34,12 @@ export function DoneBanner({
     <section
       role="status"
       aria-label="Goal done"
-      className="mb-3 flex items-center gap-3 rounded-lg border border-success bg-success-soft p-3"
+      className="flex items-center gap-2 border-t border-divider bg-success-soft px-5 py-2 text-[0.92rem] phone:px-4"
     >
-      <RumiPose pose="cheering" size={52} className="flex-none" />
-      <div className="min-w-0 flex-1">
-        <p className="m-0 font-semibold text-ink [overflow-wrap:anywhere]">
-          {banner.title}
-        </p>
-        {banner.line && (
-          <p className="m-0 text-[0.9rem] text-ink-2">{banner.line}</p>
-        )}
-      </div>
+      <Check size={16} aria-hidden="true" className="flex-none text-success" />
+      <p className="m-0 min-w-0 flex-1 font-semibold text-ink [overflow-wrap:anywhere]">
+        {banner.title}
+      </p>
       <button
         type="button"
         className="link-button flex-none"

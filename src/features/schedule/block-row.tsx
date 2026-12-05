@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 import type { Resolution } from './row';
 
 /** The glyph beside a row's status word. */
-export function StatusIcon({ resolution }: { resolution: string }) {
+function StatusIcon({ resolution }: { resolution: string }) {
   if (resolution === 'done') return <Check size={15} aria-hidden="true" />;
   if (resolution === 'paused') return <Pause size={12} aria-hidden="true" />;
   if (resolution === 'current' || resolution === 'in-progress')
@@ -21,6 +21,7 @@ export function StatusIcon({ resolution }: { resolution: string }) {
  */
 export function BlockRowShell({
   id,
+  hidden = false,
   resolution,
   unresolved = false,
   justDone = false,
@@ -36,6 +37,8 @@ export function BlockRowShell({
   quiet = false,
 }: {
   id?: string;
+  /** Kept mounted (its panel still opens) but not listed: Home shows this goal large above. */
+  hidden?: boolean;
   resolution: Resolution;
   unresolved?: boolean;
   /** Completed in the last minute or two: the check draws in once (WI-059). */
@@ -57,6 +60,7 @@ export function BlockRowShell({
   return (
     <li
       id={id}
+      hidden={hidden}
       className={cn(
         `agenda-row is-${resolution}`,
         unresolved && 'is-unresolved',

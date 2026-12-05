@@ -56,7 +56,7 @@ export function WeekGoalList({
         const when = goalWhen(g, today, zone);
         const scheduled = onToday(g, today);
         const facts = [
-          g.source,
+          g.source === 'Your own' ? null : g.source,
           g.progress ? progressWords(g.progress, g.unit) : null,
           g.done ? null : when,
           g.carried ? 'carried' : null,

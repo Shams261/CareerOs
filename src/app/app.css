@@ -1046,44 +1046,6 @@ summary {
   padding: 0;
   margin: -8px 0 24px;
 }
-.chain-ring {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  border: 2px solid var(--border-strong);
-  position: relative;
-  transition: transform var(--motion-fast) var(--motion-easing);
-}
-.chain-ring a {
-  position: absolute;
-  inset: -6px;
-  border-radius: 50%;
-}
-.chain-ring.is-worked {
-  border-color: var(--primary);
-  background: var(--primary);
-}
-.chain-ring.is-reviewed:not(.is-worked) {
-  border-color: var(--primary);
-}
-.chain-ring.is-reviewed::after {
-  content: '';
-  position: absolute;
-  inset: 3px;
-  border-radius: 50%;
-  background: var(--surface);
-}
-.chain-ring.is-worked.is-reviewed::after {
-  background: var(--on-primary);
-}
-.chain-ring.is-today {
-  width: 18px;
-  height: 18px;
-  box-shadow: 0 0 0 3px var(--tint);
-}
-.chain-ring:hover {
-  transform: scale(1.2);
-}
 
 .running-now {
   padding: 10px 12px;
@@ -2279,14 +2241,6 @@ span > svg {
 .chain {
   gap: 8px;
 }
-.chain-ring {
-  width: 16px;
-  height: 16px;
-}
-/* Rings are border-box (16px with a 2px border); -6px gives the link a 24px target. */
-.chain-ring a {
-  inset: -6px;
-}
 
 /* WI-016: review leftovers. */
 @media (max-width: 700px) {
@@ -2647,7 +2601,7 @@ span > svg {
   background: transparent;
   width: auto;
 }
-.today-date-short,
+
 .today-util-date {
   display: none;
 }
@@ -3129,14 +3083,7 @@ span > svg {
 .agenda .empty {
   margin-bottom: 12px;
 }
-.agenda-foot {
-  margin: 22px 0 0;
-  font-size: 17px;
-}
-.agenda-foot .link {
-  color: var(--primary);
-  font-weight: 600;
-}
+
 /* Needs attention: a flat list with neutral icon tiles. */
 .attention-head {
   display: flex;
@@ -3396,10 +3343,7 @@ a.attention-link:hover .attention-title {
     flex-direction: column;
     margin-top: 24px;
   }
-  .today-rail > .setup-steps {
-    order: 1;
-    margin-top: 24px;
-  }
+
   .today-utils-toggle {
     display: inline-flex;
   }
@@ -5932,18 +5876,7 @@ button.attention-link {
   .today-head .today-title .date-jump {
     display: none;
   }
-  /* The long date stays for screen readers; the short one is what shows. */
-  .today-date-long {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-  .today-date-short {
-    display: inline;
-  }
+
   /* Another day: the date is the heading; "Past day" stays for screen readers. */
   .today-head.is-other-day .today-title h1 {
     position: absolute;
@@ -5993,41 +5926,6 @@ button.attention-link {
   }
 }
 
-/* Make Silsila yours on Today (WI-050): the steps, done ones quiet, open ones with a way on. */
-.setup-steps {
-  margin-bottom: 22px;
-}
-.setup-steps .section-head {
-  margin-bottom: 8px;
-}
-.setup-step {
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr) auto;
-  gap: 10px;
-  align-items: center;
-  padding: 8px 0;
-  border-top: 1px solid var(--border-subtle);
-}
-.setup-step:first-child {
-  border-top: 0;
-}
-.setup-icon {
-  color: var(--muted);
-}
-.setup-step.is-done .setup-icon {
-  color: var(--success);
-}
-.setup-step.is-done .setup-title {
-  color: var(--muted);
-}
-.setup-title {
-  font-size: 14px;
-  min-width: 0;
-}
-.setup-hide {
-  margin-top: 6px;
-  font-size: 13px;
-}
 /* Study aids in an open roadmap item (WI-053): the first-time hint. */
 .study-hint {
   font-size: 13px;
@@ -6125,13 +6023,6 @@ button.attention-link {
   font-size: 13px;
 }
 
-/* WI-059: Today's facts line and the Done check. */
-.today-facts {
-  margin: 4px 0 0;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--ink-2);
-}
 @media (prefers-reduced-motion: no-preference) {
   .agenda-row.is-just-done .agenda-status svg {
     animation: silsila-pop 600ms var(--motion-easing) both;
@@ -6750,27 +6641,6 @@ html[data-panel-open] .rumi-fab-wrap {
   background: var(--danger-soft);
   color: var(--danger);
 }
-.nudges-off {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 12px;
-  margin-bottom: 24px;
-}
-.nudges-off h2 {
-  margin: 0 0 4px;
-  font-size: 17px;
-}
-.nudges-off p {
-  margin: 0 0 10px;
-  color: var(--ink-2);
-}
-.nudges-off-icon {
-  margin-top: 3px;
-  color: var(--warning);
-}
-.today-rail > .nudges-off {
-  order: 1;
-}
 
 /* Today's header at every width (WI-063): the title, date and arrows on one row, and the
    utilities in one More menu that opens below it. */
@@ -7010,88 +6880,6 @@ html[data-panel-open] .rumi-fab-wrap {
   color: var(--muted);
 }
 
-.today-facts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 0;
-  margin: 12px 0 0;
-  font-size: 14px;
-  color: var(--ink-2);
-}
-.today-fact + .today-fact::before {
-  content: '·';
-  margin: 0 10px;
-  color: var(--border-strong);
-}
-.today-facts strong {
-  font-size: 15px;
-  color: var(--foreground);
-}
-
-.today-facts .pill {
-  margin-left: 10px;
-}
-
-/* WI-077: the day's blocks as chips, settled rows folded, compact rows on Today. */
-.plan-chips {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  padding: 2px 0 8px;
-  margin: 0 0 6px;
-  scrollbar-width: thin;
-}
-.plan-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-  min-height: 32px;
-  padding: 5px 12px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface-2);
-  font: inherit;
-  font-size: 13px;
-  color: var(--ink-2);
-  cursor: pointer;
-  white-space: nowrap;
-}
-.plan-chip:hover {
-  border-color: var(--border-strong);
-  color: var(--foreground);
-}
-.plan-chip.is-done,
-.plan-chip.is-skipped {
-  color: var(--muted);
-}
-.plan-chip.is-done svg {
-  color: var(--primary);
-}
-.plan-chip.is-upcoming,
-.plan-chip.is-not-recorded,
-.plan-chip.is-needs-update {
-  background: var(--surface);
-  border-color: var(--border-strong);
-  color: var(--foreground);
-}
-.plan-chip.is-current,
-.plan-chip.is-in-progress,
-.plan-chip.is-paused {
-  background: var(--tint);
-  border-color: var(--primary);
-  color: var(--primary);
-  font-weight: 600;
-}
-.plan-chip-time {
-  font-variant-numeric: tabular-nums;
-}
-.plan-chip-title {
-  max-width: 32ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .agenda-earlier-fold {
   margin: 4px 0 8px;
 }
@@ -7105,24 +6893,11 @@ html[data-panel-open] .rumi-fab-wrap {
 .agenda-earlier-fold .disclosure-chevron {
   margin-left: 4px;
 }
-/* Compact (WI-078): the heading with its count beside it, a plain time column without the
-   rail, and the status, ⋯ and › on one line. */
-.agenda.is-compact .agenda-head-text {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  flex-wrap: wrap;
-}
+
 .agenda.is-compact .agenda-heading {
   font-size: 20px;
 }
-.agenda.is-compact .agenda-sub {
-  margin: 0;
-  font-size: 13px;
-}
-.agenda.is-compact .agenda-sub::before {
-  content: '· ';
-}
+
 .agenda.is-compact .agenda-rows::before {
   display: none;
 }
@@ -7168,10 +6943,6 @@ html[data-panel-open] .rumi-fab-wrap {
   content: '· ';
 }
 @media (max-width: 700px) {
-  .today-facts {
-    font-size: 13px;
-  }
-
   .agenda.is-compact .agenda-body {
     display: block;
   }
@@ -7197,10 +6968,6 @@ html[data-panel-open] .rumi-fab-wrap {
 }
 .today-workspace > .launcher h2 {
   font-size: clamp(22px, 2.2vw, 28px);
-}
-.agenda-sub {
-  margin: 2px 0 0;
-  font-size: 14px;
 }
 
 /* A rail card that opens somewhere (WI-080): the link in its corner reaches over the whole
@@ -8932,22 +8699,6 @@ html {
 /* Targets of 24 px and more on a phone: the goal fact, the card links, View full schedule. */
 
 .rail-card-link {
-  min-height: 24px;
-}
-.agenda-foot .link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 24px;
-}
-.rail-card.setup-steps {
-  margin-bottom: 0;
-}
-.rail-card.setup-steps .section-head h2 {
-  font-size: 18px;
-  margin: 0;
-}
-.rail-card.setup-steps .setup-hide {
   min-height: 24px;
 }
 

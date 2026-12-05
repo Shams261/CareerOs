@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight, Briefcase, ChevronRight, Plus } from 'lucide-react';
+import { ArrowRight, Briefcase, ChevronRight } from 'lucide-react';
 import { formatInTimeZone } from 'date-fns-tz';
 import { Disclosure } from '@/components/disclosure';
 import { ActionForm } from '@/components/action-form';
@@ -28,12 +28,10 @@ import {
   formatDuration,
   groupAgenda,
   hhmm,
-  planCountLine,
   resolutionText,
   type AgendaEntry,
   type RoundLike,
 } from './domain';
-import { StatusIcon } from '@/features/schedule/block-row';
 import { EarlierFold } from './earlier-fold';
 import { PanelButton, SidePanel } from './panels';
 import { DetailTabs } from './detail-tabs';
@@ -59,6 +57,16 @@ type Props = {
   untimed?: ReactNode;
   /** How many goals the day has without a time: the heading counts them too. */
   untimedCount?: number;
+  /** The goal that is on or next, as the list's first, large row (Home, 2026-12-04). */
+  top?: ReactNode;
+  /** The block that row is about: its own row in the list is not shown a second time. */
+  heroBlockId?: string | null;
+  /** The day's count beside the heading ("1 of 4 done"). */
+  count?: string | null;
+  /** The way into the day's review, beside the count ("See my day"). */
+  review?: ReactNode;
+  /** The bar at the foot: Add a goal, Log what I did, the day's review. */
+  footer?: ReactNode;
 };
 
 /** How long after Complete a row still draws its check in (WI-059). */
@@ -74,7 +82,7 @@ const origin = (b: TimeBlock) =>
 
 /** The day as an open list with a timeline rail: Earlier / Now / Later, cancelled apart. */
 export function Agenda(props: Props) {
-  const { entries, day, today, now, zone } = props;
+  const { entries, day, today, now } = props;
   const isToday = day === today;
   const groups = groupAgenda(entries, now, isToday);
   // Earlier folds its settled rows into one line (WI-077); open rows stay above it.
@@ -88,15 +96,6 @@ export function Agenda(props: Props) {
         ['Later', groups.later],
       ]
     : [['', groups.later]];
-  // The day's blocks as chips (WI-077): every live block in time order, each opening its
-  // details, so the whole day reads in one row before the list.
-  const chips = isToday
-    ? [...groups.earlier, ...groups.now, ...groups.later].flatMap((e) =>
-        e.kind === 'block'
-          ? [{ entry: e, resolution: blockResolution(e.block, now) }]
-          : [],
-      )
-    : [];
   const rows = (list: AgendaEntry[]) =>
     list.map((entry) =>
       entry.kind === 'block' ? (
@@ -105,120 +104,97 @@ export function Agenda(props: Props) {
         <RoundRow key={entry.key} round={entry.round} zone={props.zone} />
       ),
     );
+  // A group whose only row is the one shown large at the top has nothing left to list.
+  const shown = (list: AgendaEntry[]) =>
+    list.filter(
+      (e) => !(e.kind === 'block' && e.block.id === props.heroBlockId),
+    ).length;
   return (
     <section
-      className={`agenda${isToday ? ' is-compact' : ''}`}
+      className={`agenda${isToday ? ' is-compact' : ''} overflow-hidden rounded-xl border border-border bg-surface`}
       aria-labelledby="agenda-heading"
     >
-      <div className="agenda-head">
-        {/* Today's plan as one timeline (WI-065): Done, Up next, Planned, Cancelled apart. */}
-        <div className="agenda-head-text">
-          <h2 id="agenda-heading" className="agenda-heading">
-            {isToday ? "Today's goals" : "This day's goals"}
-          </h2>
-          {props.blocks.length > 0 && (
-            <p className="muted agenda-sub">
-              {planCountLine(props.blocks, now, day < today)}
-            </p>
-          )}
-        </div>
-        {/* A centred modal with its own scroll (WI-069), never the page's. */}
-        <PanelButton
-          panel="add-block"
-          className="link-button agenda-add-button"
-          data-shortcut="add-block"
+      {/* One card is the whole day (2026-12-04): the heading with its count, the goal that is
+          on or next as the first, large row, the other goals, and one bar of actions. */}
+      <div className="flex items-baseline justify-between gap-3 px-5 pt-4 pb-3 phone:px-4">
+        <h2
+          id="agenda-heading"
+          className="m-0 text-[1.15rem] whitespace-nowrap phone:text-[1.05rem]"
         >
-          <Plus size={16} aria-hidden="true" /> Add a goal
-        </PanelButton>
-        <SidePanel id="add-block" title="Add a goal" variant="modal">
-          {props.addForm}
-        </SidePanel>
+          {isToday ? "Today's goals" : "This day's goals"}
+        </h2>
+        <span className="flex items-baseline gap-2 text-[0.85rem] whitespace-nowrap text-meta phone:gap-1.5 phone:text-[0.8rem]">
+          {props.count}
+          {props.count && props.review && <span aria-hidden="true">·</span>}
+          {props.review}
+        </span>
       </div>
-      <FeedbackOutlet channel="blocks" className="mb-3" />
-      {props.untimed}
-      {chips.length > 1 && (
-        <ol className="plain-list plan-chips" aria-label="The day's goals">
-          {chips.map(({ entry, resolution }) => (
-            <li key={entry.key}>
-              <PanelButton
-                panel={`block:${entry.block.id}`}
-                className={`plan-chip is-${resolution}`}
-              >
-                <StatusIcon resolution={resolution} />
-                <span className="plan-chip-time">
-                  {hhmm(entry.block.plannedStart, zone)}
-                </span>
-                <span className="plan-chip-title">
-                  {blockTitle(entry.block, entry.round)}
-                </span>
-              </PanelButton>
-            </li>
-          ))}
-        </ol>
-      )}
-      {earlier.folded.length > 0 && (
-        <EarlierFold label={earlier.label}>
-          <ol className="plain-list agenda-rows">{rows(earlier.folded)}</ol>
-        </EarlierFold>
-      )}
-      {/* Today's own empty state is the card above the list (WI-152). */}
-      {!entries.length && !props.untimedCount && !isToday && (
-        <p className="empty">
-          {day < today
-            ? 'Nothing was planned for this day.'
-            : 'Nothing planned yet.'}{' '}
-          <Link className="link" href="/calendar" prefetch={false}>
-            {props.hasRoutines
-              ? 'Open the week on Goal'
-              : 'Set up routines on Goal'}{' '}
-            <ArrowRight size={14} aria-hidden="true" />
-          </Link>
-        </p>
-      )}
-      <ol className="plain-list agenda-list">
-        {sections.map(([label, list]) =>
-          list.length ? (
-            <li key={label || 'all'} className="agenda-group">
-              {label && (
-                <p
-                  className={`agenda-label${label === 'Now' ? ' is-now' : ''}`}
-                >
-                  {label}
-                </p>
-              )}
-              <ol className="plain-list agenda-rows">{rows(list)}</ol>
-            </li>
-          ) : null,
+      <SidePanel id="add-block" title="Add a goal" variant="modal">
+        <p className="m-0 mb-3 text-ink-2">Something you still have to do.</p>
+        {props.addForm}
+      </SidePanel>
+      {props.top}
+      <div className="px-3 pb-1 empty:hidden">
+        {/* Keyed by the day: an answer given on one day is not shown on another. */}
+        <FeedbackOutlet key={day} channel="blocks" className="mx-2 mt-3" />
+        <div className="px-2">{props.untimed}</div>
+        {earlier.folded.length > 0 && (
+          <div className="px-2">
+            <EarlierFold label={earlier.label}>
+              <ol className="plain-list agenda-rows">{rows(earlier.folded)}</ol>
+            </EarlierFold>
+          </div>
         )}
-      </ol>
-      {/* Work already done is one visible link from the list (WI-152), not only in More. */}
-      {isToday && (
-        <p className="m-0 mt-3">
-          <PanelButton panel="log-work" className="link-button">
-            Log what I did
-          </PanelButton>
-        </p>
-      )}
-      {groups.cancelled.length > 0 && (
-        <Disclosure
-          variant="link"
-          label={`Cancelled · ${groups.cancelled.length}`}
-          className="agenda-cancelled"
-        >
-          <ol className="plain-list agenda-rows is-cancelled-list">
-            {groups.cancelled.map((entry) =>
-              entry.kind === 'block' ? (
-                <BlockRow key={entry.key} entry={entry} {...props} />
-              ) : null,
-            )}
-          </ol>
-        </Disclosure>
-      )}
-      <p className="agenda-foot">
-        <Link className="link" href="/calendar" prefetch={false}>
-          View full schedule <ArrowRight size={14} aria-hidden="true" />
-        </Link>
-      </p>
+        {!entries.length && !props.untimedCount && !isToday && (
+          <p className="empty mx-2 my-3">
+            {day < today
+              ? 'Nothing was planned for this day.'
+              : 'Nothing planned yet.'}{' '}
+            <Link className="link" href="/calendar" prefetch={false}>
+              {props.hasRoutines
+                ? 'Open the week on Goal'
+                : 'Set up routines on Goal'}{' '}
+              <ArrowRight size={14} aria-hidden="true" />
+            </Link>
+          </p>
+        )}
+        <ol className="plain-list agenda-list">
+          {sections.map(([label, list]) =>
+            list.length ? (
+              <li
+                key={label || 'all'}
+                className="agenda-group"
+                hidden={!shown(list)}
+              >
+                {label && (
+                  <p
+                    className={`agenda-label px-2${label === 'Now' ? ' is-now' : ''}`}
+                  >
+                    {label}
+                  </p>
+                )}
+                <ol className="plain-list agenda-rows">{rows(list)}</ol>
+              </li>
+            ) : null,
+          )}
+        </ol>
+        {groups.cancelled.length > 0 && (
+          <Disclosure
+            variant="link"
+            label={`Cancelled · ${groups.cancelled.length}`}
+            className="agenda-cancelled mx-2"
+          >
+            <ol className="plain-list agenda-rows is-cancelled-list">
+              {groups.cancelled.map((entry) =>
+                entry.kind === 'block' ? (
+                  <BlockRow key={entry.key} entry={entry} {...props} />
+                ) : null,
+              )}
+            </ol>
+          </Disclosure>
+        )}
+      </div>
+      {props.footer}
     </section>
   );
 }
@@ -269,6 +245,7 @@ function BlockRow({
   goals,
   launcherBlockId,
   targets,
+  ...props
 }: Props & { entry: Extract<AgendaEntry, { kind: 'block' }> }) {
   const target = targets?.[entry.block.id] ?? null;
   const block = blocks.find((b) => b.id === entry.block.id)!;
@@ -306,6 +283,7 @@ function BlockRow({
   return (
     <BlockRowShell
       id={`block-${block.id}`}
+      hidden={props.heroBlockId === block.id}
       resolution={resolution}
       unresolved={unresolved}
       justDone={
@@ -343,7 +321,10 @@ function BlockRow({
           ? 'Up next'
           : resolution === 'upcoming'
             ? 'Planned'
-            : resolutionText[resolution]
+            : // The row's own line already says it ("Time passed, nothing recorded").
+              resolution === 'not-recorded'
+              ? ''
+              : resolutionText[resolution]
       }
       statusTone={
         upNext ? 'up-next' : resolution === 'upcoming' ? 'planned' : undefined
@@ -371,28 +352,39 @@ function BlockRow({
                 <input type="hidden" name="id" value={block.id} />
                 <input type="hidden" name="reason" value="Let go" />
                 <button className="link-button" name="action" value="complete">
-                  Mark done<span className="sr-only">: {title}</span>
+                  Done<span className="sr-only">: {title}</span>
                 </button>
                 <button className="link-button" name="action" value="skip">
                   Let go<span className="sr-only">: {title}</span>
                 </button>
               </ActionForm>
             )}
+            {/* A goal whose time passed has the same two answers here as at the top of the
+                day (2026-12-04): Done and Move. Time for it is added from the menu. */}
             {resolution === 'not-recorded' && (
               <>
-                <PanelButton
-                  panel={panelId}
-                  focus="log"
-                  className="link-button"
+                <ActionForm
+                  action={executionAction}
+                  broadcast="blocks"
+                  className="row-decide"
                 >
-                  Log time
-                </PanelButton>
+                  <input type="hidden" name="id" value={block.id} />
+                  <button
+                    className="button secondary small"
+                    name="action"
+                    value="complete"
+                    aria-label={`Done: ${title}`}
+                  >
+                    Done
+                  </button>
+                </ActionForm>
                 <PanelButton
                   panel={panelId}
                   focus="edit"
-                  className="link-button"
+                  className="button secondary small"
+                  aria-label={`Move: ${title}`}
                 >
-                  Reschedule
+                  Move
                 </PanelButton>
               </>
             )}
@@ -403,6 +395,17 @@ function BlockRow({
               more
               canDelete={!block.sessions.length}
               resume={resolution === 'paused'}
+              extra={
+                resolution === 'not-recorded' ? (
+                  <PanelButton
+                    panel={panelId}
+                    focus="log"
+                    className="button secondary small"
+                  >
+                    Add time
+                  </PanelButton>
+                ) : null
+              }
             />
           </div>
           <PanelButton

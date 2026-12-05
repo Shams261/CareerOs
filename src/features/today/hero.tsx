@@ -17,15 +17,16 @@ import {
 import { PanelButton } from './panels';
 import { PlanWithRumi } from './plan-with-rumi';
 
+// The first, large row of the day's card (2026-12-04): tinted, edge to edge, no card of its own.
 const CARD =
-  'mb-4 flex flex-col gap-3 rounded-xl border border-border bg-surface p-5 phone:p-4';
+  'flex flex-col gap-3 border-y border-divider bg-primary-soft px-5 py-5 phone:px-4';
 const TITLE =
-  'm-0 text-[1.45rem] font-semibold leading-tight [overflow-wrap:anywhere]';
+  'm-0 text-[1.5rem] font-semibold leading-tight [overflow-wrap:anywhere] phone:text-[1.375rem]';
 const ROW = 'flex flex-wrap items-center gap-2';
 
 /**
  * A goal whose planned time has passed with nothing recorded (WI-152). It never says time is
- * left: it offers what is still true. Already done records it; a shorter session starts now on
+ * left: it offers what is still true. Done records it; a shorter session starts now on
  * the same goal; Move opens its day, start and length.
  */
 export function PassedHero({
@@ -47,7 +48,7 @@ export function PassedHero({
   return (
     <section className={CARD} aria-label="Planned time has passed">
       <div>
-        <p className="eyebrow m-0">
+        <p className="eyebrow m-0 text-ink-2">
           Planned time has passed · {hhmm(block.plannedStart, zone)}–
           {hhmm(block.plannedEnd, zone)}
         </p>
@@ -67,7 +68,7 @@ export function PassedHero({
             href={`/dsa/${block.dsaProblemId}?block=${block.id}`}
             prefetch={false}
           >
-            Already done
+            Done
           </Link>
         ) : goal?.kind === 'own' && goal.progress ? (
           <FinishGoal
@@ -76,18 +77,18 @@ export function PassedHero({
             requestId={randomUUID()}
             left={goal.progress.left}
             unit={goal.unit}
-            label="Already done"
+            label="Done"
             variant="primary"
           />
         ) : (
           <ActionForm
             action={executionAction}
-            label={`Already done: ${block.title}`}
+            label={`Done: ${block.title}`}
             broadcast="blocks"
           >
             <input type="hidden" name="id" value={block.id} />
             <Button name="action" value="complete">
-              Already done
+              Done
             </Button>
           </ActionForm>
         )}
@@ -119,14 +120,14 @@ export function GoalHero({
   tomorrow: string;
 }) {
   const facts = [
-    goal.source,
+    goal.source === 'Your own' ? null : goal.source,
     goal.progress ? progressWords(goal.progress, goal.unit) : null,
     goal.durationMinutes ? `${goal.durationMinutes} min` : null,
   ].filter(Boolean);
   return (
     <section className={CARD} aria-label="Next goal">
       <div>
-        <p className="eyebrow m-0">For today · any time</p>
+        <p className="eyebrow m-0 text-ink-2">For today · any time</p>
         <h2 className={TITLE}>{goal.title}</h2>
         <p className="m-0 text-ink-2">{facts.join(' · ')}</p>
       </div>
@@ -140,7 +141,6 @@ export function GoalHero({
             requestId={randomUUID()}
             left={goal.progress?.left}
             unit={goal.unit}
-            label={goal.progress ? 'Log done' : 'Done'}
           />
         ) : (
           goal.href && (
@@ -194,7 +194,7 @@ export function EmptyHero({
   return (
     <section className={CARD} aria-label="Nothing planned today">
       <div>
-        <p className="eyebrow m-0">Today</p>
+        <p className="eyebrow m-0 text-ink-2">Today</p>
         <h2 className={TITLE}>Nothing planned for today.</h2>
         <p className="m-0 text-ink-2">One goal is enough to count.</p>
       </div>
@@ -233,7 +233,7 @@ export function DoneHero({
   return (
     <section className={CARD} aria-label="Today so far">
       <div>
-        <p className="eyebrow m-0">Today</p>
+        <p className="eyebrow m-0 text-ink-2">Today</p>
         <h2 className={TITLE}>
           {done === planned
             ? `${planned === 1 ? 'Today’s goal is' : `All ${planned} goals are`} done.`

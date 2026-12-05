@@ -140,7 +140,7 @@ export async function todayCommands(
     {
       id: 'today:log-work',
       group: 'Today',
-      verb: 'Log what I did',
+      verb: 'Did something else',
       title: '',
       href: '/today',
       panel: 'log-work',

@@ -36,11 +36,14 @@ export async function StreakLine({
   const away =
     !restarted && s.idleDays !== null && s.idleDays >= RESTART_AFTER_DAYS;
   return (
-    <div className="flex flex-col gap-2" aria-labelledby="streak-heading">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+    <div
+      className="flex max-w-[24rem] flex-col gap-1.5 phone:max-w-none"
+      aria-labelledby="streak-heading"
+    >
+      <div className="flex items-center gap-x-3 gap-y-2 phone:gap-x-2">
         <h2
           id="streak-heading"
-          className="m-0 flex items-center gap-1.5 font-display text-[1.3rem] leading-none"
+          className="m-0 flex flex-none items-center gap-1.5 font-display text-[1.3rem] leading-none whitespace-nowrap phone:text-[1.1rem]"
         >
           <Flame
             size={18}
@@ -52,12 +55,13 @@ export async function StreakLine({
           </Link>
         </h2>
         <WeekDots week={s.week} />
-        <span className="text-[0.9rem] text-ink-2">
-          {s.todayCounts
-            ? 'Today counts'
-            : `Today is open: ${Math.min(s.todayMinutes, DAY_MINUTES)} of ${DAY_MINUTES} min, or one goal`}
-        </span>
       </div>
+      {/* Whether today counts, and the rule in one line while it does not. */}
+      <p className="m-0 text-[0.85rem] text-meta">
+        {s.todayCounts
+          ? 'Today counts'
+          : `Do ${DAY_MINUTES} minutes or one goal today to ${s.current ? 'keep it' : 'start a streak'}`}
+      </p>
       {away && (
         <div
           role="status"

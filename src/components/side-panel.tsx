@@ -82,33 +82,6 @@ export function PanelButton({
   );
 }
 
-/** A button that presses another control by its `data-shortcut` name (the header's Add). */
-export function PressButton({
-  press,
-  children,
-  className = 'button secondary',
-}: {
-  press: string;
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <button
-      type="button"
-      className={className}
-      onClick={() => {
-        const el = document.querySelector<HTMLElement>(
-          `[data-shortcut="${press}"]`,
-        );
-        el?.click();
-        el?.scrollIntoView({ block: 'nearest' });
-      }}
-    >
-      {children}
-    </button>
-  );
-}
-
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
