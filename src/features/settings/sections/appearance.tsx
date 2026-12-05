@@ -3,7 +3,7 @@ import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
 import { ShortcutsToggle } from '@/components/shortcuts-toggle';
 import { DailyLineToggle } from '@/features/today/daily-line-card';
-import { SettingRow } from '../rows';
+import { SETTINGS_GROUP, SettingRow } from '../rows';
 import { dayPrintAction } from '@/features/day-print/actions';
 import { ThemeSwitch } from '../theme-switch';
 import { TextSizeSwitch } from '../text-size-switch';
@@ -16,7 +16,7 @@ export function AppearanceGroup({ v }: { v: SettingsView }) {
   return (
     <section
       id="appearance"
-      className="settings-group"
+      className={SETTINGS_GROUP}
       aria-labelledby="theme-heading"
     >
       <div className="agenda-head">

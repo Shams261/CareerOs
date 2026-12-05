@@ -62,17 +62,22 @@ export function MockInterview({
       </section>
     );
   return (
-    <section className="card mock" aria-labelledby="mock-question">
+    <section
+      className="card grid max-w-[760px] gap-3"
+      aria-labelledby="mock-question"
+    >
       <p className="eyebrow">
         Question {index + 1} of {questions.length}
       </p>
-      <h2 id="mock-question">{q}</h2>
+      <h2 id="mock-question" className="m-0 text-[20px]">
+        {q}
+      </h2>
       <div className="actions">
         <ListenLine text={q} lang={voice.lang} />
       </div>
       {feedback === null ? (
         <form
-          className="mock-answer"
+          className="grid gap-2 [&_.button]:justify-self-start"
           onSubmit={(e) => {
             e.preventDefault();
             if (dictation.listening) dictation.stop();
@@ -91,7 +96,7 @@ export function MockInterview({
           }}
         >
           <label htmlFor="mock-answer">Your answer</label>
-          <div className="mock-compose">
+          <div className="grid auto-cols-auto grid-flow-col grid-cols-[minmax(0,1fr)] items-end gap-2">
             <textarea
               id="mock-answer"
               rows={7}
@@ -121,9 +126,13 @@ export function MockInterview({
           </button>
         </form>
       ) : (
-        <div className="mock-feedback" aria-live="polite">
-          <p className="eyebrow">{AGENT_NAME}’s feedback</p>
-          <p>{feedback}</p>
+        <div
+          className="grid gap-2 rounded-md bg-primary-soft px-3.5 py-3"
+          aria-live="polite"
+        >
+          {/* The eyebrow in the secondary ink: meta ink is 4.4:1 on the tint. */}
+          <p className="eyebrow m-0 text-ink-2">{AGENT_NAME}’s feedback</p>
+          <p className="m-0">{feedback}</p>
           <div className="actions">
             <ListenLine text={feedback} lang={voice.lang} />
             <button

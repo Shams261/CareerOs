@@ -61,6 +61,8 @@ const AiPolicyField = ({ value = 'UNKNOWN' }: { value?: string }) => (
   </label>
 );
 const date = (d: Date | null | undefined) => (d ? calendarDate(d) : '');
+// A part of the long form: its heading in the secondary ink (the panel sets its size).
+const FORM_SECTION = 'font-semibold text-ink-2';
 
 export function QuickAddForm({
   today,
@@ -144,7 +146,11 @@ export function DetailsForm({ app }: { app: JobApplication }) {
       closeOnSuccess
     >
       <input type="hidden" name="id" value={app.id} />
-      <h3 className="form-section" data-panel-focus="basics" tabIndex={-1}>
+      <h3
+        className={`${FORM_SECTION} mt-1`}
+        data-panel-focus="basics"
+        tabIndex={-1}
+      >
         Basics
       </h3>
       <div className="form-grid">
@@ -199,7 +205,7 @@ export function DetailsForm({ app }: { app: JobApplication }) {
           </select>
         </label>
       </div>
-      <h3 className="form-section" data-panel-focus="contacts" tabIndex={-1}>
+      <h3 className={FORM_SECTION} data-panel-focus="contacts" tabIndex={-1}>
         Contacts
       </h3>
       <div className="form-grid">
@@ -220,7 +226,7 @@ export function DetailsForm({ app }: { app: JobApplication }) {
           <input name="hiringContact" defaultValue={app.hiringContact ?? ''} />
         </label>
       </div>
-      <h3 className="form-section" data-panel-focus="notes" tabIndex={-1}>
+      <h3 className={FORM_SECTION} data-panel-focus="notes" tabIndex={-1}>
         Notes
       </h3>
       <label>
@@ -762,8 +768,10 @@ export function FormatsForm({
       closeOnSuccess
     >
       <input type="hidden" name="id" value={id} />
-      <fieldset className="format-choices">
-        <legend>Rounds this company uses</legend>
+      <fieldset className="mx-0 mb-3 border-0 p-0">
+        <legend className="mb-1.5 font-semibold">
+          Rounds this company uses
+        </legend>
         {practiceFormats.map((f) => (
           <label className="check" key={f}>
             <input

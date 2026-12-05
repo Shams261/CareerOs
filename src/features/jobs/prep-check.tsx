@@ -22,22 +22,26 @@ export function PrepCheck({
   return (
     <ActionForm
       action={prepDoneAction}
-      className="prep-check"
+      className="min-w-0 flex-[1_0_auto] [&_.form-message]:mt-1 [&_.form-success]:mt-1 [&_fieldset]:m-0 [&_fieldset]:min-w-0 [&_fieldset]:border-0 [&_fieldset]:p-0"
       onSettled={(r) => {
         if (!r.ok && box.current) box.current.checked = completed;
       }}
     >
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="completed" value={String(!completed)} />
-      <label>
+      <label className="flex cursor-pointer items-start gap-2.5">
         <input
           ref={box}
           type="checkbox"
+          className="peer mx-0 mt-[3px] mb-0"
           defaultChecked={completed}
           aria-label={`Done: ${title}`}
           onChange={(e) => e.currentTarget.form?.requestSubmit()}
         />
-        <span>{children}</span>
+        {/* Ticked, the words are struck through at once. */}
+        <span className="peer-checked:text-meta peer-checked:line-through">
+          {children}
+        </span>
       </label>
     </ActionForm>
   );

@@ -19,16 +19,16 @@ export function ApplicationHead({ v }: { v: ApplicationView }) {
       <Link className="link" href="/jobs" prefetch={false}>
         <ArrowLeft size={14} aria-hidden="true" /> Jobs
       </Link>
-      <div className="page-head is-problem is-application">
+      <div className="page-head is-problem mb-1 phone:grid phone:grid-cols-[minmax(0,1fr)] phone:gap-2">
         <div>
-          <p className="company-line">
+          <p className="mx-0 mt-0 mb-0.5 text-[15px] text-ink-2">
             {app.company}
             {app.location ? ` · ${app.location}` : ''}
             {app.workArrangement !== 'UNKNOWN'
               ? ` · ${label(app.workArrangement)}`
               : ''}
           </p>
-          <h1>{app.role}</h1>
+          <h1 className="m-0">{app.role}</h1>
         </div>
         {/* The posting as the head's secondary and the less-used actions in one ⋯ (WI-096). */}
         <div className="page-head-actions">

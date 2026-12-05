@@ -6,7 +6,7 @@ import { SidePanel } from '@/components/side-panel';
 import { PushControls } from '@/features/push/controls';
 import { LearningReminderForm } from '@/features/learning/forms';
 import { JobReminderForm } from '@/features/jobs/forms';
-import { SettingRow } from '../rows';
+import { SETTINGS_GROUP, SettingRow } from '../rows';
 import {
   RumiRemindersToggle,
   TurnOffReminder,
@@ -42,7 +42,7 @@ export function RemindersGroup({ v }: { v: SettingsView }) {
   return (
     <section
       id="reminders"
-      className="settings-group"
+      className={SETTINGS_GROUP}
       aria-labelledby="notifications-heading"
     >
       <div className="agenda-head">
@@ -55,7 +55,7 @@ export function RemindersGroup({ v }: { v: SettingsView }) {
             : 'No device enabled yet'}
         </span>
       </div>
-      <div className="settings-device">
+      <div className="mx-0 mt-1 mb-3 text-[14px] [&_.actions]:mt-2">
         {push ? (
           <PushControls publicKey={push.publicKey} devices={devices} />
         ) : (

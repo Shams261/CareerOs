@@ -6,6 +6,7 @@ import { PanelButton, SidePanel } from '@/components/side-panel';
 import { DetailsForm } from '@/features/jobs/forms';
 import { AGENT_NAME } from '@/features/agent/constants';
 import { PrepTools } from './prep-tools';
+import { RAIL_HEAD, RAIL_HEADING } from '../classes';
 import type { ApplicationView } from '../page-data';
 
 /** Prepare with Rumi when no round holds it, Details and the edit panel. */
@@ -15,26 +16,35 @@ export function ApplicationRail({ v }: { v: ApplicationView }) {
     <>
       {showPrep && !prepRound && (
         <section className="card rail-card" aria-labelledby="prep-heading">
-          <div className="attention-head">
-            <h2 id="prep-heading">Prepare with {AGENT_NAME}</h2>
+          <div className={RAIL_HEAD}>
+            <h2 id="prep-heading" className={RAIL_HEADING}>
+              Prepare with {AGENT_NAME}
+            </h2>
           </div>
           <PrepTools v={v} />
         </section>
       )}
       {/* One Details card (WI-096): only the lines that exist, Edit opens the panel. */}
       <section className="card rail-card" aria-labelledby="details-heading">
-        <div className="attention-head">
-          <h2 id="details-heading">Details</h2>
+        <div className={RAIL_HEAD}>
+          <h2 id="details-heading" className={RAIL_HEADING}>
+            Details
+          </h2>
           <PanelButton panel="details" className="link-button">
             {details.length ? 'Edit' : 'Add details'}
           </PanelButton>
         </div>
         {details.length > 0 && (
-          <dl className="details-list">
+          <dl className="m-0 grid gap-1.5">
             {details.map(([k, v]) => (
-              <div key={k}>
-                <dt className="muted">{k}</dt>
-                <dd className="learning-notes">{v}</dd>
+              <div
+                key={k}
+                className="grid grid-cols-[96px_minmax(0,1fr)] gap-2 text-[14px] phone:grid-cols-[84px_minmax(0,1fr)]"
+              >
+                <dt className="muted text-[13px]">{k}</dt>
+                <dd className="learning-notes m-0 [overflow-wrap:anywhere]">
+                  {v}
+                </dd>
               </div>
             ))}
           </dl>

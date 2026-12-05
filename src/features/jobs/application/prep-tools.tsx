@@ -11,7 +11,7 @@ export function PrepTools({ v }: { v: ApplicationView }) {
   return (
     <>
       {docs.length > 0 && (
-        <ul className="plain-list prep-docs">
+        <ul className="plain-list mx-0 mt-0 mb-3 grid gap-1">
           {docs.map((d) => (
             <li key={d.id}>
               <Link

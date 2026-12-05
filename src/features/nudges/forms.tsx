@@ -18,6 +18,22 @@ import {
   type NudgeSetting,
 } from './domain';
 
+// The form's groups stand apart with no frame; a tick box inside sits tight to its group.
+const FORM =
+  'dsa-form [&_label.check]:m-0 [&>fieldset]:mx-0 [&>fieldset]:mt-4 [&>fieldset]:mb-0 [&>fieldset]:gap-[22px] [&>fieldset]:border-0 [&>fieldset]:p-0';
+// One kind of nudge: its switch, its time and the line as it will read.
+const MODE = 'm-0 grid gap-2.5 border-0 p-0';
+const LEGEND = 'mb-1 font-semibold';
+// Days and categories as a grid of tick boxes under their legend.
+const DAYS = `${MODE} grid-cols-[repeat(auto-fill,minmax(84px,1fr))]`;
+const DAYS_LEGEND = `${LEGEND} col-[1/-1]`;
+// The line the owner will see, on a quiet strip.
+const COPY =
+  'm-0 rounded-md bg-surface-2 px-[11px] py-2 text-[14px] text-ink-2';
+// Pause and Resume under the form, each with its one line.
+const PAUSE =
+  'mt-3.5 [&_p:not(.sr-only)]:mx-0 [&_p:not(.sr-only)]:mt-0 [&_p:not(.sr-only)]:mb-1.5';
+
 /**
  * Settings → Study nudges (WI-028): both modes off until switched on here. The copy the owner
  * will see is shown as it will read; nothing is written by a model.
@@ -52,11 +68,11 @@ export function NudgeSettingsForm({
       <ActionForm
         action={nudgeSettingsAction}
         label="Study nudges"
-        className="dsa-form nudge-form"
+        className={FORM}
         closeOnSuccess
       >
-        <fieldset className="nudge-mode">
-          <legend>Morning encouragement</legend>
+        <fieldset className={MODE}>
+          <legend className={LEGEND}>Morning encouragement</legend>
           <label className="check">
             <input
               type="checkbox"
@@ -74,10 +90,10 @@ export function NudgeSettingsForm({
               defaultValue={setting.morningTime}
             />
           </label>
-          <p className="nudge-copy">“{MORNING_LINES[0]}”</p>
+          <p className={COPY}>“{MORNING_LINES[0]}”</p>
         </fieldset>
-        <fieldset className="nudge-mode">
-          <legend>When a study goal starts</legend>
+        <fieldset className={MODE}>
+          <legend className={LEGEND}>When a study goal starts</legend>
           <label className="check">
             <input
               type="checkbox"
@@ -99,13 +115,13 @@ export function NudgeSettingsForm({
               ))}
             </select>
           </label>
-          <p className="nudge-copy">
+          <p className={COPY}>
             “18:00–19:30 DSA practice started 15 minutes ago and no session has
             begun yet. 75 minutes of it are left.”
           </p>
         </fieldset>
-        <fieldset className="nudge-mode">
-          <legend>Evening check-in</legend>
+        <fieldset className={MODE}>
+          <legend className={LEGEND}>Evening check-in</legend>
           <label className="check">
             <input
               type="checkbox"
@@ -123,11 +139,11 @@ export function NudgeSettingsForm({
               defaultValue={setting.eveningTime}
             />
           </label>
-          <p className="nudge-copy">“{EVENING_LINES[0]}”</p>
+          <p className={COPY}>“{EVENING_LINES[0]}”</p>
         </fieldset>
         {rumi && (
-          <fieldset className="nudge-mode">
-            <legend>{AGENT_NAME} writes the lines</legend>
+          <fieldset className={MODE}>
+            <legend className={LEGEND}>{AGENT_NAME} writes the lines</legend>
             <label className="check">
               <input
                 type="checkbox"
@@ -163,7 +179,7 @@ export function NudgeSettingsForm({
                 defaultValue={setting.middayTime}
               />
             </label>
-            <p className="nudge-copy">
+            <p className={COPY}>
               {rumi.stats.total
                 ? `${AGENT_NAME} wrote ${rumi.stats.written} of ${rumi.stats.total} ${rumi.stats.total === 1 ? 'line' : 'lines'} in the last 14 days; the rest were the fixed lines.${rumi.stats.failure ? ` Most often the reason was: ${rumi.stats.failure}.` : ''}`
                 : `Numbers in a line come only from your records; a line that fails the checks is replaced by the fixed line.`}
@@ -180,10 +196,10 @@ export function NudgeSettingsForm({
           “Too many” in a row turns a line off)
         </label>
         {setting.learnedNote && (
-          <p className="nudge-copy">Last change: {setting.learnedNote}.</p>
+          <p className={COPY}>Last change: {setting.learnedNote}.</p>
         )}
-        <fieldset className="nudge-days">
-          <legend>Days</legend>
+        <fieldset className={DAYS}>
+          <legend className={DAYS_LEGEND}>Days</legend>
           {WEEKDAYS.map(([name, bit]) => (
             <label className="check" key={name}>
               <input
@@ -204,8 +220,8 @@ export function NudgeSettingsForm({
           />
           Mornings only on days with a study goal
         </label>
-        <fieldset className="nudge-days">
-          <legend>Study categories</legend>
+        <fieldset className={DAYS}>
+          <legend className={DAYS_LEGEND}>Study categories</legend>
           {groups.map((g) => (
             <label className="check" key={g}>
               <input
@@ -218,7 +234,7 @@ export function NudgeSettingsForm({
             </label>
           ))}
         </fieldset>
-        <div className="nudge-quiet">
+        <div className="grid grid-cols-[1fr_1fr] gap-2.5">
           <label>
             Quiet from
             <input
@@ -245,7 +261,7 @@ export function NudgeSettingsForm({
           key={part}
           action={resumePartAction}
           label={`Resume the ${part} line`}
-          className="nudge-pause"
+          className={PAUSE}
         >
           <input type="hidden" name="part" value={part} />
           <p className="muted">
@@ -260,7 +276,7 @@ export function NudgeSettingsForm({
       <ActionForm
         action={nudgePauseAction}
         label="Pause study nudges"
-        className="nudge-pause"
+        className={PAUSE}
       >
         <p className="muted">
           {paused

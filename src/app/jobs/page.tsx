@@ -29,6 +29,25 @@ import { UtilityMenu } from '@/components/utility-menu';
 import { FeedbackOutlet } from '@/components/feedback-outlet';
 import { Button } from '@/components/ui/button';
 import { plural } from '@/lib/copy';
+import { cn } from '@/lib/utils';
+import { RAIL_HEAD, RAIL_HEADING } from '@/features/jobs/classes';
+
+// The list beside the rail; below 1100px one column, the list first and the rail after it.
+const WORKSPACE =
+  "today-workspace is-today grid-cols-[minmax(0,1fr)_340px] grid-rows-none [grid-template-areas:'main_rail'] max-[1100px]:grid-cols-[minmax(0,1fr)] max-[1100px]:[grid-template-areas:'main'_'rail']";
+// A view as a pill: teal words, grey when pointed at; the one that is open stays grey in ink.
+const VIEW =
+  'inline-flex min-h-8 items-center rounded-[999px] px-3 py-1 font-semibold no-underline';
+// The funnel's cells: numbers at the right on one line, a hairline under each row; a phone
+// tightens them.
+const CELL =
+  'px-2.5 py-2 text-right whitespace-nowrap phone:px-1 phone:py-[7px]';
+const CELL_LINE = 'border-b border-b-divider';
+// A row's own header reads as words, not as a column label.
+const ROW_HEAD =
+  'px-2.5 py-2 text-left text-[14px] tracking-normal whitespace-nowrap text-ink normal-case phone:px-1 phone:py-[7px] phone:text-[13px]';
+// A column's label: small, in the secondary ink; the first one starts the row at the left.
+const COLUMN_HEAD = `${CELL_LINE} px-2.5 py-2 text-[12px] font-semibold whitespace-nowrap text-ink-2 phone:px-1 phone:py-[7px] phone:text-[10px] phone:tracking-[0.02em]`;
 export const metadata = { title: 'Jobs' };
 
 const FILTER_THRESHOLD = 8;
@@ -128,7 +147,7 @@ export default async function Jobs({
       {/* The head like Practice (WI-096): the title and the facts left, More and Add
           application at the right; on a phone the title and More share a row and Add
           application sits under them. */}
-      <div className="page-head is-practice is-jobs">
+      <div className="page-head is-practice">
         <h1>Jobs</h1>
         {apps.length > 0 && (
           <div className="page-head-actions">
@@ -143,7 +162,7 @@ export default async function Jobs({
             </UtilityMenu>
             <PanelButton
               panel="add-application"
-              className="button practice-primary"
+              className="button phone:col-[1/-1] phone:w-full phone:justify-center phone:text-left phone:whitespace-normal"
             >
               Add application
             </PanelButton>
@@ -152,12 +171,12 @@ export default async function Jobs({
       </div>
       {apps.length > 0 && (
         <>
-          <p className="status-line practice-facts jobs-facts">
+          <p className="status-line practice-facts m-0">
             {summary.split(' · ').map((part) => (
               <span key={part}>{part}</span>
             ))}
           </p>
-          <p className="status-line practice-facts jobs-facts">
+          <p className="status-line practice-facts mx-0 mt-1.5 mb-0">
             <span>This week</span>
             {weekFacts.length ? (
               weekFacts.map((f) => <span key={f}>{f}</span>)
@@ -186,13 +205,16 @@ export default async function Jobs({
           <QuickAddForm today={today} />
         </section>
       ) : (
-        <div className="today-workspace is-today jobs-workspace">
+        <div className={WORKSPACE}>
           <section className="jobs-main" aria-labelledby="pipeline-heading">
             <div className="section-head">
               <h2 id="pipeline-heading">Applications</h2>
             </div>
             <FeedbackOutlet channel="applications" className="mb-2" />
-            <nav className="jobs-views mb-3" aria-label="Show">
+            <nav
+              className="mb-3 flex flex-wrap gap-x-2 gap-y-1"
+              aria-label="Show"
+            >
               {(
                 [
                   ['active', 'Active', counts.active],
@@ -205,7 +227,12 @@ export default async function Jobs({
                 .map(([v, text, n]) => (
                   <Link
                     key={v}
-                    className="jobs-view"
+                    className={cn(
+                      VIEW,
+                      view === v
+                        ? 'bg-subtle text-ink'
+                        : 'text-primary hover:bg-subtle',
+                    )}
                     href={v === 'active' ? '/jobs' : `/jobs?view=${v}`}
                     aria-current={view === v ? 'page' : undefined}
                     prefetch={false}
@@ -259,13 +286,13 @@ export default async function Jobs({
               </form>
             )}
             {groups.map((g) => (
-              <div key={g.stage ?? 'all'} className="jobs-group">
+              <div key={g.stage ?? 'all'} className="mt-[18px]">
                 {g.stage && (
                   <p data-part="label" className={groupLabel()}>
                     {label(g.stage)} · {g.items.length}
                   </p>
                 )}
-                <ul className="plain-list job-rows">
+                <ul className="plain-list m-0">
                   {g.items.map((a) => (
                     <ApplicationRow
                       key={a.id}
@@ -289,7 +316,7 @@ export default async function Jobs({
             )}
             {/* The funnel (WI-056): once a few applications are out, by the week they went. */}
             {funnel.sent >= 3 && (
-              <section className="jobs-funnel" aria-labelledby="funnel-heading">
+              <section className="mt-7" aria-labelledby="funnel-heading">
                 <div className="section-head">
                   <h2 id="funnel-heading">Funnel</h2>
                   {funnelView.folded > 0 && (
@@ -308,21 +335,27 @@ export default async function Jobs({
                   )}
                 </div>
                 <div
-                  className="funnel-scroll"
+                  className="overflow-x-auto"
                   role="region"
                   aria-label="Funnel table"
                   tabIndex={0}
                 >
-                  <table className="funnel-table">
+                  <table className="w-full border-collapse text-[14px] tabular-nums phone:text-[13px]">
                     <caption className="sr-only">
                       Applications by the week they were sent, and how far each
                       got
                     </caption>
                     <thead>
                       <tr>
-                        <th scope="col">Week</th>
+                        <th scope="col" className={`${COLUMN_HEAD} text-left`}>
+                          Week
+                        </th>
                         {FUNNEL_STEPS.map((step) => (
-                          <th scope="col" key={step}>
+                          <th
+                            scope="col"
+                            key={step}
+                            className={`${COLUMN_HEAD} text-right`}
+                          >
                             {step}
                           </th>
                         ))}
@@ -331,7 +364,10 @@ export default async function Jobs({
                     <tbody>
                       {funnelView.rows.map((w) => (
                         <tr key={w.monday}>
-                          <th scope="row">
+                          <th
+                            scope="row"
+                            className={`${ROW_HEAD} ${CELL_LINE} font-medium`}
+                          >
                             {w.monday === weekOf(today)
                               ? 'This week'
                               : shortDate(w.monday)}
@@ -339,7 +375,7 @@ export default async function Jobs({
                           {w.counts.map((n, i) => (
                             <td
                               key={FUNNEL_STEPS[i]}
-                              className={n ? '' : 'muted'}
+                              className={cn(CELL, CELL_LINE, !n && 'muted')}
                             >
                               {n}
                             </td>
@@ -349,9 +385,19 @@ export default async function Jobs({
                     </tbody>
                     <tfoot>
                       <tr>
-                        <th scope="row">All time</th>
+                        <th
+                          scope="row"
+                          className={`${ROW_HEAD} [border-bottom:0] font-semibold`}
+                        >
+                          All time
+                        </th>
                         {funnel.all.map((n, i) => (
-                          <td key={FUNNEL_STEPS[i]}>{n}</td>
+                          <td
+                            key={FUNNEL_STEPS[i]}
+                            className={`${CELL} [border-bottom:0] font-semibold`}
+                          >
+                            {n}
+                          </td>
                         ))}
                       </tr>
                     </tfoot>
@@ -370,8 +416,10 @@ export default async function Jobs({
                 size={64}
                 className="corner-pose"
               />
-              <div className="attention-head">
-                <h2 id="next-interviews-heading">Interviews next</h2>
+              <div className={`${RAIL_HEAD} pr-[76px]`}>
+                <h2 id="next-interviews-heading" className={RAIL_HEADING}>
+                  Interviews next
+                </h2>
               </div>
               {!interviews.length && (
                 <p className="attention-empty">No interview scheduled yet.</p>
@@ -381,14 +429,14 @@ export default async function Jobs({
                   {interviews.map((r) => (
                     <li key={r.id} className="rail-item">
                       <Link
-                        className="rail-item-link"
+                        className="group grid gap-0.5 px-0 py-2 text-[14px] text-inherit no-underline"
                         href={`/jobs/${r.applicationId}#round-${r.id}`}
                         prefetch={false}
                       >
-                        <b>
+                        <b className="font-semibold group-hover:text-primary">
                           {r.company} · {r.title}
                         </b>
-                        <span className="muted">
+                        <span className="muted text-[13px]">
                           {whenLabel(r.scheduledStart)}
                           {r.openPrep
                             ? ` · ${r.openPrep} prep item${r.openPrep === 1 ? '' : 's'} open`
@@ -408,11 +456,13 @@ export default async function Jobs({
                 className="card rail-card"
                 aria-labelledby="block-heading"
               >
-                <div className="attention-head">
-                  <h2 id="block-heading">Next job search goal</h2>
+                <div className={RAIL_HEAD}>
+                  <h2 id="block-heading" className={RAIL_HEADING}>
+                    Next job search goal
+                  </h2>
                 </div>
-                <p className="rail-fact">
-                  <strong>{data.block.title}</strong>
+                <p className="mx-0 mt-1 mb-0 text-[14px]">
+                  <strong className="block">{data.block.title}</strong>
                   <span className="muted">
                     {dayKey(data.block.plannedStart, zone) === today
                       ? 'Today'

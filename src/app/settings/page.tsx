@@ -1,6 +1,7 @@
 import { owner } from '@/server/db';
 import { GoogleCalendarPanel } from '@/features/calendar/panel';
 import { SettingsIndex } from '@/features/settings/index-nav';
+import { SETTINGS_GROUP } from '@/features/settings/rows';
 import { settingsPage } from '@/features/settings/page-data';
 import { SettingsHead } from '@/features/settings/sections/head';
 import { SetupSteps } from '@/features/settings/sections/setup';
@@ -34,16 +35,17 @@ export default async function Settings({
   return (
     <>
       <SettingsHead v={v} />
-      <div className="settings-layout">
+      {/* The index beside the groups; below 1101px it is a pill row above them. */}
+      <div className="mt-[var(--space-6)] grid grid-cols-[168px_minmax(0,1fr)] items-start gap-x-10 gap-y-2 max-[1101px]:grid-cols-[minmax(0,1fr)] max-[1101px]:gap-4">
         <SettingsIndex sections={groups} />
-        <div className="settings-main">
+        <div className="min-w-0">
           {v.remaining.length > 0 && <SetupSteps v={v} />}
           <AccountGroup v={v} />
           <RemindersGroup v={v} />
           <RumiGroup v={v} />
           <section
             id="calendar"
-            className="settings-group"
+            className={SETTINGS_GROUP}
             aria-labelledby="google-heading"
           >
             <GoogleCalendarPanel user={user} flash={v.flash} />

@@ -31,6 +31,28 @@ import { PrepTools } from './prep-tools';
 import { PrepLink } from './prep-link';
 import type { ApplicationView } from '../page-data';
 
+// One interview: its date tile, what it is, and its menu at the right; a phone puts the menu
+// under the words.
+const ROUND =
+  'grid grid-cols-[56px_minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 border-t border-t-divider px-0 py-4 first-of-type:[border-top:0] phone:grid-cols-[48px_minmax(0,1fr)]';
+// The day over the month, as a small tile.
+const DATE_TILE =
+  'mt-0.5 rounded-sm border border-border bg-surface-2 px-0 py-1.5 text-center';
+// Type, time and place in the secondary ink; a link among them keeps the line's size.
+const CONTEXT =
+  'mx-0 mt-0.5 mb-0 text-[14px] text-ink-2 [&_.link]:text-[length:inherit]';
+const LIST_HEADING =
+  'mx-0 mt-2 mb-0.5 text-[13px] font-semibold tracking-[0.04em] text-meta uppercase';
+// The round's buttons on one line, whatever forms wrap them; a link among them is quiet.
+const ACTIONS =
+  'mt-2 flex flex-wrap items-center gap-2 [&_.actions]:contents [&_.link-button]:min-h-7 [&_.link-button]:text-[15px] [&_.link-button]:font-medium [&_.link-button]:text-ink-2 [&_.link-button]:no-underline [&_.link-button:hover]:text-primary [&_.link-button:hover]:underline [&_fieldset]:contents [&_form]:contents';
+// The menu and the chevron; on a phone they start the row, so the menu's list opens rightward.
+const SIDE =
+  'flex items-center gap-2.5 justify-self-end phone:col-[2] phone:justify-self-start phone:[&_.more-menu-items]:right-auto phone:[&_.more-menu-items]:left-0';
+// A prep item's ×: a small square that turns red when pointed at.
+const REMOVE =
+  'inline-grid size-7 min-h-7 min-w-7 cursor-pointer place-items-center rounded-sm border-0 bg-transparent text-meta hover:bg-danger-soft hover:text-danger';
+
 /** The interviews, each with its prep, debrief, result and panel. */
 export function Interviews({ v }: { v: ApplicationView }) {
   const { app, now, zone, open, primary, resultRound, links, prepRound } = v;
@@ -57,19 +79,23 @@ export function Interviews({ v }: { v: ApplicationView }) {
               ? 'cancelled'
               : 'on';
         return (
-          <article className="round-row" id={`round-${r.id}`} key={r.id}>
-            <div className="round-date" aria-hidden="true">
-              <b>{formatInTimeZone(r.scheduledStart, zone, 'd')}</b>
-              <small>{formatInTimeZone(r.scheduledStart, zone, 'MMM')}</small>
+          <article className={ROUND} id={`round-${r.id}`} key={r.id}>
+            <div className={DATE_TILE} aria-hidden="true">
+              <b className="block text-[18px] leading-[1.1]">
+                {formatInTimeZone(r.scheduledStart, zone, 'd')}
+              </b>
+              <small className="block text-[11px] tracking-[0.06em] text-meta uppercase">
+                {formatInTimeZone(r.scheduledStart, zone, 'MMM')}
+              </small>
             </div>
-            <div className="round-main">
-              <h3>
+            <div className="min-w-0">
+              <h3 className="m-0 flex flex-wrap items-center gap-2 text-[17px]">
                 {r.title}
                 <span className={`pill${awaitingResult ? ' warning' : ''}`}>
                   {awaitingResult ? 'Result needed' : label(r.status)}
                 </span>
               </h3>
-              <p className="round-context">
+              <p className={CONTEXT}>
                 {typeText(r.type)}
                 {r.aiPolicy !== 'UNKNOWN'
                   ? ` · ${aiPolicyLabel[r.aiPolicy]}`
@@ -96,7 +122,7 @@ export function Interviews({ v }: { v: ApplicationView }) {
                   ' · Not on your schedule'}
               </p>
               {r.meetingUrl && (
-                <p className="round-context">
+                <p className={CONTEXT}>
                   <ResourceLink url={r.meetingUrl}>Meeting link</ResourceLink>
                 </p>
               )}
@@ -146,10 +172,10 @@ export function Interviews({ v }: { v: ApplicationView }) {
                 </>
               )}
               {(prep.length > 0 || gaps.length > 0) && (
-                <div className="round-lists">
+                <div className="mt-2.5 grid gap-0.5">
                   {prep.length > 0 && (
                     <>
-                      <h4>Preparation</h4>
+                      <h4 className={LIST_HEADING}>Preparation</h4>
                       <ul className="plain-list">
                         {prep.map((p) => (
                           <li
@@ -172,7 +198,7 @@ export function Interviews({ v }: { v: ApplicationView }) {
                             >
                               <input type="hidden" name="id" value={p.id} />
                               <button
-                                className="icon-button"
+                                className={REMOVE}
                                 aria-label={`Delete ${p.title}`}
                               >
                                 <X size={14} aria-hidden="true" />
@@ -185,7 +211,7 @@ export function Interviews({ v }: { v: ApplicationView }) {
                   )}
                   {gaps.length > 0 && (
                     <>
-                      <h4>Weak areas to study</h4>
+                      <h4 className={LIST_HEADING}>Weak areas to study</h4>
                       <ul className="plain-list">
                         {gaps.map((p) => (
                           <li
@@ -208,7 +234,7 @@ export function Interviews({ v }: { v: ApplicationView }) {
                             >
                               <input type="hidden" name="id" value={p.id} />
                               <button
-                                className="icon-button"
+                                className={REMOVE}
                                 aria-label={`Delete ${p.title}`}
                               >
                                 <X size={14} aria-hidden="true" />
@@ -222,7 +248,7 @@ export function Interviews({ v }: { v: ApplicationView }) {
                 </div>
               )}
               <FeedbackOutlet channel={`round-${r.id}`} />
-              <div className="round-actions">
+              <div className={ACTIONS}>
                 {prepRound?.id === r.id && <PrepTools v={v} />}
                 {r.status === 'SCHEDULED' && !awaitingResult && (
                   <PanelButton
@@ -248,7 +274,7 @@ export function Interviews({ v }: { v: ApplicationView }) {
                 )}
               </div>
             </div>
-            <div className="round-side">
+            <div className={SIDE}>
               {/* Prep, reschedule and the schedule block in one menu (WI-063). */}
               {r.status !== 'CANCELLED' && (
                 <MoreMenu label={`More for ${r.title}`}>

@@ -9,7 +9,7 @@ import {
   MousePointerClick,
 } from 'lucide-react';
 import { SidePanel } from '@/components/side-panel';
-import { SettingRow } from '../rows';
+import { SETTINGS_GROUP, SettingRow } from '../rows';
 import { dayKey } from '@/lib/time';
 import { AiSettings, aiContext } from '@/features/ai/settings';
 import { MemorySettings, memoryContext } from '@/features/agent/memory';
@@ -30,7 +30,7 @@ export function RumiGroup({ v }: { v: SettingsView }) {
   return (
     <section
       id="rumi"
-      className="settings-group"
+      className={SETTINGS_GROUP}
       aria-labelledby="rumi-heading"
     >
       <div className="agenda-head">

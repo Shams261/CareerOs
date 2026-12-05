@@ -122,11 +122,6 @@ h3 {
   font-size: 13px;
   line-height: 1.7;
 }
-.grid-main {
-  display: grid;
-  grid-template-columns: minmax(0, 1.8fr) minmax(260px, 1fr);
-  gap: 24px;
-}
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -269,9 +264,6 @@ input[type='time'] {
 @media (max-width: 1100px) {
   .content {
     padding: 25px;
-  }
-  .grid-main {
-    grid-template-columns: 1fr;
   }
   .shell {
     grid-template-columns: 224px minmax(0, 1fr);
@@ -1694,28 +1686,6 @@ span > svg {
 }
 
 /* Application: next action strip, round date tiles, prep checkboxes. */
-.next-action {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 12px 16px;
-  align-items: center;
-  padding: 14px 16px;
-  border-radius: var(--radius-md);
-  background: var(--warning-bg);
-  margin-bottom: 4px;
-}
-.next-action.is-done {
-  background: var(--success-bg);
-}
-.next-action.is-done strong {
-  text-decoration: line-through;
-  color: var(--muted);
-}
-.next-action .form-success,
-.next-action .form-message {
-  grid-column: 1 / -1;
-  margin-top: 0;
-}
 .round {
   display: grid;
   grid-template-columns: 56px minmax(0, 1fr);
@@ -1726,59 +1696,6 @@ span > svg {
 }
 .round:last-of-type {
   border-bottom: 0;
-}
-.round-date {
-  text-align: center;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-  padding: 6px 0;
-  margin-top: 2px;
-}
-.round-date b {
-  display: block;
-  font-size: 18px;
-  line-height: 1.1;
-}
-.round-date small {
-  display: block;
-  font-size: 11px;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-.round-body {
-  min-width: 0;
-}
-.round-body > h3 {
-  margin-top: 0;
-}
-.prep-check {
-  min-width: 0;
-  flex: 1 1 auto;
-}
-.prep-check fieldset {
-  border: 0;
-  margin: 0;
-  padding: 0;
-  min-width: 0;
-}
-.prep-check label {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  cursor: pointer;
-}
-.prep-check input[type='checkbox'] {
-  margin: 3px 0 0;
-}
-.prep-check .form-success,
-.prep-check .form-message {
-  margin-top: 4px;
-}
-.prep-item:has(.prep-check input:checked) > .prep-check span {
-  color: var(--muted);
-  text-decoration: line-through;
 }
 .prep-item {
   justify-content: flex-start;
@@ -1793,51 +1710,9 @@ span > svg {
     grid-template-columns: 48px minmax(0, 1fr);
     gap: 0 12px;
   }
-  .next-action {
-    grid-template-columns: 1fr;
-  }
 }
 
-/* WI-018: Settings index, the routine short form, kept drafts. */
-.settings-layout {
-  display: grid;
-  grid-template-columns: 168px minmax(0, 1fr);
-  gap: 8px 40px;
-  align-items: start;
-  margin-top: var(--space-6);
-}
-.settings-main {
-  min-width: 0;
-}
-.settings-index {
-  position: sticky;
-  top: 24px;
-}
-.settings-index ul {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 0;
-}
-.settings-index a {
-  display: block;
-  padding: 8px 12px;
-  border-radius: var(--radius-sm);
-  color: var(--ink-2);
-  font-size: 14px;
-  font-weight: 500;
-}
-.settings-index a:hover {
-  background: var(--subtle);
-}
-.settings-index a.is-on {
-  background: var(--tint);
-  color: var(--primary);
-  font-weight: 600;
-}
-.settings-group {
-  scroll-margin-top: 24px;
-}
+/* WI-018: the routine short form, kept drafts. */
 .form-more {
   margin-top: 12px;
 }
@@ -1854,44 +1729,6 @@ span > svg {
 .form-draft .undo-link {
   color: var(--primary);
   font-weight: 600;
-}
-@media (max-width: 1100px) {
-  .settings-layout {
-    /* minmax(0, 1fr): the pill row's unbroken width must never widen the column. */
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-  }
-  .settings-index {
-    min-width: 0;
-    position: sticky;
-    top: 0;
-    z-index: 5;
-    background: var(--background);
-    padding: 8px 0;
-    margin: 0 -4px;
-  }
-  .settings-index ul {
-    flex-direction: row;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    gap: 6px;
-    padding: 0 4px;
-    scrollbar-width: none;
-  }
-  .settings-index a {
-    white-space: nowrap;
-    border: 1px solid var(--border);
-    background: var(--surface);
-    border-radius: var(--radius-pill);
-    padding: 6px 12px;
-    font-size: 13px;
-  }
-  .settings-index a.is-on {
-    border-color: var(--primary);
-  }
-  .settings-group {
-    scroll-margin-top: 64px;
-  }
 }
 
 /* WI-020: Today as an agenda. Scoped to the Today workspace; other pages untouched. */
@@ -1999,21 +1836,6 @@ span > svg {
 /* Inside the menu Skip asks in place, stacked. */
 
 /* Needs attention: a flat list with neutral icon tiles. */
-.attention-head {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-bottom: 6px;
-}
-.attention-head h2 {
-  font-size: 26px;
-  letter-spacing: -0.01em;
-  margin: 0;
-}
-.attention-head .muted,
-.attention-head .skeleton-line {
-  font-size: 16px;
-}
 .attention-list {
   margin: 0;
 }
@@ -2067,11 +1889,6 @@ a.attention-link:hover .attention-title {
 .dark .attention-row[data-source='practice'] {
   --tile-bg: #2b2338;
   --tile-fg: #b9a3dc;
-}
-/* Settings rows are not sources: one teal tile for all of them (WI-058). */
-.attention-row.setting-row[data-source] {
-  --tile-bg: var(--tint);
-  --tile-fg: var(--primary);
 }
 .attention-main {
   display: grid;
@@ -2265,159 +2082,15 @@ a.attention-link:hover .attention-title {
    sections are Plan's own. */
 
 /* WI-022: Jobs as moves. The list and the rail reuse Today's workspace and rows. */
-.jobs-workspace.is-today {
-  grid-template-areas: 'main rail';
-  grid-template-columns: minmax(0, 1fr) 340px;
-  grid-template-rows: none;
-}
 .jobs-main {
   grid-area: main;
   min-width: 0;
-}
-.jobs-group {
-  margin-top: 18px;
 }
 .jobs-main .attention-link {
   grid-template-columns: 48px minmax(0, 1fr) auto 18px;
 }
 .jobs-main .attention-row:not(.is-urgent) .attention-context {
   color: var(--muted);
-}
-.rail-fact {
-  margin: 4px 0 0;
-  font-size: 14px;
-}
-.rail-fact strong {
-  display: block;
-}
-/* Application page: company line, one next move, interview rows. */
-.company-line {
-  margin: 12px 0 2px;
-  font-size: 15px;
-  color: var(--ink-2);
-}
-.next-move {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px 16px;
-  align-items: center;
-  padding: 14px 16px;
-  border-radius: var(--radius-md);
-  background: var(--tint);
-}
-.next-move.is-urgent {
-  background: var(--warning-bg);
-}
-.next-move-main {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-.next-move-main .attention-label {
-  display: block;
-  /* Meta grey falls under 4.5:1 on the tinted box; the secondary ink does not (WI-052, axe). */
-  color: var(--text-secondary);
-}
-.next-move-main strong {
-  font-size: 17px;
-}
-.next-move-main small {
-  color: var(--ink-2);
-  font-size: 14px;
-}
-.next-move-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  align-items: center;
-  justify-content: flex-end;
-}
-.next-move-actions form,
-.next-move-actions fieldset,
-.next-move-actions .actions {
-  display: contents;
-}
-.round-row {
-  display: grid;
-  grid-template-columns: 56px minmax(0, 1fr) auto;
-  gap: 4px 16px;
-  align-items: start;
-  padding: 16px 0;
-  border-top: 1px solid var(--border-subtle);
-}
-.round-row:first-of-type {
-  border-top: 0;
-}
-.round-row .round-date {
-  margin-top: 2px;
-}
-.round-main {
-  min-width: 0;
-}
-.round-main h3 {
-  margin: 0;
-  font-size: 17px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.round-main .round-context {
-  margin: 2px 0 0;
-  font-size: 14px;
-  color: var(--ink-2);
-}
-.round-main .round-context .link {
-  font-size: inherit;
-}
-.round-lists {
-  margin-top: 10px;
-  display: grid;
-  gap: 2px;
-}
-.round-prep {
-  margin-top: 10px;
-  display: grid;
-  justify-items: start;
-  gap: 6px;
-}
-.round-prep h4,
-.round-lists h4 {
-  margin: 8px 0 2px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-.round-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  margin-top: 8px;
-}
-.round-actions form,
-.round-actions fieldset,
-.round-actions .actions {
-  display: contents;
-}
-.round-actions .link-button {
-  font-size: 15px;
-  font-weight: 500;
-  text-decoration: none;
-  color: var(--ink-2);
-  min-height: 28px;
-}
-.round-actions .link-button:hover {
-  color: var(--primary);
-  text-decoration: underline;
-}
-.round-side {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  justify-self: end;
 }
 .panel-section + .panel-section {
   margin-top: 24px;
@@ -2428,39 +2101,10 @@ a.attention-link:hover .attention-title {
   margin: 0 0 10px;
   font-size: 16px;
 }
-@media (max-width: 1099px) {
-  /* One column: the list first, the rail after it (WI-096; the roadmap since WI-060). */
-  .jobs-workspace.is-today {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'main' 'rail';
-  }
-}
 @media (max-width: 700px) {
   .jobs-main .attention-link {
     grid-template-columns: 48px minmax(0, 1fr) 18px;
   }
-  .round-row {
-    grid-template-columns: 48px minmax(0, 1fr);
-  }
-  .round-side {
-    grid-column: 2;
-    justify-self: start;
-  }
-  .next-move {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .next-move-actions {
-    justify-content: flex-start;
-  }
-}
-.form-section {
-  margin: 18px 0 8px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ink-2);
-}
-.form-section:first-of-type {
-  margin-top: 4px;
 }
 
 /* WI-023: Roadmap as rows. Counts are records; no bars. */
@@ -2494,19 +2138,6 @@ a.attention-link:hover .attention-title {
 }
 
 /* WI-025: Settings as rows. */
-.settings-group + .settings-group {
-  margin-top: 32px;
-}
-.settings-group > .agenda-head {
-  margin-bottom: 4px;
-}
-.settings-device {
-  margin: 4px 0 12px;
-  font-size: 14px;
-}
-.settings-device .actions {
-  margin-top: 8px;
-}
 button.attention-link {
   width: 100%;
   background: none;
@@ -2516,26 +2147,6 @@ button.attention-link {
   font: inherit;
   color: inherit;
   cursor: pointer;
-}
-.setting-row .attention-link,
-.settings-main .attention-link {
-  grid-template-columns: 48px minmax(0, 1fr) auto;
-}
-.setting-row .attention-link.is-static {
-  cursor: default;
-}
-.setting-row .attention-link.is-static:hover {
-  background: none;
-}
-.setting-control {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  white-space: nowrap;
-}
-.setting-control .check {
-  margin: 0;
-  font-size: 14px;
 }
 .theme-switch {
   display: inline-flex;
@@ -2570,19 +2181,6 @@ button.attention-link {
 .theme-switch label:has(input:focus-visible) {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
-}
-@media (max-width: 700px) {
-  .setting-row .attention-link,
-  .settings-main .attention-link {
-    grid-template-columns: 48px minmax(0, 1fr);
-  }
-  .setting-row .attention-link .attention-chevron {
-    display: none;
-  }
-  .setting-control {
-    grid-column: 2;
-    justify-self: start;
-  }
 }
 
 /* WI-026: the public privacy page, readable signed out and signed in. */
@@ -2861,137 +2459,6 @@ button.attention-link {
   .focus-actions .button {
     flex: 1;
     min-width: 0;
-  }
-}
-
-/* Study Nudges (WI-028): one calm card on Today, the settings form in its panel. */
-.nudge {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-  padding: 18px 20px;
-  margin: 0 0 12px;
-  display: grid;
-  gap: 8px;
-}
-.nudge:focus {
-  outline: none;
-}
-.nudge:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-.nudge h2,
-.nudge p {
-  margin: 0;
-}
-.nudge h2 {
-  font-size: 19px;
-}
-.nudge-line {
-  color: var(--ink-2);
-}
-.nudge-block {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  background: var(--surface-2);
-  border-radius: var(--radius-md);
-  padding: 9px 12px;
-  font-size: 15px;
-}
-.nudge-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 4px;
-}
-.nudge-confirm {
-  display: grid;
-  gap: 8px;
-  margin-top: 4px;
-}
-.nudge-confirm .actions {
-  margin: 0;
-}
-.nudge .nudge-confirm p {
-  margin-bottom: 10px;
-}
-.nudge-feedback {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 14px;
-  font-size: 14px;
-}
-.nudge-feedback fieldset {
-  display: contents;
-}
-.nudge-feedback .link-button {
-  display: inline-flex;
-  align-items: center;
-}
-.nudge-form fieldset {
-  border: 0;
-  margin: 0;
-  padding: 0;
-}
-.nudge-form > fieldset {
-  margin-top: 16px;
-  gap: 22px;
-}
-.nudge-form .nudge-mode,
-.nudge-form .nudge-days {
-  gap: 10px;
-}
-.nudge-form label.check {
-  margin: 0;
-}
-.nudge-mode,
-.nudge-days {
-  display: grid;
-  gap: 8px;
-}
-.nudge-mode legend,
-.nudge-days legend {
-  font-weight: 600;
-  margin-bottom: 4px;
-}
-.nudge-days {
-  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
-}
-.nudge-days legend {
-  grid-column: 1 / -1;
-}
-.nudge-copy {
-  margin: 0;
-  background: var(--surface-2);
-  border-radius: var(--radius-md);
-  padding: 8px 11px;
-  font-size: 14px;
-  color: var(--ink-2);
-}
-.nudge-quiet {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-.nudge-pause {
-  margin-top: 14px;
-}
-.nudge-pause p {
-  margin: 0 0 6px;
-}
-@media (max-width: 700px) {
-  .nudge-actions {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-  .nudge-actions .button {
-    min-height: 44px;
-    justify-content: center;
   }
 }
 
@@ -3731,130 +3198,10 @@ button.attention-link {
   }
 }
 /* WI-042: Prepare with Rumi and the prep doc. */
-.prep-panel {
-  display: grid;
-  gap: 16px;
-}
-.prep-panel .button {
-  justify-self: start;
-}
-.prep-queries {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  padding-left: 18px;
-  list-style: disc;
-  font-size: 14px;
-}
 .prep-note {
   margin: 0;
   font-size: 13px;
   color: var(--text-secondary);
-}
-.prep-docs {
-  display: grid;
-  gap: 4px;
-  margin: 0 0 12px;
-}
-.prep-doc {
-  display: grid;
-  gap: 0;
-  max-width: var(--reading-max, 760px);
-}
-.prep-points {
-  display: grid;
-  gap: 10px;
-  margin: 0;
-  padding-left: 18px;
-  list-style: disc;
-  line-height: 1.55;
-}
-.prep-points ul {
-  margin: 4px 0 0;
-  padding-left: 18px;
-  list-style: circle;
-}
-.prep-cites {
-  display: inline-flex;
-  gap: 4px;
-}
-.prep-cite {
-  display: inline-flex;
-  align-items: center;
-  min-height: 20px;
-  padding: 0 6px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--primary);
-  text-decoration: none;
-  vertical-align: 1px;
-}
-.prep-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 6px;
-}
-.prep-link {
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  background: var(--primary-soft);
-  color: var(--text-primary);
-  font-size: 13px;
-  text-decoration: none;
-}
-.prep-plan {
-  display: grid;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.prep-plan li {
-  display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
-  gap: 10px;
-}
-.prep-day {
-  font-weight: 600;
-}
-.prep-sources {
-  display: grid;
-  gap: 10px;
-  margin: 0 0 12px;
-  padding: 0;
-  list-style: none;
-}
-.prep-sources li {
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr);
-  gap: 8px;
-  align-items: start;
-}
-.prep-source-main {
-  display: grid;
-  gap: 2px;
-  overflow-wrap: anywhere;
-}
-.prep-source-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  font-size: 13px;
-  color: var(--text-secondary);
-}
-.prep-tier {
-  padding: 0 6px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 600;
-}
-.prep-tier.is-official {
-  border-color: var(--primary);
-  color: var(--primary);
 }
 /* WI-043: Rumi noticed rows at the top of Needs attention: the fact, then its two answers. */
 .noticed-list {
@@ -3879,62 +3226,6 @@ button.attention-link {
 .attention-row[data-source='rumi'] {
   --tile-bg: var(--primary-soft);
   --tile-fg: var(--primary);
-}
-
-/* Interview formats on an application (WI-047): one row per format, links to the material. */
-.format-list {
-  display: grid;
-}
-.format-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px 16px;
-  align-items: center;
-  padding: 10px 0;
-  border-top: 1px solid var(--border-subtle);
-}
-.format-row:first-child {
-  border-top: 0;
-  padding-top: 0;
-}
-.format-main {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-.format-main small {
-  color: var(--muted);
-  font-size: 13px;
-}
-.format-links {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 4px 14px;
-  font-size: 13px;
-  min-width: 0;
-}
-.format-links .link {
-  overflow-wrap: anywhere;
-}
-.format-choices {
-  display: grid;
-  gap: 6px;
-  border: 0;
-  padding: 0;
-  margin: 0 0 12px;
-}
-.format-choices legend {
-  font-weight: 600;
-  margin-bottom: 6px;
-}
-@media (max-width: 700px) {
-  .format-row {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .format-links {
-    justify-content: flex-start;
-  }
 }
 
 /* This week on the Roadmap overview (WI-048): the weekly mix, reusing the format rows. */
@@ -3996,88 +3287,6 @@ button.attention-link {
   color: var(--text-secondary);
 }
 
-/* The Jobs funnel (WI-056): a plain table of counts, numbers right-aligned. */
-.jobs-funnel {
-  margin-top: 28px;
-}
-.funnel-scroll {
-  overflow-x: auto;
-}
-.funnel-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-}
-.funnel-table th,
-.funnel-table td {
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--border-subtle);
-  text-align: right;
-  white-space: nowrap;
-}
-.funnel-table th:first-child {
-  text-align: left;
-}
-.funnel-table thead th {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-.funnel-table tbody th,
-.funnel-table tfoot th {
-  text-transform: none;
-  letter-spacing: normal;
-  font-size: 14px;
-  color: var(--text-primary);
-}
-.funnel-table tbody th {
-  font-weight: 500;
-}
-.funnel-table tfoot th,
-.funnel-table tfoot td {
-  font-weight: 600;
-  border-bottom: 0;
-}
-@media (max-width: 700px) {
-  .funnel-table {
-    font-size: 13px;
-  }
-  .funnel-table th,
-  .funnel-table td {
-    padding: 7px 4px;
-  }
-  .funnel-table thead th {
-    font-size: 10px;
-    letter-spacing: 0.02em;
-  }
-  .funnel-table tbody th,
-  .funnel-table tfoot th {
-    font-size: 13px;
-  }
-}
-
-/* Settings → Sessions (WI-057). */
-.session-list {
-  display: grid;
-}
-.session-row {
-  display: grid;
-  gap: 2px;
-  padding: 10px 0;
-  border-top: 1px solid var(--border-subtle);
-}
-.session-row:first-child {
-  border-top: 0;
-}
-.session-row strong {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.session-row .muted {
-  font-size: 13px;
-}
 .template-chips {
   display: flex;
   flex-wrap: wrap;
@@ -4394,8 +3603,7 @@ html[data-panel-open] .rumi-fab-wrap {
   font-size: 1.45em;
 }
 .rumi-drawer-head h2,
-.rumi-title,
-.nudge h2:has(.rumi-mark) {
+.rumi-title {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -4427,25 +3635,11 @@ html[data-panel-open] .rumi-fab-wrap {
   right: 12px;
 }
 .has-corner-pose > h2,
-.has-corner-pose > .attention-head,
 .has-corner-pose > p:first-of-type {
   padding-right: 76px;
 }
 .has-corner-pose:has(.corner-pose) {
   min-height: 96px;
-}
-/* Rumi's line card keeps its pose in the top corner. */
-.nudge.has-pose {
-  position: relative;
-}
-.nudge-pose {
-  position: absolute;
-  top: 10px;
-  right: 12px;
-}
-.nudge.has-pose > h2,
-.nudge.has-pose > .nudge-line {
-  padding-right: 96px;
 }
 .week-summary.has-pose {
   display: flex;
@@ -4463,9 +3657,6 @@ html[data-panel-open] .rumi-fab-wrap {
 
 .page-head.has-pose {
   align-items: center;
-}
-.head-pose {
-  margin-right: -4px;
 }
 @media (prefers-reduced-motion: no-preference) {
   .rumi-lid {
@@ -4657,21 +3848,6 @@ html[data-panel-open] .rumi-fab-wrap {
   border: 0;
   vertical-align: middle;
 }
-.icon-button {
-  display: inline-grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-}
-.icon-button:hover {
-  background: var(--danger-soft);
-  color: var(--danger);
-}
 
 /* Today's header at every width (WI-063): the title, date and arrows on one row, and the
    utilities in one More menu that opens below it. */
@@ -4801,25 +3977,11 @@ html[data-panel-open] .rumi-fab-wrap {
 }
 /* Study and Notes on an open roadmap item (WI-063). */
 
-@media (max-width: 700px) {
-  /* The round's menu sits at the start of its row on a phone, so its list opens rightward. */
-  .round-side .more-menu-items {
-    right: auto;
-    left: 0;
-  }
-}
-
 /* Today's home (WI-065, ADR-027): the empty account's welcome and steps, the facts as chips,
    the Up next card and This week with its thin bar. Tokens only; motion only on request. */
 /* Needs attention as a rail card (WI-079), the heading at This week's size. */
 .rail-card {
   margin-bottom: 24px;
-}
-.rail-card .attention-head {
-  margin-bottom: 4px;
-}
-.rail-card .attention-head h2 {
-  font-size: 18px;
 }
 .rail-card .attention-empty {
   margin: 4px 0 0;
@@ -5185,15 +4347,13 @@ html {
 }
 @media (max-width: 700px) {
   /* The title and More on one row, the primary full-width under them. */
-  .page-head.is-practice,
-  .page-head.is-jobs {
+  .page-head.is-practice {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 10px 12px;
   }
-  .page-head.is-practice .page-head-actions,
-  .page-head.is-jobs .page-head-actions {
+  .page-head.is-practice .page-head-actions {
     display: contents;
   }
   /* The menu hangs from More's right edge and grows leftwards, inside the screen. */
@@ -5202,98 +4362,12 @@ html {
     right: 0;
     min-width: 240px;
   }
-  .page-head.is-practice .practice-primary {
-    grid-column: 1 / -1;
-    width: 100%;
-    justify-content: flex-start;
-    white-space: normal;
-    text-align: left;
-  }
   .page-head.is-problem {
     gap: 10px;
   }
 }
 
-/* WI-096: Jobs redrawn — the head, the facts, the views, two-line rows, the rail, the stage
-   row, the next action strip and the Details card. */
-.jobs-facts {
-  margin: 0;
-}
-.jobs-facts + .jobs-facts {
-  margin-top: 6px;
-}
-.jobs-views {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-}
-.jobs-view {
-  display: inline-flex;
-  align-items: center;
-  min-height: 32px;
-  padding: 4px 12px;
-  border-radius: 999px;
-  color: var(--primary);
-  font-weight: 600;
-  text-decoration: none;
-}
-.jobs-view:hover {
-  background: var(--subtle);
-}
-.jobs-view[aria-current='page'] {
-  color: var(--foreground);
-  background: var(--subtle);
-}
-.job-rows {
-  margin: 0;
-}
-.job-row {
-  border-top: 1px solid var(--border-subtle);
-}
-.job-row:first-child {
-  border-top: 0;
-}
-.job-row-link {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 18px;
-  gap: 2px 14px;
-  align-items: center;
-  padding: 10px 4px;
-  color: inherit;
-  text-decoration: none;
-  border-radius: 10px;
-}
-.job-row-link:hover {
-  background: var(--subtle);
-}
-.job-row-main {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-.job-row-name {
-  font-size: 15px;
-  overflow-wrap: anywhere;
-}
-.job-row-move {
-  font-size: 14px;
-  color: var(--ink-2);
-}
-.job-row-title {
-  font-weight: 600;
-  color: var(--foreground);
-}
-.job-row.is-urgent .job-row-title {
-  color: var(--error);
-}
-.job-row-side {
-  font-size: 13px;
-  white-space: nowrap;
-  text-align: right;
-}
-.job-row-chevron {
-  color: var(--muted);
-}
+/* WI-096: Jobs redrawn — the rail. */
 .rail-list {
   margin: 0;
 }
@@ -5303,156 +4377,11 @@ html {
 .rail-item:first-child {
   border-top: 0;
 }
-.rail-item-link {
-  display: grid;
-  gap: 2px;
-  padding: 8px 0;
-  color: inherit;
-  text-decoration: none;
-  font-size: 14px;
-}
-.rail-item-link b {
-  font-weight: 600;
-}
-.rail-item-link:hover b {
-  color: var(--primary);
-}
-.rail-item-link .muted {
-  font-size: 13px;
-}
-/* The stage as the pipeline. */
-.stage-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 10px;
-  margin: 6px 0 10px;
-}
-.stage-row fieldset {
-  display: contents;
-}
-.stage-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.stage-pill {
-  font-size: 12px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--muted);
-  white-space: nowrap;
-}
-.stage-pill.is-done {
-  border-color: var(--primary-soft);
-  background: var(--tint);
-  color: var(--primary);
-}
-.stage-pill.is-now {
-  border-color: var(--primary);
-  background: var(--primary);
-  color: var(--on-primary);
-  font-weight: 700;
-}
-.stage-pill.is-closed {
-  background: var(--ink-2);
-  border-color: var(--ink-2);
-}
-.stage-move {
-  margin: 0;
-}
-.stage-move select {
-  min-height: 32px;
-  padding: 3px 26px 3px 10px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--primary);
-  width: auto;
-  margin: 0;
-}
-.page-head.is-application {
-  margin-bottom: 4px;
-}
-.page-head.is-application .company-line {
-  margin: 0 0 2px;
-}
-.page-head.is-application h1 {
-  margin: 0;
-}
-/* The next action as one strip, no card around it. */
-.next-move-section {
-  margin: 0 0 20px;
-}
-.next-move-section .next-move {
-  margin: 0;
-}
-/* The Details card: its heading and Edit on one line. */
-.rail-card .attention-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px 12px;
-}
-.details-list {
-  margin: 0;
-  display: grid;
-  gap: 6px;
-}
-.details-list > div {
-  display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
-  gap: 8px;
-  font-size: 14px;
-}
-.details-list dt {
-  font-size: 13px;
-}
-.details-list dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
 /* Controls at 24 px: the prep checkbox and its delete, the back link, the format links. */
 .prep-item input[type='checkbox'] {
   width: 22px;
   height: 22px;
   min-height: 0;
-}
-.inline-delete .icon-button {
-  min-width: 28px;
-  min-height: 28px;
-}
-.format-links .link {
-  display: inline-block;
-  padding: 2px 0;
-}
-.page-head.is-application + .stage-row {
-  margin-top: 10px;
-}
-@media (max-width: 700px) {
-  .page-head.is-jobs .practice-primary {
-    grid-column: 1 / -1;
-    width: 100%;
-    justify-content: center;
-  }
-  .page-head.is-application {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
-  }
-  .job-row-link {
-    grid-template-columns: minmax(0, 1fr) 18px;
-  }
-  .job-row-side {
-    display: none;
-  }
-  .details-list > div {
-    grid-template-columns: 84px minmax(0, 1fr);
-  }
 }
 
 /* WI-098: Today fixes from the check of 2026-10-31. */
@@ -5517,58 +4446,6 @@ html {
 }
 .week-summary .button {
   justify-self: start;
-}
-/* WI-108: the debrief's one question at a time, and the mock interview. */
-.debrief {
-  display: grid;
-  gap: 10px;
-}
-.debrief-question {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-}
-.debrief-question span {
-  font-size: 17px;
-  font-weight: 600;
-}
-.mock {
-  display: grid;
-  gap: 12px;
-  max-width: 760px;
-}
-.mock h2 {
-  font-size: 20px;
-  margin: 0;
-}
-.mock-answer {
-  display: grid;
-  gap: 8px;
-}
-.mock-compose {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
-  grid-auto-columns: auto;
-  gap: 8px;
-  align-items: end;
-}
-.mock-answer .button {
-  justify-self: start;
-}
-.mock-feedback {
-  display: grid;
-  gap: 8px;
-  padding: 12px 14px;
-  border-radius: var(--radius-md);
-  background: var(--primary-soft);
-}
-.mock-feedback p {
-  margin: 0;
-}
-/* The eyebrow on the tint reads in secondary ink (meta ink is 4.4:1 there). */
-.mock-feedback .eyebrow {
-  color: var(--ink-2);
 }
 /* WI-107: a plan card's times can change and blocks can be added before Add to plan. */
 .rumi-plan-edit {

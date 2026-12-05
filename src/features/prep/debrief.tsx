@@ -33,7 +33,7 @@ export function DebriefPanel({
     );
   return (
     <form
-      className="debrief"
+      className="grid gap-2.5"
       onSubmit={(e) => {
         e.preventDefault();
         if (!last) return setStep(step + 1);
@@ -47,8 +47,8 @@ export function DebriefPanel({
       <p className="eyebrow">
         {AGENT_NAME} asks · {step + 1} of {DEBRIEF_QUESTIONS.length}
       </p>
-      <label className="debrief-question">
-        <span>{q.ask}</span>
+      <label className="m-0 grid gap-1.5">
+        <span className="text-[17px] font-semibold">{q.ask}</span>
         <textarea
           key={q.field}
           rows={5}
