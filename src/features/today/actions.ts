@@ -6,8 +6,7 @@ import { z } from 'zod';
 import { owner } from '@/server/db';
 import { forgetAll } from '@/server/memo';
 import { failure, runAction } from '@/server/action';
-import { dayKey } from '@/lib/time';
-import { BELL_COOKIE, writeRest } from './bell';
+import { BELL_COOKIE, addCleared } from './bell';
 import { syncSoon } from '@/features/calendar/background';
 import type { ActionState } from '@/lib/action-state';
 import { dateInput } from '@/features/schedule/domain';
@@ -50,28 +49,28 @@ export async function letGoDayAction(
 }
 
 /**
- * "Not today" on a to-do in the bell, or "Hide all for today": it rests until the owner's
- * tomorrow in this browser. Nothing is recorded; the work is still to do.
+ * "Clear" on a to-do in the bell, or "Clear all": it leaves the bell in this browser. Nothing
+ * is recorded and the work is not marked done; it stays on its own page.
  */
-export async function restToDoAction(
+export async function clearToDoAction(
   _s: ActionState,
   f: FormData,
 ): Promise<ActionState> {
   return runAction(
     async () => {
-      const user = await owner();
-      const id = z.string().min(1).max(120).parse(f.get('id'));
+      await owner();
+      const keys = z
+        .array(z.string().min(1).max(160))
+        .min(1)
+        .max(80)
+        .parse(f.getAll('key'));
       const jar = await cookies();
       jar.set(
         BELL_COOKIE,
-        writeRest(
-          jar.get(BELL_COOKIE)?.value,
-          dayKey(new Date(), user.timezone),
-          id,
-        ),
-        browserCookie(2),
+        addCleared(jar.get(BELL_COOKIE)?.value, keys),
+        browserCookie(365),
       );
-      return id === '*' ? 'Hidden until tomorrow.' : 'Not today.';
+      return 'Cleared.';
     },
     { area: 'today' },
   );

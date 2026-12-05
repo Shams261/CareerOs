@@ -19,6 +19,8 @@ import { NavigationProgress } from '@/components/progress-bar-top';
 import { ToastHost } from '@/components/toast';
 import { CommandBar, CommandButton } from '@/features/command/bar';
 import { StreakChip } from '@/features/streak/chip';
+import { AttentionBell, AttentionSkeleton } from '@/features/today/attention';
+import { AttentionBoundary } from '@/features/today/attention-boundary';
 import { streakFacts } from '@/features/streak/domain';
 import { streakFor } from '@/features/streak/service';
 export const metadata: Metadata = {
@@ -94,11 +96,19 @@ export default async function RootLayout({
                   <BrandLogo />
                 </Link>
                 {/* The streak on every page (WI-150); Today shows its own (WI-152). */}
-                <Suspense fallback={null}>
-                  <HideOnToday>
-                    <StreakChip />
-                  </HideOnToday>
-                </Suspense>
+                <span className="flex items-center gap-2">
+                  <Suspense fallback={null}>
+                    <HideOnToday>
+                      <StreakChip />
+                    </HideOnToday>
+                  </Suspense>
+                  {/* The bell on every page (2026-12-04): notifications and to-dos. */}
+                  <AttentionBoundary>
+                    <Suspense fallback={<AttentionSkeleton />}>
+                      <AttentionBell />
+                    </Suspense>
+                  </AttentionBoundary>
+                </span>
               </div>
               <CommandButton className="command-button" />
             </div>

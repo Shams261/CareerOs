@@ -15,7 +15,8 @@ import {
   readAllNotificationsAction,
   readNotificationAction,
 } from '@/server/actions';
-import { restToDoAction } from './actions';
+import { clearToDoAction } from './actions';
+import { todoKey } from './bell';
 import { attentionPage, type AttentionItem } from './domain';
 
 const icons = {
@@ -33,7 +34,7 @@ function AttentionRow({
   rest = false,
 }: {
   item: AttentionItem;
-  /** In the bell: "Not today" rests the row until tomorrow. */
+  /** In the bell: "Clear" takes the row off the bell. */
   rest?: boolean;
 }) {
   const Icon = icons[item.source];
@@ -65,13 +66,13 @@ function AttentionRow({
       )}
       {rest && (
         <ActionForm
-          action={restToDoAction}
+          action={clearToDoAction}
           broadcast="attention"
           className="attention-read"
         >
-          <input type="hidden" name="id" value={item.id} />
-          <Button variant="link" aria-label={`Not today: ${item.title}`}>
-            Not today
+          <input type="hidden" name="key" value={todoKey(item)} />
+          <Button variant="link" aria-label={`Clear: ${item.title}`}>
+            Clear
           </Button>
         </ActionForm>
       )}
@@ -85,13 +86,13 @@ const HEAD =
 /**
  * The bell's two lists (2026-12-04). Notifications first: unread ones are dark with a dot and
  * a press marks one read; "Mark all read" clears them together. Then To do, each row with
- * "Not today", and "Hide all for today".
+ * "Clear", and "Clear all".
  */
 export function BellLists({
   notes,
   unread,
   todos,
-  resting,
+  cleared,
 }: {
   notes: {
     id: string;
@@ -102,8 +103,8 @@ export function BellLists({
   }[];
   unread: number;
   todos: AttentionItem[];
-  /** To-dos resting until tomorrow. */
-  resting: number;
+  /** To-dos the owner cleared from the bell. */
+  cleared: number;
 }) {
   return (
     <>
@@ -176,9 +177,11 @@ export function BellLists({
             To do{todos.length ? ` · ${todos.length}` : ''}
           </h3>
           {todos.length > 1 && (
-            <ActionForm action={restToDoAction} broadcast="attention">
-              <input type="hidden" name="id" value="*" />
-              <Button variant="link">Hide all for today</Button>
+            <ActionForm action={clearToDoAction} broadcast="attention">
+              {todos.map((t) => (
+                <input key={t.id} type="hidden" name="key" value={todoKey(t)} />
+              ))}
+              <Button variant="link">Clear all</Button>
             </ActionForm>
           )}
         </div>
@@ -190,8 +193,8 @@ export function BellLists({
           </ul>
         ) : (
           <p className="m-0 text-[0.92rem] text-meta">
-            {resting
-              ? `${resting} resting until tomorrow.`
+            {cleared
+              ? `Nothing left here. ${cleared} cleared; the work is still on its own page.`
               : 'Nothing waits for you.'}
           </p>
         )}

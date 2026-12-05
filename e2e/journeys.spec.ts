@@ -1104,6 +1104,8 @@ test('Practice holds the DSA curriculum: three phases, lessons, due today and th
   // The form offers the open phase; the owner leaves this one unclassified.
   await add.getByLabel('Phase').selectOption('');
   await add.getByRole('button', { name: 'Add problem' }).click();
+  // The save has to land before the next page is asked for: it is what drops the snapshots.
+  await expect(add).toBeHidden();
 
   // Essentials by default; each phase is a link with its own count, none locked.
   await page.goto('/dsa');
@@ -1372,8 +1374,9 @@ test('Version 2: one streak on Today, the bell, Progress, the reminders switch a
   await expect(
     page.getByRole('region', { name: 'This week’s goals' }),
   ).toContainText(/\d of \d goals?/);
-  // The bell has two lists (2026-12-04): what was sent, with Mark all read, and what waits
-  // to be done, each with Not today. Its number is the unread plus the to-dos.
+  // The bell is on every page and has two lists (2026-12-04): what was sent, with Mark all
+  // read, and what waits to be done, each with Clear. Its number is the unread plus the
+  // to-dos.
   await page.getByRole('button', { name: /^Notifications:/ }).click();
   const attention = page.getByRole('dialog', { name: 'Notifications' });
   await expect(attention).toBeVisible();
@@ -1397,15 +1400,15 @@ test('Version 2: one streak on Today, the bell, Progress, the reminders switch a
       }),
     ).toBeVisible();
   }
-  // A to-do rests until tomorrow, and the bell stops counting it.
-  const rest = attention.getByRole('button', { name: /^Not today:/ }).first();
+  // A cleared to-do leaves the bell, and the bell stops counting it.
+  const rest = attention.getByRole('button', { name: /^Clear:/ }).first();
   if (await rest.count()) {
     const before = await attention
-      .getByRole('button', { name: /^Not today:/ })
+      .getByRole('button', { name: /^Clear:/ })
       .count();
     await rest.click();
     await expect(
-      attention.getByRole('button', { name: /^Not today:/ }),
+      attention.getByRole('button', { name: /^Clear:/ }),
     ).toHaveCount(before - 1);
   }
   await page.keyboard.press('Escape');
@@ -1422,6 +1425,10 @@ test('Version 2: one streak on Today, the bell, Progress, the reminders switch a
   await fitsPhone(page, '/today');
 
   await page.goto('/jobs');
+  // The same bell on another page.
+  await expect(
+    page.getByRole('button', { name: /^Notifications:/ }),
+  ).toBeVisible();
   await page.getByRole('link', { name: /^Streak: day \d+/ }).click();
   await expect(page).toHaveURL(/\/progress$/);
   await expect(

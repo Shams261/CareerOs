@@ -4,11 +4,12 @@ import { shiftDay } from '@/lib/day';
 /**
  * The bell (2026-12-04, the owner's ask): two lists, never mixed. Notifications are what was
  * sent (read or not, seven days back, Rumi's reminders included); To do is what waits to be
- * done. A to-do is never "read away": it leaves when the work is done, and "Not today" only
- * rests it until tomorrow in this browser. Pure rules; the reads are in `reads.ts`.
+ * done. Clearing a to-do takes it off the bell in this browser (the owner asked for a way to
+ * clear them); the work itself is not marked done, and it is still on its own page. Pure rules;
+ * the reads are in `reads.ts`.
  */
 export const BELL_DAYS = 7;
-export const BELL_COOKIE = 'silsila-bell-rest';
+export const BELL_COOKIE = 'silsila-bell-cleared';
 
 export type BellNote = {
   id: string;
@@ -28,37 +29,32 @@ export function bellWhen(at: Date, now: Date, zone: string) {
   return `${weekdayDate(day)} ${time}`;
 }
 
-/** The cookie's value: the owner's day and the to-dos resting until tomorrow ("*": all). */
-export function readRest(value: string | undefined, today: string) {
-  const [day, list = ''] = (value ?? '').split('|');
-  if (day !== today) return { all: false, ids: new Set<string>() };
-  const ids = list.split(',').filter(Boolean);
-  return { all: ids.includes('*'), ids: new Set(ids) };
-}
-export function writeRest(
-  value: string | undefined,
-  today: string,
-  id: string,
-) {
-  const rest = readRest(value, today);
-  const ids = id === '*' ? ['*'] : [...new Set([...rest.ids, id])].slice(-60);
-  return `${today}|${ids.join(',')}`;
+/**
+ * A to-do's key: what it is and when it came due. Clearing one clears that instance for good
+ * in this browser; when the same thing comes due again (a new date), it is a new to-do.
+ */
+export const todoKey = (t: { id: string; due: number }) => `${t.id}@${t.due}`;
+const KEPT = 80;
+
+/** The cookie's value: the keys of the to-dos the owner cleared, newest last. */
+export const readCleared = (value: string | undefined) =>
+  new Set((value ?? '').split(',').filter(Boolean));
+export function addCleared(value: string | undefined, keys: string[]) {
+  return [...new Set([...readCleared(value), ...keys])].slice(-KEPT).join(',');
 }
 
 /** What the panel shows and what the bell counts. */
-export function bellView<T extends { id: string }>(input: {
+export function bellView<T extends { id: string; due: number }>(input: {
   notes: BellNote[];
   todos: T[];
-  rest: { all: boolean; ids: Set<string> };
+  cleared: Set<string>;
 }) {
-  const todos = input.rest.all
-    ? []
-    : input.todos.filter((t) => !input.rest.ids.has(t.id));
+  const todos = input.todos.filter((t) => !input.cleared.has(todoKey(t)));
   const unread = input.notes.filter((n) => !n.readAt).length;
   return {
     notes: input.notes,
     todos,
-    resting: input.todos.length - todos.length,
+    cleared: input.todos.length - todos.length,
     unread,
     count: unread + todos.length,
   };

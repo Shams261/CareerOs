@@ -11,34 +11,38 @@ import { dayKey } from '@/lib/time';
 import { cookies } from 'next/headers';
 import { attentionItems, type RoundLike } from './domain';
 import { BellLists } from './attention-rows';
-import { BELL_COOKIE, bellView, bellWhen, readRest } from './bell';
+import { BELL_COOKIE, bellView, bellWhen, readCleared } from './bell';
+import { owner } from '@/server/db';
+import { todaysInterviews } from '@/features/jobs/service';
 import { PanelButton, SidePanel } from './panels';
 import { bellNotifications } from './reads';
 
 /**
- * The bell in Today's header (WI-152; two lists since 2026-12-04). Notifications: what was
+ * The bell, on every page beside the brand (WI-152; two lists since 2026-12-04). Notifications: what was
  * sent in the last seven days, Rumi's reminders included, with Mark all read. To do: what
- * waits to be done, from the memoized snapshots, each with Not today. The number counts the
- * unread notifications and the to-dos that are not resting. Rendered behind its own Suspense
+ * waits to be done, from the memoized snapshots, each with Clear. The number counts the
+ * unread notifications and the to-dos that were not cleared. Rendered behind its own Suspense
  * and error boundary, so the header never waits for it.
  */
-export async function AttentionBell({
-  user,
-  now,
-  interviews,
-  blocks,
-}: {
-  user: ScheduleUser;
-  now: Date;
-  interviews: RoundLike[];
-  blocks: {
-    id: string;
-    title: string;
-    plannedStart: Date;
-    plannedEnd: Date;
-    interviewRoundId: string | null;
-  }[];
-}) {
+export async function AttentionBell() {
+  const user = await owner();
+  const now = new Date();
+  const today = dayKey(now, user.timezone);
+  // The day's interviews, for the prep rows; the bell is on every page, so it reads its own.
+  const interviews: RoundLike[] = (await todaysInterviews(user, today)).map(
+    (r) => ({
+      id: r.id,
+      title: r.title,
+      type: r.type,
+      applicationId: r.applicationId,
+      company: r.application.company,
+      scheduledStart: r.scheduledStart,
+      scheduledEnd: r.scheduledEnd,
+      openPrep: r.prepItems.filter((p) => p.kind === 'PREP' && !p.completed)
+        .length,
+      meetingUrl: r.meetingUrl,
+    }),
+  );
   const [jobs, roadmap, practice, weekly, reminders] = await Promise.allSettled(
     [
       jobTodaySummary(user, now),
@@ -96,13 +100,11 @@ export async function AttentionBell({
     // Notifications have their own list; a to-do is never a reminder's row.
     notifications: [],
     weeklyDue: weekly.status === 'fulfilled' && weekly.value,
-    blocks,
   });
-  const today = dayKey(now, user.timezone);
   const view = bellView({
     notes: reminders.status === 'fulfilled' ? reminders.value : [],
     todos: all,
-    rest: readRest((await cookies()).get(BELL_COOKIE)?.value, today),
+    cleared: readCleared((await cookies()).get(BELL_COOKIE)?.value),
   });
   const count = view.count;
   return (
@@ -141,7 +143,7 @@ export async function AttentionBell({
           }))}
           unread={view.unread}
           todos={view.todos}
-          resting={view.resting}
+          cleared={view.cleared}
         />
       </SidePanel>
     </>
