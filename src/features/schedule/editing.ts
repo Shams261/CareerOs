@@ -13,6 +13,7 @@ import {
 import { validateGoal, ownedBlock, clearBlockReminders } from './service';
 import { locked, type ScheduleUser } from '@/server/lock';
 import { dayKey, hhmm } from '@/lib/time';
+import { UserError } from '@/lib/action-error';
 export class PreviewRequired extends Error {
   constructor(
     public token: string,
@@ -250,6 +251,41 @@ async function proposals(
       });
   }
   return result;
+}
+/**
+ * Delete a routine (2026-12-05, the owner's ask: plain create, read, update, delete). The
+ * routine goes. Its planned goals from now on that nobody touched are cancelled with it; past
+ * days, a goal changed for its day, one that was started and any recorded time stay.
+ */
+export async function deleteRoutine(
+  user: ScheduleUser,
+  id: string,
+  now = new Date(),
+) {
+  return locked(user.id, async (tx) => {
+    const routine = await tx.routineBlock.findFirst({
+      where: { id, userId: user.id },
+    });
+    if (!routine) throw new UserError('That routine is already gone.');
+    const open = await tx.timeBlock.findMany({
+      where: {
+        routineKey: routine.id,
+        dailyPlan: { userId: user.id },
+        status: 'PLANNED',
+        isOverride: false,
+        plannedStart: { gt: now },
+        sessions: { none: {} },
+      },
+      select: { id: true },
+    });
+    if (open.length)
+      await tx.timeBlock.updateMany({
+        where: { id: { in: open.map((b) => b.id) } },
+        data: { status: 'CANCELLED' },
+      });
+    await tx.routineBlock.delete({ where: { id: routine.id } });
+    return { title: routine.title, cancelled: open.length };
+  });
 }
 export async function saveRoutine(
   user: ScheduleUser,

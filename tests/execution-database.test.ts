@@ -17,6 +17,7 @@ import { generatePlan } from '../src/features/schedule/service';
 import {
   saveBlock,
   saveRoutine,
+  deleteRoutine,
   PreviewRequired,
 } from '../src/features/schedule/editing';
 import { execute, logSession } from '../src/features/execution/service';
@@ -580,6 +581,52 @@ describe.skipIf(!url)('daily execution persistence', () => {
     expect(
       await prisma.timeBlock.count({ where: { routineKey: routine.id } }),
     ).toBe(1);
+  });
+  it('deletes a routine with the goals it planned from now on, and keeps what was touched', async () => {
+    const routine = await prisma.routineBlock.create({
+      data: {
+        userId: user.id,
+        weekdays: [3],
+        title: 'Delete me',
+        category: 'CUSTOM',
+        startLocal: '07:30',
+        endLocal: '09:00',
+      },
+    });
+    for (const day of ['2031-03-05', '2031-03-12', '2031-03-19'])
+      await generatePlan(user, day);
+    const planned = await prisma.timeBlock.findMany({
+      where: { routineKey: routine.id },
+      orderBy: { plannedStart: 'asc' },
+    });
+    expect(planned).toHaveLength(3);
+    // The third was changed for its day: it is the owner's now, not the routine's.
+    await prisma.timeBlock.update({
+      where: { id: planned[2].id },
+      data: { isOverride: true },
+    });
+    // Between the first and the second: the first is a past day.
+    const now = new Date('2031-03-08T12:00:00Z');
+    expect(await deleteRoutine(user, routine.id, now)).toEqual({
+      title: 'Delete me',
+      cancelled: 1,
+    });
+    expect(await prisma.routineBlock.count({ where: { id: routine.id } })).toBe(
+      0,
+    );
+    const after = await prisma.timeBlock.findMany({
+      where: { routineKey: routine.id },
+      orderBy: { plannedStart: 'asc' },
+    });
+    expect(after.map((b) => b.status)).toEqual([
+      'PLANNED',
+      'CANCELLED',
+      'PLANNED',
+    ]);
+    // Gone is gone: a second press, or another owner's id, finds nothing.
+    await expect(deleteRoutine(user, routine.id, now)).rejects.toThrow(
+      'already gone',
+    );
   });
   it('requires a new preview when an affected block changes before confirmation', async () => {
     const routine = await prisma.routineBlock.create({

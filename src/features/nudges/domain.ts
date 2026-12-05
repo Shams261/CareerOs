@@ -441,7 +441,7 @@ export const nudgeInput = z
     },
   );
 
-/** "Mornings 08:00 · Block start +15 min · Check-in from 19:30 · Weekdays" for the Settings row. */
+/** "Mornings 08:00 · Goal start +15 min · Check-in from 19:30 · Weekdays" for the Settings row. */
 export function nudgeContext(s: NudgeSetting | null) {
   if (!s || (!s.morningEnabled && !s.eveningEnabled && !s.blockStartEnabled))
     return s?.pausedByFeedback?.length
@@ -449,8 +449,7 @@ export function nudgeContext(s: NudgeSetting | null) {
       : 'Off';
   const parts = s.rumiLines ? ['Rumi writes'] : ([] as string[]);
   if (s.morningEnabled) parts.push(`Mornings ${s.morningTime}`);
-  if (s.blockStartEnabled)
-    parts.push(`Block start +${s.blockStartMinutes} min`);
+  if (s.blockStartEnabled) parts.push(`Goal start +${s.blockStartMinutes} min`);
   if (s.rumiLines && s.middayEnabled) parts.push(`Afternoon ${s.middayTime}`);
   if (s.eveningEnabled)
     parts.push(

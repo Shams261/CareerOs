@@ -454,6 +454,8 @@ export function recentFacts(input: {
     plannedStart: Date;
     plannedEnd: Date;
     sessions: number;
+    /** An interview's goal is never let go of. */
+    interview?: boolean;
   }[];
   /** Today's blocks. */
   todayBlocks: { status: string; plannedStart: Date; plannedEnd: Date }[];
@@ -478,6 +480,10 @@ export function recentFacts(input: {
             .length,
         }
       : null,
+    /** Yesterday's goals that "Let go" would still take: open, no time recorded, no interview. */
+    canLetGo: y.filter(
+      (b) => b.status === 'PLANNED' && b.sessions === 0 && !b.interview,
+    ).length,
     week: {
       plannedMinutes: week.reduce(
         (n, b) => n + minutes(b.plannedStart, b.plannedEnd),
@@ -496,9 +502,12 @@ export function recentFacts(input: {
   };
 }
 export type RecentFacts = ReturnType<typeof recentFacts>;
-/** Yesterday had planned blocks and none of them recorded: Today opens on "Start from here". */
+/**
+ * Yesterday had goals, none was recorded and one is still open: Home offers to let them go.
+ * Once they are let go (skipped) nothing is left to take, and the offer goes (2026-12-05).
+ */
 export const quietYesterday = (f: RecentFacts) =>
-  !!f.yesterday && f.yesterday.recorded === 0;
+  !!f.yesterday && f.yesterday.recorded === 0 && f.canLetGo > 0;
 /** "Yesterday: 0 of 3 blocks recorded · This week: 2h 15m recorded of 11h 45m planned". */
 export function factsLine(f: RecentFacts) {
   return [

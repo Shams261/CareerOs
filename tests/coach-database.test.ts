@@ -154,7 +154,7 @@ describe.skipIf(!url)('coach notifications (PostgreSQL)', () => {
     const sent = await rows('STUDY_BLOCK');
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({
-      title: 'Block started',
+      title: 'Goal started',
       body: '18:00–19:30 Two pointers practice started 16 minutes ago and no session has begun yet. 74 minutes of it are left.',
       metadata: { blockId: dsa.id },
     });

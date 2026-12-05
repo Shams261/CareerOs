@@ -17,6 +17,10 @@ const pse = { id: '' };
 async function accessible(page: Page) {
   // Next streams the <title> after the body; judge the page once it has one.
   await expect(page).toHaveTitle(/\S/);
+  // The header stays at the top of every page (2026-12-05). Scrolled, it lies over whatever
+  // passes under it, and the target-size rule would then judge a control by the part the
+  // header hides. The page is judged from its top, where nothing is under the header.
+  await page.evaluate(() => window.scrollTo(0, 0));
   const result = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
@@ -132,8 +136,8 @@ test('a student adds a goal with no target or roadmap, logs two of five, moves t
   ).toContainText('0 of 1 goal');
   // Logged work counts the day.
   await expect(
-    page.getByRole('region', { name: 'Today at a glance' }),
-  ).toContainText('Today counts');
+    page.getByRole('link', { name: /^Streak: day \d+\s*, today counts/ }),
+  ).toBeVisible();
   await page.goto('/progress');
   const progress = page.getByRole('region', { name: /^This week’s goals/ });
   await expect(progress).toContainText('0 of 1 goal');
@@ -990,8 +994,37 @@ test('Goal shows the target, the week’s goals, the days and the routines', asy
   const routines = page.getByRole('dialog', { name: 'Routines' });
   await expect(routines).toContainText('Morning DSA');
   await accessible(page);
+  // A routine is added and deleted here (2026-12-05): Delete asks once, in place, and then
+  // the routine is gone. The old "Remove routine (preview first)" saved it instead.
+  await routines.getByRole('button', { name: 'Add routine' }).click();
+  const newRoutine = routines.getByRole('form', { name: 'Add routine' });
+  await newRoutine.getByLabel('Title').fill('Evening reading');
+  await newRoutine.getByLabel('Start time').fill('20:00');
+  await newRoutine.getByLabel('End time').fill('20:30');
+  await newRoutine.getByRole('button', { name: 'Add routine' }).click();
+  await expect(
+    routines.getByRole('button', { name: 'Delete routine Evening reading' }),
+  ).toBeVisible();
+  await routines
+    .getByRole('button', { name: 'Delete routine Evening reading' })
+    .click();
+  await routines
+    .getByRole('form', { name: 'Delete routine Evening reading' })
+    .getByRole('button', { name: 'Delete' })
+    .click();
+  // With the goals it had planned for a week already prepared, the answer counts them.
+  await expect(routines).toContainText(
+    /Deleted: Evening reading(\.|, with \d+ planned goals?\.)/,
+  );
+  await expect(
+    routines.getByRole('button', { name: 'Delete routine Evening reading' }),
+  ).toHaveCount(0);
+  await expect(routines).toContainText('Morning DSA');
   await page.keyboard.press('Escape');
   await expect(routines).toBeHidden();
+  await expect(page.getByText(/Every week.*Morning DSA/)).not.toContainText(
+    'Evening reading',
+  );
   await page.getByRole('link', { name: 'Next week' }).click();
   await expect(page).toHaveURL(/date=/);
   await expect(week).not.toContainText('Graphs: BFS practice');
@@ -1378,14 +1411,12 @@ test('Version 2: one streak on Today, the bell, Progress, the reminders switch a
   // The streak is on every page beside the logo and leads to Progress (WI-150). The journeys
   // before this one recorded an attempt today, so today counts.
   await page.goto('/today');
-  // One compact streak on Today (WI-152), inside its header card; the sidebar's chip steps
-  // aside here and shows on every other page.
-  const glance = page.getByRole('region', { name: 'Today at a glance' });
-  await expect(glance).toContainText('Today counts');
-  await expect(glance.getByRole('list', { name: 'This week' })).toBeVisible();
+  // One streak, in the header of every page, Home too (2026-12-05): the pill says whether
+  // today counts, and Home draws no second streak.
   await expect(
-    page.getByRole('link', { name: /^Streak: day \d+/ }),
-  ).toBeHidden();
+    page.getByRole('link', { name: /^Streak: day \d+\s*, today counts/ }),
+  ).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Streak: day/ })).toHaveCount(1);
   // This week's goals beside the day's list, with the same count as the line above it.
   await expect(
     page.getByRole('region', { name: 'This week’s goals' }),
@@ -1397,24 +1428,21 @@ test('Version 2: one streak on Today, the bell, Progress, the reminders switch a
   const attention = page.getByRole('dialog', { name: 'Notifications' });
   await expect(attention).toBeVisible();
   await expect(
-    attention.getByRole('heading', { name: /^Notifications/, level: 3 }),
+    attention.getByRole('heading', { name: /^New/, level: 3 }),
   ).toBeVisible();
   await expect(
     attention.getByRole('heading', { name: /^To do/ }),
   ).toBeVisible();
   await accessible(page);
-  // Rumi's morning line of an earlier journey is in the list; one press reads them all.
-  const all = attention.getByRole('button', { name: 'Mark all read' });
+  // Rumi's morning line of an earlier journey is in the list; one press clears them all,
+  // and the list is then empty (2026-12-05).
+  const all = attention.getByRole('button', {
+    name: 'Clear all notifications',
+  });
   if (await all.count()) {
     await all.click();
     await expect(all).toHaveCount(0);
-    await expect(
-      attention.getByRole('heading', {
-        name: 'Notifications',
-        exact: true,
-        level: 3,
-      }),
-    ).toBeVisible();
+    await expect(attention.getByText('Nothing new.')).toBeVisible();
   }
   // A cleared to-do leaves the bell, and the bell stops counting it.
   const rest = attention.getByRole('button', { name: /^Clear:/ }).first();

@@ -7,7 +7,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { Navigation } from '@/components/navigation';
 import { RunningNow } from '@/features/execution/running';
-import { HideOnFocus, HideOnToday } from '@/features/execution/hide-on-focus';
+import { HideOnFocus } from '@/features/execution/hide-on-focus';
 import { PresenceBeat } from '@/features/nudges/presence';
 import { RumiDrawer } from '@/features/agent/drawer';
 import { aiConfig } from '@/lib/env';
@@ -86,30 +86,14 @@ export default async function RootLayout({
         <div className="shell">
           <aside className="sidebar" aria-label="Workspace">
             <div className="sidebar-head">
-              <div className="flex min-w-0 items-center justify-between gap-2">
-                <Link
-                  prefetch={false}
-                  href="/today"
-                  className="brand-home"
-                  aria-label="Silsila — Today"
-                >
-                  <BrandLogo />
-                </Link>
-                {/* The streak on every page (WI-150); Today shows its own (WI-152). */}
-                <span className="flex items-center gap-2">
-                  <Suspense fallback={null}>
-                    <HideOnToday>
-                      <StreakChip />
-                    </HideOnToday>
-                  </Suspense>
-                  {/* The bell on every page (2026-12-04): notifications and to-dos. */}
-                  <AttentionBoundary>
-                    <Suspense fallback={<AttentionSkeleton />}>
-                      <AttentionBell />
-                    </Suspense>
-                  </AttentionBoundary>
-                </span>
-              </div>
+              <Link
+                prefetch={false}
+                href="/today"
+                className="brand-home"
+                aria-label="Silsila — Today"
+              >
+                <BrandLogo />
+              </Link>
               <CommandButton className="command-button" />
             </div>
             {/* Under the search box, so it is in view on every page at any height (WI-070). */}
@@ -125,6 +109,23 @@ export default async function RootLayout({
               </form>
             </footer>
           </aside>
+          {/* One header on every page (2026-12-05, the owner's ask): the streak and the bell stay
+              at the top right while the page scrolls. On a phone it sits in the top strip. */}
+          <header
+            className="app-bar sticky top-0 z-20 col-start-2 row-start-1 border-b border-divider bg-canvas phone:fixed phone:right-[70px] phone:z-[31] phone:border-0 phone:bg-transparent"
+            aria-label="Streak and notifications"
+          >
+            <div className="app-bar-in mx-auto flex h-14 w-full max-w-(--content-max) items-center justify-end gap-2 phone:h-16">
+              <Suspense fallback={null}>
+                <StreakChip />
+              </Suspense>
+              <AttentionBoundary>
+                <Suspense fallback={<AttentionSkeleton />}>
+                  <AttentionBell />
+                </Suspense>
+              </AttentionBoundary>
+            </div>
+          </header>
           <main id="main" className="content">
             {children}
           </main>

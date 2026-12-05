@@ -140,7 +140,7 @@ export function QuoteLine({ day, part }: { day: string; part: DayPart }) {
       <span className="not-italic text-meta"> {quote.by}</span>
       <button
         type="button"
-        className="link-button ml-1 align-middle"
+        className="link-button ml-1 inline-grid size-8 place-items-center align-middle"
         onClick={() => setOffset((o) => o + 1)}
         aria-label="Another quotation"
       >

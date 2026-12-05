@@ -11,7 +11,8 @@ const url = process.env.TEST_DATABASE_URL;
 /**
  * The bell's notifications (2026-12-04, the owner's ask; before it WI-145 kept Rumi's lines
  * off this list and dropped a reminder after a day). Everything sent in the last seven days
- * is listed, read or not, Rumi's reminders included, as one bounded read, newest first.
+ * and not read yet is listed, Rumi's reminders included, as one bounded read, newest first.
+ * Since 2026-12-05 a read one leaves the list at once (the owner: after Clear, it is empty).
  */
 describe.skipIf(!url)('bellNotifications (PostgreSQL)', () => {
   const prisma = new PrismaClient({ adapter: createPgAdapter(url!) });
@@ -58,14 +59,13 @@ describe.skipIf(!url)('bellNotifications (PostgreSQL)', () => {
       ],
     });
     const rows = await bellNotifications(user, now);
+    // The read one (STUDY_EVENING) has left the list.
     expect(rows.map((r) => r.title)).toEqual([
       'STUDY_MORNING 0',
-      'STUDY_EVENING 0',
       'INTERVIEW 0',
       'UPCOMING_BLOCK 1',
     ]);
-    // A read one stays in the list, as read.
-    expect(rows.map((r) => !!r.readAt)).toEqual([false, true, false, false]);
+    expect(rows.every((r) => !r.readAt)).toBe(true);
     await prisma.notificationLog.createMany({
       data: Array.from({ length: 70 }, (_, i) =>
         row('OVERDUE_TASK', i + 10, i),

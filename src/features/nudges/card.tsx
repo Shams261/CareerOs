@@ -57,7 +57,7 @@ export function NudgeCard({ nudge, block, day }: NudgeCardProps) {
     : evening
       ? 'Study check-in'
       : started
-        ? 'Block started'
+        ? 'Goal started'
         : midday
           ? 'This afternoon'
           : 'Good morning';

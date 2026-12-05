@@ -41,6 +41,13 @@ describe('when the day can be closed', () => {
       true,
     );
   });
+  it('never before the evening, even with the reminder set for the morning', () => {
+    // A reminder at 07:30 once made Home say "Close the day" at breakfast (2026-12-05).
+    const early = { ...base, stopTime: '07:30' };
+    expect(closeDayOpen({ ...early, now: at('08:17') })).toBe(false);
+    expect(closeDayOpen({ ...early, now: at('16:59') })).toBe(false);
+    expect(closeDayOpen({ ...early, now: at('17:00') })).toBe(true);
+  });
   it('never for a reviewed day or a day still ahead', () => {
     expect(closeDayOpen({ ...base, reviewed: true, now: at('22:00') })).toBe(
       false,

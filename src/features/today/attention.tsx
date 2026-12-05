@@ -142,7 +142,6 @@ export async function AttentionBell() {
           }))}
           unread={view.unread}
           todos={view.todos}
-          cleared={view.cleared}
         />
       </SidePanel>
     </>

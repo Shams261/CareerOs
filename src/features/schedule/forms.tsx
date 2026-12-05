@@ -219,7 +219,7 @@ export function RoutineForm({
       </label>
       <fieldset>
         <legend>Repeat on</legend>
-        <div className="weekday-picker gap-y-0 [&>label]:mb-0">
+        <div className="weekday-picker grid grid-cols-7 gap-x-2 gap-y-0 phone:grid-cols-4 [&>label]:mb-0 [&>label]:gap-1.5">
           {[1, 2, 3, 4, 5, 6, 0].map((d) => (
             <label className="check" key={d}>
               <input
@@ -259,10 +259,8 @@ export function RoutineForm({
         <label>
           Apply changes to
           <select name="scope" defaultValue="template">
-            <option value="template">Only days not planned yet</option>
-            <option value="future">
-              Also this week&apos;s planned days (preview first)
-            </option>
+            <option value="template">From next week</option>
+            <option value="future">This week too (preview first)</option>
           </select>
         </label>
       )}
@@ -328,11 +326,6 @@ export function RoutineForm({
       </FormMore>
       <div className="actions">
         <Button>{routine ? 'Save routine' : 'Add routine'}</Button>
-        {routine && (
-          <Button className="destructive" name="remove" value="on">
-            Remove routine (preview first)
-          </Button>
-        )}
       </div>
     </ActionForm>
   );

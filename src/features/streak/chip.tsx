@@ -5,14 +5,14 @@ import { cn } from '@/lib/utils';
 import { streakFor } from './service';
 
 /**
- * The streak, on every page (WI-150): the days in a row, filled once today counts. It links to
- * Progress. Reads a memoized snapshot, so it adds no query to a warm page.
+ * The streak, in the header of every page (WI-150; Home too since 2026-12-05): the days in a
+ * row, filled once today counts, and the week as seven dots. It links to Progress. Reads a memoized snapshot, so it adds no query to a warm page.
  */
 export async function StreakChip() {
   const s = await streakFor(await owner());
   // The visible number is part of the name a screen reader hears ("Streak: day 6, today open").
   const after = s.todayCounts
-    ? ''
+    ? ', today counts'
     : s.current
       ? ', today still open'
       : '. 25 minutes or one problem starts it';
@@ -21,7 +21,7 @@ export async function StreakChip() {
       href="/progress"
       prefetch={false}
       className={cn(
-        'inline-flex min-h-9 items-center gap-1 rounded-pill border px-2.5 text-[0.9rem] font-semibold no-underline tabular-nums',
+        'inline-flex min-h-9 items-center gap-1 rounded-pill border px-3 text-[0.9rem] font-semibold no-underline tabular-nums',
         s.todayCounts
           ? 'border-primary bg-primary-soft text-primary'
           : 'border-border bg-surface text-ink-2',
@@ -31,6 +31,25 @@ export async function StreakChip() {
       <span className="sr-only">Streak: day </span>
       {s.current}
       <span className="sr-only">{after}</span>
+      {/* The week at a glance, Monday to Sunday; the words are on Progress. */}
+      <span
+        className="ml-1 flex items-center gap-[3px] phone:hidden"
+        aria-hidden="true"
+      >
+        {s.week.map((d) => (
+          <span
+            key={d.day}
+            className={cn(
+              'size-2 rounded-pill border',
+              d.dot === 'counted' && 'border-primary bg-primary',
+              d.dot === 'bridged' && 'border-primary bg-primary-soft',
+              d.dot === 'none' && 'border-danger bg-danger-soft',
+              d.dot === 'open' && 'border-primary bg-surface',
+              d.dot === 'ahead' && 'border-meta opacity-40',
+            )}
+          />
+        ))}
+      </span>
     </Link>
   );
 }

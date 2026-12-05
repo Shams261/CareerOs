@@ -10,13 +10,15 @@ import { blockResolution, type BlockLike } from '@/features/schedule/row';
 
 /** The daily reminder's default time in Settings; the day can be closed from then on. */
 export const STOP_DEFAULT = '21:30';
+/** Today never asks to be closed before the evening, whatever time the reminder is set to. */
+const CLOSE_FLOOR = '17:00';
 export const NOTE_MAX = 1000;
 /** Free-slot search steps through tomorrow in quarter hours. */
 const STEP_MS = 15 * 60_000;
 
 /**
- * Close the day replaces Review day on a past day, and on today from the owner's stop time
- * (the daily reminder time). A reviewed day keeps "Edit review".
+ * Close the day replaces "See my day" on a past day, and on today from the owner's stop time
+ * (the daily reminder time), never before 17:00. A reviewed day keeps its edit.
  */
 export function closeDayOpen({
   day,
@@ -34,7 +36,9 @@ export function closeDayOpen({
   reviewed: boolean;
 }) {
   if (reviewed || day > today) return false;
-  return day < today || +now >= +repeatedInstant(today, stopTime, zone);
+  // A reminder set for the morning (07:30) once made Home say "Close the day" at breakfast.
+  const from = stopTime < CLOSE_FLOOR ? CLOSE_FLOOR : stopTime;
+  return day < today || +now >= +repeatedInstant(today, from, zone);
 }
 
 /**

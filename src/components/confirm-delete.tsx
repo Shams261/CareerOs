@@ -12,6 +12,7 @@ export function ConfirmDelete({
   action,
   id,
   label,
+  name,
   question,
   broadcast,
   closeOnSuccess = false,
@@ -20,6 +21,8 @@ export function ConfirmDelete({
   id: string;
   /** "Delete application", "Hide problem". */
   label: string;
+  /** What a screen reader hears where several rows have the same button: "Delete routine DSA". */
+  name?: string;
   /** "Delete Northwind Labs, its 2 interviews and its history?" */
   question: string;
   broadcast?: string;
@@ -32,6 +35,7 @@ export function ConfirmDelete({
       <button
         type="button"
         className="button destructive small"
+        aria-label={name}
         onClick={() => setAsking(true)}
       >
         {label}
@@ -40,7 +44,7 @@ export function ConfirmDelete({
   return (
     <ActionForm
       action={action}
-      label={label}
+      label={name ?? label}
       broadcast={broadcast}
       closeOnSuccess={closeOnSuccess}
       className="confirm-delete"

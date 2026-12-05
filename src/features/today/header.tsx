@@ -1,3 +1,5 @@
+import { BAR_TITLE } from '@/components/bar-title';
+import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { formatInTimeZone } from 'date-fns-tz';
@@ -26,8 +28,8 @@ export function TodayHeader({
   const step =
     'button secondary small min-w-9 px-0 inline-grid place-items-center';
   return (
-    <header className="mb-4">
-      <div className="flex items-center gap-2">
+    <header>
+      <div className={cn(BAR_TITLE, 'gap-x-2')}>
         <h1
           className={
             isToday ? 'sr-only' : 'm-0 mr-1 text-[1.25rem] leading-none'
@@ -69,7 +71,7 @@ export function TodayHeader({
           )}
         </nav>
       </div>
-      <FeedbackOutlet channel="review" className="mt-2" />
+      <FeedbackOutlet channel="review" className="mb-3" />
     </header>
   );
 }

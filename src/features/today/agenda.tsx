@@ -116,14 +116,14 @@ export function Agenda(props: Props) {
     >
       {/* One card is the whole day (2026-12-04): the heading with its count, the goal that is
           on or next as the first, large row, the other goals, and one bar of actions. */}
-      <div className="flex items-baseline justify-between gap-3 px-5 pt-4 pb-3 phone:px-4">
+      <div className="flex items-baseline justify-between gap-3 px-5 pt-5 pb-4 phone:px-4 phone:pt-4 phone:pb-3">
         <h2
           id="agenda-heading"
-          className="m-0 text-[1.15rem] whitespace-nowrap phone:text-[1.05rem]"
+          className="m-0 text-[1.4rem] whitespace-nowrap phone:text-[1.05rem]"
         >
           {isToday ? "Today's goals" : "This day's goals"}
         </h2>
-        <span className="flex items-baseline gap-2 text-[0.85rem] whitespace-nowrap text-meta phone:gap-1.5 phone:text-[0.8rem]">
+        <span className="flex items-baseline gap-2 text-[0.95rem] whitespace-nowrap text-meta phone:gap-1.5 phone:text-[0.8rem]">
           {props.count}
           {props.count && props.review && <span aria-hidden="true">·</span>}
           {props.review}

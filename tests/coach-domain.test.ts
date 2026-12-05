@@ -141,7 +141,7 @@ describe('the coach copy (WI-039)', () => {
   });
   it('shows the block-start setting and validates its offset', () => {
     expect(nudgeContext({ ...DEFAULT_NUDGES, blockStartEnabled: true })).toBe(
-      'Block start +15 min · Weekdays',
+      'Goal start +15 min · Weekdays',
     );
     const form = {
       morningEnabled: false,

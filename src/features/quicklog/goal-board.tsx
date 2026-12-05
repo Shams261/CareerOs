@@ -253,7 +253,12 @@ function GoalRow<B>({
                     field's box is this element, not the form. */}
                 <div className="mt-1 border-t border-divider px-3 pt-2 pb-2">
                   <label className="m-0 block text-[0.7rem] font-bold tracking-[0.1em] text-meta uppercase">
-                    Set a time
+                    {/* A goal for no day is put on the day the time is for, and says so. */}
+                    {group.day
+                      ? 'Set a time'
+                      : (openDays[0]?.day ?? today) === today
+                        ? 'Set a time today'
+                        : `Set a time on ${openDays[0].label}`}
                     <span className="mt-1.5 flex items-center gap-2">
                       <input
                         type="time"

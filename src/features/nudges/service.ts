@@ -252,7 +252,7 @@ export async function processStudyNudges(
     await queue(
       'STUDY_BLOCK',
       blockNudgeKey(user.id, started.id, day),
-      'Block started',
+      'Goal started',
       blockBody(started, now, zone),
       started.id,
     );
