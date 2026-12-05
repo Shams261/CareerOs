@@ -56,11 +56,15 @@ export default async function Topic({
       )}
       <section className="card mt-7" aria-labelledby="mastery-heading">
         <h2 id="mastery-heading">Mastery</h2>
-        <dl className="learning-mastery">
+        <dl className="mx-0 my-4 grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-4">
           {dimensions.map((d) => (
             <div key={d}>
-              <dt>{d[0].toUpperCase() + d.slice(1)}</dt>
-              <dd>{scoreNames[topic[d]]}</dd>
+              <dt className="text-meta capitalize">
+                {d[0].toUpperCase() + d.slice(1)}
+              </dt>
+              <dd className="mx-0 my-[0.35rem] font-semibold">
+                {scoreNames[topic[d]]}
+              </dd>
             </div>
           ))}
         </dl>

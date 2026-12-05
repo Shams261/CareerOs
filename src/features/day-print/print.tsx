@@ -3,6 +3,23 @@ import { Button } from '@/components/ui/button';
 import { dayPrintAction } from './actions';
 import { HEIGHT, PRINT, WIDTH, type DayPrintModel } from './domain';
 import { SavePrint } from './save';
+import { cn } from '@/lib/utils';
+
+// A closed day's card: the picture, a headline, the colours, Save. Its headings and lines sit
+// close, with no margins of their own.
+const CARD =
+  'mx-0 mt-0 grid rounded-lg border border-border bg-surface px-5 py-[18px] [box-shadow:var(--shadow-sm)] [&_h2]:m-0 [&_p]:m-0';
+// In the day's column it is a narrow card with a larger heading.
+const CARD_COLUMN = 'mb-4 max-w-[480px] gap-2.5 [&_h2]:text-[19px]';
+// In Today's rail it is the size of the other rail cards (WI-082).
+const CARD_RAIL = 'card mb-6 max-w-none gap-2';
+/** A rail card's heading with its count at the end of the line. */
+export const CARD_HEAD = 'flex items-baseline justify-between gap-2';
+export const CARD_HEADING = 'text-[18px]';
+const LEGEND = 'm-0 flex list-none flex-wrap gap-x-3.5 gap-y-1 p-0 text-ink-2';
+// Keep or Remove: asked once, in a tinted strip under the card.
+const ASK =
+  '[&>fieldset]:mx-0 [&>fieldset]:mt-1 [&>fieldset]:mb-0 [&>fieldset]:flex [&>fieldset]:flex-wrap [&>fieldset]:items-center [&>fieldset]:gap-x-2.5 [&>fieldset]:gap-y-2 [&>fieldset]:rounded-md [&>fieldset]:[border:0] [&>fieldset]:bg-surface-2 [&>fieldset]:px-3 [&>fieldset]:py-2.5';
 
 /** The print itself: an SVG with fixed colours, so a saved copy looks like the card. */
 function PrintSvg({ model, id }: { model: DayPrintModel; id: string }) {
@@ -13,7 +30,7 @@ function PrintSvg({ model, id }: { model: DayPrintModel; id: string }) {
       viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
       role="img"
       aria-label={`${model.dateLabel}: ${model.headline} ${model.detail}`}
-      className="day-print-svg"
+      className="block h-auto w-full"
     >
       <rect width={WIDTH} height={HEIGHT} rx="22" fill={PRINT.paper} />
       {model.rings.length ? (
@@ -77,12 +94,14 @@ export function DayPrintCard({
   const sessions = model.rings.length;
   return (
     <section
-      className={rail ? 'card day-print is-rail' : 'day-print'}
+      className={cn(CARD, rail ? CARD_RAIL : CARD_COLUMN)}
       aria-labelledby={`${id}-heading`}
     >
       {rail ? (
-        <div className="week-card-head">
-          <h2 id={`${id}-heading`}>Day print</h2>
+        <div className={CARD_HEAD}>
+          <h2 id={`${id}-heading`} className={CARD_HEADING}>
+            Day print
+          </h2>
           <span className="muted">
             {sessions} session{sessions === 1 ? '' : 's'}
           </span>
@@ -93,14 +112,23 @@ export function DayPrintCard({
         </h2>
       )}
       <PrintSvg model={model} id={id} />
-      <p className="day-print-headline">{model.headline}</p>
+      <p
+        className={
+          rail ? 'text-[14px] font-medium' : 'text-[18px] font-semibold'
+        }
+      >
+        {model.headline}
+      </p>
       {!rail && <p className="muted">{model.detail}</p>}
       {model.legend.length > 0 && (
-        <ul className="day-print-legend" aria-label="Colours">
+        <ul
+          className={cn(LEGEND, rail ? 'text-[13px]' : 'text-[14px]')}
+          aria-label="Colours"
+        >
           {model.legend.map((l) => (
-            <li key={l.group}>
+            <li key={l.group} className="inline-flex items-center gap-1.5">
               <span
-                className="day-print-dot"
+                className="size-[9px] rounded-[999px]"
                 style={{ background: l.colour }}
                 aria-hidden="true"
               />
@@ -109,7 +137,12 @@ export function DayPrintCard({
           ))}
         </ul>
       )}
-      <div className="actions day-print-actions">
+      <div
+        className={cn(
+          'actions mx-0 mb-0 items-center',
+          rail ? 'mt-0.5' : 'mt-0',
+        )}
+      >
         <SavePrint svgId={id} fileName={`silsila-${day}.png`} small={rail} />
       </div>
       {ask && (
@@ -117,7 +150,10 @@ export function DayPrintCard({
           action={dayPrintAction}
           label="Keep showing day prints?"
           broadcast="day-print"
-          className="day-print-ask"
+          className={cn(
+            ASK,
+            rail ? '[&>fieldset]:text-[14px]' : '[&>fieldset]:text-[15px]',
+          )}
         >
           <span>Keep a print like this after each closed day?</span>
           <Button className="secondary small" name="choice" value="keep">

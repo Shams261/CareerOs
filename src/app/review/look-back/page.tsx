@@ -2,7 +2,14 @@ import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { owner } from '@/server/db';
 import { lookBack } from '@/features/look-back/service';
-import { MomentCard, MonthCard, SeasonGrid } from '@/features/look-back/view';
+import {
+  MomentCard,
+  MonthCard,
+  SEASON,
+  SEASON_CARD,
+  SEASON_SIDE,
+  SeasonGrid,
+} from '@/features/look-back/view';
 
 export const metadata = { title: 'Look back' };
 
@@ -22,7 +29,7 @@ export default async function LookBack() {
       <div className="page-head">
         <h1>Your season so far</h1>
         {data && (
-          <span className="muted look-back-range">
+          <span className="muted text-[14px]">
             {data.grid.range} · every square is one day
           </span>
         )}
@@ -36,15 +43,15 @@ export default async function LookBack() {
           </Link>
         </section>
       ) : (
-        <div className="look-back">
-          <div className="look-back-grid">
+        <div className={SEASON}>
+          <div className={SEASON_CARD}>
             <SeasonGrid weeks={data.grid.weeks} />
-            <p className="muted look-back-note">
+            <p className="muted m-0 text-[14px]">
               Open a square to see that day. A thin single ring is a rest day.
               {data.grid.clipped ? ' The last 26 weeks are shown.' : ''}
             </p>
           </div>
-          <div className="look-back-side">
+          <div className={SEASON_SIDE}>
             <MomentCard moments={data.moments} />
             <MonthCard month={data.month} />
           </div>

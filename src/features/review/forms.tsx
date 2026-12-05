@@ -37,7 +37,7 @@ export function ReviewForm({
       draft={`reflection:${weekStart}`}
     >
       <input type="hidden" name="weekStart" value={weekStart} />
-      <div className="form-grid is-stacked">
+      <div className="form-grid max-w-[62ch] grid-cols-[minmax(0,1fr)]">
         {prompts.map(([name, label]) => (
           <label key={name}>
             {label}
@@ -174,8 +174,8 @@ export function PriorityForm({
     >
       <input type="hidden" name="weekStart" value={weekStart} />
       {/* One line to add (WI-097); category, target and goal under More. */}
-      <div className="priority-line">
-        <label>
+      <div className="mt-3 flex items-start gap-2 phone:flex-wrap">
+        <label className="m-0 flex-auto phone:basis-full">
           <span className="sr-only">Priority</span>
           <input
             name="title"
@@ -184,7 +184,7 @@ export function PriorityForm({
             placeholder="Add a priority"
           />
         </label>
-        <Button className="secondary">Add priority</Button>
+        <Button className="secondary shrink-0">Add priority</Button>
       </div>
       <FormMore label="More: category, target, goal">
         <div className="form-grid">
@@ -242,7 +242,7 @@ export function CompleteReviewForm({
   return (
     <ActionForm action={completeReviewAction} label="Complete review">
       <input type="hidden" name="weekStart" value={weekStart} />
-      <div className="step-foot">
+      <div className="mt-1.5 flex flex-wrap justify-start gap-2">
         {completedAt ? (
           <span className="pill success">Completed</span>
         ) : (
