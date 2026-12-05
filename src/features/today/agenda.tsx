@@ -354,7 +354,7 @@ function BlockRow({
               <ActionForm
                 action={executionAction}
                 broadcast="blocks"
-                className="row-decide"
+                className="contents [&_.link-button]:min-h-7 [&_.link-button]:text-[15px] [&_.link-button]:font-medium [&_.link-button]:text-ink-2 [&_.link-button:hover]:text-primary [&_.link-button:hover]:underline"
               >
                 <input type="hidden" name="id" value={block.id} />
                 <input type="hidden" name="reason" value="Let go" />
@@ -373,7 +373,7 @@ function BlockRow({
                 <ActionForm
                   action={executionAction}
                   broadcast="blocks"
-                  className="row-decide"
+                  className="contents [&_.link-button]:min-h-7 [&_.link-button]:text-[15px] [&_.link-button]:font-medium [&_.link-button]:text-ink-2 [&_.link-button:hover]:text-primary [&_.link-button:hover]:underline"
                 >
                   <input type="hidden" name="id" value={block.id} />
                   <button
@@ -457,13 +457,16 @@ function BlockRow({
         {/* One record (WI-068): however many times the block was paused and resumed, its
             time reads as one total. It goes with the block, in one Delete (WI-070). */}
         {block.sessions.length > 0 && (
-          <section className="row-recorded" aria-label="Recorded time">
+          <section
+            className="mt-3 mb-1 flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-[10px] bg-surface-2 px-3 py-2.5 [&_.inline-delete]:ml-auto [&_p]:m-0"
+            aria-label="Recorded time"
+          >
             <p>
               <strong>Recorded {sessionLength(recorded, allEnded)}</strong>
               {!allEnded && <span className="muted"> · running</span>}
             </p>
             {notes.length > 0 && (
-              <ul className="plain-list row-recorded-notes">
+              <ul className="plain-list basis-full text-[14px] text-ink-2">
                 {notes.map((line) => (
                   <li key={line}>{line}</li>
                 ))}
@@ -497,7 +500,7 @@ function BlockRow({
         {/* One Delete for the block and its time (WI-070). Recorded time asks once, in
             place; either way the modal closes and the Undo above the list brings both back. */}
         {allEnded && (
-          <div className="row-danger">
+          <div className="mt-3 border-t border-divider pt-2.5">
             {block.sessions.length ? (
               <ConfirmDelete
                 action={deleteBlockAction}

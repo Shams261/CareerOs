@@ -8,6 +8,19 @@ import {
 } from 'react';
 import { Ellipsis } from 'lucide-react';
 import { opensUp } from '@/components/menu-room';
+import { cn } from '@/lib/utils';
+
+/**
+ * The row's menu, open: a small card under (or above) its button, its entries stacked and
+ * plain; Skip asks for its reason in place inside it.
+ */
+const MENU = cn(
+  'absolute top-[calc(100%+6px)] right-0 z-[6] grid min-w-[200px] gap-0.5 rounded-[12px] border border-border bg-surface p-1.5 shadow-md',
+  'data-[up]:top-auto data-[up]:bottom-[calc(100%+6px)] phone:left-auto phone:max-w-[calc(100vw-32px)]',
+  '[&_.button]:w-full [&_.button]:justify-start [&_.button]:border-transparent [&_.button]:bg-transparent [&_.button]:shadow-none [&_.button:hover]:bg-subtle phone:[&_.button]:min-h-10',
+  '[&_[data-skip]]:grid [&_[data-skip-ask]]:static [&_[data-skip-ask]]:w-auto [&_[data-skip-ask]]:border-0 [&_[data-skip-ask]]:px-2 [&_[data-skip-ask]]:pt-1 [&_[data-skip-ask]]:pb-1.5 [&_[data-skip-ask]]:shadow-none',
+  '[&_[data-skip-ask]_.actions_.button]:w-auto [&_[data-skip-ask]_.actions_.button]:border-border [&_[data-skip-ask]_.actions_.button:not(.secondary)]:bg-primary [&_[data-skip-ask]_.actions_.button:not(.secondary)]:text-[color:var(--on-primary)]',
+);
 
 /**
  * The block's secondary actions (Complete, Skip, Cancel). On a desktop they show inline;
@@ -54,11 +67,24 @@ export function SecondaryActions({
     };
   }, [open, always]);
   return (
-    <span ref={root} className={always ? 'exec-menu' : 'exec-inline'}>
+    <span
+      ref={root}
+      className={
+        always
+          ? 'relative inline-flex phone:[.agenda-actions_&]:static'
+          : 'contents'
+      }
+    >
       <button
         ref={toggle}
         type="button"
-        className={`button secondary${always ? ' small exec-more-always phone:min-h-10 phone:min-w-10' : ' exec-more-toggle'}`}
+        className={cn(
+          'button secondary',
+          always
+            ? // The row's quiet "⋯": no box, the meta ink, a 40px target on a phone.
+              'small min-h-7 border-0 bg-transparent bg-none px-1 py-0 text-meta hover:text-primary phone:min-h-10 phone:min-w-10'
+            : 'hidden phone:inline-flex phone:min-w-11 phone:px-2.5',
+        )}
         aria-expanded={open}
         aria-haspopup={always ? 'true' : undefined}
         aria-label={`More actions for ${title}`}
@@ -69,7 +95,15 @@ export function SecondaryActions({
       <div
         ref={list}
         data-up={up && always ? '' : undefined}
-        className={`exec-secondary${open ? ' is-open' : ''}${always ? ' is-always' : ''} data-[up]:top-auto data-[up]:bottom-[calc(100%+6px)] phone:[&_.button]:min-h-10`}
+        className={
+          always
+            ? open
+              ? MENU
+              : 'hidden'
+            : open
+              ? 'contents phone:flex phone:w-full phone:flex-wrap phone:gap-2'
+              : 'contents phone:hidden'
+        }
       >
         {children}
       </div>
@@ -97,7 +131,7 @@ export function SkipStep({
       </button>
     );
   return (
-    <span className="skip-pop">
+    <span className="relative inline-flex" data-skip>
       <button
         type="button"
         className={`button secondary${small ? ' small' : ''}`}
@@ -106,9 +140,14 @@ export function SkipStep({
       >
         Skip<span className="sr-only">: {title}</span>
       </button>
-      <span className="skip-popover" role="group" aria-label="Skip this goal">
+      <span
+        className="absolute top-[calc(100%+6px)] right-0 z-[6] grid w-[260px] gap-2 rounded-[12px] border border-border bg-surface p-2.5 shadow-md"
+        data-skip-ask
+        role="group"
+        aria-label="Skip this goal"
+      >
         <input
-          className="reason"
+          className="m-0 min-h-[34px] w-full px-2.5 py-1 text-[13px]"
           name="reason"
           maxLength={300}
           aria-label="Skip reason (optional)"
@@ -121,7 +160,7 @@ export function SkipStep({
             }
           }}
         />
-        <span className="actions">
+        <span className="actions flex gap-1.5">
           <button className="button small" name="action" value="skip">
             Skip goal<span className="sr-only">: {title}</span>
           </button>

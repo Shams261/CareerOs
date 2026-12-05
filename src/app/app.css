@@ -827,11 +827,6 @@ summary {
 .disclosure-link[aria-expanded='true'] {
   text-decoration: underline;
 }
-.disclosure-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 20px;
-}
 .disclosure-panel {
   margin-top: 16px;
   padding-top: 16px;
@@ -1019,14 +1014,6 @@ summary {
 }
 .block-body h3 {
   margin: 0;
-}
-.actions > .reason {
-  flex: 1 1 180px;
-  max-width: 300px;
-  margin: 0;
-  min-height: 44px;
-  padding: 8px 12px;
-  font-size: 13px;
 }
 @media (max-width: 700px) {
   .block-time {
@@ -2298,28 +2285,6 @@ span > svg {
   box-shadow: 0 0 0 3px var(--error-bg);
 }
 /* Secondary block actions: inline on a desktop, behind "More" on a phone. */
-.exec-more-toggle {
-  display: none;
-}
-.exec-secondary {
-  display: contents;
-}
-@media (max-width: 700px) {
-  .exec-more-toggle {
-    display: inline-flex;
-    min-width: 44px;
-    padding: 0 10px;
-  }
-  .exec-secondary {
-    display: none;
-  }
-  .exec-secondary.is-open {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    width: 100%;
-  }
-}
 /* WI-017 (items 11–16): launcher, interview rows, roadmap panel order, application
    details, two-surface depth, optimistic rows and illustrated empties. */
 .setup-illustration {
@@ -2868,16 +2833,6 @@ span > svg {
   padding: 3px 10px;
   font-size: 13px;
 }
-.agenda-actions .exec-more-always {
-  border: 0;
-  background: none;
-  color: var(--muted);
-  padding: 0 4px;
-  min-height: 28px;
-}
-.agenda-actions .exec-more-always:hover {
-  color: var(--primary);
-}
 .agenda-actions .form-success,
 .agenda-actions .form-message {
   flex-basis: 100%;
@@ -2901,64 +2856,8 @@ span > svg {
   color: var(--primary);
   background: var(--subtle);
 }
-.exec-inline {
-  display: contents;
-}
 /* The row's ⋯ opens a menu under it (WI-071): stacked, never widening the row. */
-.exec-menu {
-  position: relative;
-  display: inline-flex;
-}
-.exec-secondary.is-always {
-  display: none;
-}
-.exec-secondary.is-always.is-open {
-  display: grid;
-  gap: 2px;
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 6;
-  min-width: 200px;
-  padding: 6px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  box-shadow: var(--shadow-md);
-}
-.exec-secondary.is-always.is-open .button,
-.exec-secondary.is-always.is-open .skip-pop > .button {
-  width: 100%;
-  justify-content: flex-start;
-  border-color: transparent;
-  background: transparent;
-  box-shadow: none;
-}
-.exec-secondary.is-always.is-open .button:hover {
-  background: var(--subtle);
-}
-.exec-secondary.is-always.is-open .skip-pop {
-  display: grid;
-}
 /* Inside the menu Skip asks in place, stacked. */
-.exec-secondary.is-always.is-open .skip-popover {
-  position: static;
-  width: auto;
-  padding: 4px 8px 6px;
-  border: 0;
-  box-shadow: none;
-}
-.exec-secondary.is-always.is-open .skip-popover .actions .button {
-  width: auto;
-  border-color: var(--border);
-}
-.exec-secondary.is-always.is-open
-  .skip-popover
-  .actions
-  .button:not(.secondary) {
-  background: var(--primary);
-  color: var(--on-primary);
-}
 .agenda-cancelled {
   margin-top: 14px;
 }
@@ -6712,9 +6611,6 @@ html[data-panel-open] .rumi-fab-wrap {
 .block-form > .form-grid {
   margin-bottom: 2px;
 }
-.row-recorded {
-  margin-top: 8px;
-}
 /* On a phone the modal keeps clear of the bottom bar. */
 @media (max-width: 700px) {
   .side-panel-root.is-modal {
@@ -6732,38 +6628,6 @@ html[data-panel-open] .rumi-fab-wrap {
   white-space: nowrap;
 }
 /* A block's recorded time in its modal: one total and one Delete (WI-068). */
-.row-recorded {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
-  margin: 12px 0 4px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: var(--surface-2);
-}
-.row-recorded p {
-  margin: 0;
-}
-.row-recorded .inline-delete {
-  margin-left: auto;
-}
-.row-recorded-notes {
-  flex-basis: 100%;
-  font-size: 14px;
-  color: var(--ink-2);
-}
-.row-tabs {
-  margin-top: 12px;
-}
-.row-tab-panel {
-  margin-top: 10px;
-}
-.row-danger {
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border-subtle);
-}
 /* A paused pop-out stands still and says so. */
 .focus-pip.is-paused .focus-ring-arc {
   stroke: var(--muted);
@@ -6771,49 +6635,12 @@ html[data-panel-open] .rumi-fab-wrap {
 
 /* WI-071: motion that marks a moment, once, and only without reduced motion. */
 /* Skip asks in a popover under its button; the row keeps its height. */
-.skip-pop {
-  position: relative;
-  display: inline-flex;
-}
-.skip-popover {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 6;
-  display: grid;
-  gap: 8px;
-  width: 260px;
-  padding: 10px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  box-shadow: var(--shadow-md);
-}
-.skip-popover .reason {
-  width: 100%;
-  min-height: 34px;
-  margin: 0;
-  padding: 4px 10px;
-  font-size: 13px;
-}
-.skip-popover .actions {
-  display: flex;
-  gap: 6px;
-}
 
 @media (max-width: 700px) {
   /* The row's menu hangs from the actions' right edge on a phone (WI-098), so it stays
      inside the screen whatever the row; WI-072 had anchored it to the ⋯ itself. */
   .agenda-actions {
     position: relative;
-  }
-  .agenda-actions .exec-menu {
-    position: static;
-  }
-  .exec-secondary.is-always.is-open {
-    right: 0;
-    left: auto;
-    max-width: calc(100vw - 32px);
   }
 }
 /* Today's rings while the day is open, in the rail. */
@@ -8264,19 +8091,6 @@ html {
 }
 
 /* WI-098: Today fixes from the check of 2026-10-31. */
-.row-decide {
-  display: contents;
-}
-.row-decide .link-button {
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--ink-2);
-  min-height: 28px;
-}
-.row-decide .link-button:hover {
-  color: var(--primary);
-  text-decoration: underline;
-}
 /* Targets of 24 px and more on a phone: the goal fact, the card links, View full schedule. */
 
 .rail-card-link {
