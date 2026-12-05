@@ -344,7 +344,7 @@ test('a problem is added without a link and an attempt is recorded', async ({
   const add = page.getByRole('form', { name: 'Add problem' });
   await add.getByLabel('Title').fill('Two Sum');
   await add.getByRole('button', { name: 'Add problem' }).click();
-  const row = page.locator('.problem-line', { hasText: 'Two Sum' });
+  const row = page.locator('[data-problem]', { hasText: 'Two Sum' });
   await expect(row).toBeVisible();
   await expect(row).toContainText('Unattempted');
   await accessible(page);
@@ -355,11 +355,11 @@ test('a problem is added without a link and an attempt is recorded', async ({
   // One press saves the attempt (WI-149): the answer sets the confidence.
   await page.getByRole('button', { name: /^With hints/ }).click();
   await expect(page.getByText(/Saved as Okay/)).toBeVisible();
-  await expect(page.locator('.facts-strip')).toContainText('Okay');
-  await expect(page.locator('.facts-strip')).toContainText(/Attempts\s*1/);
+  await expect(page.locator('[data-facts]')).toContainText('Okay');
+  await expect(page.locator('[data-facts]')).toContainText(/Attempts\s*1/);
   // The first attempt starts the revision ladder: step 1 in three days (WI-094).
-  await expect(page.locator('.facts-strip')).toContainText('1 of 3');
-  await expect(page.locator('.ladder-step').first()).toContainText(
+  await expect(page.locator('[data-facts]')).toContainText('1 of 3');
+  await expect(page.locator('[data-ladder-step]').first()).toContainText(
     'Revision 1',
   );
   // The detailed form is one link away (WI-091): a chip sets the confidence, Save records it.
@@ -368,7 +368,7 @@ test('a problem is added without a link and an attempt is recorded', async ({
   // The answer chooses the confidence chip (WI-093); the owner can still change it.
   await expect(page.getByRole('radio', { name: 'Okay' })).toBeChecked();
   await page.getByRole('button', { name: 'Save attempt' }).click();
-  await expect(page.locator('.facts-strip')).toContainText(/Attempts\s*2/);
+  await expect(page.locator('[data-facts]')).toContainText(/Attempts\s*2/);
   // The form is fresh again: nothing chosen, no stale confidence.
   await expect(page.getByRole('radio', { name: 'Okay' })).not.toBeChecked();
   await expect(
@@ -388,8 +388,8 @@ test('a problem is added without a link and an attempt is recorded', async ({
   await expect(page.getByText('recorded just now')).toBeVisible();
   await page.getByRole('button', { name: /^On my own/ }).click();
   await expect(page.getByText(/Saved as Solid · \d+ min/)).toBeVisible();
-  await expect(page.locator('.facts-strip')).toContainText('Solid');
-  await expect(page.locator('.facts-strip')).toContainText(/Attempts\s*3/);
+  await expect(page.locator('[data-facts]')).toContainText('Solid');
+  await expect(page.locator('[data-facts]')).toContainText(/Attempts\s*3/);
   await fitsPhone(page, page.url().replace(/^https?:\/\/[^/]+/, ''));
 });
 
@@ -1112,7 +1112,7 @@ test('Practice holds the DSA curriculum: three phases, lessons, due today and th
   // says where it belongs, which is choosing its phase.
   await page.goto('/dsa');
   await page
-    .locator('.problem-line', { hasText: 'Two Sum' })
+    .locator('[data-problem]', { hasText: 'Two Sum' })
     .getByRole('link', { name: 'Two Sum' })
     .click();
   await page.getByRole('button', { name: 'More for Two Sum' }).click();
@@ -1176,7 +1176,7 @@ test('Practice holds the DSA curriculum: three phases, lessons, due today and th
   if ((await band.getAttribute('aria-expanded')) !== 'true')
     await page.keyboard.press('Enter');
   await expect(band).toHaveAttribute('aria-expanded', 'true');
-  const pattern = page.locator('.problem-group', { has: band });
+  const pattern = page.locator('[data-pattern]', { has: band });
   await expect(
     pattern.getByRole('region', { name: 'Learn Two Pointers' }),
   ).toContainText('pattern two pointers');
@@ -1184,7 +1184,7 @@ test('Practice holds the DSA curriculum: three phases, lessons, due today and th
   await expect(
     page.getByRole('button', { name: 'Copy topic for ChatGPT' }),
   ).toHaveCount(0);
-  await expect(pattern.locator('.problem-line').first()).toBeVisible();
+  await expect(pattern.locator('[data-problem]').first()).toBeVisible();
   await accessible(page);
 
   // A filter narrows the rows and never the progress; the search can widen to every phase.
@@ -1192,10 +1192,10 @@ test('Practice holds the DSA curriculum: three phases, lessons, due today and th
   await expect(page.locator('.practice-facts')).toContainText(
     '0 of 133 solved independently',
   );
-  await expect(page.locator('.problem-line')).toHaveCount(1);
+  await expect(page.locator('[data-problem]')).toHaveCount(1);
   await page.getByLabel('Search all phases').check();
   await expect(page).toHaveURL(/scope=all/);
-  await expect(page.locator('.problem-line')).toHaveCount(3);
+  await expect(page.locator('[data-problem]')).toHaveCount(3);
 
   // The phase is the address: shareable, and an explicit one wins. Without one the page opens
   // where the recommended work is (WI-152), never on the tab that was open last.

@@ -1601,95 +1601,7 @@ kbd {
   color: var(--error);
 }
 
-/* Practice */
-.problem-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  gap: 2px 20px;
-  align-items: center;
-  padding: 12px 0;
-  border-top: 1px solid var(--border-subtle);
-}
-.problem-row:first-child,
-.topic-row:first-child {
-  border-top: 0;
-}
-.problem-title {
-  font-weight: 500;
-  color: var(--foreground);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  display: inline-flex;
-  gap: 8px;
-  align-items: center;
-}
-a.problem-title:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-.problem-meta {
-  grid-column: 1;
-  font-size: 13px;
-}
-.problem-date {
-  font-size: 13px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  text-align: right;
-  min-width: 56px;
-}
-.problem-date.is-overdue {
-  color: var(--error);
-  font-weight: 600;
-}
-.topic-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 2px 16px;
-  align-items: center;
-  padding: 12px 0;
-  border-top: 1px solid var(--border-subtle);
-}
-.topic-row > span:first-child {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-.topic-actions {
-  display: flex;
-  gap: 8px 16px;
-  align-items: center;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-.topic-actions .disclosure-panel {
-  flex-basis: 100%;
-}
-.topic-row > .topic-actions > .disclosure {
-  display: contents;
-}
-.topic-row .disclosure-panel {
-  grid-column: 1 / -1;
-}
-/* In the Topics panel (WI-058) a topic's name wraps and its actions sit under it. */
-.side-panel .topic-row {
-  grid-template-columns: minmax(0, 1fr);
-}
-.side-panel .topic-row .problem-title {
-  white-space: normal;
-}
-.side-panel .topic-actions {
-  justify-content: flex-start;
-}
-
 /* Problem page */
-.facts-strip {
-  padding-bottom: 24px;
-  border-bottom: 1px solid var(--border);
-  margin-bottom: 24px;
-}
 .choice-group {
   border: 0;
   padding: 0;
@@ -1802,305 +1714,9 @@ a.problem-title:hover {
   height: 34px;
   padding: 4px 10px;
 }
-.attempt-form .attempt-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px 28px;
-  margin: 14px 0 12px;
-}
-.attempt-form .attempt-line .choice-group.is-chips,
-.attempt-form .attempt-minutes {
-  margin: 0;
-}
-.attempt-form .attempt-minutes input {
-  width: 96px;
-  margin-bottom: 0;
-}
-.attempt-notes {
-  display: flex;
-  gap: 16px;
-  margin: 0 0 12px;
-  font-size: 13px;
-}
-.attempt-notes:empty {
-  display: none;
-}
-.facts-strip dd.is-due {
-  color: var(--warning-text);
-  font-weight: 600;
-}
-.drill-missed {
-  margin: 0 0 16px;
-  padding-left: 18px;
-  display: grid;
-  gap: 4px;
-}
-.attempt-row {
-  display: grid;
-  grid-template-columns: 160px minmax(0, 1fr);
-  gap: 2px 20px;
-  padding: 12px 0;
-  border-top: 1px solid var(--border-subtle);
-  font-size: 14px;
-}
-.attempt-row:first-child {
-  border-top: 0;
-}
-.attempt-when {
-  font-size: 13px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-.attempt-note {
-  display: block;
-  margin-top: 2px;
-}
 @media (max-width: 700px) {
   .item-filters input[type='search'] {
     width: 100%;
-  }
-
-  .attempt-row {
-    grid-template-columns: 1fr;
-  }
-  .problem-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .problem-row .pill {
-    grid-row: 2;
-    grid-column: 2;
-    justify-self: end;
-  }
-}
-
-/* Practice library: four aligned columns, grouped by pattern, paged. */
-.problem-table {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 90px 280px 32px;
-  gap: 0 20px;
-  align-items: center;
-}
-.problem-line {
-  display: grid;
-  grid-template-columns: subgrid;
-  grid-column: 1 / -1;
-  align-items: center;
-}
-/* The difficulty and the status are two columns on a desktop, one line on a phone (WI-093). */
-.problem-date.is-missed {
-  color: var(--error);
-}
-.problem-cell-meta {
-  display: contents;
-}
-.problem-line {
-  padding: 10px 0;
-  border-top: 1px solid var(--border-subtle);
-  position: relative;
-}
-/* The whole row opens the problem (WI-091): the title's link reaches over the row; the
-   platform link at the end sits above it. */
-.problem-line .problem-title::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-}
-.problem-line:hover {
-  background: var(--subtle);
-}
-.problem-cell-open {
-  position: relative;
-  z-index: 1;
-  justify-self: end;
-  font-size: 13px;
-  white-space: nowrap;
-}
-.problem-cell-open .problem-open {
-  gap: 4px;
-  padding: 4px 8px;
-  color: var(--ink-2);
-  text-decoration: none;
-}
-.problem-cell-open .problem-open:hover {
-  color: var(--primary);
-  background: var(--surface);
-}
-.problem-cell-title {
-  display: flex;
-  gap: 8px;
-  align-items: baseline;
-  min-width: 0;
-}
-.problem-tag {
-  font-size: 13px;
-  white-space: nowrap;
-}
-.problem-cell-level {
-  font-size: 13px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* Difficulty in meta ink (WI-093): colour belongs to the confidence and the due state. */
-.problem-cell-level {
-  color: var(--muted);
-}
-.problem-cell-status {
-  display: inline-flex;
-  gap: 10px;
-  align-items: center;
-  white-space: nowrap;
-}
-.problem-cell-status .problem-date {
-  min-width: 0;
-  text-align: left;
-}
-.problem-date.is-due {
-  color: var(--warning-text);
-  font-weight: 600;
-}
-@media (max-width: 1100px) {
-  /* Two lines a row (WI-093): the title, then "Easy · Okay · Overdue Oct 29"; the platform
-     is reached from the problem page. */
-  .problem-table {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .problem-line {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2px;
-    padding: 9px 0;
-  }
-  .problem-cell-meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 6px;
-    font-size: 13px;
-  }
-  .problem-cell-status::before,
-  .problem-cell-status .problem-date::before {
-    content: '·';
-    color: var(--muted);
-    margin-right: 6px;
-  }
-  .problem-cell-status {
-    gap: 6px;
-  }
-  .problem-cell-open {
-    display: none;
-  }
-  .problem-cell-title {
-    flex-wrap: wrap;
-  }
-}
-
-/* Pattern bands: a highlighted, centred heading that opens its problems. */
-.problem-group {
-  display: contents;
-}
-.pattern-band {
-  grid-column: 1 / -1;
-  display: grid;
-  /* Name left in ink like every section title, then its counts and the chevron (WI-058). A
-     closed band is a plain row; only the open one is tinted (WI-093). */
-  grid-template-columns: 1fr auto auto;
-  align-items: center;
-  gap: 12px;
-  margin-top: 0;
-  padding: 12px 10px;
-  border: 0;
-  border-top: 1px solid var(--border-subtle);
-  border-radius: 0;
-  background: transparent;
-  color: var(--foreground);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-  text-align: left;
-}
-.pattern-band:hover {
-  background: var(--subtle);
-}
-.pattern-band.is-open {
-  margin-top: 12px;
-  padding: 10px 14px;
-  border-top-color: transparent;
-  border-radius: var(--radius-sm);
-  background: var(--tint);
-}
-.pattern-band.is-open:hover {
-  background: var(--primary-soft);
-  filter: brightness(0.97);
-}
-.pattern-band-platform {
-  margin-left: 8px;
-  font-size: 13px;
-  font-weight: 400;
-  /* Secondary ink: meta grey on the open band's tint is under 4.5:1. */
-  color: var(--ink-2);
-}
-.pattern-band.is-current {
-  box-shadow: inset 0 0 0 1px var(--primary);
-}
-.pattern-band-name {
-  grid-column: 1;
-  text-align: left;
-  font-size: 15px;
-  letter-spacing: 0.2px;
-}
-.pattern-band-meta {
-  grid-column: 2;
-  grid-row: 1;
-  display: inline-flex;
-  gap: 8px;
-  align-items: center;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--ink-2);
-}
-.pattern-band-chevron {
-  grid-column: 3;
-  justify-self: end;
-  transition: transform var(--motion-fast) var(--motion-easing);
-}
-.pattern-band.is-open .pattern-band-chevron {
-  transform: rotate(180deg);
-}
-.problem-group-rows {
-  display: grid;
-  grid-template-columns: subgrid;
-  grid-column: 1 / -1;
-}
-.problem-group-rows[hidden] {
-  display: none;
-}
-.problem-open {
-  display: inline-flex;
-  align-items: center;
-  color: var(--muted);
-  padding: 2px;
-  border-radius: 4px;
-}
-.problem-open:hover {
-  color: var(--primary);
-}
-@media (max-width: 1100px) {
-  .pattern-band {
-    grid-template-columns: 1fr auto;
-  }
-  .pattern-band-name {
-    grid-column: 1;
-    grid-row: 1;
-    text-align: left;
-  }
-  .pattern-band-meta {
-    grid-column: 1;
-    grid-row: 2;
-  }
-  .pattern-band-chevron {
-    grid-column: 2;
-    grid-row: 1;
   }
 }
 
@@ -2171,10 +1787,6 @@ a.problem-title:hover {
     margin-top: 4px;
   }
 }
-
-.problem-open {
-  padding: 5px;
-}
 @media (max-width: 700px) {
   .item-filters input[type='search'],
   .item-filters select {
@@ -2189,9 +1801,6 @@ a.problem-title:hover {
   .disclosure-link,
   .nav-more a {
     min-height: 44px;
-  }
-  .problem-open {
-    padding: 12px;
   }
 }
 
@@ -2221,11 +1830,6 @@ span > svg {
   vertical-align: -0.15em;
 }
 /* WI-015: pending regions, chain targets. */
-
-#library.is-pending .problem-table {
-  opacity: 0.55;
-  transition: opacity var(--motion-fast) var(--motion-easing);
-}
 .chain {
   gap: 8px;
 }
@@ -3699,111 +3303,6 @@ button.attention-link {
   }
 }
 
-/* Close the Day (WI-029): three headed steps in one form. */
-.close-day > fieldset {
-  display: grid;
-  gap: 22px;
-}
-.close-step {
-  display: grid;
-  gap: 10px;
-}
-.close-step h3 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-size: 16px;
-}
-.close-step p {
-  margin: 0;
-}
-.close-step-n {
-  display: inline-grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 999px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  font-size: 12px;
-  font-weight: 600;
-}
-.close-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.close-list li {
-  display: grid;
-  grid-template-columns: 48px 1fr auto;
-  gap: 10px;
-  align-items: baseline;
-  padding: 8px 0;
-  border-top: 1px solid var(--border-subtle);
-}
-.close-list li:first-child {
-  border-top: 0;
-}
-.close-time {
-  font-variant-numeric: tabular-nums;
-  color: var(--ink-2);
-}
-.close-title {
-  display: grid;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.close-title .muted,
-.close-option .muted {
-  font-size: 14px;
-}
-.close-state {
-  font-size: 14px;
-  color: var(--ink-2);
-}
-.close-choice {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-}
-.close-choice legend {
-  padding: 0 4px;
-  font-weight: 600;
-}
-.close-option {
-  align-items: flex-start;
-  gap: 10px;
-  min-height: 44px;
-  margin: 0;
-  font-size: 15px;
-}
-.close-choice > p {
-  margin: 0;
-  font-size: 14px;
-}
-.close-day .button {
-  justify-self: start;
-}
-.close-option > span {
-  display: grid;
-}
-.close-option input[type='radio'] {
-  display: inline-block;
-  flex: none;
-  width: 18px;
-  height: 18px;
-  margin: 2px 0 0;
-  padding: 0;
-  accent-color: var(--primary);
-}
-.close-option input:disabled + span {
-  color: var(--muted);
-}
-
 /* Practice drills (WI-030): Which Pattern? and Watch It Run. */
 .drill-card {
   display: grid;
@@ -3824,42 +3323,6 @@ button.attention-link {
 .drill-card p {
   margin: 0;
 }
-.drill-options {
-  display: grid;
-  gap: 8px;
-  border: 0;
-  margin: 0;
-  padding: 0;
-}
-.drill-options legend {
-  margin-bottom: 6px;
-  font-size: 14px;
-}
-.drill-option {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 48px;
-  width: 100%;
-  padding: 10px 14px;
-  text-align: left;
-  font: inherit;
-  color: var(--text-primary);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-}
-.drill-option:hover:not(:disabled) {
-  border-color: var(--border-strong);
-}
-.drill-option:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-.drill-option > span:nth-child(2) {
-  flex: 1;
-}
 .drill-key {
   display: inline-grid;
   place-items: center;
@@ -3872,122 +3335,8 @@ button.attention-link {
   font-weight: 600;
   color: var(--ink-2);
 }
-.drill-option.is-answer {
-  border-color: var(--success);
-  background: var(--success-soft);
-}
-.drill-option.is-picked {
-  border-color: var(--border-strong);
-}
-.drill-option.is-dim,
-.drill-option:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-.drill-reveal {
-  display: grid;
-  gap: 6px;
-  padding: 12px 14px;
-  background: var(--surface-2);
-  border-radius: var(--radius-md);
-}
 .drill-card .button {
   justify-self: start;
-}
-.drill-mixed {
-  margin: 0;
-  padding-left: 18px;
-}
-.trace {
-  display: grid;
-  gap: 12px;
-}
-.trace p {
-  margin: 0;
-}
-.trace-stage {
-  display: grid;
-  gap: 10px;
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface-2);
-}
-.trace-stage:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-.trace-cells {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.trace-cell {
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  min-width: 40px;
-  padding: 6px 4px 4px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
-}
-.trace-stage.is-animated .trace-cell {
-  transition:
-    background-color 200ms ease,
-    border-color 200ms ease;
-}
-.trace-cell.in-range {
-  background: var(--primary-soft);
-  border-color: var(--primary);
-}
-.trace-cell.on-stack {
-  border-style: dashed;
-  border-color: var(--primary);
-}
-.trace-cell.is-marked {
-  box-shadow: inset 0 -3px 0 var(--primary);
-}
-.trace-value {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.trace-index {
-  font-size: 11px;
-  color: var(--muted);
-}
-.trace-mark {
-  min-height: 14px;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--primary);
-}
-.trace-facts,
-.trace-stack {
-  font-size: 14px;
-  color: var(--ink-2);
-  font-variant-numeric: tabular-nums;
-}
-.trace-narration {
-  min-height: 3em;
-}
-.trace-controls {
-  margin: 0;
-}
-.trace-input {
-  display: grid;
-  gap: 8px;
-  max-width: 420px;
-}
-.trace-input .actions {
-  margin: 0;
-  align-items: center;
-}
-.trace-controls .button {
-  gap: 6px;
 }
 
 /* Grill Me (WI-031): the payload preview, the rungs and kept cards. */
@@ -5434,7 +4783,7 @@ button.attention-link {
     padding-right: 96px;
   }
   /* Home's right column is short and ends far above the button: the day's card takes the room. */
-  .shell:has(.rumi-fab-wrap[data-side='right']) .content:has(.home-day) {
+  .shell:has(.rumi-fab-wrap[data-side='right']) .content:has([data-home-day]) {
     padding-right: 48px;
   }
 }
@@ -7084,9 +6433,6 @@ html {
   align-items: center;
   gap: 8px 10px;
 }
-:is(.today-head, .page-head) .today-utils-items .today-util.only-phone {
-  display: none;
-}
 /* One facts line: the parts read with a dot between them. */
 .status-line.practice-facts {
   gap: 6px 8px;
@@ -7095,44 +6441,7 @@ html {
   content: '·';
   margin-right: 8px;
 }
-.status-line.practice-facts .practice-due {
-  font-size: inherit;
-  font-weight: 600;
-}
-/* Practice's chips speak in sentence case, like the dates beside them. */
-.problem-cell-status .pill,
-.facts-strip.is-problem .pill,
-.attempt-row .pill,
-.pattern-band .pill,
-.problem-row .pill {
-  font-size: 12px;
-  letter-spacing: 0;
-  text-transform: none;
-  padding: 3px 8px;
-}
-.problem-cell-status .problem-date {
-  font-size: 13px;
-  min-width: 0;
-}
-.facts-strip.is-problem {
-  border-bottom: 0;
-  padding-bottom: 4px;
-  margin-bottom: 12px;
-}
-/* Add a problem as the short form: title and topic on one line, difficulty as chips. */
-.problem-form .problem-form-line {
-  margin-top: 0;
-}
-.problem-form .choice-group.is-chips {
-  margin: 2px 0 14px;
-}
 @media (max-width: 700px) {
-  .only-desktop {
-    display: none !important;
-  }
-  :is(.today-head, .page-head) .today-utils-items .today-util.only-phone {
-    display: flex;
-  }
   /* The title and More on one row, the primary full-width under them. */
   .page-head.is-practice,
   .page-head.is-jobs {
@@ -7161,124 +6470,6 @@ html {
   .page-head.is-problem {
     gap: 10px;
   }
-}
-
-/* WI-094: the revision ladder on a problem page, and Revise beside Next problem. */
-.ladder {
-  margin: 0 0 20px;
-  padding: 14px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-}
-.ladder-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-}
-.ladder-title {
-  margin: 0;
-  font-size: 15px;
-}
-.ladder-head form,
-.ladder-head fieldset {
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.ladder-note {
-  margin: 8px 0 0;
-  font-size: 13px;
-}
-.ladder-steps {
-  list-style: none;
-  margin: 12px 0 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-.ladder-step {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 10px;
-  background: var(--surface-2);
-  font-size: 13px;
-  color: var(--ink-2);
-}
-.ladder-step-n {
-  flex: 0 0 auto;
-  display: inline-grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--ink-2);
-}
-.ladder-step-body {
-  display: grid;
-  gap: 1px;
-  min-width: 0;
-}
-.ladder-step-body b {
-  color: var(--foreground);
-  font-weight: 600;
-}
-.ladder-step.is-revised .ladder-step-n {
-  background: var(--success-bg);
-  border-color: var(--success-bg);
-  color: var(--success-text);
-}
-.ladder-step.is-missed {
-  border-color: var(--error-bg);
-}
-.ladder-step.is-missed .ladder-step-n {
-  background: var(--error-bg);
-  border-color: var(--error-bg);
-  color: var(--error);
-}
-.ladder-step.is-missed span:last-child span {
-  color: var(--error);
-  font-weight: 600;
-}
-.ladder-step.is-due {
-  border-color: var(--primary);
-  background: var(--tint);
-}
-.ladder-step.is-due .ladder-step-n {
-  background: var(--primary);
-  border-color: var(--primary);
-  color: var(--on-primary);
-}
-.ladder-step.is-due .ladder-step-body span {
-  color: var(--primary);
-  font-weight: 600;
-}
-@media (max-width: 700px) {
-  .ladder-steps {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-/* WI-095: the study tool card on a problem page, and the attempt's answer above the fresh form. */
-.problem-study .pane-tool.is-prompt {
-  max-width: 480px;
-  margin-top: 4px;
-}
-.attempt-note-line {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 0 12px;
 }
 
 /* WI-096: Jobs redrawn — the head, the facts, the views, two-line rows, the rail, the stage

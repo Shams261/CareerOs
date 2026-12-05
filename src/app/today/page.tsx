@@ -181,14 +181,16 @@ export default async function Today({
             <CalendarAttention user={user} />
           </Suspense>
           <div
+            // The shell's rule finds Home's own day by this, to give its card the gutter's room.
+            data-home-day={isToday || undefined}
             className={cn(
               'today-workspace',
               // The day's card is the page: the side column is three short facts (2026-12-05).
               isToday &&
                 (v.week.length
-                  ? 'is-today home-day min-[1100px]:grid-cols-[minmax(0,1fr)_256px] min-[1100px]:gap-x-10'
+                  ? 'is-today min-[1100px]:grid-cols-[minmax(0,1fr)_256px] min-[1100px]:gap-x-10'
                   : // No goals for the week yet: the day takes the whole width, the facts go under it.
-                    "is-today home-day grid-cols-[minmax(0,1fr)] [grid-template-areas:'launcher'_'agenda'_'rail'] grid-rows-none"),
+                    "is-today grid-cols-[minmax(0,1fr)] [grid-template-areas:'launcher'_'agenda'_'rail'] grid-rows-none"),
             )}
           >
             <Agenda

@@ -117,12 +117,12 @@ export function ProblemForm({
     <ActionForm
       action={problemAction}
       label={problem ? 'Edit problem' : 'Add problem'}
-      className="dsa-form problem-form"
+      className="dsa-form"
       resetOnSuccess={!problem}
       onSuccess={inPanel ? closePanel : undefined}
     >
       <input type="hidden" name="id" value={problem?.id ?? ''} />
-      <div className="form-grid problem-form-line">
+      <div className="form-grid mt-0">
         <label>
           Title
           <input
@@ -151,7 +151,7 @@ export function ProblemForm({
           </select>
         </label>
       </div>
-      <fieldset className="choice-group is-chips">
+      <fieldset className="choice-group is-chips mx-0 mt-0.5 mb-3.5">
         <legend>Difficulty</legend>
         {LEVELS.map(([value, label]) => (
           <label key={value} className="choice">
