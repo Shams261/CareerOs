@@ -3,7 +3,7 @@ import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
 import { SidePanel } from '@/components/side-panel';
 import { restoreCurriculumAction } from '@/features/curriculum/actions';
-import { SettingRow } from '../rows';
+import { SETTINGS_GROUP, SettingRow } from '../rows';
 import { dayKey, shortDate } from '@/lib/time';
 import type { SettingsView } from '../page-data';
 
@@ -13,7 +13,7 @@ export function DataGroup({ v }: { v: SettingsView }) {
   return (
     <section
       id="data"
-      className="settings-group"
+      className={SETTINGS_GROUP}
       aria-labelledby="data-heading"
     >
       <div className="agenda-head">

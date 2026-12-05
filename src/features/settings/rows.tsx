@@ -3,6 +3,21 @@ import { ChevronRight } from 'lucide-react';
 import { PanelButton } from '@/components/side-panel';
 
 /**
+ * One group of Settings: it stops under the header when its link is followed (under the pill
+ * row below 1101px), stands apart from the group before it and keeps its heading close.
+ */
+export const SETTINGS_GROUP =
+  'scroll-mt-6 max-[1101px]:scroll-mt-16 [&+&]:mt-8 [&>.agenda-head]:mb-1';
+// A setting's tile is teal whatever its source: settings are not sources (WI-058).
+const ROW = 'attention-row [--tile-bg:var(--tint)] [--tile-fg:var(--primary)]';
+// The tile, the words and what is at the right; a phone puts the right part under the words.
+const ROW_LINK =
+  'attention-link grid-cols-[48px_minmax(0,1fr)_auto] phone:grid-cols-[48px_minmax(0,1fr)]';
+// A row's own control, kept on one line; its tick box sits tight and reads at 14px.
+const ROW_CONTROL =
+  'inline-flex items-center gap-2 whitespace-nowrap phone:col-[2] phone:justify-self-start [&_.check]:m-0 [&_.check]:text-[14px]';
+
+/**
  * One setting as Today's row recipe (WI-025): a tile, the small label, the setting's name,
  * its current value as the context, and either a chevron that opens its panel, a link, or
  * a control on the right.
@@ -46,29 +61,29 @@ export function SettingRow({
     </>
   );
   return (
-    <li className="attention-row setting-row" data-source={source}>
+    <li className={ROW} data-source={source} data-setting-row>
       {panel ? (
-        <PanelButton panel={panel} focus={focus} className="attention-link">
+        <PanelButton panel={panel} focus={focus} className={ROW_LINK}>
           {body}
           <ChevronRight
             size={18}
             aria-hidden="true"
-            className="attention-chevron"
+            className="attention-chevron phone:hidden"
           />
         </PanelButton>
       ) : href ? (
-        <a className="attention-link" href={href} download={download}>
+        <a className={ROW_LINK} href={href} download={download}>
           {body}
           <ChevronRight
             size={18}
             aria-hidden="true"
-            className="attention-chevron"
+            className="attention-chevron phone:hidden"
           />
         </a>
       ) : (
-        <span className="attention-link is-static">
+        <span className={`${ROW_LINK} cursor-default`}>
           {body}
-          {control && <span className="setting-control">{control}</span>}
+          {control && <span className={ROW_CONTROL}>{control}</span>}
         </span>
       )}
     </li>

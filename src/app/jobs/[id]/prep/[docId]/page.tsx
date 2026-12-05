@@ -19,18 +19,22 @@ import { linkedTargets } from '@/features/prep/page-data';
 
 export const metadata = { title: 'Prep doc' };
 
+// A source's number as a small pill beside the point it backs.
+const CITE =
+  'inline-flex min-h-5 items-center rounded-[999px] border border-border px-1.5 py-0 text-[12px] font-semibold text-primary no-underline [vertical-align:1px]';
+// The owner's own item a point leads to, as a tinted pill.
+const ITEM_LINK =
+  'rounded-pill bg-primary-soft px-2 py-0.5 text-[13px] text-ink no-underline';
+// The doc's points as a spaced, bulleted list.
+const POINTS = 'm-0 grid list-disc gap-2.5 pl-[18px] leading-[1.55]';
+
 function Cites({ ids, sources }: { ids: string[]; sources: Source[] }) {
   return (
-    <span className="prep-cites">
+    <span className="inline-flex gap-1">
       {ids.map((id) => {
         const s = sources.find((x) => x.id === id);
         return s ? (
-          <a
-            key={id}
-            href={`#source-${id}`}
-            className="prep-cite"
-            title={s.site}
-          >
+          <a key={id} href={`#source-${id}`} className={CITE} title={s.site}>
             {id}
           </a>
         ) : null;
@@ -73,15 +77,15 @@ export default async function PrepDocPage({
   };
   const Links = ({ links }: { links: ItemLink[] }) =>
     links.length ? (
-      <span className="prep-links">
+      <span className="mt-1.5 flex flex-wrap gap-1.5">
         {links.map((l) => {
           const to = href(l);
           return to ? (
-            <Link key={l.id} href={to} prefetch={false} className="prep-link">
+            <Link key={l.id} href={to} prefetch={false} className={ITEM_LINK}>
               {l.title}
             </Link>
           ) : (
-            <span key={l.id} className="prep-link">
+            <span key={l.id} className={ITEM_LINK}>
               {l.title}
             </span>
           );
@@ -96,7 +100,7 @@ export default async function PrepDocPage({
       </Link>
       <p className="eyebrow mt-4">Prepared with {AGENT_NAME}</p>
       <div className="page-head has-pose">
-        <RumiPose pose="interview-ready" size={64} className="head-pose" />
+        <RumiPose pose="interview-ready" size={64} className="mr-[-4px]" />
         <h1>
           {row.company} · {row.role}
         </h1>
@@ -125,11 +129,11 @@ export default async function PrepDocPage({
             : ''}
         </p>
       )}
-      <div className="prep-doc">
+      <div className="grid max-w-[var(--reading-max,760px)] gap-0">
         {asks.length > 0 && (
           <section className="card" aria-labelledby="prep-asks">
             <h2 id="prep-asks">What this round asks</h2>
-            <ul className="prep-points">
+            <ul className={POINTS}>
               {asks.map((p, i) => (
                 <li key={i}>
                   {p.text} <Cites ids={p.sources} sources={cited} />
@@ -141,7 +145,7 @@ export default async function PrepDocPage({
         {order.length > 0 && (
           <section className="card" aria-labelledby="prep-order">
             <h2 id="prep-order">What to study, in order</h2>
-            <ol className="prep-points">
+            <ol className={POINTS}>
               {order.map((t, i) => (
                 <li key={i}>
                   <strong>{t.name}</strong>: {t.why}{' '}
@@ -162,7 +166,7 @@ export default async function PrepDocPage({
         {doc.process.length > 0 && (
           <section className="card" aria-labelledby="prep-process">
             <h2 id="prep-process">Process</h2>
-            <ul className="prep-points">
+            <ul className={POINTS}>
               {doc.process.map((p, i) => (
                 <li key={i}>
                   {p.text} <Cites ids={p.sources} sources={cited} />
@@ -174,12 +178,12 @@ export default async function PrepDocPage({
         {doc.rounds.length > 0 && (
           <section className="card" aria-labelledby="prep-rounds">
             <h2 id="prep-rounds">What each round tests</h2>
-            <ul className="prep-points">
+            <ul className={POINTS}>
               {doc.rounds.map((r, i) => (
                 <li key={i}>
                   <strong>{r.name}</strong>{' '}
                   <Cites ids={r.sources} sources={cited} />
-                  <ul>
+                  <ul className="mx-0 mt-1 mb-0 list-[circle] pl-[18px]">
                     {r.tests.map((t, j) => (
                       <li key={j}>{t}</li>
                     ))}
@@ -192,7 +196,7 @@ export default async function PrepDocPage({
         {doc.topics.length > 0 && (
           <section className="card" aria-labelledby="prep-topics">
             <h2 id="prep-topics">Topics, and where they are in your study</h2>
-            <ul className="prep-points">
+            <ul className={POINTS}>
               {doc.topics.map((t, i) => (
                 <li key={i}>
                   <strong>{t.name}</strong>: {t.why}{' '}
@@ -206,10 +210,13 @@ export default async function PrepDocPage({
         {doc.plan.length > 0 && (
           <section className="card" aria-labelledby="prep-plan">
             <h2 id="prep-plan">Seven days</h2>
-            <ol className="prep-plan">
+            <ol className="m-0 grid list-none gap-2.5 p-0">
               {doc.plan.map((p) => (
-                <li key={p.day}>
-                  <span className="prep-day">Day {p.day}</span>
+                <li
+                  key={p.day}
+                  className="grid grid-cols-[64px_minmax(0,1fr)] gap-2.5"
+                >
+                  <span className="font-semibold">Day {p.day}</span>
                   <span>
                     {p.focus}
                     <Links links={p.links} />
@@ -228,7 +235,7 @@ export default async function PrepDocPage({
         {doc.questions.length > 0 && (
           <section className="card" aria-labelledby="prep-questions">
             <h2 id="prep-questions">Questions to ask</h2>
-            <ul className="prep-points">
+            <ul className={POINTS}>
               {doc.questions.map((q, i) => (
                 <li key={i}>{q}</li>
               ))}
@@ -237,11 +244,15 @@ export default async function PrepDocPage({
         )}
         <section className="card" aria-labelledby="prep-sources">
           <h2 id="prep-sources">Sources</h2>
-          <ol className="prep-sources">
+          <ol className="mx-0 mt-0 mb-3 grid list-none gap-2.5 p-0">
             {cited.map((s) => (
-              <li key={s.id} id={`source-${s.id}`}>
-                <span className="prep-cite">{s.id}</span>
-                <span className="prep-source-main">
+              <li
+                key={s.id}
+                id={`source-${s.id}`}
+                className="grid grid-cols-[40px_minmax(0,1fr)] items-start gap-2"
+              >
+                <span className={CITE}>{s.id}</span>
+                <span className="grid gap-0.5 [overflow-wrap:anywhere]">
                   <a
                     href={s.url}
                     target="_blank"
@@ -250,9 +261,9 @@ export default async function PrepDocPage({
                   >
                     {s.title}
                   </a>
-                  <span className="prep-source-meta">
+                  <span className="flex flex-wrap gap-2 text-[13px] text-ink-2">
                     <span
-                      className={`prep-tier${s.official ? ' is-official' : ''}`}
+                      className={`rounded-[999px] border px-1.5 py-0 text-[12px] font-semibold ${s.official ? 'border-primary text-primary' : 'border-border'}`}
                     >
                       {s.official ? 'Official' : 'Other'}
                     </span>

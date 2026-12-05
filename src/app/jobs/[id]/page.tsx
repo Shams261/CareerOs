@@ -33,7 +33,8 @@ export default async function Application({
   return (
     <>
       <ApplicationHead v={v} />
-      <div className="grid-main">
+      {/* The sections beside the rail; one column below 1101px. */}
+      <div className="grid grid-cols-[minmax(0,1.8fr)_minmax(260px,1fr)] gap-6 max-[1101px]:grid-cols-[1fr]">
         <section>
           <NextMove v={v} />
           <Interviews v={v} />

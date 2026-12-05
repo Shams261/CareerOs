@@ -194,7 +194,7 @@ export function PreparePanel({
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (
-    <div className="prep-panel">
+    <div className="grid gap-4 [&_.button]:justify-self-start">
       <InviteSection
         applicationId={applicationId}
         invite={invite}
@@ -202,7 +202,7 @@ export function PreparePanel({
       />
       <div className="panel-section">
         <h3>Searched on the web</h3>
-        <ul className="prep-queries">
+        <ul className="m-0 grid list-disc gap-1 pl-[18px] text-[14px]">
           {/* The invite's searches go first (WI-105); the doc keeps eight at most. */}
           {[
             ...new Set([

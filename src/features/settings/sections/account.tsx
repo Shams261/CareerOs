@@ -6,7 +6,7 @@ import { nameAction } from '../name-action';
 import { signOutOthersAction } from '@/features/auth/actions';
 import { deviceLabel } from '@/lib/user-agent';
 import { formatInTimeZone } from 'date-fns-tz';
-import { SettingRow } from '../rows';
+import { SETTINGS_GROUP, SettingRow } from '../rows';
 import type { SettingsView } from '../page-data';
 
 /** Account: the owner, the name Today greets (here since WI-141), sessions, and their panels. */
@@ -15,7 +15,7 @@ export function AccountGroup({ v }: { v: SettingsView }) {
   return (
     <section
       id="account"
-      className="settings-group"
+      className={SETTINGS_GROUP}
       aria-labelledby="account-heading"
     >
       <div className="agenda-head">
@@ -68,14 +68,17 @@ export function AccountGroup({ v }: { v: SettingsView }) {
         </ActionForm>
       </SidePanel>
       <SidePanel id="sessions" title="Sessions">
-        <ul className="plain-list session-list">
+        <ul className="plain-list grid">
           {sessions.map((s) => (
-            <li key={s.id} className="session-row">
-              <strong>
+            <li
+              key={s.id}
+              className="grid gap-0.5 border-t border-t-divider px-0 py-2.5 first:[border-top:0]"
+            >
+              <strong className="flex items-center gap-2">
                 {deviceLabel(s.userAgent)}
                 {s.current && <span className="pill success">This device</span>}
               </strong>
-              <span className="muted">
+              <span className="muted text-[13px]">
                 Last active{' '}
                 {formatInTimeZone(s.lastSeenAt, user.timezone, 'd MMM, HH:mm')}{' '}
                 · signed in{' '}

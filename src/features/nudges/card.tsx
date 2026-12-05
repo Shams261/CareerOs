@@ -5,6 +5,7 @@ import { RumiMark } from '@/features/agent/mark';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { cn } from '@/lib/utils';
 import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
 import { AGENT_NAME } from '@/features/agent/constants';
@@ -17,6 +18,24 @@ import {
   nudgeFeedbackAction,
   restDayAction,
 } from './actions';
+
+// One calm card (WI-028). Its paragraphs sit tight, a form's messages among them; the card
+// takes the focus when its link is followed, and shows a ring only for the keyboard.
+const CARD =
+  'mx-0 mt-0 mb-3 grid gap-2 rounded-lg border border-border bg-surface px-5 py-[18px] [box-shadow:var(--shadow-sm)] focus-visible:[outline-offset:2px] focus-visible:[outline:2px_solid_var(--focus)] [&_p:not(.sr-only)]:m-0 [&:focus:not(:focus-visible)]:[outline:none]';
+// Rumi's line keeps its pose in the top corner: the heading and the line leave it room.
+const POSE_ROOM = 'pr-24';
+// The goal the nudge is about, on a quiet strip.
+const BLOCK =
+  'flex flex-wrap justify-between gap-2.5 rounded-md bg-surface-2 px-3 py-[9px] text-[15px]';
+// The next steps wrap in a row; a phone sets them two to a line at a thumb's height.
+const ACTIONS =
+  'mt-1 flex flex-wrap gap-2 phone:grid phone:grid-cols-[1fr_1fr] phone:[&_.button]:min-h-11 phone:[&_.button]:justify-center';
+// What will change, then Confirm and Back.
+const CONFIRM = 'mt-1 grid gap-2 [&_.actions]:m-0 [&_p:not(.sr-only)]:mb-2.5';
+// "Useful?" and its answers on one line, each answer a link in the line's own flow.
+const FEEDBACK =
+  'flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[14px] [&_.link-button]:inline-flex [&_.link-button]:items-center [&_fieldset]:contents';
 
 export type NudgeCardProps = {
   nudge: {
@@ -65,7 +84,7 @@ export function NudgeCard({ nudge, block, day }: NudgeCardProps) {
   return (
     <section
       id="study-nudge"
-      className={rumi ? 'nudge has-pose' : 'nudge'}
+      className={cn(CARD, rumi && 'relative')}
       aria-labelledby="study-nudge-heading"
       tabIndex={-1}
     >
@@ -73,16 +92,22 @@ export function NudgeCard({ nudge, block, day }: NudgeCardProps) {
         <RumiPose
           pose={evening ? 'writing' : midday ? 'working' : 'morning-coffee'}
           size={88}
-          className="nudge-pose"
+          className="absolute top-2.5 right-3"
         />
       )}
-      <h2 id="study-nudge-heading">
+      <h2
+        id="study-nudge-heading"
+        className={cn(
+          'm-0 text-[19px]',
+          rumi && `flex items-center gap-2 ${POSE_ROOM}`,
+        )}
+      >
         {rumi && <RumiMark size={24} />}
         {heading}
       </h2>
-      <p className="nudge-line">{nudge.body}</p>
+      <p className={cn('text-ink-2', rumi && POSE_ROOM)}>{nudge.body}</p>
       {block && (
-        <p className="nudge-block">
+        <p className={BLOCK}>
           <span>
             <b>{block.window}</b> · {block.title}
           </span>
@@ -102,7 +127,7 @@ export function NudgeCard({ nudge, block, day }: NudgeCardProps) {
           action={moveToTomorrowAction}
           label={`Move ${block.title} to tomorrow`}
           broadcast="nudge"
-          className="nudge-confirm"
+          className={CONFIRM}
         >
           <input type="hidden" name="id" value={block.id} />
           <p>Moves to {block.tomorrow}.</p>
@@ -122,7 +147,7 @@ export function NudgeCard({ nudge, block, day }: NudgeCardProps) {
           action={letGoAction}
           label={`Let go of ${block.title}`}
           broadcast="nudge"
-          className="nudge-confirm"
+          className={CONFIRM}
         >
           <input type="hidden" name="id" value={block.id} />
           <p>Let go of {block.title} for today? It is marked skipped.</p>
@@ -142,7 +167,7 @@ export function NudgeCard({ nudge, block, day }: NudgeCardProps) {
           action={restDayAction}
           label="Mark today as a rest day"
           broadcast="nudge"
-          className="nudge-confirm"
+          className={CONFIRM}
         >
           <input type="hidden" name="day" value={day} />
           <p>Mark today as a rest day? Evening check-ins stop for today.</p>
@@ -158,7 +183,7 @@ export function NudgeCard({ nudge, block, day }: NudgeCardProps) {
           </div>
         </ActionForm>
       ) : (
-        <div className="nudge-actions">
+        <div className={ACTIONS}>
           {block && block.status === 'PLANNED' && (
             <Link
               className="button"
@@ -265,7 +290,7 @@ export function NudgeCard({ nudge, block, day }: NudgeCardProps) {
         action={nudgeFeedbackAction}
         label="Was this useful?"
         broadcast="nudge"
-        className="nudge-feedback"
+        className={FEEDBACK}
       >
         <input type="hidden" name="id" value={nudge.id} />
         <span className="muted">Useful?</span>

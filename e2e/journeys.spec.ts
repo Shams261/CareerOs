@@ -1512,7 +1512,9 @@ test('Version 2: one streak on Today, the bell, Progress, the reminders switch a
 
   // Rumi's reminders: one switch, off in a new workspace.
   await page.goto('/settings');
-  const row = page.locator('.setting-row', { hasText: 'Rumi’s reminders' });
+  const row = page.locator('[data-setting-row]', {
+    hasText: 'Rumi’s reminders',
+  });
   await expect(row).toContainText('Off');
   await row.getByRole('button', { name: 'Turn on' }).click();
   await expect(row.getByRole('button', { name: 'Turn off' })).toBeVisible();
