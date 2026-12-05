@@ -219,7 +219,7 @@ export function RoutineForm({
       </label>
       <fieldset>
         <legend>Repeat on</legend>
-        <div className="weekday-picker">
+        <div className="weekday-picker gap-y-0 [&>label]:mb-0">
           {[1, 2, 3, 4, 5, 6, 0].map((d) => (
             <label className="check" key={d}>
               <input

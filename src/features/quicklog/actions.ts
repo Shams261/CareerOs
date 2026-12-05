@@ -15,6 +15,8 @@ import {
   startGoal,
 } from './goals';
 import { progressWords } from '@/features/week/domain';
+import { addOwnGoal } from '@/features/week/service';
+import { UserError } from '@/lib/action-error';
 import { weekdayDate } from '@/lib/time';
 
 const perform = (work: () => Promise<string>) =>
@@ -86,6 +88,27 @@ export async function addGoalAction(_state: ActionState, form: FormData) {
   });
   if (!added.ok || !to) return added;
   redirect(to);
+}
+
+/**
+ * The Goal page's one add box (2026-12-05): a goal for the week shown, on a day or on any day.
+ * A time needs a day. When the week's seven are chosen, a goal for a day is still taken, as
+ * that day's alone.
+ */
+export async function addBoardGoalAction(_state: ActionState, form: FormData) {
+  return perform(async () => {
+    const user = await owner();
+    const data = Object.fromEntries(form);
+    const day = String(form.get('day') ?? '');
+    if (!day) {
+      if (form.get('startLocal'))
+        throw new UserError('Choose a day for that time.');
+      const g = await addOwnGoal(user, { ...data, day: undefined });
+      return `Added: ${g.title}.`;
+    }
+    const made = await addDayGoal(user, data);
+    return `Added: ${made.title}.`;
+  });
 }
 
 /** Start one of the goals now, and open Focus already running. */

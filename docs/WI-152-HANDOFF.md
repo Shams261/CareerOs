@@ -137,3 +137,17 @@ The owner asked for a way to read or clear everything in the bell. An audit foun
 - Changed on purpose: `tests/today-reads-database.test.ts` held WI-145's rule that Rumi's lines stay off this list and that it is bounded at fifty; it now holds the new list (seven days, Rumi's included, sixty).
 
 Checks: 1015 tests; 27 of 27 journeys in Chromium, WebKit and Firefox (the Practice journey now waits for its save before the next page, which the bell's snapshot read made necessary).
+
+## 10. The Goal page redrawn (2026-12-05, branch `feat/wi-152-goal-page`, no migration)
+
+The owner asked for the Home process on the Goal page: three agents each used the page as a person would and audited it alone, a fourth combined them (`output/goal-audit/`, not in the repository), and the owner took the combined design with three choices: a goal is for one day and is moved, a day may take a goal of its own when the week has seven, and a counted goal moves one press at a time.
+
+- **One list** (`week/board.ts`, pure, `tests/week-board.test.ts`): `weekBoard` groups the week's goals under Today, each later day, Any day and Done, each goal once: under the day of its earliest open occurrence, else its own day, else Any day (with "was for" when that day passed). A planned row that is no goal's occurrence (a routine, an interview) is listed under its day; rows before today go to "Earlier this week".
+- **The rows** (`quicklog/goal-board.tsx`, a server component): Done or "+1 done" (`FinishGoal`), Start on today's goals only ("Continue" when an occurrence of today is in progress), and one `MoreMenu`: Move to (`moveGoalAction` for a goal with a time, later days only; `weekGoalAction` `day` / `anyday` for one without), Set a time (`scheduleGoalAction`), Start now (`startGoalAction`), Remove.
+- **One add box** (`quicklog/goal-add-bar.tsx`, `addBoardGoalAction`): no day is `addOwnGoal`; a day is `addDayGoal`, listed while the week has room and that day's alone when it has seven; a time needs a day.
+- **The Target** (`roadmap/target-card.tsx`): `TargetLine` replaces `TargetCard`; `TargetsPanel` has "Make active" and "Use the nearest one instead"; `GoalForm` keeps role, category, status, priority and why behind `FormMore`.
+- **The page** (`src/app/calendar/page.tsx`): header, `TargetLine`, the one section (heading count, add box, `WeekSuggestions`, `LastWeek`, `GoalBoard`, "Earlier this week", the "Every week" line), then "Prepare next week" and the two panels. `AddWeekGoal`, `addWeekGoalAction`, `src/components/date-jump.tsx` and their styles are deleted. Keys: `n` takes the add box, `r` opens Routines.
+- **Shared, changed for every page:** `MoreMenu` scrolls its list into view when it opens (a phone's bar hid the foot of it) and stays open when a field in it is refused; a page shortcut that names a field focuses it; the routine form's weekday boxes wrap without the gap.
+- **Journeys:** the schedule step of the practical-engineering journey takes the overlap on purpose when the form refuses it (run between 05:00 and 08:00 Toronto its 06:30 slot meets goals the earlier journeys started "now"). The move-card journey still depends on the hour around 00:40 Toronto; it is not changed here.
+
+Checks: 1018 tests; 27 of 27 journeys in Chromium, WebKit and Firefox; knip, lint and the types are clean; the page was walked with a screenshot at each step at 1440px and 390px (every menu action pressed, no console error).

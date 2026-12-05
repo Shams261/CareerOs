@@ -81,10 +81,14 @@ export function PageShortcuts({
       );
       if (!hit) return;
       if (hit.href) router.push(hit.href);
-      else if (hit.press)
-        document
-          .querySelector<HTMLElement>(`[data-shortcut="${hit.press}"]`)
-          ?.click();
+      else if (hit.press) {
+        const el = document.querySelector<HTMLElement>(
+          `[data-shortcut="${hit.press}"]`,
+        );
+        // A field is taken by typing in it; anything else by its press.
+        if (el?.matches('input, textarea, select')) el.focus();
+        else el?.click();
+      }
       setOpen(false);
       event.preventDefault();
     };

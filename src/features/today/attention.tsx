@@ -6,7 +6,6 @@ import { ladderLine, ladderState, revisionQueue } from '@/features/dsa/domain';
 import { jobTodaySummary } from '@/features/jobs/service';
 import { revisionDue } from '@/features/roadmap/service';
 import { weeklyReviewOpen } from '@/features/review/service';
-import type { ScheduleUser } from '@/server/lock';
 import { dayKey } from '@/lib/time';
 import { cookies } from 'next/headers';
 import { attentionItems, type RoundLike } from './domain';

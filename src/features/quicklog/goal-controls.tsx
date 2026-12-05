@@ -49,8 +49,8 @@ export function StartGoal({
 }
 
 /**
- * Done. One press for a goal with no number. A counted goal asks how many were finished
- * (what is left by default), so two of five can be recorded and the rest stays open.
+ * Done. One press for a goal with no number. A counted goal counts one more with each press
+ * ("+1 done"), so two of five are two presses and the rest stays open.
  */
 export function FinishGoal({
   goalId,
@@ -90,31 +90,15 @@ export function FinishGoal({
       <input type="hidden" name="goalId" value={goalId} />
       <input type="hidden" name="requestId" value={round.id} />
       <input type="hidden" name="unit" value={unit ?? ''} />
-      <div className="flex items-center gap-2">
-        {left ? (
-          <label className="m-0 flex items-center gap-2 text-[0.9rem] text-ink-2">
-            <span aria-hidden="true">I did</span>
-            <input
-              type="number"
-              name="count"
-              min={1}
-              max={left}
-              defaultValue={1}
-              inputMode="numeric"
-              className="h-10 min-h-10 w-16 rounded-md px-2 text-center"
-              aria-label={`How many${unit ? ` ${unit}` : ''} done`}
-            />
-            <span aria-hidden="true">more</span>
-          </label>
-        ) : null}
-        <Button
-          variant={variant}
-          className={cn(small && 'small')}
-          aria-label={`${left ? 'Save' : label}: ${title}`}
-        >
-          {left ? 'Save' : label}
-        </Button>
-      </div>
+      {/* A counted goal moves one at a time (2026-12-05): one press, no field to read. */}
+      {left ? <input type="hidden" name="count" value="1" /> : null}
+      <Button
+        variant={variant}
+        className={cn(small && 'small')}
+        aria-label={`${left ? '+1 done' : label}: ${title}`}
+      >
+        {left ? '+1 done' : label}
+      </Button>
     </ActionForm>
   );
 }
