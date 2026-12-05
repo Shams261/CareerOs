@@ -372,7 +372,7 @@ export function ExecutionControls({
       name="action"
       value="delete"
     >
-      Delete<span className="sr-only">: {block.title}</span>
+      Remove<span className="sr-only">: {block.title}</span>
     </Button>
   ) : null;
   const running = block.status === 'IN_PROGRESS';
@@ -410,7 +410,7 @@ export function ExecutionControls({
                       Pause<span className="sr-only">: {block.title}</span>
                     </button>
                     <button className="button" name="action" value="complete">
-                      Complete<span className="sr-only">: {block.title}</span>
+                      Done<span className="sr-only">: {block.title}</span>
                     </button>
                   </>
                 ) : (
@@ -422,15 +422,6 @@ export function ExecutionControls({
                 // Start begins the session and opens Focus already running (WI-066); a paused
                 // block Resumes, and the launcher offers Complete beside it (WI-067).
                 <>
-                  {launcher && resume && (
-                    <button
-                      className="button secondary"
-                      name="action"
-                      value="complete"
-                    >
-                      Complete<span className="sr-only">: {block.title}</span>
-                    </button>
-                  )}
                   <button
                     className={
                       current
@@ -441,9 +432,19 @@ export function ExecutionControls({
                     value="focus"
                     data-shortcut={current ? 'start' : undefined}
                   >
-                    {resume ? 'Resume' : launcher ? 'Start session' : 'Start'}
+                    {resume ? 'Resume' : 'Start'}
                     <span className="sr-only">: {block.title}</span>
                   </button>
+                  {/* Start, Done, Move in that order on every goal (2026-12-05). */}
+                  {launcher && (
+                    <button
+                      className="button secondary"
+                      name="action"
+                      value="complete"
+                    >
+                      Done<span className="sr-only">: {block.title}</span>
+                    </button>
+                  )}
                 </>
               ))}
             {!primaryOnly && (
@@ -464,19 +465,11 @@ export function ExecutionControls({
                   name="action"
                   value="complete"
                 >
-                  Complete<span className="sr-only">: {block.title}</span>
+                  Done<span className="sr-only">: {block.title}</span>
                 </Button>
                 {!running && (
                   <>
                     <SkipStep title={block.title} small={more} />
-                    <Button
-                      className={`secondary${more ? ' small' : ''}`}
-                      name="action"
-                      value="cancel"
-                    >
-                      Cancel goal
-                      <span className="sr-only">: {block.title}</span>
-                    </Button>
                     {deleteButton}
                   </>
                 )}
@@ -486,13 +479,13 @@ export function ExecutionControls({
         ) : more ? (
           <SecondaryActions title={block.title} always>
             <Button className="secondary small" name="action" value="reset">
-              Reset to planned<span className="sr-only">: {block.title}</span>
+              Not done<span className="sr-only">: {block.title}</span>
             </Button>
             {deleteButton}
           </SecondaryActions>
         ) : (
           <Button className="secondary" name="action" value="reset">
-            Reset to planned<span className="sr-only">: {block.title}</span>
+            Not done<span className="sr-only">: {block.title}</span>
           </Button>
         )}
       </div>

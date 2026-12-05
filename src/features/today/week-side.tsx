@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowRight, ChevronRight } from 'lucide-react';
 import { plural } from '@/lib/copy';
+import { cn } from '@/lib/utils';
 import { targetLabel } from '@/features/roadmap/domain';
 import { WeekGoalList } from '@/features/quicklog/goal-list';
 import { PanelButton, SidePanel } from './panels';
@@ -8,8 +9,11 @@ import type { TodayView } from './page-data';
 
 const LABEL =
   'm-0 text-[0.75rem] font-bold tracking-[0.1em] text-meta uppercase';
-const TILE =
-  'flex flex-col gap-1.5 border-b border-divider py-5 first:pt-0 last:border-b-0 phone:rounded-lg phone:border phone:border-border phone:bg-surface-2 phone:p-3 phone:first:pt-3 phone:last:border-b';
+const TILE_PHONE =
+  'phone:rounded-lg phone:border phone:border-border phone:bg-surface-2 phone:p-3';
+const TILE_SIDE = `flex flex-col gap-1.5 border-b border-divider py-5 first:pt-0 last:border-b-0 phone:first:pt-3 phone:last:border-b ${TILE_PHONE}`;
+/** Under the day, three across: no rules between them. */
+const TILE_ROW = `flex flex-col gap-1.5 ${TILE_PHONE}`;
 
 /**
  * Beside the day (Home, 2026-12-04): three quiet facts, each one press from its place. This
@@ -22,24 +26,34 @@ export function WeekSide({ v }: { v: TodayView }) {
   const { week, weekNow, today, user, nearestGoal, notes } = v;
   const listed = week.filter((g) => g.listed);
   const target = nearestGoal?.targetDate?.toISOString().slice(0, 10) ?? null;
+  // With no goals for the week the day takes the whole width and these go under it
+  // (the owner, 2026-12-05); once the week has goals they stand beside the day.
+  // Every goal of the week counts, as on Goal's heading (one count, 2026-12-05).
+  const all = { total: week.length, done: week.filter((g) => g.done).length };
+  const under = !all.total;
+  const TILE = under ? TILE_ROW : TILE_SIDE;
   return (
     <>
       <aside
-        className="today-rail flex flex-col phone:mt-4 phone:mb-16 phone:grid phone:grid-cols-2 phone:gap-2"
+        className={cn(
+          'today-rail flex flex-col phone:mt-4 phone:mb-16 phone:grid phone:grid-cols-2 phone:gap-2',
+          under &&
+            'mt-6 min-[701px]:grid min-[701px]:grid-cols-3 min-[701px]:gap-x-10',
+        )}
         aria-label="This week, your target and notes"
       >
         <section className={TILE} aria-label="This week’s goals">
           <p className={LABEL}>This week</p>
-          {weekNow?.total ? (
+          {weekNow && all.total ? (
             <>
               <PanelButton
                 panel="week-goals"
                 className="link-button text-left text-[1.15rem] font-semibold text-ink no-underline"
               >
-                {weekNow.done} of {plural(weekNow.total, 'goal')}
+                {all.done} of {plural(all.total, 'goal')}
               </PanelButton>
               <span className="flex gap-1" aria-hidden="true">
-                {[...listed]
+                {[...week]
                   .sort((a, b) => Number(b.done) - Number(a.done))
                   .map((g) => (
                     <i
@@ -49,9 +63,9 @@ export function WeekSide({ v }: { v: TodayView }) {
                   ))}
               </span>
               <span className="text-[0.85rem] text-meta">
-                {weekNow.left > 0 && weekNow.daysLeft > 0
+                {all.total > all.done && weekNow.daysLeft > 0
                   ? `${plural(weekNow.daysLeft, 'day')} left`
-                  : weekNow.left
+                  : all.total > all.done
                     ? 'The week ends today'
                     : 'All done'}
               </span>
@@ -64,7 +78,7 @@ export function WeekSide({ v }: { v: TodayView }) {
             href="/calendar"
             prefetch={false}
           >
-            {weekNow?.total ? 'Open Goal' : 'Choose this week’s goals'}
+            {all.total ? 'Open Goal' : 'Choose this week’s goals'}
             <ArrowRight size={14} aria-hidden="true" />
           </Link>
         </section>

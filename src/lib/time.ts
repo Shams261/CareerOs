@@ -62,15 +62,15 @@ export function dayBounds(day: string, zone: string) {
     ),
   };
 }
-/** A DATE label ("2026-10-28") shown as "Oct 28"; never an instant, so no zone is involved. */
+/** A DATE label ("2026-10-28") shown as "28 Oct"; never an instant, so no zone is involved. */
 export const shortDate = (day: string) =>
-  formatInTimeZone(new Date(`${day}T12:00:00Z`), 'UTC', 'MMM d');
-/** A DATE label shown as "Thu, Oct 22". */
+  formatInTimeZone(new Date(`${day}T12:00:00Z`), 'UTC', 'd MMM');
+/** A DATE label shown as "Thu 22 Oct". */
 export const weekdayDate = (day: string) =>
-  formatInTimeZone(new Date(`${day}T12:00:00Z`), 'UTC', 'EEE, MMM d');
-/** A DATE label shown in full, "Wednesday 31 December", for the goal card (WI-088). */
+  formatInTimeZone(new Date(`${day}T12:00:00Z`), 'UTC', 'EEE d MMM');
+/** A DATE label shown in full, "Wednesday, 31 December", for the goal card (WI-088). */
 export const longDate = (day: string) =>
-  formatInTimeZone(new Date(`${day}T12:00:00Z`), 'UTC', 'EEEE d MMMM');
+  formatInTimeZone(new Date(`${day}T12:00:00Z`), 'UTC', 'EEEE, d MMMM');
 /** A clock time as the app reads it everywhere since WI-021: "06:00", "19:30". */
 export const hhmm = (date: Date, zone: string) =>
   formatInTimeZone(date, zone, 'HH:mm');

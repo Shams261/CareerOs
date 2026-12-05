@@ -42,7 +42,7 @@ export function DoneBanner({
       </p>
       <button
         type="button"
-        className="link-button flex-none"
+        className="link-button grid size-10 flex-none place-items-center"
         aria-label="Dismiss"
         onClick={() => {
           try {

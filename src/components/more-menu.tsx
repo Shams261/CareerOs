@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Ellipsis } from 'lucide-react';
+import { opensUp } from './menu-room';
 
 /**
  * The "⋯" menu for a row's less-used actions (WI-063): a labelled button and a short list that
@@ -15,6 +16,7 @@ import { Ellipsis } from 'lucide-react';
  * button in it still submits that form. Escape, a click outside, or choosing an item closes it.
  * The list lines up with the button's right edge, and with its left edge when that would push
  * it off the screen, as on a phone where the button wraps to the start of its row (WI-146).
+ * It opens above the button when the card or the screen would cut it off below.
  */
 export function MoreMenu({
   label,
@@ -27,6 +29,7 @@ export function MoreMenu({
   const [open, setOpen] = useState(false);
   const id = useId();
   const [start, setStart] = useState(false);
+  const [up, setUp] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -36,6 +39,7 @@ export function MoreMenu({
     const width = list.current.offsetWidth;
     const right = button.current.getBoundingClientRect().right;
     setStart(right - width < 8);
+    setUp(opensUp(button.current, list.current));
   }, [open]);
   useEffect(() => {
     if (!open) return;
@@ -72,8 +76,9 @@ export function MoreMenu({
       <div
         ref={list}
         id={id}
-        className="more-menu-items scroll-mb-4 phone:scroll-mb-24"
+        className="more-menu-items scroll-mb-4 data-[up]:top-auto data-[up]:bottom-[calc(100%+6px)] phone:scroll-mb-24"
         data-align={start ? 'start' : undefined}
+        data-up={up ? '' : undefined}
         hidden={!open}
         onClick={(e) => {
           const hit = (e.target as HTMLElement).closest('button, a');

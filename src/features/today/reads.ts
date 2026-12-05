@@ -39,3 +39,21 @@ export const hasLearningFocus = (user: ScheduleUser) =>
     }),
     db().dsaAttempt.count({ where: { userId: user.id }, take: 1 }),
   ]).then(([items, attempts]) => items + attempts > 0);
+
+/**
+ * Whether this workspace has ever held a goal: any planned goal of any day, or any goal of any
+ * week. Home's welcome is only for a workspace where this is false (2026-12-05).
+ */
+export async function everUsed(user: { id: string }) {
+  const [block, goal] = await Promise.all([
+    db().timeBlock.findFirst({
+      where: { dailyPlan: { userId: user.id } },
+      select: { id: true },
+    }),
+    db().weekGoal.findFirst({
+      where: { userId: user.id },
+      select: { id: true },
+    }),
+  ]);
+  return !!block || !!goal;
+}

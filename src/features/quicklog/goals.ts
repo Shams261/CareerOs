@@ -216,8 +216,13 @@ export async function finishGoal(
         where: { id: g.id },
         data: { completedAt: now },
       });
-    // Today's occurrences are done for today. A running session is stopped with it.
-    for (const b of await openOccurrences(tx, user.id, g, today))
+    // Today's occurrences are done for today. A running session is stopped with it. One
+    // more unit on a counted goal that still has units left does not close a time that has
+    // not come and has no session on it (2026-12-05: "+1 done" at noon finished the 22:15
+    // goal and the counts disagreed).
+    const unitsLeft = !!g.target && !!progress?.left;
+    for (const b of await openOccurrences(tx, user.id, g, today)) {
+      if (unitsLeft && !b.sessions.length && +b.plannedStart > +now) continue;
       await tx.actualSession
         .updateMany({
           where: { taskId: b.id, endedAt: null },
@@ -229,6 +234,7 @@ export async function finishGoal(
             data: { status: 'COMPLETED', completedAt: now, isOverride: true },
           }),
         );
+    }
     if (input.minutes)
       await recordPast(
         tx,

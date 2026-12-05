@@ -403,7 +403,7 @@ export function interviewTime(
   r: { scheduledStart: Date; scheduledEnd: Date | null; timezone: string },
   ownerZone: string,
 ) {
-  const local = `${formatInTimeZone(r.scheduledStart, ownerZone, 'EEE, MMM d · HH:mm')}${
+  const local = `${formatInTimeZone(r.scheduledStart, ownerZone, 'EEE d MMM · HH:mm')}${
     r.scheduledEnd ? `–${hhmm(r.scheduledEnd, ownerZone)}` : ''
   }`;
   return r.timezone === ownerZone
@@ -699,7 +699,7 @@ export function activityLine(
   },
   zone: string,
 ) {
-  const at = (d: Date) => formatInTimeZone(d, zone, 'MMM d, HH:mm');
+  const at = (d: Date) => formatInTimeZone(d, zone, 'd MMM, HH:mm');
   switch (a.type) {
     case 'CREATED':
       return `Added as ${label(a.toStage ?? 'SAVED')}`;

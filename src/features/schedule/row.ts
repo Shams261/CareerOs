@@ -115,7 +115,7 @@ export function rowMeta(
     case 'done':
       return block.sessions.length
         ? `${sessionLength(recorded, true)} recorded`
-        : 'Completed';
+        : 'Done';
     case 'not-recorded':
       return 'Time passed, nothing recorded';
     case 'needs-update':

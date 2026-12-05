@@ -92,10 +92,12 @@ export function daySummary(
     recordedMinutes,
   };
 }
-/** "1 block completed · 59 min recorded · 2h 15m planned". A fact line, never a score. */
+/**
+ * "59 min recorded · 2h 15m planned". A fact line, never a score. It no longer counts goals
+ * (2026-12-05): it counted only goals with a time, beside lists that count every goal.
+ */
 export function summaryLine(s: ReturnType<typeof daySummary>) {
   return [
-    `${s.completed} goal${s.completed === 1 ? '' : 's'} completed`,
     `${formatDuration(s.recordedMinutes)} recorded`,
     `${formatDuration(s.plannedMinutes)} planned`,
   ].join(' · ');

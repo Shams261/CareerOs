@@ -90,7 +90,7 @@ describe('where Tomorrow puts a block', () => {
     expect(slot).toMatchObject({ same: true, start: at('18:00', target) });
     expect(+slot!.end - +slot!.start).toBe(60 * 60_000);
     expect(moveLabel(slot, at('18:00'), target, zone)).toBe(
-      'Moves to Wed, Oct 28 · 18:00',
+      'Moves to Wed 28 Oct · 18:00',
     );
   });
   it('takes the next free quarter hour and says why', () => {
@@ -98,7 +98,7 @@ describe('where Tomorrow puts a block', () => {
     const slot = tomorrowSlot(block(), target, zone, taken);
     expect(slot).toMatchObject({ same: false, start: at('18:45', target) });
     expect(moveLabel(slot, at('18:00'), target, zone)).toBe(
-      'Moves to Wed, Oct 28 · 18:45 (18:00 is taken)',
+      'Moves to Wed 28 Oct · 18:45 (18:00 is taken)',
     );
   });
   it('says so when the day has no room', () => {

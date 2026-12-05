@@ -76,6 +76,30 @@ export async function deleteBlockIn(
     data: { status: 'CANCELLED', skipReason: DELETED, completedAt: null },
   });
   await clearBlockReminders(tx, user.id, id);
+  // The owner's own goal of the week goes with its last time (2026-12-05: a deleted goal
+  // stayed on Home and Goal as a "done" line, or came back under Any day). Kept when work is
+  // logged on it in units, or another time of it is still on the plan.
+  if (block.weekGoalId) {
+    const [entries, others] = await Promise.all([
+      tx.weekGoalEntry.count({ where: { weekGoalId: block.weekGoalId } }),
+      tx.timeBlock.count({
+        where: {
+          weekGoalId: block.weekGoalId,
+          id: { not: id },
+          status: { not: 'CANCELLED' },
+        },
+      }),
+    ]);
+    if (!entries && !others)
+      await tx.weekGoal.deleteMany({
+        where: {
+          id: block.weekGoalId,
+          userId: user.id,
+          dsaProblemId: null,
+          roadmapItemId: null,
+        },
+      });
+  }
   return {
     title: block.title,
     completedAt: block.status === 'COMPLETED' ? block.completedAt : null,

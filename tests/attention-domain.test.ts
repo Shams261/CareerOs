@@ -29,7 +29,7 @@ describe('due and revision context', () => {
     expect(dueContext('2026-10-20', day)).toBe('Overdue by 2 days');
     expect(dueContext('2026-10-21', day)).toBe('Overdue by 1 day');
     expect(dueContext(day, day)).toBe('Due today');
-    expect(dueContext('2026-10-28', day)).toBe('Due Oct 28');
+    expect(dueContext('2026-10-28', day)).toBe('Due 28 Oct');
     expect(revisionContext('2026-10-20', day)).toBe(
       'Revision overdue by 2 days',
     );
@@ -130,7 +130,7 @@ describe('job attention rows', () => {
       [
         'result:r0',
         'Log the Recruiter call result',
-        'Example Labs · Interview ended Thu, Oct 22',
+        'Example Labs · Interview ended Thu 22 Oct',
         2,
       ],
       [

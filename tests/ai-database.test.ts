@@ -218,7 +218,7 @@ describe.skipIf(!url)('Grill Me (PostgreSQL)', () => {
     });
     const r = fakeRouter([{ content: goodLadder }]);
     await expect(grill(user, item.id, ticks, now, r.fetcher)).rejects.toThrow(
-      /limit is reached. Grill Me returns on Nov 1, or raise the limit in Settings/,
+      /limit is reached. Grill Me returns on 1 Nov, or raise the limit in Settings/,
     );
     expect(r.chats()).toHaveLength(0);
   });

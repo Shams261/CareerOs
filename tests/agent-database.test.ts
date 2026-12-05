@@ -631,7 +631,7 @@ describe.skipIf(!url)('Ask Rumi (PostgreSQL)', () => {
     const r = fakeRouter([]);
     await expect(
       sendMessage(user, { text: 'Today?' }, now, r.fetcher),
-    ).rejects.toThrow(/limit is reached. Rumi returns on Nov 1/);
+    ).rejects.toThrow(/limit is reached. Rumi returns on 1 Nov/);
     expect(r.chats()).toHaveLength(0);
     await prisma.aiUsage.deleteMany({ where: { userId: user.id } });
     const wrong = fakeRouter([{ content: 'Hi', provider: 'Somewhere else' }]);

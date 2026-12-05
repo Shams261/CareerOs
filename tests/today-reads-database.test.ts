@@ -5,7 +5,7 @@ import { createPgAdapter } from '../src/lib/database';
 vi.mock('server-only', () => ({}));
 const { client } = vi.hoisted(() => ({ client: { value: null as unknown } }));
 vi.mock('@/server/db', () => ({ db: () => client.value }));
-import { bellNotifications } from '../src/features/today/reads';
+import { bellNotifications, everUsed } from '../src/features/today/reads';
 const url = process.env.TEST_DATABASE_URL;
 
 /**
@@ -72,5 +72,27 @@ describe.skipIf(!url)('bellNotifications (PostgreSQL)', () => {
       ),
     });
     expect(await bellNotifications(user, now)).toHaveLength(60);
+  });
+  it('knows a workspace that has held a goal, so the welcome is not shown again on an empty day', async () => {
+    // The owner's report of 2026-12-05: with the last routine deleted and a quiet day, the
+    // welcome came back and went with the first goal.
+    expect(await everUsed(other)).toBe(false);
+    const plan = await prisma.dailyPlan.create({
+      data: { userId: other.id, date: new Date('2026-11-30') },
+    });
+    await prisma.timeBlock.create({
+      data: {
+        dailyPlanId: plan.id,
+        title: 'DSA practice',
+        category: 'DSA',
+        plannedStart: new Date('2026-11-30T12:30:00Z'),
+        plannedEnd: new Date('2026-11-30T13:00:00Z'),
+        status: 'SKIPPED',
+      },
+    });
+    expect(await everUsed(other)).toBe(true);
+    // Another owner's records never count.
+    const third = { id: `tr-${randomUUID()}`, timezone: 'America/Toronto' };
+    expect(await everUsed(third)).toBe(false);
   });
 });

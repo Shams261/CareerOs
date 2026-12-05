@@ -92,7 +92,7 @@ export async function AttentionBell() {
               ? Math.min(3, p.revisionOutcomes.length + 1)
               : null,
             line: ladderLine(ladderState(p, dayKey(now, user.timezone)), (d) =>
-              formatInTimeZone(new Date(`${d}T12:00:00Z`), 'UTC', 'MMM d'),
+              formatInTimeZone(new Date(`${d}T12:00:00Z`), 'UTC', 'd MMM'),
             ),
           }))
         : [],

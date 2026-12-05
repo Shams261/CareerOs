@@ -81,7 +81,7 @@ export default async function Problem({
   const finished = await finishedSession(user, finishedBlock, id);
   const { p, topics, origin, running, imported } = page;
   const date = (d: Date | null) =>
-    d ? formatInTimeZone(d, user.timezone, 'MMM d, yyyy · HH:mm') : 'Not yet';
+    d ? formatInTimeZone(d, user.timezone, 'd MMM yyyy · HH:mm') : 'Not yet';
   const legacy = p.attemptsCount - p.attempts.length;
   const defaultMinutes =
     running && isDsa(running.category)

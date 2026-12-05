@@ -23,6 +23,7 @@ type State = {
   focus: string | null;
 };
 let state: State = { open: null, opener: null, focus: null };
+let opened = 0;
 const listeners = new Set<() => void>();
 const set = (next: State) => {
   state = next;
@@ -40,13 +41,17 @@ export const openPanel = (
   id: string,
   opener: HTMLElement | null,
   focus: string | null = null,
-) => set({ open: id, opener, focus });
+) => {
+  // Where the page stood when the panel was asked for.
+  opened = typeof window === 'undefined' ? 0 : window.scrollY;
+  set({ open: id, opener, focus });
+};
 export const closePanel = () => {
   const opener = state.opener;
   set({ open: null, opener: null, focus: null });
   // Focus returns after the panel has gone, so the opener is focusable again.
   setTimeout(() => {
-    if (opener?.isConnected) opener.focus();
+    if (opener?.isConnected) opener.focus({ preventScroll: true });
   }, 0);
 };
 const usePanelState = () =>
@@ -123,6 +128,13 @@ export function SidePanel({
     if (!open) return;
     const panel = root.current;
     if (!panel) return;
+    // The page behind keeps its place: opening the bell from a scrolled page used to throw
+    // it back to the top (2026-12-05). Put back after the panel has drawn, and on closing.
+    const y = opened;
+    const keep = () => {
+      if (window.scrollY !== y) window.scrollTo(0, y);
+    };
+    const frame = requestAnimationFrame(keep);
     const others = [...document.body.children].filter((el) => el !== panel);
     const previouslyInert = others.filter((el) => el.hasAttribute('inert'));
     for (const el of others) el.setAttribute('inert', '');
@@ -135,7 +147,13 @@ export function SidePanel({
           `[data-panel-focus="${current.focus}"]`,
         )) ||
       panel.querySelector<HTMLElement>('[data-panel-heading]');
-    target?.focus();
+    // A form that asked for the cursor (Add a goal's first field) keeps it: typing at once
+    // used to type nothing, the heading had taken the focus (2026-12-05).
+    if (
+      !panel.contains(document.activeElement) ||
+      document.activeElement === panel
+    )
+      target?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -168,6 +186,8 @@ export function SidePanel({
         if (!previouslyInert.includes(el)) el.removeAttribute('inert');
       document.documentElement.removeAttribute('data-panel-open');
       document.body.style.overflow = overflow;
+      cancelAnimationFrame(frame);
+      keep();
     };
     // The focus target is read once, when the panel opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps

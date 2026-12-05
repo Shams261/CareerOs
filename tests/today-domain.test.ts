@@ -118,9 +118,7 @@ describe('day summary', () => {
       bounds,
       noon,
     );
-    expect(summaryLine(s)).toBe(
-      '0 goals completed · 59 min recorded · 0 min planned',
-    );
+    expect(summaryLine(s)).toBe('59 min recorded · 0 min planned');
     expect(formatDuration(135)).toBe('2h 15m');
     expect(formatDuration(120)).toBe('2h');
     expect(summaryLine(s)).not.toMatch(/%/);

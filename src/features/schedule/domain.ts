@@ -22,22 +22,36 @@ export const blockInput = z.object({
     .regex(/^$|^(problem|lesson):[A-Za-z0-9_-]+$/, 'Unknown target.')
     .optional(),
 });
-export const routineInput = z.object({
-  id: z.string().optional(),
-  title: z.string().trim().min(1).max(160),
-  category: z.string().trim().min(1).max(80),
-  goalId: z.string().optional(),
-  description: z.string().max(1000).default(''),
-  priority: z.coerce.number().int().min(1).max(3),
-  weekdays: z
-    .array(z.coerce.number().int().min(0).max(6))
-    .min(1)
-    .max(7)
-    .transform((v) => [...new Set(v)].sort()),
-  startLocal: localTime,
-  endLocal: localTime,
-  enabled: z.boolean(),
-});
+export const routineInput = z
+  .object({
+    id: z.string().optional(),
+    title: z.string().trim().min(1).max(160),
+    category: z.string().trim().min(1).max(80),
+    goalId: z.string().optional(),
+    description: z.string().max(1000).default(''),
+    priority: z.coerce.number().int().min(1).max(3),
+    weekdays: z
+      .array(z.coerce.number().int().min(0).max(6))
+      .min(1)
+      .max(7)
+      .transform((v) => [...new Set(v)].sort()),
+    startLocal: localTime,
+    endLocal: localTime,
+    enabled: z.boolean(),
+  })
+  // An end before the start means "past midnight" (22:00–06:00). An end just before the start
+  // (20:00–19:30) is a slip: it planned a goal of 23h 30m (2026-12-05).
+  .refine(
+    (r) => {
+      const m = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+      const length = (m(r.endLocal) - m(r.startLocal) + 1440) % 1440 || 1440;
+      return length <= 12 * 60;
+    },
+    {
+      message:
+        'The end time is before the start, which makes this longer than 12 hours. Check the two times.',
+    },
+  );
 export type RoutineInput = z.infer<typeof routineInput>;
 export function interval(
   day: string,
@@ -95,7 +109,7 @@ export function executionLabel(
   block: { status: string; plannedStart: Date; plannedEnd: Date },
   now: Date,
 ) {
-  if (block.status === 'COMPLETED') return 'Completed';
+  if (block.status === 'COMPLETED') return 'Done';
   if (block.status === 'SKIPPED') return 'Skipped';
   if (block.status === 'CANCELLED') return 'Cancelled';
   if (block.status === 'IN_PROGRESS') return 'In progress';

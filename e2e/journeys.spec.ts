@@ -94,7 +94,7 @@ test('a student adds a goal with no target or roadmap, logs two of five, moves t
     page.getByRole('region', { name: 'This week’s goals' }),
   ).toContainText('0 of 1 goal');
   await page.goto(focus);
-  await page.getByRole('button', { name: /^Complete/ }).click();
+  await page.getByRole('button', { name: /^Done/ }).click();
   await page.waitForURL(/\/today/);
 
   // The session is acknowledged as work, not as the goal: nothing is logged on it yet.
@@ -246,9 +246,9 @@ test('a goal for today runs through Focus to Done', async ({ page }) => {
     .getByLabel('Intention (optional)')
     .fill('Level-order with a queue');
   await page.getByRole('button', { name: /^Begin/ }).click();
-  await expect(page.getByRole('button', { name: /^Complete/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Done/ })).toBeVisible();
   await accessible(page);
-  await page.getByRole('button', { name: /^Complete/ }).click();
+  await page.getByRole('button', { name: /^Done/ }).click();
   await page.waitForURL(/\/today/);
   await expect(
     page.locator('li.agenda-row', { hasText: 'Graphs: BFS practice' }),
@@ -383,7 +383,7 @@ test('a problem is added without a link and an attempt is recorded', async ({
   await expect(
     page.getByRole('heading', { name: 'Two Sum', level: 1 }),
   ).toBeVisible();
-  await page.getByRole('button', { name: /^Complete/ }).click();
+  await page.getByRole('button', { name: /^Done/ }).click();
   await page.waitForURL(/\/dsa\/[a-z0-9]+\?block=/);
   await expect(page.getByText('recorded just now')).toBeVisible();
   await page.getByRole('button', { name: /^On my own/ }).click();
@@ -1292,7 +1292,7 @@ test('Practice holds the DSA curriculum: three phases, lessons, due today and th
   ).toBeVisible();
   await rec.getByRole('button', { name: 'Start', exact: true }).click();
   await page.waitForURL(/\/focus\?block=/);
-  await page.getByRole('button', { name: /^Complete/ }).click();
+  await page.getByRole('button', { name: /^Done/ }).click();
   await page.waitForURL(/\/dsa\/[a-z0-9]+\?block=/);
   await page.getByRole('button', { name: /^On my own/ }).click();
   await expect(page.getByText(/Saved as Solid/)).toBeVisible();

@@ -40,7 +40,7 @@ describe('rowMeta', () => {
       ),
     ).toBe('45 min recorded');
     expect(rowMeta(block({ status: 'COMPLETED' }), null, now, zone)).toBe(
-      'Completed',
+      'Done',
     );
   });
   it('names the past states and the skip reason', () => {

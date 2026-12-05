@@ -26,17 +26,10 @@ export function TodayHeader({
 }) {
   const isToday = day === today;
   const step =
-    'button secondary small min-w-9 px-0 inline-grid place-items-center';
+    'button secondary small min-w-9 px-0 inline-grid place-items-center phone:min-h-10 phone:min-w-10';
   return (
     <header>
       <div className={cn(BAR_TITLE, 'gap-x-2')}>
-        <h1
-          className={
-            isToday ? 'sr-only' : 'm-0 mr-1 text-[1.25rem] leading-none'
-          }
-        >
-          {isToday ? 'Today' : day < today ? 'Past day' : 'Upcoming day'}
-        </h1>
         <nav className="flex items-center gap-1" aria-label="Day navigation">
           <Link
             className={step}
@@ -70,6 +63,16 @@ export function TodayHeader({
             </Link>
           )}
         </nav>
+        {/* After the arrows, so they never move as the day changes (2026-12-05). */}
+        <h1
+          className={
+            isToday
+              ? 'sr-only'
+              : 'm-0 ml-2 text-[0.95rem] font-semibold leading-none text-meta phone:hidden'
+          }
+        >
+          {isToday ? 'Today' : day < today ? 'Past day' : 'Upcoming day'}
+        </h1>
       </div>
       <FeedbackOutlet channel="review" className="mb-3" />
     </header>

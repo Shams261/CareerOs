@@ -90,7 +90,7 @@ export async function saveBlockIn(
   );
   if (collisions.length && !allowOverlap)
     throw new Error(
-      `Overlap: ${collisions.map((b) => `${b.title} (${formatInTimeZone(b.plannedStart, user.timezone, 'MMM d, HH:mm')}–${hhmm(b.plannedEnd, user.timezone)})`).join('; ')}. Check “Allow this overlap” to proceed intentionally.`,
+      `Overlap: ${collisions.map((b) => `${b.title} (${formatInTimeZone(b.plannedStart, user.timezone, 'd MMM, HH:mm')}–${hhmm(b.plannedEnd, user.timezone)})`).join('; ')}. Check “Allow this overlap” to proceed intentionally.`,
     );
   const plan = await tx.dailyPlan.upsert({
     where: { userId_date: { userId: user.id, date: new Date(input.day) } },

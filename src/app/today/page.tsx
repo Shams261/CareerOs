@@ -185,7 +185,10 @@ export default async function Today({
               'today-workspace',
               // The day's card is the page: the side column is three short facts (2026-12-05).
               isToday &&
-                'is-today home-day min-[1100px]:grid-cols-[minmax(0,1fr)_256px] min-[1100px]:gap-x-10',
+                (v.week.length
+                  ? 'is-today home-day min-[1100px]:grid-cols-[minmax(0,1fr)_256px] min-[1100px]:gap-x-10'
+                  : // No goals for the week yet: the day takes the whole width, the facts go under it.
+                    "is-today home-day grid-cols-[minmax(0,1fr)] [grid-template-areas:'launcher'_'agenda'_'rail'] grid-rows-none"),
             )}
           >
             <Agenda
@@ -197,6 +200,26 @@ export default async function Today({
               now={now}
               goals={v.goals}
               launcherBlockId={v.launcherBlockId}
+              counted={Object.fromEntries(
+                v.blocks.flatMap((b) => {
+                  const g = b.weekGoalId
+                    ? v.week.find((w) => w.id === b.weekGoalId)
+                    : undefined;
+                  return g?.kind === 'own' && g.progress?.left
+                    ? [
+                        [
+                          b.id,
+                          {
+                            goalId: g.id,
+                            title: g.title,
+                            left: g.progress.left,
+                            unit: g.unit ?? null,
+                          },
+                        ],
+                      ]
+                    : [];
+                }),
+              )}
               targets={v.targets}
               hasRoutines={v.routines > 0}
               heroBlockId={heroBlockId}

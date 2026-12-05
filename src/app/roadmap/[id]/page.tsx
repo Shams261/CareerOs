@@ -56,7 +56,7 @@ export async function generateMetadata({
 }
 
 const dateLabel = (d: Date) =>
-  formatInTimeZone(new Date(`${revisionDay(d)}T12:00:00Z`), 'UTC', 'MMM d');
+  formatInTimeZone(new Date(`${revisionDay(d)}T12:00:00Z`), 'UTC', 'd MMM');
 const shows = ['all', 'open', 'p0', 'revision', 'asked'] as const;
 type Show = (typeof shows)[number];
 

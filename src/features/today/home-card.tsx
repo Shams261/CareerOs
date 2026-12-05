@@ -1,3 +1,4 @@
+import { cookies } from 'next/headers';
 import { Suspense } from 'react';
 import { formatInTimeZone } from 'date-fns-tz';
 import { StreakNotes } from '@/features/streak/line';
@@ -12,8 +13,10 @@ import type { TodayView } from './page-data';
  * and the Target are not repeated here: the list below counts the day, and the week and the
  * Target sit beside it.
  */
-export function HomeHello({ v }: { v: TodayView }) {
+export async function HomeHello({ v }: { v: TodayView }) {
   const { user, now, day } = v;
+  // The quotation's switch, read here so the first draw is already right.
+  const quoteOn = (await cookies()).get('silsila-daily-line')?.value !== 'off';
   const part = dayPart(Number(formatInTimeZone(now, user.timezone, 'H')));
   return (
     <section
@@ -23,7 +26,7 @@ export function HomeHello({ v }: { v: TodayView }) {
       <p className="m-0 font-display text-[2.3rem] leading-[1.05] phone:text-[1.8rem]">
         {greeting(part, user.name)}
       </p>
-      <QuoteLine day={day} part={part} />
+      <QuoteLine day={day} part={part} initial={quoteOn} />
       <Suspense fallback={null}>
         <StreakNotes user={user} now={now} />
       </Suspense>

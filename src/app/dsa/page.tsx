@@ -66,7 +66,7 @@ const ROLE_LABEL: Record<string, string> = {
   RESOURCE: 'Reading',
 };
 const dayLabel = (day: string) =>
-  formatInTimeZone(new Date(`${day}T12:00:00Z`), 'UTC', 'MMM d');
+  formatInTimeZone(new Date(`${day}T12:00:00Z`), 'UTC', 'd MMM');
 
 export default async function Dsa({
   searchParams,

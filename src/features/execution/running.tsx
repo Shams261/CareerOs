@@ -73,7 +73,7 @@ export async function RunningNow() {
                 Resume<span className="sr-only">: {paused.title}</span>
               </Button>
               <Button className="secondary" name="action" value="complete">
-                Complete<span className="sr-only">: {paused.title}</span>
+                Done<span className="sr-only">: {paused.title}</span>
               </Button>
             </div>
           </ActionForm>
