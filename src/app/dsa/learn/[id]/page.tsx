@@ -32,7 +32,7 @@ import { dayKey, shortDate } from '@/lib/time';
 import { formatInTimeZone } from 'date-fns-tz';
 
 const dateLabel = (d: Date) =>
-  formatInTimeZone(new Date(`${revisionDay(d)}T12:00:00Z`), 'UTC', 'MMM d');
+  formatInTimeZone(new Date(`${revisionDay(d)}T12:00:00Z`), 'UTC', 'd MMM');
 
 async function load(id: string) {
   const user = await owner();

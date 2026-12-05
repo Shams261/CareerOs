@@ -557,7 +557,7 @@ function Running({
           {/* Complete comes first so Enter in the learned line completes; CSS shows it last. */}
           <div className="focus-actions is-reversed">
             <Button name="action" value="complete">
-              Complete<span className="sr-only">: {block.title}</span>
+              Done<span className="sr-only">: {block.title}</span>
             </Button>
             <Button className="secondary" name="action" value="stop">
               Pause<span className="sr-only">: {block.title}</span>

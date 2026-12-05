@@ -12,6 +12,19 @@ import styles from './daily-line.module.css';
  */
 const DAILY_LINE_KEY = 'silsila-daily-line';
 const listeners = new Set<() => void>();
+/**
+ * The choice is mirrored into a cookie of the same name, so the server draws the page with it
+ * and the line no longer shows for a moment and then goes (2026-12-05). The cookie holds only
+ * "on" or "off".
+ */
+const mirror = (on: boolean) => {
+  try {
+    const secure = location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = `${DAILY_LINE_KEY}=${on ? 'on' : 'off'}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
+  } catch {
+    // No cookie: the browser's own store still decides after loading.
+  }
+};
 const read = () => {
   try {
     return localStorage.getItem(DAILY_LINE_KEY) !== 'off';
@@ -27,8 +40,15 @@ const subscribe = (fn: () => void) => {
     window.removeEventListener('storage', fn);
   };
 };
-const useDailyLineEnabled = () =>
-  useSyncExternalStore(subscribe, read, () => true);
+/** `initial` is what the server read from the cookie; the first draw agrees with it. */
+const useDailyLineEnabled = (initial = true) => {
+  const enabled = useSyncExternalStore(subscribe, read, () => initial);
+  // A browser that chose before the cookie existed tells the server once.
+  useEffect(() => {
+    if (enabled !== initial) mirror(enabled);
+  }, [enabled, initial]);
+  return enabled;
+};
 
 export function DailyLineToggle({
   label = 'On',
@@ -52,6 +72,7 @@ export function DailyLineToggle({
           } catch {
             // Storage unavailable: the line simply stays on.
           }
+          mirror(e.target.checked);
           for (const fn of listeners) fn();
         }}
       />
@@ -126,8 +147,17 @@ export function DailyLine({
  * and the same per-browser switch as the band, without the band's room. "Another" shows the
  * next one of the same part of the day; nothing is written.
  */
-export function QuoteLine({ day, part }: { day: string; part: DayPart }) {
-  const enabled = useDailyLineEnabled();
+export function QuoteLine({
+  day,
+  part,
+  initial,
+}: {
+  day: string;
+  part: DayPart;
+  /** The switch as the server read it from the cookie. */
+  initial: boolean;
+}) {
+  const enabled = useDailyLineEnabled(initial);
   const [offset, setOffset] = useState(0);
   const quote = dailyQuote(day, part, offset);
   return (

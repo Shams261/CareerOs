@@ -1,5 +1,6 @@
 import 'server-only';
 import { db, type owner } from '@/server/db';
+import { everUsed } from './reads';
 import { ownerWords } from '@/lib/action-error';
 import { dayBounds, dayKey, hhmm, weekdayDate } from '@/lib/time';
 import { shiftDay, weekOf } from '@/lib/day';
@@ -263,6 +264,13 @@ export async function todayPage(
       untimed.filter((g) => g.done && !onList(g)).length,
   };
   const weekNow = isToday ? weekFact(weekRows, weekOf(today), today) : null;
+  // The welcome is for a workspace that has never held anything. An owner whose day and week
+  // happen to be empty (the last routine deleted, a quiet Saturday) keeps the usual Home; before
+  // 2026-12-05 the welcome came back on such a day and went with the first goal. Asked only on
+  // such a day: two short reads.
+  const emptyNow =
+    isToday && !routines && !blocks.length && !running && !weekRows.length;
+  const firstRun = emptyNow && !(await everUsed(user));
   const passed = isToday
     ? blocks
         .filter(
@@ -345,8 +353,7 @@ export async function todayPage(
           : null,
     // Until the first routine exists Today is a single card with one job.
     // Since WI-152 a goal with no time is no block: a day that has one is not a first run.
-    firstRun:
-      isToday && !routines && !blocks.length && !running && !weekRows.length,
+    firstRun,
     reviewed,
     closing,
     preview,

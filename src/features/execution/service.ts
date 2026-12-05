@@ -223,7 +223,7 @@ export async function completedMessage(
       sessions: { select: { startedAt: true, endedAt: true } },
     },
   });
-  if (!block) return 'Completed.';
+  if (!block) return 'Done.';
   const next = await db().timeBlock.findFirst({
     where: {
       dailyPlanId: block.dailyPlanId,
@@ -245,7 +245,7 @@ export async function completedMessage(
         : null,
     ),
     link: next
-      ? { href: `/focus?block=${next.id}`, label: 'Start it' }
+      ? { href: `/focus?block=${next.id}`, label: 'Start' }
       : undefined,
   };
 }

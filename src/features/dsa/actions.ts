@@ -16,7 +16,7 @@ import { ladderState, type LadderState } from './domain';
 import { dayKey } from '@/lib/time';
 import { formatInTimeZone } from 'date-fns-tz';
 const dayLabel = (day: string) =>
-  formatInTimeZone(new Date(`${day}T12:00:00Z`), 'UTC', 'MMM d');
+  formatInTimeZone(new Date(`${day}T12:00:00Z`), 'UTC', 'd MMM');
 /** "Revision 1 of 3 on Nov 3." / "Revised 2 of 3; next on Nov 14." / "Revised 3 of 3." */
 function ladderNote(l: LadderState, revisedNow: boolean) {
   if (l.state === 'finished') return 'Revised 3 of 3. The ladder is done.';

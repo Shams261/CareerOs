@@ -42,7 +42,8 @@ export function UntimedGoals({
     >
       {goals.map((g) => {
         const here = forDay(g, day);
-        const open = !g.done && here && day === today;
+        // A counted goal keeps its +1 done on Home while units are left (2026-12-05).
+        const open = !g.done && day === today && (here || !!g.progress?.left);
         const facts = [
           g.source === 'Your own' ? null : g.source,
           g.progress ? progressWords(g.progress, g.unit) : null,

@@ -252,7 +252,7 @@ describe('validation and time', () => {
     );
     expect(
       interviewTime({ ...interval, timezone: 'America/Vancouver' }, zone),
-    ).toBe('Sat, Oct 10 · 17:00–18:00 (14:00 America/Vancouver)');
+    ).toBe('Sat 10 Oct · 17:00–18:00 (14:00 America/Vancouver)');
     expect(() =>
       interviewInterval({
         date: '2026-10-10',
@@ -448,7 +448,7 @@ describe('the next move and the page primary (WI-022)', () => {
       ),
     ).toMatchObject({
       title: 'Prepare Final',
-      context: 'Backend Engineer · Wed, Sep 30 at 10:00',
+      context: 'Backend Engineer · Wed 30 Sep at 10:00',
     });
     expect(
       applicationMove({ ...base, actionOwner: 'COMPANY' }, now, zone),

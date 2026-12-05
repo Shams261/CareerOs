@@ -122,7 +122,7 @@ describe('truthful execution', () => {
   });
   it('prioritizes recorded statuses over scheduled position', () => {
     expect(executionLabel({ ...block, status: 'COMPLETED' }, new Date(0))).toBe(
-      'Completed',
+      'Done',
     );
     expect(
       executionLabel(

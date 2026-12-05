@@ -57,6 +57,6 @@ export function settingsSummary(input: {
 export function lastSentText(dates: (Date | null)[], zone: string) {
   const latest = dates.filter((d): d is Date => !!d).sort((a, b) => +b - +a)[0];
   return latest
-    ? ` · Last sent ${formatInTimeZone(latest, zone, 'MMM d, HH:mm')}`
+    ? ` · Last sent ${formatInTimeZone(latest, zone, 'd MMM, HH:mm')}`
     : '';
 }

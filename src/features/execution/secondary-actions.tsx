@@ -1,6 +1,13 @@
 'use client';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { Ellipsis } from 'lucide-react';
+import { opensUp } from '@/components/menu-room';
 
 /**
  * The block's secondary actions (Complete, Skip, Cancel). On a desktop they show inline;
@@ -20,6 +27,14 @@ export function SecondaryActions({
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLSpanElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const [up, setUp] = useState(false);
+  // Before paint: the menu opens above its button when the card or the screen would cut it off.
+  useLayoutEffect(() => {
+    if (!open || !always || !toggle.current || !list.current) return;
+    setUp(opensUp(toggle.current, list.current));
+  }, [open, always]);
   useEffect(() => {
     if (!open || !always) return;
     const onKey = (e: KeyboardEvent) => {
@@ -41,8 +56,9 @@ export function SecondaryActions({
   return (
     <span ref={root} className={always ? 'exec-menu' : 'exec-inline'}>
       <button
+        ref={toggle}
         type="button"
-        className={`button secondary${always ? ' small exec-more-always' : ' exec-more-toggle'}`}
+        className={`button secondary${always ? ' small exec-more-always phone:min-h-10 phone:min-w-10' : ' exec-more-toggle'}`}
         aria-expanded={open}
         aria-haspopup={always ? 'true' : undefined}
         aria-label={`More actions for ${title}`}
@@ -51,7 +67,9 @@ export function SecondaryActions({
         <Ellipsis size={18} aria-hidden="true" />
       </button>
       <div
-        className={`exec-secondary${open ? ' is-open' : ''}${always ? ' is-always' : ''}`}
+        ref={list}
+        data-up={up && always ? '' : undefined}
+        className={`exec-secondary${open ? ' is-open' : ''}${always ? ' is-always' : ''} data-[up]:top-auto data-[up]:bottom-[calc(100%+6px)] phone:[&_.button]:min-h-10`}
       >
         {children}
       </div>

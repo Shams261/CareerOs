@@ -61,6 +61,20 @@ function DayLists({ v }: { v: TodayView }) {
       .map((b) => {
         const resolution = blockResolution(b, now);
         const minutes = recordedMinutes(b, now);
+        // One count for the day (2026-12-05): a session on a counted goal that still has
+        // units to do is not "done" here either, as in the card's "2 of 3 done".
+        const goal = b.weekGoalId
+          ? untimed.find((g) => g.id === b.weekGoalId)
+          : undefined;
+        if (resolution === 'done' && goal && !goal.done && forDay(goal, day))
+          return {
+            key: b.id,
+            title: goal.title,
+            done: false,
+            note: goal.progress
+              ? `${goal.progress.done} of ${goal.progress.target}${goal.unit ? ` ${goal.unit}` : ''}`
+              : '',
+          };
         return {
           key: b.id,
           title: blockTitle(
@@ -78,7 +92,11 @@ function DayLists({ v }: { v: TodayView }) {
       }),
     // A goal with a row above is listed there; one with no time is listed here.
     ...untimed
-      .filter((g) => !g.occurrences.some((o) => o.day === day))
+      .filter(
+        (g) =>
+          !g.occurrences.some((o) => o.day === day) &&
+          (g.day === day || g.done),
+      )
       .map((g) => ({
         key: g.id,
         title: g.title,
@@ -196,7 +214,11 @@ export function DayPanels({ v }: { v: TodayView }) {
                     : ''}
                 </p>
               )}
-              <ReviewForm day={day} review={plan?.checkIn} />
+              {/* Before the evening "See my day" is only the two lists (2026-12-05): the
+                  rating and "Save and close the day" wait for the day to be nearly over. */}
+              {(reviewed || !isToday || closing) && (
+                <ReviewForm day={day} review={plan?.checkIn} />
+              )}
             </>
           )}
         </SidePanel>

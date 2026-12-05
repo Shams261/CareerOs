@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import Link from 'next/link';
+import { FinishGoal } from '@/features/quicklog/goal-controls';
 import { ArrowRight, Briefcase, ChevronRight } from 'lucide-react';
 import { formatInTimeZone } from 'date-fns-tz';
 import { Disclosure } from '@/components/disclosure';
@@ -38,6 +40,11 @@ import { DetailTabs } from './detail-tabs';
 
 type Block = TimeBlock & { sessions: ActualSession[] };
 type Props = {
+  /** Counted goals with units left, by the id of their time today: the row keeps "+1 done". */
+  counted?: Record<
+    string,
+    { goalId: string; title: string; left: number; unit: string | null }
+  >;
   entries: AgendaEntry[];
   blocks: Block[];
   day: string;
@@ -302,7 +309,7 @@ function BlockRow({
           {dayKey(block.plannedEnd, zone) !== day && (
             <span className="sr-only">
               {' '}
-              to {formatInTimeZone(block.plannedEnd, zone, 'MMM d, HH:mm')}
+              to {formatInTimeZone(block.plannedEnd, zone, 'd MMM, HH:mm')}
             </span>
           )}
         </>
@@ -388,6 +395,19 @@ function BlockRow({
                 </PanelButton>
               </>
             )}
+            {/* A counted goal counts one more here too, as on Goal (2026-12-05). */}
+            {day === today &&
+              props.counted?.[block.id] &&
+              ['PLANNED', 'IN_PROGRESS'].includes(block.status) && (
+                <FinishGoal
+                  goalId={props.counted[block.id].goalId}
+                  title={props.counted[block.id].title}
+                  requestId={randomUUID()}
+                  left={props.counted[block.id].left}
+                  unit={props.counted[block.id].unit}
+                  small
+                />
+              )}
             <ExecutionControls
               block={block}
               canStart={day === today}

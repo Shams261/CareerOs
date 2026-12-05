@@ -24,7 +24,7 @@ export function DatePick({
     <span className="relative inline-flex">
       <button
         type="button"
-        className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent px-2 text-[1.02rem] font-medium text-ink-2 hover:bg-surface hover:text-ink"
+        className="inline-flex min-h-9 min-w-[15rem] cursor-pointer items-center justify-center gap-1 rounded-md phone:min-h-11 phone:min-w-[7.4rem] border-0 bg-transparent px-2 text-[1.02rem] font-medium text-ink-2 hover:bg-surface hover:text-ink"
         aria-label={`${long}. Open another day`}
         onClick={() => {
           const el = input.current;

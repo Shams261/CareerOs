@@ -47,7 +47,7 @@ describe('Look Back (WI-034)', () => {
     });
     expect(g.weeks[1][3]).toMatchObject({ isToday: true });
     expect(g.weeks[1][4].future).toBe(true);
-    expect(g.range).toBe('Oct 12 – Oct 22');
+    expect(g.range).toBe('12 Oct – 22 Oct');
     expect(g.clipped).toBe(false);
   });
 

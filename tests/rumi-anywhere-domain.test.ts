@@ -57,7 +57,7 @@ describe('WI-060 rules', () => {
         ],
         'America/Toronto',
       ),
-    ).toBe(' · Last sent Oct 28, 08:00');
+    ).toBe(' · Last sent 28 Oct, 08:00');
     expect(lastSentText([null], 'America/Toronto')).toBe('');
   });
 

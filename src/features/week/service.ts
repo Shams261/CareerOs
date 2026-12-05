@@ -271,6 +271,34 @@ export async function removeWeekGoal(user: ScheduleUser, id: string) {
       throw new UserError(
         'Work is logged on this goal, so it stays. Mark it done, or drop it when the week ends.',
       );
+    // Its planned times go with it (2026-12-05: "Removed" left the goal on its day and on
+    // Home as a row with no actions). A time with a session recorded on it is kept: actual
+    // time is never thrown away by removing a plan. The row stays as "Deleted", as when one
+    // goal of a day is deleted, so a calendar sync takes its event away.
+    const planned = await tx.timeBlock.findMany({
+      where: {
+        weekGoalId: id,
+        dailyPlan: { userId: user.id },
+        status: 'PLANNED',
+        sessions: { none: {} },
+      },
+      select: { id: true },
+    });
+    for (const b of planned) {
+      await tx.timeBlock.update({
+        where: { id: b.id },
+        data: { status: 'CANCELLED', skipReason: 'Deleted', completedAt: null },
+      });
+      await tx.notificationLog.updateMany({
+        where: {
+          userId: user.id,
+          readAt: null,
+          type: { in: ['UPCOMING_BLOCK', 'OVERDUE_TASK'] },
+          dedupeKey: { contains: `:${b.id}:` },
+        },
+        data: { readAt: new Date() },
+      });
+    }
     await tx.weekGoal.delete({ where: { id } });
     await renumber(tx, user.id, week);
     return { ...g, week };

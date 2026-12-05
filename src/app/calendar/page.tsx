@@ -48,6 +48,10 @@ export const metadata = { title: 'Goal' };
 
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
+/** The week runs Monday to Sunday, so a routine's days are read in that order. */
+const mondayFirst = (days: number[]) =>
+  [...days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
+
 export default async function Calendar({
   searchParams,
 }: {
@@ -154,13 +158,15 @@ export default async function Calendar({
         meta={meta}
         // "Skipped: Let go · Skipped" said it twice.
         status={
-          meta.startsWith(resolutionText[resolution])
+          // "Time passed, nothing recorded · Not recorded" said it twice as well.
+          meta.startsWith(resolutionText[resolution]) ||
+          resolution === 'not-recorded'
             ? ''
             : resolutionText[resolution]
         }
         side={
           <Link
-            className="agenda-details"
+            className="agenda-details phone:inline-grid phone:min-h-10 phone:min-w-10 phone:place-items-center"
             href={`/today?date=${day}#block-${b.id}`}
             aria-label={`Open ${title} on Today, ${dayName(day)}`}
             prefetch={false}
@@ -171,7 +177,13 @@ export default async function Calendar({
       />
     );
   };
-  const leftCount = fact.total - fact.done;
+  // The heading counts the goals the card lists (2026-12-05): it used to count only the
+  // week's first seven, above a list that showed more.
+  const shown = {
+    total: weekRows.length,
+    done: weekRows.filter((g) => g.done).length,
+  };
+  const leftCount = shown.total - shown.done;
   return (
     <>
       <CategoryOptions />
@@ -189,7 +201,7 @@ export default async function Calendar({
         </h1>
         <nav className="flex items-center gap-1" aria-label="Week navigation">
           <Link
-            className="button secondary small inline-grid min-w-9 place-items-center px-0"
+            className="button secondary small inline-grid min-w-9 place-items-center px-0 phone:min-h-10 phone:min-w-10"
             href={`/calendar?date=${shiftDay(days[0], -7)}`}
             aria-label="Previous week"
             prefetch={false}
@@ -197,11 +209,11 @@ export default async function Calendar({
             <ChevronLeft size={16} aria-hidden="true" />
           </Link>
           {/* The arrows sit around what they change, as on Home. */}
-          <span className="px-1.5 text-[1.02rem] whitespace-nowrap text-ink-2">
+          <span className="min-w-[8.6rem] px-1.5 text-center text-[1.02rem] whitespace-nowrap text-ink-2">
             {weekRange(days)}
           </span>
           <Link
-            className="button secondary small inline-grid min-w-9 place-items-center px-0"
+            className="button secondary small inline-grid min-w-9 place-items-center px-0 phone:min-h-10 phone:min-w-10"
             href={`/calendar?date=${shiftDay(days[0], 7)}`}
             aria-label="Next week"
             prefetch={false}
@@ -237,7 +249,7 @@ export default async function Calendar({
             <span className="sr-only">
               {thisWeekShown ? 'This week’s goals' : 'The week’s goals'}:{' '}
             </span>
-            {fact.total
+            {shown.total
               ? leftCount
                 ? `${plural(leftCount, 'goal')} left`
                 : 'All goals done'
@@ -245,9 +257,9 @@ export default async function Calendar({
                 ? 'No goals were chosen'
                 : 'No goals chosen yet'}
           </h2>
-          {fact.total > 0 && (
+          {shown.total > 0 && (
             <p className="m-0 text-[0.9rem] text-meta">
-              {fact.done} of {fact.total} done
+              {shown.done} of {shown.total} done
               {fact.left > 0 && fact.daysLeft > 0
                 ? ` · ${plural(fact.daysLeft, 'day')} left`
                 : ''}
@@ -290,7 +302,8 @@ export default async function Calendar({
               variant="link"
               label={`${thisWeekShown ? 'Earlier this week' : 'Planned that week'} · ${board.earlier.length}`}
             >
-              <div className="agenda is-compact">
+              {/* Rows of other days say the day before the time: "Mon 30 · 07:30" needs its own room. */}
+              <div className="agenda is-compact [&_.agenda-row]:grid-cols-[118px_minmax(9rem,1fr)_minmax(0,auto)] phone:[&_.agenda-row]:grid-cols-[108px_minmax(0,1fr)]">
                 <ol className="plain-list agenda-rows">
                   {board.earlier.map((b) => blockRow(b, true))}
                 </ol>
@@ -307,7 +320,11 @@ export default async function Calendar({
                 .slice(0, 3)
                 .map(
                   (r) =>
-                    `${r.title} · ${r.weekdays.map((d) => WEEKDAY[d]).join(' ')} · ${r.startLocal}${r.enabled ? '' : ' · paused'}`,
+                    `${r.title} · ${mondayFirst(r.weekdays)
+                      .map((d) => WEEKDAY[d])
+                      .join(
+                        ' ',
+                      )} · ${r.startLocal}${r.enabled ? '' : ' · paused'}`,
                 )
                 .join('  ·  ')}
               {routines.length > 3 ? ` · ${routines.length - 3} more` : ''}
@@ -352,8 +369,10 @@ export default async function Calendar({
               <div>
                 <strong>{r.title}</strong>
                 <p className="muted">
-                  {r.weekdays.map((d) => WEEKDAY[d]).join(' ')} · {r.startLocal}
-                  –{r.endLocal}
+                  {mondayFirst(r.weekdays)
+                    .map((d) => WEEKDAY[d])
+                    .join(' ')}{' '}
+                  · {r.startLocal}–{r.endLocal}
                   {r.enabled ? '' : ' · Paused'}
                 </p>
               </div>

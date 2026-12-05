@@ -63,7 +63,7 @@ describe('Rumi noticed', () => {
         key: 'idle:technical',
         kind: 'idle',
         title: 'No Technical recorded in 6 days',
-        context: 'Last on Oct 21',
+        context: 'Last on 21 Oct',
         action: {
           label: 'Plan it with Rumi',
           ask: 'Plan a Technical block in my free time between today and Sunday.',
@@ -114,7 +114,7 @@ describe('Rumi noticed', () => {
       }),
     );
     expect(cards.map((c) => [c.title, c.context])).toEqual([
-      ['No DSA recorded since Oct 21', 'Planned, not recorded'],
+      ['No DSA recorded since 21 Oct', 'Planned, not recorded'],
     ]);
   });
 
@@ -189,7 +189,7 @@ describe('Rumi noticed', () => {
     expect(cards.map((c) => c.key)).toEqual(['interview:r1', 'idle:dsa']);
     expect(cards[0]).toMatchObject({
       title: 'Northwind System design in 2 days, 2 prep items open',
-      context: 'Thu, Oct 29 at 15:00',
+      context: 'Thu 29 Oct at 15:00',
       action: { label: 'Open prep', href: '/jobs/a1#round-r1' },
     });
   });

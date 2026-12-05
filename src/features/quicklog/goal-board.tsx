@@ -70,9 +70,11 @@ export function GoalBoard<B>({
               row.type === 'block' ? (
                 <li
                   key={`b-${(row.block as { id: string }).id}`}
-                  className="border-t border-divider px-3 first:border-t-0 [&_.agenda-row]:list-none"
+                  className="agenda is-compact border-t border-divider px-[17px] first:border-t-0 phone:px-2.5 [&_.agenda-row]:list-none"
                 >
-                  <ol className="plain-list agenda-rows agenda is-compact">
+                  {/* The compact rules hang on an ancestor: on the list itself the day's
+                      timeline rule stayed and ran through the title (2026-12-05). */}
+                  <ol className="plain-list agenda-rows">
                     {renderBlock(row.block)}
                   </ol>
                 </li>
@@ -286,23 +288,53 @@ function GoalRow<B>({
                 >
                   <input type="hidden" name="goalId" value={g.id} />
                   <button className={ITEM} aria-label={`Start now: ${g.title}`}>
-                    Start now
+                    Start
                   </button>
                 </ActionForm>
               )}
-            {!g.progress?.done && (
+            {/* Always offered (2026-12-05): a goal with work logged answers why it stays. */}
+            <ActionForm action={weekGoalAction} broadcast="week">
+              <input type="hidden" name="id" value={g.id} />
+              <button
+                className={`${ITEM} danger`}
+                name="op"
+                value="remove"
+                aria-label={`Remove: ${g.title}`}
+              >
+                Remove
+              </button>
+            </ActionForm>
+          </MoreMenu>
+        </div>
+      )}
+      {/* A goal ticked by mistake can be taken back, or removed (2026-12-05). */}
+      {!over && g.done && g.kind === 'own' && (
+        <div className="flex flex-none items-center">
+          <MoreMenu label={`More for ${g.title}`}>
+            {!g.progress && (
               <ActionForm action={weekGoalAction} broadcast="week">
                 <input type="hidden" name="id" value={g.id} />
                 <button
-                  className={`${ITEM} danger`}
+                  className={ITEM}
                   name="op"
-                  value="remove"
-                  aria-label={`Remove: ${g.title}`}
+                  value="undo"
+                  aria-label={`Not done: ${g.title}`}
                 >
-                  Remove
+                  Not done
                 </button>
               </ActionForm>
             )}
+            <ActionForm action={weekGoalAction} broadcast="week">
+              <input type="hidden" name="id" value={g.id} />
+              <button
+                className={`${ITEM} danger`}
+                name="op"
+                value="remove"
+                aria-label={`Remove: ${g.title}`}
+              >
+                Remove
+              </button>
+            </ActionForm>
           </MoreMenu>
         </div>
       )}

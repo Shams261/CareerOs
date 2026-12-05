@@ -154,7 +154,7 @@ describe.skipIf(!url)('job pipeline PostgreSQL integrity', () => {
       workArrangement: 'HYBRID',
       priority: 1,
       recruiterName: 'Jane Doe',
-      compensationNotes: 'Base 150k; deadline Oct 3',
+      compensationNotes: 'Base 150k; deadline 3 Oct',
     });
     expect(edited).toMatchObject({
       recruiterName: 'Jane Doe',
@@ -647,7 +647,7 @@ describe.skipIf(!url)('job pipeline PostgreSQL integrity', () => {
       where: interviews,
     });
     expect(dayReminder.title).toBe(
-      'Your Reminder Co Coding round interview is tomorrow, Fri, Sep 25 at 09:00. 1 prep item open.',
+      'Your Reminder Co Coding round interview is tomorrow, Fri 25 Sep at 09:00. 1 prep item open.',
     );
     // Next day while overdue: no repeat for the same planned date.
     await processNotifications(new Date('2026-09-25T12:30:00Z'));

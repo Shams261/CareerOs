@@ -77,9 +77,9 @@ export function AccountGroup({ v }: { v: SettingsView }) {
               </strong>
               <span className="muted">
                 Last active{' '}
-                {formatInTimeZone(s.lastSeenAt, user.timezone, 'MMM d, HH:mm')}{' '}
+                {formatInTimeZone(s.lastSeenAt, user.timezone, 'd MMM, HH:mm')}{' '}
                 · signed in{' '}
-                {formatInTimeZone(s.createdAt, user.timezone, 'MMM d')}
+                {formatInTimeZone(s.createdAt, user.timezone, 'd MMM')}
               </span>
             </li>
           ))}

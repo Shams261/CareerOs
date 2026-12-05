@@ -136,7 +136,7 @@ export function seasonGrid({
     }
     weeks.push(week);
   }
-  const range = `${formatInTimeZone(new Date(`${start}T12:00:00Z`), 'UTC', 'MMM d')} – ${formatInTimeZone(new Date(`${today}T12:00:00Z`), 'UTC', 'MMM d')}`;
+  const range = `${formatInTimeZone(new Date(`${start}T12:00:00Z`), 'UTC', 'd MMM')} – ${formatInTimeZone(new Date(`${today}T12:00:00Z`), 'UTC', 'd MMM')}`;
   return { weeks, range, clipped };
 }
 

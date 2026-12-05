@@ -20,6 +20,7 @@ import {
   addDayGoal,
   finishGoal,
   moveGoal,
+  scheduleGoal,
   startGoal,
 } from '../src/features/quicklog/goals';
 import { quickAttempt, startTarget } from '../src/features/quicklog/service';
@@ -700,6 +701,65 @@ describe.skipIf(!url)('this week’s goals (WI-152)', () => {
       at(4),
     );
     expect((await removeWeekGoal(u, spare.id)).week).toBe(WEEK);
+    // One more unit on a counted goal leaves a later time of today planned.
+    const counted = await addOwnGoal(
+      u,
+      { title: 'Counted', target: 3, weekStart: WEEK },
+      at(4),
+    );
+    await scheduleGoal(
+      u,
+      {
+        goalId: counted.id,
+        day: FRI,
+        startLocal: '23:30',
+        minutes: 15,
+        allowOverlap: true,
+      },
+      at(4),
+    );
+    await finishGoal(
+      u,
+      { goalId: counted.id, requestId: randomUUID(), count: 1 },
+      at(5),
+    );
+    expect(
+      (
+        await prisma.timeBlock.findFirstOrThrow({
+          where: { weekGoalId: counted.id },
+        })
+      ).status,
+    ).toBe('PLANNED');
+    // A removed goal takes its planned time with it (2026-12-05: "Removed" left the goal on
+    // its day and on Home as a row with no actions).
+    const timed = await addOwnGoal(
+      u,
+      { title: 'Timed', weekStart: WEEK },
+      at(4),
+    );
+    await scheduleGoal(
+      u,
+      {
+        goalId: timed.id,
+        day: FRI,
+        startLocal: '23:00',
+        minutes: 25,
+        allowOverlap: true,
+      },
+      at(4),
+    );
+    const slot = await prisma.timeBlock.findFirstOrThrow({
+      where: { weekGoalId: timed.id },
+    });
+    expect(slot.status).toBe('PLANNED');
+    await removeWeekGoal(u, timed.id);
+    expect(
+      await prisma.timeBlock.findUniqueOrThrow({ where: { id: slot.id } }),
+    ).toMatchObject({
+      status: 'CANCELLED',
+      skipReason: 'Deleted',
+      weekGoalId: null,
+    });
     // Work is never logged for a day that has not come.
     await expect(
       finishGoal(

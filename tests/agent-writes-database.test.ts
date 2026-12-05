@@ -251,7 +251,7 @@ describe.skipIf(!url)('Rumi’s small writes (WI-102, PostgreSQL)', () => {
     expect(actions[0]).toMatchObject({
       tool: 'add_block',
       label: 'Goal added',
-      detail: 'Wed, Nov 4 · 19:00–20:00 · Graphs · DSA',
+      detail: 'Wed 4 Nov · 19:00–20:00 · Graphs · DSA',
       undo: { kind: 'cancel-block' },
     });
     const added = await prisma.timeBlock.findMany({
