@@ -3167,26 +3167,10 @@ a.attention-link:hover .attention-title {
 .attention-chevron {
   color: var(--muted);
 }
-.attention-read {
-  padding: 0 0 8px 66px;
-}
-.attention-read fieldset {
-  border: 0;
-  margin: 0;
-  padding: 0;
-}
 .attention-empty {
   font-size: 14px;
   color: var(--ink-2);
   margin: 8px 0;
-}
-
-.attention-pager {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  margin-top: 12px;
 }
 /* Side panels: right-side modal on wide screens, a full sheet on phones. */
 .side-panel-root {
@@ -6220,15 +6204,6 @@ html[data-panel-open] .rumi-fab-wrap {
 .nudge.has-pose > .nudge-line {
   padding-right: 96px;
 }
-.welcome-hero.has-pose {
-  position: relative;
-  padding-right: 164px;
-}
-.welcome-pose {
-  position: absolute;
-  right: 22px;
-  bottom: 14px;
-}
 .week-summary.has-pose {
   display: flex;
   align-items: center;
@@ -6248,16 +6223,6 @@ html[data-panel-open] .rumi-fab-wrap {
 }
 .head-pose {
   margin-right: -4px;
-}
-@media (max-width: 700px) {
-  .welcome-hero.has-pose {
-    padding-right: 112px;
-  }
-  .welcome-pose {
-    --pose: 92px;
-    width: 92px !important;
-    right: 12px;
-  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .rumi-lid {
@@ -6654,57 +6619,6 @@ html[data-panel-open] .rumi-fab-wrap {
 
 /* Today's home (WI-065, ADR-027): the empty account's welcome and steps, the facts as chips,
    the Up next card and This week with its thin bar. Tokens only; motion only on request. */
-.home-head {
-  margin-bottom: 20px;
-}
-.home-head h1 {
-  margin: 4px 0 0;
-}
-.home-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
-  gap: 24px;
-  align-items: start;
-}
-.home-main {
-  display: grid;
-  gap: 20px;
-  min-width: 0;
-}
-.welcome-hero {
-  padding: 28px 30px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--primary-soft);
-}
-.welcome-eyebrow {
-  color: var(--primary);
-}
-.welcome-hero h2 {
-  margin: 8px 0 8px;
-  font-size: clamp(24px, 2.6vw, 30px);
-  letter-spacing: -0.02em;
-}
-.welcome-hero > p:not(.eyebrow) {
-  max-width: 52ch;
-  margin: 0 0 20px;
-  color: var(--ink-2);
-}
-.welcome-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 16px;
-}
-.welcome-actions .button svg {
-  vertical-align: -0.15em;
-}
-
-.home-pace {
-  margin: 0;
-  font-size: 14px;
-  color: var(--muted);
-}
 
 .agenda-earlier-fold {
   margin: 4px 0 8px;
@@ -6875,16 +6789,6 @@ html[data-panel-open] .rumi-fab-wrap {
   to {
     opacity: 1;
     transform: none;
-  }
-}
-@media (max-width: 900px) {
-  .home-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-@media (max-width: 700px) {
-  .welcome-hero {
-    padding: 22px 20px;
   }
 }
 
@@ -7147,12 +7051,6 @@ html[data-panel-open] .rumi-fab-wrap {
   to {
     stroke-dashoffset: 0;
   }
-}
-
-/* The band carries the date, so the title row's date line steps aside while it shows. */
-.today-head[data-band='on'] .today-date,
-.home-head[data-band='on'] > .eyebrow {
-  display: none;
 }
 
 /* Toasts (WI-080 fix): a refusal floats at the foot of the screen, above the phone bar. */
