@@ -12,6 +12,23 @@ import {
 } from './week-items-domain';
 import { OPEN_ITEM_EVENT } from './events';
 import { ItemBody } from './item-body';
+import { cn } from '@/lib/utils';
+import { CHEVRON, CHEVRON_OPEN, statusBadgeClass } from './classes';
+
+// An item's row is a card; the open one is outlined. No overflow clip: the row's menu opens
+// below its foot (WI-089). (The old shadow named a token that does not exist: none was drawn.)
+const ROW = 'rounded-md border bg-surface';
+const ROW_OPEN = 'border-primary';
+// The row's button: icon, title, state, chevron. A phone drops the state.
+const TOGGLE =
+  'grid min-h-[52px] w-full cursor-pointer grid-cols-[22px_minmax(0,1fr)_auto_18px] items-center gap-3 px-4 py-[13px] text-left [background:none] [border:0] [font:inherit] text-ink focus-visible:outline-offset-[-3px] phone:grid-cols-[22px_minmax(0,1fr)_18px] phone:text-[15px]';
+const TITLE = 'min-w-0 [overflow-wrap:anywhere]';
+// The card under the title lines up with it; on a phone it takes the row's width.
+const BODY =
+  'pt-0.5 pr-[18px] pb-[18px] pl-[52px] phone:px-3.5 phone:pt-0.5 phone:pb-4';
+// The row's answer floats at the foot of the screen, above the phone bar (WI-089).
+const FLOAT =
+  'fixed bottom-[calc(20px+env(safe-area-inset-bottom,0px))] left-1/2 z-60 m-0 max-w-[calc(100vw-32px)] [transform:translateX(-50%)] border border-primary text-[14px] [box-shadow:var(--shadow-md)] phone:bottom-[calc(84px+env(safe-area-inset-bottom,0px))]';
 
 type RowLinks = {
   learningTopic: { id: string; title: string; subject: string } | null;
@@ -66,7 +83,17 @@ function StatusIcon({ status, pop }: { status: ItemStatus; pop: boolean }) {
     size: 20,
     'aria-hidden': true as const,
     strokeWidth: 1.8,
-    className: `item-icon${status === 'DONE' ? ' is-done' : status === 'IN_PROGRESS' ? ' is-active' : ''}${pop ? ' is-pop' : ''}`,
+    // In a row the icon is quiet until the item is started (teal) or done (green); it pops
+    // once when the item turns done, where motion is allowed.
+    className: cn(
+      'item-icon',
+      status === 'DONE'
+        ? 'is-done text-success'
+        : status === 'IN_PROGRESS'
+          ? 'is-active text-primary'
+          : 'text-border-strong',
+      pop && 'motion-safe:animate-[silsila-pop_600ms_var(--motion-easing)]',
+    ),
   };
   if (status === 'DONE') return <CircleCheck {...common} />;
   if (status === 'IN_PROGRESS') return <CircleDot {...common} />;
@@ -158,7 +185,7 @@ export function WeekItems({
   );
   const toggleOf = (id: string) =>
     document.querySelector<HTMLButtonElement>(
-      `#week-item-${id} .week-item-toggle`,
+      `#week-item-${id} button[data-item]`,
     );
   const flip = (id: string, f: FormData) => {
     const op = f.get('op');
@@ -242,7 +269,7 @@ export function WeekItems({
   // Keyboard: the page's shortcut list presses these hidden buttons.
   const toggles = () => [
     ...(listRef.current?.querySelectorAll<HTMLButtonElement>(
-      '.week-item-toggle',
+      'button[data-item]',
     ) ?? []),
   ];
   const move = (delta: 1 | -1) => {
@@ -297,11 +324,11 @@ export function WeekItems({
             // The focused row's prompt, opening it first; else the open row's.
             const focused = document.activeElement as HTMLElement | null;
             const id =
-              focused?.closest<HTMLElement>('.week-item-toggle')?.dataset.item;
+              focused?.closest<HTMLElement>('button[data-item]')?.dataset.item;
             const target = id ?? open;
             if (id && id !== open) setOpen(id);
             setTimeout(
-              () => pressIn(target, '.pane-tool-main, .study-prompt button'),
+              () => pressIn(target, '[data-copy-prompt], .study-prompt button'),
               50,
             );
           }}
@@ -326,9 +353,9 @@ export function WeekItems({
       </span>
       {/* The row's answer (Done · Undo, Removed · Undo) floats at the foot of the screen, so it
           is in view wherever the open row sits (WI-089). */}
-      <FeedbackOutlet channel="roadmap-items" className="feedback-float" />
+      <FeedbackOutlet channel="roadmap-items" className={FLOAT} />
       {!shown.length && (
-        <p className="muted week-empty">
+        <p className="muted px-0 py-2">
           {q ? `Nothing matches “${q}” in this week.` : 'Nothing matches here.'}
         </p>
       )}
@@ -348,27 +375,42 @@ export function WeekItems({
             <li
               key={r.item.id}
               id={`week-item-${r.item.id}`}
-              className={`week-item is-${status.toLowerCase().replace('_', '-')}${isOpen ? ' is-open' : ''}`}
+              // The journeys find a row, its state and whether it is open by these.
+              data-week-item
+              data-status={status.toLowerCase()}
+              data-open={isOpen || undefined}
+              className={cn(ROW, isOpen ? ROW_OPEN : 'border-border')}
             >
-              <h2 className="week-item-head">
+              <h2 className="m-0 text-[length:inherit]">
                 <button
                   type="button"
-                  className="week-item-toggle"
+                  className={TOGGLE}
                   data-item={r.item.id}
                   aria-expanded={isOpen}
                   aria-controls={bodyId}
                   onClick={() => setOpen(isOpen ? null : r.item.id)}
                 >
                   <StatusIcon status={status} pop={popped === r.item.id} />
-                  <span className="week-item-title">
+                  <span
+                    className={cn(
+                      TITLE,
+                      isOpen ? 'text-[19px] phone:text-[17px]' : 'text-[16px]',
+                      // A finished item steps back, unless it is the open one.
+                      status === 'DONE' && !isOpen
+                        ? 'font-medium text-ink-2'
+                        : 'font-semibold',
+                    )}
+                  >
                     <span className="sr-only">{statusText[status]}: </span>
                     {r.item.title}
                     {r.item.priority === 1 && (
-                      <span className="pill priority">P0</span>
+                      <span className="pill priority ml-2 px-1.5 py-px align-[2px] text-[10px]">
+                        P0
+                      </span>
                     )}
                   </span>
                   <span
-                    className={`status-badge is-${badge.tone} week-item-badge`}
+                    className={`${statusBadgeClass(badge.tone)} whitespace-nowrap phone:hidden`}
                     aria-hidden="true"
                   >
                     {badge.text}
@@ -376,11 +418,11 @@ export function WeekItems({
                   <ChevronDown
                     size={18}
                     aria-hidden="true"
-                    className="week-item-chevron"
+                    className={cn(CHEVRON, isOpen ? CHEVRON_OPEN : 'text-meta')}
                   />
                 </button>
               </h2>
-              <div id={bodyId} className="week-item-body" hidden={!isOpen}>
+              <div id={bodyId} className={BODY} hidden={!isOpen}>
                 {isOpen && (
                   <ItemBody
                     key={r.item.id}

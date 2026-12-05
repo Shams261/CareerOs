@@ -34,7 +34,7 @@ export default async function Learn() {
       </div>
       {!data.subjects.length ? (
         <section className="card setup-card" aria-labelledby="setup-heading">
-          <BrandMark className="setup-mark" />
+          <BrandMark className="mb-3.5 h-6 w-12 text-border-strong" />
           <p className="eyebrow">Start here</p>
           <h2 id="setup-heading">Learning is organised by subject.</h2>
           <p>
@@ -45,7 +45,7 @@ export default async function Learn() {
         </section>
       ) : (
         <>
-          <section className="card today-focus">
+          <section className="card border-t-[3px] border-t-primary">
             <div className="form-grid">
               <div>
                 <p className="eyebrow">Current focus</p>

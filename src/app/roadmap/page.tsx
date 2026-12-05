@@ -85,17 +85,20 @@ export default async function RoadmapPage() {
           </div>
         </div>
       </header>
-      <div className="roadmap-single">
+      <div className="mt-2 max-w-[1040px] min-[1600px]:mx-auto min-[1600px]:max-w-[1180px]">
         {/* The Target and this week's goals are on Goal since WI-152; here is what to study. */}
         {dueRows.length > 0 && (
-          <p className="more-line">
-            <PanelButton panel="revision" className="link-button">
+          <p className="mx-0 mt-3.5 mb-1.5 flex flex-wrap gap-x-5 gap-y-1.5 text-[15px]">
+            <PanelButton
+              panel="revision"
+              className="link-button [&_svg]:align-[-0.12em]"
+            >
               {dueRows.length} due for revision{' '}
               <ArrowRight size={14} aria-hidden="true" />
             </PanelButton>
           </p>
         )}
-        <section aria-labelledby="roadmaps-heading">
+        <section aria-labelledby="roadmaps-heading" className="mt-[34px]">
           <div className="agenda-head">
             <h2 id="roadmaps-heading" className="agenda-heading">
               Roadmaps{' '}
@@ -111,10 +114,10 @@ export default async function RoadmapPage() {
           </div>
           <FeedbackOutlet channel="roadmaps" className="mb-2" />
           {!live.length && (
-            <div className="empty-state">
-              <RoadmapIllustration className="setup-illustration" />
-              <h3>Your first roadmap</h3>
-              <p className="empty">
+            <div className="grid max-w-(--reading-max) justify-items-start gap-1 px-0 pt-2 pb-3">
+              <RoadmapIllustration className="mb-2.5 text-primary" />
+              <h3 className="m-0">Your first roadmap</h3>
+              <p className="empty m-0">
                 A roadmap is the list of topics and questions you want to be
                 ready for, in weeks or sections, with what you have covered and
                 what came up in interviews. Import your study material, or start
@@ -139,7 +142,7 @@ export default async function RoadmapPage() {
               />
             </SidePanel>
           ))}
-          <div className="roadmap-add">
+          <div className="mt-[26px] flex justify-center [&_.disclosure-panel]:mx-auto [&_.disclosure-panel]:w-full [&_.disclosure-panel]:max-w-[640px]">
             <Disclosure
               label="Add your own roadmap"
               variant={live.length ? 'secondary' : 'primary'}

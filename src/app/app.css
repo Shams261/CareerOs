@@ -460,20 +460,6 @@ details[open] > summary {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.learning-mastery {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 1rem;
-  margin: 1rem 0;
-}
-.learning-mastery dt {
-  text-transform: capitalize;
-  color: var(--muted);
-}
-.learning-mastery dd {
-  margin: 0.35rem 0;
-  font-weight: 600;
-}
 .learning-history {
   border-bottom: 1px solid var(--border);
   padding: 1rem 0;
@@ -508,46 +494,6 @@ details[open] > summary {
   font-weight: 600;
 }
 
-/* WI-007 weekly review. Named review-bar since WI-097: Today's week card took .week-bar
-   in WI-065 and its 6 px pill clipped these bars and their labels. */
-.review-bar {
-  margin: 0.6rem 0;
-}
-.review-bar .row {
-  flex-wrap: wrap;
-  gap: 4px 12px;
-}
-.review-bar-track {
-  position: relative;
-  height: 14px;
-  background: var(--subtle);
-  border-radius: 4px;
-  margin-top: 4px;
-}
-.review-bar-planned,
-.review-bar-actual {
-  position: absolute;
-  left: 0;
-  border-radius: 4px;
-}
-.review-bar-planned {
-  top: 0;
-  height: 14px;
-  border: 1px solid var(--primary);
-  background: transparent;
-}
-.review-bar-actual {
-  top: 3px;
-  height: 8px;
-  background: var(--primary);
-}
-.week-days {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 12px 16px;
-  margin: 0.5rem 0;
-  overflow-wrap: anywhere;
-}
 .prep-item > .actions {
   flex-wrap: wrap;
   margin: 0;
@@ -670,9 +616,6 @@ summary {
 ::selection {
   background: var(--tint);
   color: var(--foreground);
-}
-.today-focus {
-  border-top: 3px solid var(--primary);
 }
 .login-shell {
   min-height: 100vh;
@@ -882,12 +825,6 @@ summary {
 .setup-card > p {
   margin-bottom: 18px;
 }
-.day-nav {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
 .block-origin {
   margin-top: 2px;
 }
@@ -895,49 +832,6 @@ summary {
   font-size: 13px;
   color: var(--muted);
   margin-top: 10px;
-}
-.stepper {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-bottom: 24px;
-  padding: 4px;
-  background: var(--surface-muted);
-  border-radius: var(--radius-md);
-  width: fit-content;
-  max-width: 100%;
-}
-.stepper a {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 8px 14px;
-  border-radius: var(--radius-sm);
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink-2);
-}
-.stepper a[aria-current='step'] {
-  background: var(--surface);
-  color: var(--foreground);
-  box-shadow: var(--shadow-sm);
-}
-.stepper a:hover:not([aria-current='step']) {
-  color: var(--foreground);
-}
-.stepper .step-number {
-  display: inline-grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--subtle);
-  font-size: 11px;
-}
-.stepper a[aria-current='step'] .step-number {
-  background: var(--primary);
-  color: var(--on-primary);
 }
 .day-line {
   display: grid;
@@ -961,11 +855,6 @@ summary {
   align-items: center;
   font-size: 13px;
   color: var(--muted);
-}
-.step-foot {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 20px;
 }
 @media (max-width: 700px) {
   .page-head {
@@ -1120,56 +1009,6 @@ summary {
 }
 
 /* WI-010: the week at a glance. */
-.week-chart {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 8px;
-  height: 120px;
-  align-items: end;
-}
-.week-col {
-  display: grid;
-  grid-template-rows: 1fr auto;
-  height: 100%;
-  gap: 6px;
-  border-radius: var(--radius-sm);
-  padding: 4px 4px 0;
-}
-.week-col.is-today {
-  background: var(--tint);
-}
-.week-col.is-today .week-col-label {
-  color: var(--ink-2);
-}
-.week-bars {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 3px;
-  height: 100%;
-}
-.week-bar-p,
-.week-bar-a {
-  display: block;
-  width: 12px;
-  min-height: 2px;
-  border-radius: 3px 3px 0 0;
-}
-.week-bar-p {
-  border: 1px solid var(--primary);
-  border-bottom: 0;
-  background: transparent;
-}
-.week-bar-a {
-  background: var(--primary);
-}
-.week-col-label {
-  font-size: 11px;
-  text-align: center;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
 .legend::before {
   content: '';
   display: inline-block;
@@ -1178,12 +1017,6 @@ summary {
   border-radius: 2px;
   margin-right: 6px;
   vertical-align: -1px;
-}
-.legend-p::before {
-  border: 1px solid var(--primary);
-}
-.legend-a::before {
-  background: var(--primary);
 }
 
 /* WI-010: motion, lightly. Everything here is off under reduced motion. */
@@ -1204,8 +1037,7 @@ summary {
     }
   }
   .card,
-  .setup-card,
-  .today-focus {
+  .setup-card {
     animation: silsila-rise var(--motion-slow) var(--motion-easing) both;
   }
   .disclosure-panel {
@@ -1216,10 +1048,6 @@ summary {
   }
   .live-dot {
     animation: silsila-breathe 2.4s ease-in-out infinite;
-  }
-  .week-bar-p,
-  .week-bar-a {
-    transition: height var(--motion-slow) var(--motion-easing);
   }
 }
 .live-dot {
@@ -1480,12 +1308,6 @@ kbd {
   vertical-align: -2px;
   color: var(--muted);
 }
-.setup-mark {
-  width: 48px;
-  height: 24px;
-  color: var(--border-strong);
-  margin-bottom: 14px;
-}
 @media (prefers-reduced-motion: no-preference) {
   .shortcuts {
     animation: silsila-rise var(--motion-normal) var(--motion-easing) both;
@@ -1725,9 +1547,6 @@ kbd {
     color var(--motion-normal) var(--motion-easing),
     transform var(--motion-normal) var(--motion-easing);
 }
-.item-icon.is-pop {
-  animation: silsila-pop 600ms var(--motion-easing);
-}
 @keyframes silsila-pop {
   0% {
     transform: scale(0.8);
@@ -1744,28 +1563,6 @@ kbd {
   display: inline-flex;
   gap: 8px;
   align-items: center;
-}
-.asked-form fieldset {
-  display: grid;
-}
-.asked-form label {
-  font-size: 13px;
-  color: var(--muted);
-  margin: 0;
-  max-width: 360px;
-}
-.asked-form input {
-  margin-top: 4px;
-  width: 100%;
-  box-sizing: border-box;
-  min-height: 36px;
-  padding: 6px 10px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .item-icon.is-pop {
-    animation: none;
-  }
 }
 
 /* WI-014: the phone shell and the row recipe. */
@@ -1889,25 +1686,6 @@ span > svg {
   box-shadow: 0 0 0 3px var(--error-bg);
 }
 /* Secondary block actions: inline on a desktop, behind "More" on a phone. */
-/* WI-017 (items 11–16): launcher, interview rows, roadmap panel order, application
-   details, two-surface depth, optimistic rows and illustrated empties. */
-.setup-illustration {
-  color: var(--primary);
-  margin-bottom: 10px;
-}
-.empty-state {
-  display: grid;
-  justify-items: start;
-  gap: 4px;
-  max-width: var(--reading-max);
-  padding: 8px 0 12px;
-}
-.empty-state h3 {
-  margin: 0;
-}
-.empty-state p {
-  margin: 0;
-}
 /* Roadmap panel: Done when → scope → references → prompt → note → actions. */
 
 .pill.priority {
@@ -2138,29 +1916,6 @@ span > svg {
   margin: 0;
   font-size: 36px;
   letter-spacing: -0.02em;
-}
-.today-date {
-  font-size: 20px;
-  font-weight: 400;
-  color: var(--ink-2);
-}
-.today-title .day-nav {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-}
-.day-nav-step {
-  min-width: 28px;
-  min-height: 28px;
-  padding: 0 4px;
-  border-color: transparent;
-  background: transparent;
-  color: var(--muted);
-}
-.day-nav-step:hover {
-  color: var(--primary);
-  background: var(--subtle);
 }
 
 .today-utils {
@@ -2510,8 +2265,7 @@ a.attention-link:hover .attention-title {
    sections are Plan's own. */
 
 /* WI-022: Jobs as moves. The list and the rail reuse Today's workspace and rows. */
-.jobs-workspace.is-today,
-.review-workspace.is-today {
+.jobs-workspace.is-today {
   grid-template-areas: 'main rail';
   grid-template-columns: minmax(0, 1fr) 340px;
   grid-template-rows: none;
@@ -2676,8 +2430,7 @@ a.attention-link:hover .attention-title {
 }
 @media (max-width: 1099px) {
   /* One column: the list first, the rail after it (WI-096; the roadmap since WI-060). */
-  .jobs-workspace.is-today,
-  .review-workspace.is-today {
+  .jobs-workspace.is-today {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: 'main' 'rail';
   }
@@ -2725,67 +2478,6 @@ a.attention-link:hover .attention-title {
 }
 
 /* WI-024: the Weekly review closes the week with Today's rows. */
-/* Weekly review step 1 as a summary (WI-054). */
-.review-summary {
-  margin-top: 22px;
-  padding-top: 18px;
-  border-top: 1px solid var(--border-subtle);
-}
-.review-summary h3 {
-  margin: 0 0 4px;
-  font-size: 17px;
-}
-.review-summary h4 {
-  margin: 16px 0 4px;
-  font-size: 15px;
-}
-.review-kinds {
-  display: grid;
-  gap: 4px;
-  margin: 10px 0 0;
-}
-.review-kinds li {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  font-size: 14px;
-}
-.next-rows {
-  margin: 0 0 12px;
-  display: grid;
-  gap: 0;
-}
-.next-row {
-  display: grid;
-  grid-template-columns: 150px minmax(0, 1fr);
-  gap: 2px 16px;
-  padding: 10px 0;
-  border-top: 1px solid var(--border-subtle);
-  font-size: 15px;
-}
-.next-row:first-child {
-  border-top: 0;
-}
-.next-row-when {
-  color: var(--ink-2);
-  font-variant-numeric: tabular-nums;
-}
-.next-row .link {
-  font-size: inherit;
-}
-.next-row .muted {
-  grid-column: 2;
-  font-size: 13px;
-}
-@media (max-width: 700px) {
-  .next-row {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .next-row .muted {
-    grid-column: 1;
-  }
-}
 
 /* A header whose primary stays visible beside the More menu on narrow screens. */
 .today-head-actions {
@@ -3441,38 +3133,6 @@ button.attention-link {
   color: var(--ink-2);
   font-size: 14px;
 }
-.kept-cards {
-  display: grid;
-  gap: 8px;
-}
-.kept-cards .eyebrow {
-  margin: 0;
-}
-.kept-card {
-  display: grid;
-  gap: 4px;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-}
-.kept-card p {
-  margin: 0;
-}
-.kept-card-q {
-  font-weight: 600;
-}
-.kept-card-change {
-  font-size: 14px;
-}
-.kept-card ul {
-  margin: 0;
-  padding-left: 18px;
-  list-style: disc;
-  font-size: 14px;
-}
-.kept-card form {
-  margin: 0;
-}
 
 /* WI-032: the revision deck. */
 .deck-items li {
@@ -3486,205 +3146,6 @@ button.attention-link {
 }
 .deck-items form {
   margin: 0;
-}
-
-/* Day Print (WI-033): a closed day as a picture. */
-.day-print {
-  display: grid;
-  gap: 10px;
-  max-width: 480px;
-  margin: 0 0 16px;
-  padding: 18px 20px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-}
-.day-print h2,
-.day-print p {
-  margin: 0;
-}
-.day-print h2 {
-  font-size: 19px;
-}
-.day-print-svg {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-.day-print-headline {
-  font-size: 18px;
-  font-weight: 600;
-}
-.day-print-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 14px;
-  color: var(--ink-2);
-}
-.day-print-legend li {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.day-print-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 999px;
-}
-.day-print-actions {
-  margin: 0;
-  align-items: center;
-}
-/* Today's print in the rail (WI-082): the size of the other rail cards. */
-.day-print.is-rail {
-  max-width: none;
-  margin: 0 0 24px;
-  gap: 8px;
-}
-.day-print.is-rail .day-print-headline {
-  font-size: 14px;
-  font-weight: 500;
-}
-.day-print.is-rail .day-print-legend {
-  font-size: 13px;
-}
-.day-print.is-rail .day-print-actions {
-  margin-top: 2px;
-}
-.day-print.is-rail .day-print-ask > fieldset {
-  font-size: 14px;
-}
-.day-print-ask > fieldset {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 10px;
-  margin: 4px 0 0;
-  padding: 10px 12px;
-  border: 0;
-  border-radius: var(--radius-md);
-  background: var(--surface-2);
-  font-size: 15px;
-}
-
-/* Look Back (WI-034): the season grid, the moment card and the month. */
-.look-back-range {
-  font-size: 14px;
-}
-.look-back {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
-  gap: 20px;
-  align-items: start;
-}
-@media (max-width: 1100px) {
-  .look-back {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-.look-back-grid {
-  display: grid;
-  gap: 10px;
-  padding: 14px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-}
-.look-back-note {
-  margin: 0;
-  font-size: 14px;
-}
-.season-grid {
-  width: 100%;
-  border-collapse: separate;
-  border-spacing: 6px;
-  table-layout: fixed;
-}
-.season-grid th {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted);
-}
-.season-cell {
-  padding: 0;
-  background: #f4f1ea;
-  border-radius: 10px;
-  aspect-ratio: 1;
-}
-.season-cell a {
-  display: block;
-  border-radius: 10px;
-}
-.season-cell a:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-.season-cell.is-today {
-  box-shadow: inset 0 0 0 2px var(--primary);
-}
-.season-cell.is-future {
-  opacity: 0.45;
-}
-.season-art {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-.look-back-side {
-  display: grid;
-  gap: 16px;
-}
-.moment-card,
-.month-card {
-  display: grid;
-  gap: 8px;
-  padding: 18px 20px;
-  border-radius: var(--radius-lg);
-}
-.moment-card h2,
-.moment-card p,
-.month-card h2,
-.month-card p {
-  margin: 0;
-}
-.moment-card {
-  background: var(--text-primary);
-  color: var(--surface);
-}
-.moment-card .eyebrow {
-  color: inherit;
-  opacity: 0.7;
-}
-.moment-card .button {
-  justify-self: start;
-}
-.month-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-sm);
-}
-.month-lines {
-  margin: 0;
-  padding-left: 18px;
-  list-style: disc;
-}
-.moment-list li {
-  display: grid;
-  gap: 2px;
-  padding: 10px 0;
-  border-top: 1px solid var(--border-subtle);
-}
-.moment-list p {
-  margin: 0;
-}
-.moment-title {
-  font-weight: 600;
 }
 
 /* WI-036: the command bar. */
@@ -4256,11 +3717,6 @@ button.attention-link {
   margin: 0;
   font-size: 14px;
 }
-.review-patterns {
-  margin: 12px 0 0;
-  font-size: 14px;
-  color: var(--text-secondary);
-}
 @media (max-width: 700px) {
   .rumi-plan li {
     grid-template-columns: minmax(0, 1fr);
@@ -4501,17 +3957,6 @@ button.attention-link {
     font-size: 24px;
     white-space: nowrap;
   }
-  /* The tab bar's Today goes back to today, so the header keeps only the arrows. */
-  .today-head .day-nav > a:not(.day-nav-step) {
-    display: none;
-  }
-  .today-head .today-date {
-    font-size: 16px;
-    white-space: nowrap;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
 
   /* Another day: the date is the heading; "Past day" stays for screen readers. */
   .today-head.is-other-day .today-title h1 {
@@ -4521,20 +3966,6 @@ button.attention-link {
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
-  }
-  .today-head.is-other-day .today-date {
-    font-size: 24px;
-    font-weight: 600;
-    color: var(--ink);
-  }
-  .today-head .today-title .day-nav {
-    gap: 2px;
-    flex-wrap: nowrap;
-    flex-shrink: 0;
-  }
-  .today-head .today-title .day-nav-step {
-    min-width: 32px;
-    padding: 0;
   }
   :is(.today-head, .page-head) .today-utils {
     flex: 0 0 auto;
@@ -4556,13 +3987,6 @@ button.attention-link {
   .today-head .today-head-row {
     position: relative;
   }
-}
-
-/* Study aids in an open roadmap item (WI-053): the first-time hint. */
-.study-hint {
-  font-size: 13px;
-  color: var(--text-secondary);
-  margin: 0;
 }
 
 /* What an answer read (WI-055): quiet, under the reply. */
@@ -5310,22 +4734,6 @@ html[data-panel-open] .rumi-fab-wrap {
   color: var(--foreground);
 }
 
-/* One column on the Roadmap overview (WI-063): For today, one line of panels, the roadmaps. */
-.roadmap-single {
-  max-width: 820px;
-  margin-top: 8px;
-}
-.more-line {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 20px;
-  margin: 14px 0 6px;
-  font-size: 15px;
-}
-.more-line .link-button svg {
-  vertical-align: -0.12em;
-}
-
 /* The "⋯" menu (WI-063): less-used actions of a row, in a short list below the button. */
 .more-menu {
   position: relative;
@@ -5401,66 +4809,8 @@ html[data-panel-open] .rumi-fab-wrap {
   }
 }
 
-/* The goal's date with quick picks (WI-064). */
-.target-date {
-  border: 0;
-  padding: 0;
-  margin: 0;
-  min-width: 0;
-  grid-column: 1 / -1;
-}
-.target-date legend {
-  font-size: 13px;
-  font-weight: 600;
-  margin-bottom: 6px;
-  padding: 0;
-}
-.target-picks {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.target-picks input[type='date'] {
-  width: auto;
-  min-width: 160px;
-}
-
-.template-chips.target-picks {
-  margin-bottom: 0;
-}
-
 /* Today's home (WI-065, ADR-027): the empty account's welcome and steps, the facts as chips,
    the Up next card and This week with its thin bar. Tokens only; motion only on request. */
-
-/* A rail card that opens somewhere (WI-080): the link in its corner reaches over the whole
-   card, so the card is the target and the corner says where it goes. */
-.live-print {
-  position: relative;
-}
-.rail-card-link {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 4px;
-  margin-top: 10px;
-  font-size: 13px;
-}
-.rail-card-link::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-}
-.live-print:has(.rail-card-link:hover) {
-  border-color: var(--border-strong);
-}
-.live-print:has(.rail-card-link:focus-visible) {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-.rail-card-link:focus-visible {
-  outline: none;
-}
 /* Needs attention as a rail card (WI-079), the heading at This week's size. */
 .rail-card {
   margin-bottom: 24px;
@@ -5475,22 +4825,6 @@ html[data-panel-open] .rumi-fab-wrap {
   margin: 4px 0 0;
   font-size: 14px;
   color: var(--ink-2);
-}
-.week-card-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
-}
-.week-card-head h2 {
-  margin: 0;
-  font-size: 18px;
-}
-
-.week-line {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 500;
 }
 
 @keyframes week-glow {
@@ -5523,10 +4857,6 @@ html[data-panel-open] .rumi-fab-wrap {
 /* Delete in a row's menu reads as the destructive one. */
 .button.secondary.danger {
   color: var(--danger);
-}
-
-.form-grid > .form-wide {
-  grid-column: 1 / -1;
 }
 
 /* WI-069: the block forms open in a centred modal with its own scroll, so the page never
@@ -5573,12 +4903,6 @@ html[data-panel-open] .rumi-fab-wrap {
 
 /* WI-071: motion that marks a moment, once, and only without reduced motion. */
 /* Skip asks in a popover under its button; the row keeps its height. */
-/* Today's rings while the day is open, in the rail. */
-.live-print-svg {
-  display: block;
-  width: 100%;
-  margin: 4px 0 2px;
-}
 .focus-done-mark {
   font-size: 44px;
   color: var(--primary);
@@ -5586,10 +4910,6 @@ html[data-panel-open] .rumi-fab-wrap {
 @media (prefers-reduced-motion: no-preference) {
   .form-success {
     animation: rise-in 320ms var(--motion-easing) both;
-  }
-  .live-print-svg circle.is-new {
-    stroke-dashoffset: var(--c);
-    animation: ring-draw 900ms var(--motion-easing) var(--delay) both;
   }
   .focus-done-mark {
     animation: silsila-pop 600ms var(--motion-easing) both;
@@ -5699,100 +5019,6 @@ html[data-panel-open] .rumi-fab-wrap {
   }
 }
 
-/* WI-088: the roadmap as weeks. The Roadmap page: the goal as the reminder, the roadmaps as
-   bands that open to their weeks, one Add button. A week page: the items as rows that open in
-   place (the shape of Practice's pattern bands). */
-.roadmap-single {
-  max-width: 1040px;
-}
-
-.roadmap-single > section[aria-labelledby='roadmaps-heading'] {
-  margin-top: 34px;
-}
-.roadmap-bands {
-  display: grid;
-  gap: 10px;
-  margin-top: 4px;
-}
-.roadmap-band-head {
-  margin: 0;
-  font-size: inherit;
-}
-.roadmap-band-toggle {
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto 20px;
-  align-items: center;
-  gap: 14px;
-  width: 100%;
-  padding: 14px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  color: var(--foreground);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.roadmap-band-toggle:hover {
-  border-color: var(--primary);
-}
-.roadmap-band.is-open .roadmap-band-toggle {
-  background: var(--tint);
-  border-color: var(--tint);
-  box-shadow: inset 0 0 0 1px var(--primary);
-}
-.roadmap-band-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  background: var(--tint);
-  display: grid;
-  place-items: center;
-  color: var(--primary);
-}
-.roadmap-band.is-open .roadmap-band-icon {
-  background: var(--surface);
-}
-.roadmap-band-name {
-  font-size: 17px;
-  font-weight: 700;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.roadmap-band-counts {
-  display: inline-flex;
-  gap: 12px;
-  align-items: center;
-  font-size: 13.5px;
-  font-weight: 500;
-  color: var(--ink-2);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.roadmap-band-counts .is-due {
-  color: var(--warning-text);
-  font-weight: 700;
-}
-.roadmap-band-chevron {
-  color: var(--muted);
-  transition: transform var(--motion-fast) var(--motion-easing);
-}
-.roadmap-band.is-open .roadmap-band-chevron {
-  transform: rotate(180deg);
-  color: var(--primary);
-}
-
-.roadmap-add {
-  display: flex;
-  justify-content: center;
-  margin-top: 26px;
-}
-.roadmap-add .disclosure-panel {
-  width: 100%;
-  max-width: 640px;
-  margin-inline: auto;
-}
-
 /* A week page. */
 .roadmap-head .roadmap-back {
   font-size: 14px;
@@ -5829,165 +5055,11 @@ html[data-panel-open] .rumi-fab-wrap {
   gap: 8px;
   margin-top: 4px;
 }
-.week-item {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  /* No overflow clip: the row's ⋯ menu opens below its foot (WI-089). */
-}
-.week-item.is-open {
-  border-color: var(--primary);
-  box-shadow: var(--shadow-card);
-}
-.week-item-head {
-  margin: 0;
-  font-size: inherit;
-}
-.week-item-toggle {
-  display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) auto 18px;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 13px 16px;
-  border: 0;
-  background: none;
-  color: var(--foreground);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  min-height: 52px;
-}
-.week-item-toggle:focus-visible {
-  outline-offset: -3px;
-}
-.week-item-toggle .item-icon {
-  color: var(--border-strong);
-}
-.week-item-toggle .item-icon.is-active {
-  color: var(--primary);
-}
-.week-item-toggle .item-icon.is-done {
-  color: var(--success);
-}
-.week-item-title {
-  font-size: 16px;
-  font-weight: 600;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.week-item.is-open .week-item-title {
-  font-size: 19px;
-}
-.week-item.is-done:not(.is-open) .week-item-title {
-  color: var(--ink-2);
-  font-weight: 500;
-}
-.week-item-title .pill.priority {
-  margin-left: 8px;
-  padding: 1px 6px;
-  font-size: 10px;
-  vertical-align: 2px;
-}
-.week-item-badge {
-  white-space: nowrap;
-}
-.week-item-chevron {
-  color: var(--muted);
-  transition: transform var(--motion-fast) var(--motion-easing);
-}
-.week-item.is-open .week-item-chevron {
-  transform: rotate(180deg);
-  color: var(--primary);
-}
-.week-item-body {
-  padding: 2px 18px 18px 52px;
-}
-.item-card {
-  display: grid;
-  gap: 16px;
-  min-width: 0;
-}
-/* The foot: one primary, Asked in an interview and ⋯ on one line with room between them
-   (WI-089: the rule left with the WI-084 block and the buttons touched). */
-.item-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  padding-top: 14px;
-  border-top: 1px solid var(--divider);
-}
-/* The row's answer floats at the foot of the screen, above the phone bar (WI-089). */
-.form-success.feedback-float {
-  position: fixed;
-  left: 50%;
-  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
-  transform: translateX(-50%);
-  z-index: 60;
-  margin: 0;
-  max-width: calc(100vw - 32px);
-  box-shadow: var(--shadow-md);
-  border: 1px solid var(--primary);
-  font-size: 14px;
-}
-/* Seven scope points take four lines, not seven. */
-.item-card .pane-scope:has(> li:nth-child(5)) {
-  display: block;
-  columns: 2;
-  column-gap: 28px;
-}
-.item-card .pane-scope:has(> li:nth-child(5)) li {
-  margin-bottom: 3px;
-}
-.item-card .pane-scope li {
-  break-inside: avoid;
-}
-.week-empty {
-  padding: 8px 0;
-}
-.week-empty-title {
-  margin: 0 0 8px;
-  font-size: 24px;
-}
-.week-nav {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  margin-top: 22px;
-  font-size: 14px;
-  font-weight: 600;
-}
-.week-nav .link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.week-nav-next {
-  margin-left: auto;
-  text-align: right;
-}
 .week-region.is-pending .week-items {
   opacity: 0.55;
   transition: opacity var(--motion-fast) var(--motion-easing);
 }
 @media (max-width: 700px) {
-  .roadmap-band-toggle {
-    grid-template-columns: minmax(0, 1fr) 20px;
-    padding: 12px 14px;
-  }
-  .roadmap-band-icon {
-    display: none;
-  }
-  .roadmap-band-counts {
-    grid-column: 1;
-    font-size: 13px;
-  }
-  .roadmap-band-chevron {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-  }
-
   .roadmap-head .today-head-row {
     flex-wrap: wrap;
   }
@@ -6008,9 +5080,6 @@ html[data-panel-open] .rumi-fab-wrap {
     min-width: 0;
     flex-wrap: nowrap;
   }
-  .form-success.feedback-float {
-    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
-  }
   .roadmap-head .item-filters label:first-child {
     flex: 1;
     min-width: 0;
@@ -6025,93 +5094,9 @@ html[data-panel-open] .rumi-fab-wrap {
   .week-head h1 {
     font-size: 24px;
   }
-  .week-item-toggle {
-    grid-template-columns: 22px minmax(0, 1fr) 18px;
-    font-size: 15px;
-  }
-  /* Named with its parent: the WI-085 badge rule comes later in this file. */
-  .week-item-toggle .week-item-badge {
-    display: none;
-  }
-  .week-item.is-open .week-item-title {
-    font-size: 17px;
-  }
-  .week-item-body {
-    padding: 2px 14px 16px;
-  }
-  .item-card .pane-scope:has(> li:nth-child(5)) {
-    columns: 1;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .roadmap-band-chevron,
-  .week-item-chevron {
-    transition: none;
-  }
 }
 
 /* WI-085: the item as a task card. */
-.item-metaline {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 14px;
-  font-size: 13.5px;
-  color: var(--ink-2);
-}
-.status-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 12.5px;
-  font-weight: 600;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  color: var(--ink-2);
-}
-.status-badge.is-on {
-  background: var(--tint);
-  border-color: var(--tint);
-  color: var(--primary);
-}
-.status-badge.is-due {
-  background: var(--error-bg);
-  border-color: var(--error-bg);
-  color: var(--error);
-}
-.pane-stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  margin: 0;
-}
-.pane-stats > div {
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  min-width: 0;
-}
-.pane-stats dt {
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
-  font-weight: 600;
-}
-.pane-stats dd {
-  margin: 4px 0 0;
-  font-size: 16px;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.pane-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
 .chip {
   display: inline-block;
   padding: 3px 10px;
@@ -6120,118 +5105,6 @@ html[data-panel-open] .rumi-fab-wrap {
   background: var(--surface);
   font-size: 12.5px;
   color: var(--ink-2);
-}
-.pane-goal {
-  display: grid;
-  gap: 4px;
-  padding: 14px 16px;
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-left: 4px solid var(--primary);
-}
-.pane-goal b {
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--primary);
-}
-.pane-goal span {
-  font-size: 16px;
-  line-height: 1.5;
-}
-.pane-block {
-  display: grid;
-  gap: 8px;
-}
-.pane-block > b {
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--muted);
-  font-weight: 600;
-}
-.pane-scope {
-  margin: 0;
-  padding-left: 22px;
-  display: grid;
-  gap: 3px;
-  font-size: 15px;
-  color: var(--ink-2);
-  list-style: disc;
-}
-.pane-scope li::marker {
-  color: var(--muted);
-}
-.pane-scope-line {
-  font-size: 15px;
-  color: var(--ink-2);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.pane-refs {
-  display: grid;
-  gap: 6px;
-}
-.pane-ref {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto;
-  gap: 12px;
-  align-items: center;
-  padding: 9px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  color: var(--foreground);
-  text-decoration: none;
-  font-size: 14.5px;
-  min-height: 52px;
-}
-.pane-ref:hover {
-  border-color: var(--primary);
-}
-.pane-ref-kind {
-  height: 34px;
-  border-radius: 8px;
-  background: var(--surface-2);
-  display: grid;
-  place-items: center;
-  font-size: 10.5px;
-  font-weight: 700;
-  color: var(--muted);
-  letter-spacing: 0.04em;
-}
-.pane-ref-title {
-  font-weight: 500;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.pane-ref-title small {
-  display: block;
-  font-weight: 400;
-  color: var(--muted);
-  font-size: 12.5px;
-}
-.pane-ref-open {
-  color: var(--primary);
-  font-size: 13px;
-  font-weight: 500;
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.pane-tools {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  align-items: stretch;
-}
-.pane-tools:has(> :only-child) {
-  grid-template-columns: minmax(0, 1fr);
-}
-.pane-tools:has(> :nth-child(2):last-child) {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .pane-tool {
   display: grid;
@@ -6250,16 +5123,14 @@ html[data-panel-open] .rumi-fab-wrap {
 .pane-tool:hover {
   border-color: var(--primary);
 }
-.pane-tool > b,
-.pane-tool-main > b {
+.pane-tool > b {
   font-size: 14.5px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
-.pane-tool > span,
-.pane-tool-main > span {
+.pane-tool > span {
   font-size: 12.5px;
   color: var(--muted);
 }
@@ -6269,141 +5140,12 @@ html[data-panel-open] .rumi-fab-wrap {
   padding: 0;
   cursor: default;
 }
-.pane-tool.is-prompt .pane-tool-main {
-  display: grid;
-  gap: 4px;
-  width: 100%;
-  padding: 12px 14px 8px;
-  background: none;
-  border: 0;
-  font: inherit;
-  color: var(--primary);
-  text-align: left;
-  cursor: pointer;
-}
-.pane-tool.is-prompt .pane-tool-main > span {
-  color: var(--ink-2);
-}
-.pane-tool.is-prompt .study-strip {
-  padding: 0 14px 12px;
-}
-.pane-tool.is-prompt .study-scenario {
-  flex: 1 1 100%;
-  min-width: 0;
-}
-.pane-tool.is-prompt .study-scenario select {
-  width: 100%;
-  max-width: 100%;
-}
-.study-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 12px;
-}
-.study-scenario {
-  margin: 0;
-}
-.study-scenario select {
-  min-height: 32px;
-  padding: 3px 26px 3px 9px;
-  font-size: 13px;
-  width: auto;
-}
-.study-doubt {
-  padding: 0 14px 12px;
-}
-.study-doubt label {
-  font-size: 13px;
-  color: var(--muted);
-  margin: 0;
-  display: block;
-}
-.study-doubt input {
-  margin-top: 4px;
-  width: 100%;
-  box-sizing: border-box;
-  min-height: 36px;
-}
-.pane-tool.is-prompt .study-manual {
-  display: block;
-  padding: 0 14px 12px;
-  font-size: 13px;
-  /* On the card's teal tint the meta ink falls under 4.5:1 (found by axe in WI-148). */
-  color: var(--ink-2);
-}
-.study-manual textarea {
-  margin-top: 4px;
-  width: 100%;
-  box-sizing: border-box;
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 12.5px;
-}
-.study-hint {
-  font-size: 13px;
-  color: var(--ink-2);
-  margin: 0;
-}
-.pane-note fieldset {
-  border: 0;
-  padding: 0;
-  margin: 0;
-}
-.pane-note label {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-}
-.pane-note label > b {
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--muted);
-  font-weight: 600;
-}
-.pane-note textarea {
-  width: 100%;
-  box-sizing: border-box;
-  min-height: 0;
-  font-size: 14.5px;
-}
-.pane-autostart {
-  display: none;
-}
-.item-foot .button.secondary.small.is-pressed {
-  background: var(--tint);
-  border-color: var(--tint);
-  color: var(--primary);
-}
-.item-foot-done {
-  font-size: 14px;
-  padding: 6px 14px;
-}
-.item-foot .more-menu {
-  margin-left: 0;
-}
 /* A wide window: the page sits centred as one reading block. */
 @media (min-width: 1600px) {
   .roadmap-head,
-  .week-region,
-  .roadmap-single {
+  .week-region {
     max-width: 1180px;
     margin-inline: auto;
-  }
-}
-@media (max-width: 700px) {
-  .pane-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .pane-tools,
-  .pane-tools:has(> :nth-child(2):last-child) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .pane-ref {
-    grid-template-columns: 40px minmax(0, 1fr);
-  }
-  .pane-ref-open {
-    display: none;
   }
 }
 
@@ -6713,128 +5455,7 @@ html {
   }
 }
 
-/* WI-097: the Weekly review redrawn. */
-.review-facts {
-  margin: 4px 0 0;
-  font-size: 14px;
-  color: var(--ink-2);
-}
-.review-facts strong {
-  color: var(--foreground);
-}
-.review-summary h3 .muted {
-  font-weight: 400;
-  font-size: 14px;
-}
-.step-foot {
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.review-workspace.is-today {
-  margin-top: 0;
-}
-.review-workspace .rail-card h2 {
-  font-size: 18px;
-  margin: 0 0 6px;
-}
-.review-rail-line {
-  margin: 0 0 10px;
-  font-size: 14px;
-  color: var(--ink-2);
-}
-.review-workspace .review-kinds {
-  margin-top: 4px;
-}
-.review-open {
-  margin-top: 10px;
-}
-.review-open .rail-item {
-  font-size: 14px;
-}
-.review-workspace .review-patterns {
-  margin-top: 12px;
-}
-.review-quote {
-  margin: 0 0 10px;
-  font-size: 14px;
-}
-/* The five prompts in one column, a reading measure wide. */
-.form-grid.is-stacked {
-  grid-template-columns: minmax(0, 1fr);
-  max-width: 62ch;
-}
-/* One line to add a priority; the rest under More. */
-.priority-line {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-  margin-top: 12px;
-}
-.priority-line label {
-  flex: 1 1 auto;
-  margin: 0;
-}
-.priority-line input {
-  margin: 0;
-}
-.priority-line .button {
-  flex-shrink: 0;
-}
-.review-strip {
-  margin-top: 16px;
-}
-.review-strip .link {
-  display: inline-block;
-  padding: 3px 0;
-}
-.next-row .link {
-  display: inline-block;
-  padding: 2px 0;
-}
-.close-week .step-foot {
-  justify-content: flex-start;
-  margin-top: 6px;
-}
-.review-week-phone {
-  display: none;
-}
-@media (max-width: 700px) {
-  /* The week label leads the facts; the title row keeps the title, the arrows and More. */
-  .today-head.is-review .today-date {
-    display: none;
-  }
-  .review-week-phone {
-    display: inline;
-  }
-  /* Three equal tabs on one row. */
-  .stepper {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    width: auto;
-    gap: 4px;
-  }
-  .stepper a {
-    justify-content: center;
-    padding: 8px 6px;
-    min-height: 38px;
-  }
-  .stepper .step-number {
-    display: none;
-  }
-  .priority-line {
-    flex-wrap: wrap;
-  }
-  .priority-line label {
-    flex-basis: 100%;
-  }
-}
-
 /* WI-098: Today fixes from the check of 2026-10-31. */
-/* Targets of 24 px and more on a phone: the goal fact, the card links, View full schedule. */
-
-.rail-card-link {
-  min-height: 24px;
-}
 
 /* WI-100: Rumi knows grouped by kind, the style and notes switches, the kept lines. */
 .rumi-setting-row {

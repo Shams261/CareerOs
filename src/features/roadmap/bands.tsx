@@ -3,7 +3,32 @@ import Link from 'next/link';
 import { useSyncExternalStore } from 'react';
 import { ChevronDown, ChevronRight, Route } from 'lucide-react';
 import { PanelButton } from '@/components/side-panel';
-import styles from '@/features/roadmap/overview.module.css';
+import { cn } from '@/lib/utils';
+import { CHEVRON, CHEVRON_OPEN, DUE_COUNT } from './classes';
+
+// A roadmap's band: its icon, name, counts and chevron on one line; a phone drops the icon and
+// puts the counts under the name.
+const BAND =
+  'grid w-full cursor-pointer grid-cols-[40px_minmax(0,1fr)_auto_20px] items-center gap-3.5 rounded-md border px-4 py-3.5 text-left [font:inherit] text-ink phone:grid-cols-[minmax(0,1fr)_20px] phone:px-3.5 phone:py-3';
+// A closed band is a white card that outlines when pointed at; the open one is tinted and outlined.
+const BAND_CLOSED = 'border-border bg-surface hover:border-primary';
+const BAND_OPEN =
+  'border-primary-soft bg-primary-soft [box-shadow:inset_0_0_0_1px_var(--primary)]';
+const BAND_ICON =
+  'grid size-10 place-items-center rounded-[10px] text-primary phone:hidden';
+const BAND_NAME = 'min-w-0 text-[17px] font-bold [overflow-wrap:anywhere]';
+const BAND_COUNTS =
+  'inline-flex items-center gap-3 text-[13.5px] font-medium whitespace-nowrap text-ink-2 tabular-nums phone:col-start-1 phone:text-[13px]';
+const BAND_CHEVRON = `${CHEVRON} phone:col-start-2 phone:[grid-row:1/span_2]`;
+// The band's weeks: indented under the name; the current week is a card. (The old rule
+// between weeks named a token that does not exist, so no line was ever drawn; none is drawn.)
+const WEEKS = 'mx-0 mt-0.5 mb-1.5 grid pl-[54px] phone:pl-0';
+const WEEK_CURRENT = 'mx-0 my-1 rounded-md border border-border bg-surface';
+const WEEK_LINK =
+  'group grid min-h-12 grid-cols-[minmax(0,1fr)_auto_18px] items-center gap-3 px-3.5 py-3 text-[15.5px] text-ink no-underline phone:px-2.5 phone:py-3 phone:text-[15px]';
+const WEEK_NAME = 'min-w-0 [overflow-wrap:anywhere]';
+const WEEK_COUNT =
+  'inline-flex items-center gap-2.5 text-[13px] whitespace-nowrap text-meta tabular-nums';
 
 type BandSection = {
   name: string;
@@ -72,26 +97,32 @@ export function RoadmapBands({
         ? remembered
         : null;
   return (
-    <ul className="plain-list roadmap-bands">
+    <ul className="plain-list mt-1 grid gap-2.5">
       {roadmaps.map((r) => {
         const isOpen = open === r.id;
         const left = r.total - r.done;
         const listId = `roadmap-sections-${r.id}`;
         return (
-          <li key={r.id} className={`roadmap-band${isOpen ? ' is-open' : ''}`}>
-            <h3 className="roadmap-band-head">
+          <li key={r.id}>
+            <h3 className="m-0 text-[length:inherit]">
               <button
                 type="button"
-                className="roadmap-band-toggle"
+                className={cn(BAND, isOpen ? BAND_OPEN : BAND_CLOSED)}
                 aria-expanded={isOpen}
                 aria-controls={listId}
                 onClick={() => writeOpen(isOpen ? null : r.id)}
               >
-                <span className="roadmap-band-icon" aria-hidden="true">
+                <span
+                  className={cn(
+                    BAND_ICON,
+                    isOpen ? 'bg-surface' : 'bg-primary-soft',
+                  )}
+                  aria-hidden="true"
+                >
                   <Route size={20} />
                 </span>
-                <span className="roadmap-band-name">{r.title}</span>
-                <span className="roadmap-band-counts">
+                <span className={BAND_NAME}>{r.title}</span>
+                <span className={BAND_COUNTS}>
                   {r.total > 0 ? (
                     <span>
                       {r.done} done · {left} left
@@ -99,48 +130,56 @@ export function RoadmapBands({
                   ) : (
                     <span>No items yet</span>
                   )}
-                  {r.due > 0 && <span className="is-due">{r.due} due</span>}
+                  {r.due > 0 && <span className={DUE_COUNT}>{r.due} due</span>}
                 </span>
                 <ChevronDown
                   size={18}
                   aria-hidden="true"
-                  className="roadmap-band-chevron"
+                  className={cn(
+                    BAND_CHEVRON,
+                    isOpen ? CHEVRON_OPEN : 'text-meta',
+                  )}
                 />
               </button>
             </h3>
             <div id={listId} hidden={!isOpen}>
               {isOpen && (
-                <ol className={`plain-list ${styles['band-sections']}`}>
+                <ol className={`plain-list ${WEEKS}`}>
                   {r.sections.map((s) => {
                     const isCurrent = s.name === r.current;
                     return (
                       <li
                         key={s.name}
-                        className={`${styles['band-section']}${isCurrent ? ' is-current' : ''}`}
+                        className={isCurrent ? WEEK_CURRENT : undefined}
                       >
                         <Link
                           prefetch={false}
-                          className={styles['band-section-link']}
+                          className={WEEK_LINK}
                           href={`/roadmap/${r.id}?section=${encodeURIComponent(s.name)}`}
                         >
-                          <span className={styles['band-section-name']}>
-                            <span className={styles['band-section-text']}>
+                          <span
+                            className={cn(
+                              WEEK_NAME,
+                              isCurrent ? 'font-bold' : 'font-medium',
+                            )}
+                          >
+                            <span className="group-hover:underline group-hover:underline-offset-[3px]">
                               {s.name}
                               {isCurrent && (
-                                <span
-                                  className={`pill priority ${styles['band-section-current']}`}
-                                >
+                                <span className="pill priority ml-2 px-[7px] py-0.5 align-[2px] text-[10px]">
                                   Current
                                 </span>
                               )}
                             </span>
                             {isCurrent && r.nextTitle && (
-                              <small>Next: {r.nextTitle}</small>
+                              <small className="mt-px block text-[12.5px] font-normal text-meta">
+                                Next: {r.nextTitle}
+                              </small>
                             )}
                           </span>
-                          <span className={styles['band-section-count']}>
+                          <span className={WEEK_COUNT}>
                             {s.due > 0 && (
-                              <span className="is-due">{s.due} due</span>
+                              <span className={DUE_COUNT}>{s.due} due</span>
                             )}
                             {s.done > 0
                               ? `${s.done} of ${s.total} done`
@@ -149,18 +188,16 @@ export function RoadmapBands({
                           <ChevronRight
                             size={18}
                             aria-hidden="true"
-                            className={styles['band-section-chevron']}
+                            className="text-meta"
                           />
                         </Link>
                       </li>
                     );
                   })}
-                  <li
-                    className={`${styles['band-section']} ${styles['band-section-add']}`}
-                  >
+                  <li className="px-3.5 py-2.5">
                     <PanelButton
                       panel={`add-items:${r.id}`}
-                      className={`link-button ${styles['band-section-add-button']}`}
+                      className="link-button text-[14.5px] font-semibold"
                     >
                       + Add a week or items to {r.title}
                     </PanelButton>

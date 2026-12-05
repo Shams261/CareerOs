@@ -41,7 +41,7 @@ export function GoalForm({
       <input type="hidden" name="id" value={goal?.id ?? ''} />
       <div className="form-grid">
         {/* The goal's own words take the full width (WI-066). */}
-        <label className="form-wide">
+        <label className="col-span-full">
           Target
           <input
             name="title"

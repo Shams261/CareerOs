@@ -14,7 +14,13 @@ import { WeekDots } from '@/features/streak/dots';
 import { BridgeForm } from '@/features/streak/bridge-form';
 import { WeeklyTargetForm } from '@/features/streak/target-form';
 import { lookBack } from '@/features/look-back/service';
-import { MomentCard, SeasonGrid } from '@/features/look-back/view';
+import {
+  MomentCard,
+  SEASON,
+  SEASON_CARD,
+  SEASON_SIDE,
+  SeasonGrid,
+} from '@/features/look-back/view';
 import { Disclosure } from '@/components/disclosure';
 
 export const metadata = { title: 'Progress' };
@@ -219,11 +225,11 @@ export default async function Progress() {
               Look back
             </Link>
           </div>
-          <div className="look-back">
-            <div className="look-back-grid">
+          <div className={SEASON}>
+            <div className={SEASON_CARD}>
               <SeasonGrid weeks={season.grid.weeks} />
             </div>
-            <div className="look-back-side">
+            <div className={SEASON_SIDE}>
               <MomentCard moments={season.moments} />
             </div>
           </div>

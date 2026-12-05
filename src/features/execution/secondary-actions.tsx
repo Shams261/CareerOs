@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils';
  * plain; Skip asks for its reason in place inside it.
  */
 const MENU = cn(
-  'absolute top-[calc(100%+6px)] right-0 z-[6] grid min-w-[200px] gap-0.5 rounded-[12px] border border-border bg-surface p-1.5 shadow-md',
+  'absolute top-[calc(100%+6px)] right-0 z-[6] grid min-w-[200px] gap-0.5 rounded-[12px] border border-border bg-surface p-1.5 [box-shadow:var(--shadow-md)]',
   'data-[up]:top-auto data-[up]:bottom-[calc(100%+6px)] phone:left-auto phone:max-w-[calc(100vw-32px)]',
   '[&_.button]:w-full [&_.button]:justify-start [&_.button]:border-transparent [&_.button]:bg-transparent [&_.button]:shadow-none [&_.button:hover]:bg-subtle phone:[&_.button]:min-h-10',
   '[&_[data-skip]]:grid [&_[data-skip-ask]]:static [&_[data-skip-ask]]:w-auto [&_[data-skip-ask]]:border-0 [&_[data-skip-ask]]:px-2 [&_[data-skip-ask]]:pt-1 [&_[data-skip-ask]]:pb-1.5 [&_[data-skip-ask]]:shadow-none',
@@ -141,7 +141,7 @@ export function SkipStep({
         Skip<span className="sr-only">: {title}</span>
       </button>
       <span
-        className="absolute top-[calc(100%+6px)] right-0 z-[6] grid w-[260px] gap-2 rounded-[12px] border border-border bg-surface p-2.5 shadow-md"
+        className="absolute top-[calc(100%+6px)] right-0 z-[6] grid w-[260px] gap-2 rounded-[12px] border border-border bg-surface p-2.5 [box-shadow:var(--shadow-md)]"
         data-skip-ask
         role="group"
         aria-label="Skip this goal"

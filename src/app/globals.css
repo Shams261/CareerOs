@@ -55,8 +55,9 @@
 /*
  * Named in the theme so `font-ui`, `font-display` and `rounded-pill` exist; their
  * values stay in design-tokens.css (`reference` emits nothing). Tailwind's radius scale
- * (`rounded-sm` 8px, `-md` 12px, `-lg` 16px, `-xl` 18px) and `shadow-sm` / `shadow-md` read the
- * same tokens, which override Tailwind's defaults.
+ * (`rounded-sm` 8px, `-md` 12px, `-lg` 16px, `-xl` 18px) reads the same tokens, which override
+ * Tailwind's defaults. The shadows do not: `shadow-sm` / `shadow-md` are Tailwind's own, so a
+ * token shadow is written `[box-shadow:var(--shadow-sm)]` (found on 2026-12-05 by measuring).
  */
 @theme reference {
   --font-ui: var(--font-ui);

@@ -14,6 +14,22 @@ import { formatMinutes } from '../domain';
 import { WeekSummary } from '@/features/agent/summary-card';
 import { weekday } from '../labels';
 import type { ReviewView } from '../page-data';
+import { cn } from '@/lib/utils';
+import { KINDS, KINDS_ROW, PATTERNS, STEP_FOOT } from './parts';
+
+// The week at a glance: seven columns of two bars, 120px tall, standing on their day's name.
+const CHART =
+  'grid h-[120px] grid-cols-[repeat(7,minmax(0,1fr))] items-end gap-2';
+const COLUMN =
+  'grid h-full grid-rows-[1fr_auto] gap-1.5 rounded-sm px-1 pt-1 pb-0';
+const BARS = 'flex h-full items-end justify-center gap-[3px]';
+// Planned is an outline open at the foot, recorded is solid; a bar grows when motion is allowed.
+const BAR =
+  'block min-h-0.5 w-3 rounded-t-[3px] rounded-b-none motion-safe:[transition:height_var(--motion-slow)_var(--motion-easing)]';
+const BAR_PLANNED = 'border border-primary bg-transparent [border-bottom:0]';
+const DAY_NAME = 'text-center text-[11px] tracking-[0.06em] uppercase';
+// The week in short: a ruled section whose headings are smaller than the card's.
+const SUMMARY = 'mt-[22px] border-t border-t-divider pt-[18px]';
 
 /** Step 1, The week: planned against recorded per day, the week in short, what is left to decide. */
 export function WeekStep({ v }: { v: ReviewView }) {
@@ -60,12 +76,14 @@ export function WeekStep({ v }: { v: ReviewView }) {
           <section className="card" aria-labelledby="week-heading">
             <h2 id="week-heading">Planned versus done</h2>
             {/* One facts line instead of a third copy of the bar (WI-097). */}
-            <p className="status-line review-facts">
-              <strong>{formatMinutes(s.focus.actual)} focused</strong> of{' '}
-              {formatMinutes(s.focus.planned)} planned
+            <p className="status-line mx-0 mt-1 mb-0 text-[14px] text-ink-2">
+              <strong className="text-ink">
+                {formatMinutes(s.focus.actual)} focused
+              </strong>{' '}
+              of {formatMinutes(s.focus.planned)} planned
             </p>
             <div
-              className="week-chart mt-4"
+              className={`${CHART} mt-4`}
               role="img"
               aria-label={`Planned and recorded minutes per day: ${s.days
                 .map(
@@ -82,46 +100,57 @@ export function WeekStep({ v }: { v: ReviewView }) {
                 const pct = (n: number) => `${Math.round((n / top) * 100)}%`;
                 return (
                   <div
-                    className={`week-col${d.day === w.today ? ' is-today' : ''}`}
+                    className={cn(
+                      COLUMN,
+                      d.day === w.today && 'bg-primary-soft',
+                    )}
                     key={d.day}
                     title={`${weekday(d.day)}: ${formatMinutes(d.planned)} planned · ${formatMinutes(d.actual)} recorded`}
                   >
-                    <div className="week-bars">
+                    <div className={BARS}>
                       <span
-                        className="week-bar-p"
+                        className={`${BAR} ${BAR_PLANNED}`}
                         style={{ height: pct(d.planned) }}
                       />
                       <span
-                        className="week-bar-a"
+                        className={`${BAR} bg-primary`}
                         style={{ height: pct(d.actual) }}
                       />
                     </div>
-                    <span className="week-col-label">{weekday(d.day)}</span>
+                    <span
+                      className={cn(
+                        DAY_NAME,
+                        d.day === w.today ? 'text-ink-2' : 'text-meta',
+                      )}
+                    >
+                      {weekday(d.day)}
+                    </span>
                   </div>
                 );
               })}
             </div>
             <p className="status-line">
-              <span className="legend legend-p">Planned</span>
-              <span className="legend legend-a">Recorded</span>
+              <span className="legend before:border before:border-primary">
+                Planned
+              </span>
+              <span className="legend before:bg-primary">Recorded</span>
             </p>
-            {habitLine && <p className="review-patterns">{habitLine}</p>}
+            {habitLine && <p className={PATTERNS}>{habitLine}</p>}
             {/* A summary, not the week again (WI-054): what is left to decide, then a
                 way to every day. */}
             {/* WI-110: Rumi's two sentences above the summary, on a press. */}
             {summaryShown && <WeekSummary monday={monday} />}
-            <section
-              className="review-summary"
-              aria-labelledby="summary-heading"
-            >
-              <h3 id="summary-heading">
+            <section className={SUMMARY} aria-labelledby="summary-heading">
+              <h3 id="summary-heading" className="mx-0 mt-0 mb-1 text-[17px]">
                 The week in short{' '}
-                <span className="muted">· {summary.line}</span>
+                <span className="muted text-[14px] font-normal">
+                  · {summary.line}
+                </span>
               </h3>
               {s.rows.length > 0 && (
-                <ul className="plain-list review-kinds">
+                <ul className={`plain-list ${KINDS} mt-2.5`}>
                   {s.rows.map((r) => (
-                    <li key={r.label}>
+                    <li key={r.label} className={KINDS_ROW}>
                       <span>{r.label}</span>
                       <span className="muted">
                         {formatMinutes(r.actual)} recorded of{' '}
@@ -133,7 +162,9 @@ export function WeekStep({ v }: { v: ReviewView }) {
               )}
               {summary.open.length > 0 && (
                 <>
-                  <h4>Still to decide</h4>
+                  <h4 className="mx-0 mt-4 mb-1 text-[15px]">
+                    Still to decide
+                  </h4>
                   {/* The summary's headings are 17px with a little room under them; a row's
                       title here is one of them. */}
                   <BlockRows
@@ -175,7 +206,7 @@ export function WeekStep({ v }: { v: ReviewView }) {
                 </>
               )}
             </section>
-            <div className="step-foot">
+            <div className={STEP_FOOT}>
               <Link
                 className="button secondary"
                 href={`/calendar?date=${monday}`}

@@ -3,6 +3,17 @@ import { useEffect, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { PanelButton } from '@/components/side-panel';
 import { HEIGHT, WIDTH, type DayPrintModel } from './domain';
+import { CARD_HEAD, CARD_HEADING } from './print';
+
+// The whole card is the target of the link in its corner (WI-080): the link's hover and focus
+// show on the card, and the link itself keeps a 24px target.
+const CARD =
+  'card relative has-[button:hover]:border-border-strong has-[button:focus-visible]:[outline:2px_solid_var(--focus-ring)] has-[button:focus-visible]:outline-offset-2';
+const CARD_LINK =
+  "link-button mt-2.5 flex min-h-6 items-center justify-end gap-1 text-[13px] after:absolute after:inset-0 after:content-[''] focus-visible:[outline:none]";
+// A ring this tab has not shown before draws itself in once, when motion is allowed.
+const RING_NEW =
+  'motion-safe:animate-[ring-draw_900ms_var(--motion-easing)_var(--delay)_both] motion-safe:[stroke-dashoffset:var(--c)]';
 
 /**
  * Today's rings, live (WI-071): the Day Print's chain of rings while the day is still open,
@@ -35,9 +46,11 @@ export function LivePrint({
   }, [model.rings.length, day]);
   const id = `live-print-${day}`;
   return (
-    <section className="card live-print" aria-labelledby={`${id}-heading`}>
-      <div className="week-card-head">
-        <h2 id={`${id}-heading`}>Today so far</h2>
+    <section className={CARD} aria-labelledby={`${id}-heading`}>
+      <div className={CARD_HEAD}>
+        <h2 id={`${id}-heading`} className={`m-0 ${CARD_HEADING}`}>
+          Today so far
+        </h2>
         <span className="muted">
           {model.rings.length} session{model.rings.length === 1 ? '' : 's'}
         </span>
@@ -46,7 +59,7 @@ export function LivePrint({
         viewBox={`0 0 ${WIDTH} ${HEIGHT - 60}`}
         role="img"
         aria-label={`${model.headline} ${model.detail}`}
-        className="live-print-svg"
+        className="mx-0 mt-1 mb-0.5 block w-full"
       >
         {model.rings.map((r, i) => {
           const c = 2 * Math.PI * r.r;
@@ -59,7 +72,7 @@ export function LivePrint({
               fill="none"
               stroke={r.colour}
               strokeWidth={Math.max(5, r.r * 0.16)}
-              className={i >= seen ? 'is-new' : undefined}
+              className={i >= seen ? RING_NEW : undefined}
               style={
                 i >= seen
                   ? ({
@@ -74,9 +87,9 @@ export function LivePrint({
           );
         })}
       </svg>
-      <p className="week-line">{model.headline}</p>
+      <p className="m-0 text-[14px] font-medium">{model.headline}</p>
       {/* The whole card opens Activity, the last fourteen days (WI-080). */}
-      <PanelButton panel="activity" className="link-button rail-card-link">
+      <PanelButton panel="activity" className={CARD_LINK}>
         Activity <ArrowRight size={14} aria-hidden="true" />
       </PanelButton>
     </section>

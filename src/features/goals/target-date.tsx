@@ -13,9 +13,9 @@ export function TargetDateField({ defaultValue }: { defaultValue: string }) {
   const input = useRef<HTMLInputElement>(null);
   const [picked, setPicked] = useState<string | null>(null);
   return (
-    <fieldset className="target-date">
-      <legend>By</legend>
-      <div className="template-chips target-picks">
+    <fieldset className="col-span-full">
+      <legend className="mb-1.5 p-0 text-[13px] font-semibold">By</legend>
+      <div className="template-chips mb-0 flex flex-wrap items-center gap-2">
         {QUICK_PICKS.map((p) => (
           <button
             key={p.key}
@@ -37,6 +37,7 @@ export function TargetDateField({ defaultValue }: { defaultValue: string }) {
           type="date"
           defaultValue={defaultValue}
           aria-label="Target date"
+          className="w-auto min-w-40"
           onChange={() => setPicked(null)}
         />
       </div>

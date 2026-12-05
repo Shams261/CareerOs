@@ -313,7 +313,7 @@ export default async function RoadmapDetail({
       </SidePanel>
       {!roadmap.items.length || !section ? (
         <section className="card">
-          <h1 className="week-empty-title">{roadmap.title}</h1>
+          <h1 className="mx-0 mt-0 mb-2 text-[24px]">{roadmap.title}</h1>
           <p className="empty">
             Nothing here yet. Add items from More: paste an outline, one line
             per item, and start a line with ? for a question.
@@ -339,20 +339,31 @@ export default async function RoadmapDetail({
               today={today}
             />
           </LinkOptionsProvider>
-          <nav className="week-nav" aria-label="Weeks">
+          <nav
+            className="mt-[22px] flex justify-between gap-4 text-[14px] font-semibold"
+            aria-label="Weeks"
+          >
             {prev ? (
-              <Link prefetch={false} className="link" href={weekHref(prev)}>
+              <Link
+                prefetch={false}
+                className="link inline-flex items-center gap-1"
+                href={weekHref(prev)}
+              >
                 <ArrowLeft size={14} aria-hidden="true" /> {prev}
               </Link>
             ) : (
-              <Link prefetch={false} className="link" href="/roadmap">
+              <Link
+                prefetch={false}
+                className="link inline-flex items-center gap-1"
+                href="/roadmap"
+              >
                 <ArrowLeft size={14} aria-hidden="true" /> {roadmap.title}
               </Link>
             )}
             {next && (
               <Link
                 prefetch={false}
-                className="link week-nav-next"
+                className="link ml-auto inline-flex items-center gap-1 text-right"
                 href={weekHref(next)}
               >
                 {next} <ArrowRight size={14} aria-hidden="true" />

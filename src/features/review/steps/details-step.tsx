@@ -4,8 +4,12 @@ import { hhmm, shortDate } from '@/lib/time';
 import { formatMinutes } from '../domain';
 import { plural } from '@/lib/copy';
 import { symbol, weekday, weekLabel } from '../labels';
-import { Bar, Fact, Facts } from './parts';
+import { Bar, Fact, Facts, KINDS, KINDS_ROW } from './parts';
 import type { ReviewView } from '../page-data';
+
+// The week's days side by side, as many columns as fit.
+const DAYS =
+  'mx-0 my-2 grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-x-4 gap-y-3 [overflow-wrap:anywhere]';
 
 /** Details: every count, day by day, progress, what is still open, past reviews. */
 export function DetailsStep({ v }: { v: ReviewView }) {
@@ -36,7 +40,7 @@ export function DetailsStep({ v }: { v: ReviewView }) {
           <Bar key={r.label} {...r} max={max} />
         ))}
         <h3 className="mt-4">Day by day</h3>
-        <div className="week-days">
+        <div className={DAYS}>
           {s.days.map((d) => (
             <div key={d.day}>
               <strong>
@@ -73,9 +77,9 @@ export function DetailsStep({ v }: { v: ReviewView }) {
         {trend.length > 0 && (
           <>
             <h3 className="mt-4">Recent weeks</h3>
-            <ul className="plain-list review-kinds">
+            <ul className={`plain-list ${KINDS} mt-2.5`}>
               {trend.map((t) => (
-                <li key={t.monday}>
+                <li key={t.monday} className={KINDS_ROW}>
                   <span>Week of {shortDate(t.monday)}</span>
                   <span className="muted">
                     {formatMinutes(t.focus)} focus ·{' '}
@@ -280,7 +284,7 @@ export function DetailsStep({ v }: { v: ReviewView }) {
               {next.learning.needsReview.map((t) => t.title).join(', ')}
             </p>
           )}
-          <div className="week-days">
+          <div className={DAYS}>
             {next.days.map((d) => (
               <div key={d.day}>
                 <strong>

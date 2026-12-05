@@ -290,18 +290,20 @@ test('a roadmap item is added and marked done', async ({ page }) => {
   ).toBeVisible();
   await expect(page.getByText('0 done · 2 left')).toBeVisible();
   // The first item still to do is open on arrival, as a card with one primary.
-  const first = page.locator('.week-item', { hasText: 'Consistent hashing' });
-  await expect(first).toHaveClass(/is-open/);
+  const first = page.locator('[data-week-item]', {
+    hasText: 'Consistent hashing',
+  });
+  await expect(first).toHaveAttribute('data-open', 'true');
   await expect(
     first.getByRole('button', { name: /Not started: Consistent hashing/ }),
   ).toHaveAttribute('aria-expanded', 'true');
   await first.getByRole('button', { name: 'Mark done' }).click();
   await expect(page.getByText('1 done · 1 left')).toBeVisible();
-  await expect(first).toHaveClass(/is-done/);
+  await expect(first).toHaveAttribute('data-status', 'done');
   // Mark done opens the next item left; its answer floats in view with Undo (WI-089).
   await expect(
-    page.locator('.week-item', { hasText: 'Design a rate limiter' }),
-  ).toHaveClass(/is-open/);
+    page.locator('[data-week-item]', { hasText: 'Design a rate limiter' }),
+  ).toHaveAttribute('data-open', 'true');
   await expect(page.getByRole('button', { name: 'Undo' })).toBeInViewport();
   // The browser tab names the week (WI-089).
   await expect(page).toHaveTitle(/^Building blocks · System design/);
@@ -313,7 +315,7 @@ test('a roadmap item is added and marked done', async ({ page }) => {
   const size = page.viewportSize()!;
   await page.setViewportSize({ width: 375, height: 812 });
   await page.reload();
-  const open = page.locator('.week-item.is-open');
+  const open = page.locator('[data-week-item][data-open]');
   await open.getByRole('button', { name: /^More for / }).click();
   const menu = open.locator('.more-menu-items');
   await expect(menu).toBeVisible();
@@ -558,7 +560,7 @@ test('a roadmap item is studied with Rumi: Grill me as a card, Explain it as a q
   // week is the one the roadmap journey made.
   await page.goto('/roadmap');
   // The band stays open as the roadmap journey left it; open it only if it is closed.
-  const band = page.locator('.roadmap-band-toggle', {
+  const band = page.locator('button[aria-controls^="roadmap-sections-"]', {
     hasText: 'System design',
   });
   await expect(band).toBeVisible();
@@ -574,7 +576,7 @@ test('a roadmap item is studied with Rumi: Grill me as a card, Explain it as a q
   await edit.getByRole('button', { name: 'Save roadmap' }).click();
   await expect(edit).toContainText(/Saved|saved/);
   await page.reload();
-  const item = page.locator('.week-item.is-open');
+  const item = page.locator('[data-week-item][data-open]');
   await expect(item).toContainText('Design a rate limiter');
   await expect(item).toContainText('Ask Rumi');
   await expect(item.getByText('Copy the study prompt')).toBeVisible();
@@ -594,7 +596,7 @@ test('a roadmap item is studied with Rumi: Grill me as a card, Explain it as a q
   );
   await page.keyboard.press('Escape');
   await expect(drawer).toBeHidden();
-  await expect(item).toHaveClass(/is-open/);
+  await expect(item).toHaveAttribute('data-open', 'true');
   await item.getByRole('button', { name: 'Explain it' }).click();
   await expect(
     drawer.locator('.rumi-message[data-role="owner"]').last(),
@@ -765,12 +767,14 @@ test('the weekly review walks its three steps and closes the week', async ({
   await expect(row).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(row).toBeVisible();
-  await expect(page.locator('.close-week')).toContainText(
-    'Reflection saved as a draft · 1 priority',
-  );
+  await expect(
+    page.locator('section[aria-labelledby="close-heading"]'),
+  ).toContainText('Reflection saved as a draft · 1 priority');
   await page.getByRole('button', { name: 'Complete review' }).click();
   await expect(page.locator('.today-summary')).toContainText('Completed');
-  await expect(page.locator('.close-week')).toContainText('Review completed');
+  await expect(
+    page.locator('section[aria-labelledby="close-heading"]'),
+  ).toContainText('Review completed');
   // The review looks back: no link past this week. On a Monday it opens last week while that
   // review is open (WI-013), so › leads to this week once, and no further.
   const later = page.getByRole('link', { name: 'Later week' });
@@ -1333,7 +1337,7 @@ test('a practical engineering item: copy the exercise prompt, schedule, finish w
   const row = page.locator('[id^="week-item-"]', {
     hasText: 'PSE-12 · Unfamiliar repository bug squash',
   });
-  const toggle = row.locator('.week-item-toggle');
+  const toggle = row.locator('button[data-item]');
   if ((await toggle.getAttribute('aria-expanded')) !== 'true')
     await toggle.click();
   await expect(row).toContainText('Done when');
@@ -1394,7 +1398,7 @@ test('a practical engineering item: copy the exercise prompt, schedule, finish w
   const open = page.locator('[id^="week-item-"]', {
     hasText: 'PSE-12 · Unfamiliar repository bug squash',
   });
-  const openToggle = open.locator('.week-item-toggle');
+  const openToggle = open.locator('button[data-item]');
   if ((await openToggle.getAttribute('aria-expanded')) !== 'true')
     await openToggle.click();
   await open.getByRole('button', { name: 'Mark done' }).click();

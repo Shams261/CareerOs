@@ -25,6 +25,46 @@ import { AGENT_NAME, studyWithRumi } from '@/lib/rumi';
 import { removeCardAction } from '@/features/ai/actions';
 import type { Row } from './week-items';
 import { StudyHint } from './study-hint';
+import { cn } from '@/lib/utils';
+import { statusBadgeClass } from './classes';
+
+// A part of the card and the small capital label over it.
+const BLOCK = 'grid gap-2';
+const LABEL = 'text-[11px] font-semibold tracking-[0.1em] text-meta uppercase';
+// A problem's four facts as small bordered cells, two to a line on a phone.
+const STATS =
+  'm-0 grid grid-cols-[repeat(4,minmax(0,1fr))] gap-2.5 phone:grid-cols-[repeat(2,minmax(0,1fr))]';
+const STAT = 'min-w-0 rounded-md border border-border bg-surface px-3 py-2.5';
+const STAT_NAME =
+  'text-[11px] font-semibold tracking-[0.06em] text-meta uppercase';
+const STAT_VALUE =
+  'mx-0 mt-1 mb-0 text-[16px] font-semibold [overflow-wrap:anywhere]';
+// Done when: the goal first, marked by a teal edge.
+const GOAL =
+  'grid gap-1 rounded-md border border-l-4 border-border border-l-primary bg-surface px-4 py-3.5';
+// The scope as bullets; five or more go in two columns (one on a phone), so seven take four lines.
+const SCOPE = 'm-0 list-disc pl-[22px] text-[15px] text-ink-2';
+const SCOPE_SHORT = 'grid gap-[3px]';
+const SCOPE_LONG = 'block columns-2 gap-x-7 gap-y-[3px] phone:columns-1';
+// A reference is a row to press: its kind, its title, Open (not on a phone).
+const REF =
+  'grid min-h-[52px] grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-3 rounded-md border border-border bg-surface px-3 py-[9px] text-[14.5px] text-ink no-underline hover:border-primary phone:grid-cols-[40px_minmax(0,1fr)]';
+const REF_KIND =
+  'grid h-[34px] place-items-center rounded-[8px] bg-surface-2 text-[10.5px] font-bold tracking-[0.04em] text-meta';
+const REF_TITLE = 'min-w-0 font-medium [overflow-wrap:anywhere]';
+const REF_UNDER = 'block text-[12.5px] font-normal text-meta';
+const REF_OPEN =
+  'inline-flex items-center gap-1 text-[13px] font-medium whitespace-nowrap text-primary phone:hidden';
+// The study tools side by side: three columns, as many as there are tools, one on a phone.
+const TOOLS =
+  'grid grid-cols-[repeat(3,minmax(0,1fr))] items-stretch gap-2.5 has-[>:only-child]:grid-cols-[minmax(0,1fr)] has-[>:nth-child(2):last-child]:grid-cols-[repeat(2,minmax(0,1fr))] phone:grid-cols-[minmax(0,1fr)] phone:has-[>:nth-child(2):last-child]:grid-cols-[minmax(0,1fr)]';
+// The foot: one primary, Asked in an interview and the menu on one line with room between.
+// (Its old top rule named a token that does not exist, so no line was ever drawn.)
+const FOOT =
+  'flex flex-wrap items-center gap-x-3 gap-y-2 pt-3.5 [&_.more-menu]:ml-0';
+// A card kept from Grill Me.
+const KEPT =
+  'grid gap-1 rounded-md border border-border px-3 py-2.5 [&_form]:m-0 [&_p]:m-0';
 
 const tone = { RED: 'danger', YELLOW: 'warning', GREEN: 'success' } as const;
 
@@ -126,9 +166,9 @@ export function ItemBody({
     !practice && status !== 'DONE' ? 'Revision 7 days after done' : null,
   ].filter(Boolean);
   return (
-    <div className="item-card">
+    <div className="grid min-w-0 gap-4">
       {meta.length > 0 && (
-        <p className="item-metaline">
+        <p className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-[13.5px] text-ink-2">
           {item.askedInInterview && (
             <span className="pill success">Asked in an interview</span>
           )}
@@ -140,10 +180,10 @@ export function ItemBody({
         </p>
       )}
       {facts && links.dsaProblem && (
-        <dl className="pane-stats">
-          <div>
-            <dt>Confidence</dt>
-            <dd>
+        <dl className={STATS}>
+          <div className={STAT}>
+            <dt className={STAT_NAME}>Confidence</dt>
+            <dd className={STAT_VALUE}>
               <span
                 className={`pill ${links.dsaProblem.attemptsCount ? tone[links.dsaProblem.confidence] : ''}`}
               >
@@ -153,24 +193,26 @@ export function ItemBody({
               </span>
             </dd>
           </div>
-          <div>
-            <dt>Attempts</dt>
-            <dd>{links.dsaProblem.attemptsCount}</dd>
+          <div className={STAT}>
+            <dt className={STAT_NAME}>Attempts</dt>
+            <dd className={STAT_VALUE}>{links.dsaProblem.attemptsCount}</dd>
           </div>
-          <div>
-            <dt>Next revision</dt>
-            <dd>{links.dsaProblem.nextRevision ?? 'Not scheduled'}</dd>
+          <div className={STAT}>
+            <dt className={STAT_NAME}>Next revision</dt>
+            <dd className={STAT_VALUE}>
+              {links.dsaProblem.nextRevision ?? 'Not scheduled'}
+            </dd>
           </div>
           {facts.pattern && (
-            <div>
-              <dt>Pattern</dt>
-              <dd>{facts.pattern}</dd>
+            <div className={STAT}>
+              <dt className={STAT_NAME}>Pattern</dt>
+              <dd className={STAT_VALUE}>{facts.pattern}</dd>
             </div>
           )}
         </dl>
       )}
       {facts && (facts.lists.length > 0 || facts.companies.length > 0) && (
-        <p className="pane-chips">
+        <p className="flex flex-wrap gap-1.5">
           {facts.lists.map((l) => (
             <span className="chip" key={l}>
               {l}
@@ -182,50 +224,64 @@ export function ItemBody({
         </p>
       )}
       {item.checkpoint && (
-        <div className="pane-goal">
-          <b>Done when</b>
-          <span>{item.checkpoint}</span>
+        <div className={GOAL}>
+          <b className="text-[11px] tracking-[0.1em] text-primary uppercase">
+            Done when
+          </b>
+          <span className="text-[16px] leading-[1.5]">{item.checkpoint}</span>
         </div>
       )}
       {scope.length > 1 && (
-        <div className="pane-block">
-          <b>Scope</b>
-          <ul className="pane-scope">
+        <div className={BLOCK}>
+          <b className={LABEL}>Scope</b>
+          <ul
+            className={cn(SCOPE, scope.length >= 5 ? SCOPE_LONG : SCOPE_SHORT)}
+          >
             {scope.map((line) => (
-              <li key={line}>{line}</li>
+              <li
+                key={line}
+                className={cn(
+                  'break-inside-avoid marker:text-meta',
+                  scope.length >= 5 && 'mb-[3px]',
+                )}
+              >
+                {line}
+              </li>
             ))}
           </ul>
         </div>
       )}
       {scope.length === 1 && (
-        <div className="pane-block">
-          <b>Scope</b>
-          <p className="pane-scope-line">{scope[0]}</p>
+        <div className={BLOCK}>
+          <b className={LABEL}>Scope</b>
+          <p className="text-[15px] whitespace-pre-wrap text-ink-2 [overflow-wrap:anywhere]">
+            {scope[0]}
+          </p>
         </div>
       )}
       {(references.length > 0 || item.url) && (
-        <div className="pane-block">
-          <b>{practice ? 'Solve' : 'Study here first'}</b>
-          <ul className="plain-list pane-refs">
+        <div className={BLOCK}>
+          <b className={LABEL}>{practice ? 'Solve' : 'Study here first'}</b>
+          <ul className="plain-list grid gap-1.5">
             {item.url && (
               <li>
                 <a
-                  className="pane-ref"
+                  className={REF}
                   href={item.url}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={autoStart}
                 >
-                  <span className="pane-ref-kind" aria-hidden="true">
+                  <span className={REF_KIND} aria-hidden="true">
                     {practice ? 'GO' : 'LINK'}
                   </span>
-                  <span className="pane-ref-title">
+                  <span className={REF_TITLE}>
                     {linkTitle(item.url)}
-                    <small>
+                    <small className={REF_UNDER}>
                       {item.url.replace(/^https?:\/\/(www\.)?/, '')}
                     </small>
                   </span>
-                  <span className="pane-ref-open">
+                  <span className={REF_OPEN}>
                     Open <ExternalLink size={13} aria-hidden="true" />
                   </span>
                 </a>
@@ -234,20 +290,20 @@ export function ItemBody({
             {references.map((r) => (
               <li key={r.url}>
                 <a
-                  className="pane-ref"
+                  className={REF}
                   href={r.url}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={autoStart}
                 >
-                  <span className="pane-ref-kind" aria-hidden="true">
+                  <span className={REF_KIND} aria-hidden="true">
                     {kindBadge(r.kind)}
                   </span>
-                  <span className="pane-ref-title">
+                  <span className={REF_TITLE}>
                     {r.label}
-                    {r.kind && <small>{r.kind}</small>}
+                    {r.kind && <small className={REF_UNDER}>{r.kind}</small>}
                   </span>
-                  <span className="pane-ref-open">
+                  <span className={REF_OPEN}>
                     Open <ExternalLink size={13} aria-hidden="true" />
                   </span>
                 </a>
@@ -272,10 +328,10 @@ export function ItemBody({
           )}
         </p>
       )}
-      <div className="pane-block">
-        <b>{practice ? 'If stuck' : 'Then, with Silsila'}</b>
+      <div className={BLOCK}>
+        <b className={LABEL}>{practice ? 'If stuck' : 'Then, with Silsila'}</b>
         <StudyHint />
-        <div className="pane-tools">
+        <div className={TOOLS}>
           <StudyPrompt
             card
             title={
@@ -336,12 +392,13 @@ export function ItemBody({
       <ActionForm
         action={noteAction}
         label={`Note for ${item.title}`}
-        className="pane-note"
+        className="[&_fieldset]:m-0 [&_fieldset]:[border:0] [&_fieldset]:p-0"
       >
         <input type="hidden" name="id" value={item.id} />
-        <label>
-          <b>My note</b>
+        <label className="m-0 grid gap-1.5">
+          <b className={LABEL}>My note</b>
           <textarea
+            className="min-h-0 w-full text-[14.5px]"
             name="notes"
             rows={item.notes ? 3 : 1}
             maxLength={20000}
@@ -361,10 +418,10 @@ export function ItemBody({
         <ActionForm
           action={askedNoteAction}
           label={`Where ${item.title} came up`}
-          className="asked-form"
+          className="[&_fieldset]:grid"
         >
           <input type="hidden" name="id" value={item.id} />
-          <label>
+          <label className="m-0 max-w-[360px] text-[13px] text-meta">
             Asked at
             <input
               name="askedNote"
@@ -381,18 +438,16 @@ export function ItemBody({
       )}
       {cards.length > 0 && (
         <section
-          className="kept-cards"
+          className="grid gap-2"
           aria-label={`Kept cards for ${item.title}`}
         >
-          <p className="eyebrow">Kept cards · {cards.length}</p>
+          <p className="eyebrow m-0">Kept cards · {cards.length}</p>
           <ul className="plain-list">
             {cards.map((c) => (
-              <li key={c.id} className="kept-card">
-                <p className="kept-card-q">{c.question}</p>
-                {c.change && (
-                  <p className="muted kept-card-change">{c.change}</p>
-                )}
-                <ul>
+              <li key={c.id} className={KEPT}>
+                <p className="font-semibold">{c.question}</p>
+                {c.change && <p className="muted text-[14px]">{c.change}</p>}
+                <ul className="m-0 list-disc pl-[18px] text-[14px]">
                   {c.points.map((p) => (
                     <li key={p}>{p}</li>
                   ))}
@@ -415,7 +470,7 @@ export function ItemBody({
       {/* Started by itself, quietly: the badge and the row icon are the only answer. */}
       <ActionForm
         action={itemOpAction}
-        className="pane-autostart"
+        className="hidden"
         onPending={(f) => flip(item.id, f)}
         onSettled={(r) => settle(item.id, r.ok)}
       >
@@ -430,7 +485,7 @@ export function ItemBody({
         onSettled={(r) => settle(item.id, r.ok)}
       >
         <input type="hidden" name="id" value={item.id} />
-        <div className="item-foot">
+        <div className={FOOT}>
           {primary === 'attempt' && (
             <Link prefetch={false} className="button" href={practice!}>
               Record an attempt
@@ -447,12 +502,17 @@ export function ItemBody({
             </button>
           )}
           {primary === 'is-done' && (
-            <span className="status-badge is-on item-foot-done">
+            <span className={statusBadgeClass('on', 'foot')}>
               <Check size={14} aria-hidden="true" /> Done
             </span>
           )}
           <button
-            className={`button secondary small${item.askedInInterview ? ' is-pressed' : ''}`}
+            className={cn(
+              'button secondary small',
+              // Pressed, it keeps the teal tint.
+              item.askedInInterview &&
+                'border-primary-soft bg-primary-soft text-primary',
+            )}
             name="op"
             value={item.askedInInterview ? 'unasked' : 'asked'}
             aria-pressed={item.askedInInterview}

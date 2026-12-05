@@ -9,13 +9,21 @@ import { formatMinutes } from '../domain';
 import { PriorityList, ReviewForm } from '../forms';
 import { weekday } from '../labels';
 import type { ReviewView } from '../page-data';
+import {
+  KINDS,
+  KINDS_ROW,
+  PATTERNS,
+  RAIL_HEADING,
+  RAIL_LINE,
+  WORKSPACE,
+} from './parts';
 
 /** Step 2, Reflect: the prompts, with the week's facts in a rail (WI-097). */
 export function ReflectStep({ v }: { v: ReviewView }) {
   const { now, zone, monday, w, s, habitLine, summary } = v;
   return (
     // The prompts in one column; the week's facts stay in view in a rail (WI-097).
-    <div className="today-workspace is-today review-workspace">
+    <div className={`today-workspace is-today ${WORKSPACE}`}>
       <div className="jobs-main">
         <section className="card" aria-labelledby="reflect-heading">
           <h2 id="reflect-heading">
@@ -30,12 +38,14 @@ export function ReflectStep({ v }: { v: ReviewView }) {
           aria-labelledby="facts-heading"
         >
           <RumiPose pose="writing" size={64} className="corner-pose" />
-          <h2 id="facts-heading">The week in short</h2>
-          <p className="muted review-rail-line">{summary.line}</p>
+          <h2 id="facts-heading" className={RAIL_HEADING}>
+            The week in short
+          </h2>
+          <p className={`muted ${RAIL_LINE}`}>{summary.line}</p>
           {s.rows.length > 0 && (
-            <ul className="plain-list review-kinds">
+            <ul className={`plain-list ${KINDS} mt-1`}>
               {s.rows.map((r) => (
-                <li key={r.label}>
+                <li key={r.label} className={KINDS_ROW}>
                   <span>{r.label}</span>
                   <span className="muted">
                     {formatMinutes(r.actual)} of {formatMinutes(r.planned)}
@@ -45,9 +55,9 @@ export function ReflectStep({ v }: { v: ReviewView }) {
             </ul>
           )}
           {summary.open.length > 0 && (
-            <ul className="plain-list rail-list review-open">
+            <ul className="plain-list rail-list mt-2.5">
               {summary.open.map(({ day, item: b }) => (
-                <li key={b.id} className="rail-item">
+                <li key={b.id} className="rail-item text-[14px]">
                   <strong>{resolutionText[blockResolution(b, now)]}</strong>
                   <span className="muted">
                     {' '}
@@ -58,11 +68,13 @@ export function ReflectStep({ v }: { v: ReviewView }) {
               ))}
             </ul>
           )}
-          {habitLine && <p className="review-patterns">{habitLine}</p>}
+          {habitLine && <p className={PATTERNS}>{habitLine}</p>}
         </section>
         {w.commitments.length > 0 && (
           <section className="card rail-card" aria-labelledby="commit-heading">
-            <h2 id="commit-heading">What you set out to do</h2>
+            <h2 id="commit-heading" className={RAIL_HEADING}>
+              What you set out to do
+            </h2>
             <PriorityList priorities={w.commitments} editable={false} />
           </section>
         )}

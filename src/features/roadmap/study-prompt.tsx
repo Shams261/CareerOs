@@ -2,6 +2,14 @@
 import { useId, useState, useSyncExternalStore } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { renderPrompt, type PromptItem, type Scenario } from './domain';
+import { cn } from '@/lib/utils';
+
+// The scenario and the doubt on one line under the button.
+const STRIP = 'flex flex-wrap items-center gap-x-3 gap-y-1.5';
+// As a card the whole head is the button that copies: its title in teal, a line under it.
+const CARD_MAIN =
+  'grid w-full cursor-pointer gap-1 px-3.5 pt-3 pb-2 text-left [background:none] [border:0] [font:inherit] text-primary';
+const SCENARIO_SELECT = 'min-h-8 py-[3px] pr-[26px] pl-[9px] text-[13px]';
 
 const listeners = new Set<() => void>();
 function subscribeStorage(onChange: () => void) {
@@ -91,9 +99,14 @@ export function StudyPrompt({
   }
   const controls = (
     <>
-      <label className="study-scenario">
+      <label className={cn('m-0', card && 'min-w-0 flex-[1_1_100%]')}>
         <span className="sr-only">Scenario</span>
-        <select value={scenario.id} onChange={(e) => choose(e.target.value)}>
+        <select
+          value={scenario.id}
+          onChange={(e) => choose(e.target.value)}
+          // In the card the choice takes the card's width.
+          className={cn(SCENARIO_SELECT, card ? 'w-full max-w-full' : 'w-auto')}
+        >
           {scenarios.map((s) => (
             <option key={s.id} value={s.id}>
               {s.name}
@@ -120,8 +133,8 @@ export function StudyPrompt({
   );
   const doubt = (
     <>
-      <div id={`${id}-doubt`} hidden={!doubtOpen} className="study-doubt">
-        <label>
+      <div id={`${id}-doubt`} hidden={!doubtOpen} className="px-3.5 pt-0 pb-3">
+        <label className="m-0 block text-[13px] text-meta">
           My doubt or extra link (optional)
           <input
             value={extra}
@@ -132,9 +145,21 @@ export function StudyPrompt({
         </label>
       </div>
       {state === 'manual' && (
-        <label htmlFor={`${id}-text`} className="study-manual">
+        <label
+          htmlFor={`${id}-text`}
+          // On the card's teal tint the meta ink falls under 4.5:1 (found by axe in WI-148).
+          className={cn(
+            card && 'block px-3.5 pt-0 pb-3 text-[13px] text-ink-2',
+          )}
+        >
           Clipboard unavailable here; select and copy the text.
-          <textarea id={`${id}-text`} readOnly rows={12} value={text} />
+          <textarea
+            id={`${id}-text`}
+            readOnly
+            rows={12}
+            value={text}
+            className="mt-1 w-full [font-family:var(--font-mono,ui-monospace,monospace)] text-[12.5px]"
+          />
         </label>
       )}
     </>
@@ -142,22 +167,27 @@ export function StudyPrompt({
   if (card)
     return (
       <div className="pane-tool is-prompt">
-        <button type="button" className="pane-tool-main" onClick={copy}>
-          <b>
+        <button
+          type="button"
+          className={CARD_MAIN}
+          data-copy-prompt
+          onClick={copy}
+        >
+          <b className="inline-flex items-center gap-1.5 text-[14.5px] font-semibold">
             <Copy size={15} aria-hidden="true" /> {title}
           </b>
-          <span>
+          <span className="text-[12.5px] text-ink-2">
             {scenario.name} · for Claude or ChatGPT
             {extra ? ' · with your doubt' : ''}
           </span>
         </button>
-        <div className="study-strip">{controls}</div>
+        <div className={`${STRIP} px-3.5 pt-0 pb-3`}>{controls}</div>
         {doubt}
       </div>
     );
   return (
     <div className="study-prompt">
-      <div className="study-strip">
+      <div className={STRIP}>
         <button type="button" className="button secondary small" onClick={copy}>
           <Copy size={14} aria-hidden="true" /> Copy prompt
         </button>

@@ -26,7 +26,7 @@ export function StudyHint() {
   const seen = useSyncExternalStore(subscribeHint, hintSeen, () => true);
   if (seen) return null;
   return (
-    <p className="study-hint">
+    <p className="m-0 text-[13px] text-ink-2">
       Copy the prompt into Claude or ChatGPT, study there, then come back and
       mark it.{' '}
       <Button
