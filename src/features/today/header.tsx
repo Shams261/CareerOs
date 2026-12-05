@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { formatInTimeZone } from 'date-fns-tz';
@@ -8,7 +7,7 @@ import { DatePick } from './date-pick';
 
 /**
  * Today's header (WI-152, the owner's choice of 2026-12-04): one row with the day arrows, the
- * date (which opens another day) and the bell. There is no More menu: what it held is on the
+ * date (which opens another day). The bell is beside the brand on every page. There is no More menu: what it held is on the
  * page (Add a goal, Log what I did, the day's review), beside it (the Target, Notes) or on
  * Progress (Activity).
  */
@@ -17,14 +16,11 @@ export function TodayHeader({
   today,
   zone,
   bounds,
-  bell = null,
 }: {
   day: string;
   today: string;
   zone: string;
   bounds: { start: Date };
-  /** The bell that opens what needs attention; today only. */
-  bell?: ReactNode;
 }) {
   const isToday = day === today;
   const step =
@@ -72,8 +68,6 @@ export function TodayHeader({
             </Link>
           )}
         </nav>
-        <span className="flex-1" />
-        {bell}
       </div>
       <FeedbackOutlet channel="review" className="mt-2" />
     </header>

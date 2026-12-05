@@ -5,50 +5,72 @@ import { createPgAdapter } from '../src/lib/database';
 vi.mock('server-only', () => ({}));
 const { client } = vi.hoisted(() => ({ client: { value: null as unknown } }));
 vi.mock('@/server/db', () => ({ db: () => client.value }));
-import { attentionReminders } from '../src/features/today/reads';
+import { bellNotifications } from '../src/features/today/reads';
 const url = process.env.TEST_DATABASE_URL;
 
 /**
- * Needs attention's reminders (WI-145): Rumi's lines, the afternoon one included, stay on their
- * own card, and a long-unread inbox is one bounded read, newest first.
+ * The bell's notifications (2026-12-04, the owner's ask; before it WI-145 kept Rumi's lines
+ * off this list and dropped a reminder after a day). Everything sent in the last seven days
+ * is listed, read or not, Rumi's reminders included, as one bounded read, newest first.
  */
-describe.skipIf(!url)('attentionReminders (PostgreSQL)', () => {
+describe.skipIf(!url)('bellNotifications (PostgreSQL)', () => {
   const prisma = new PrismaClient({ adapter: createPgAdapter(url!) });
   client.value = prisma;
   const user = { id: `tr-${randomUUID()}`, timezone: 'America/Toronto' };
+  const other = { id: `tr-${randomUUID()}`, timezone: 'America/Toronto' };
   afterAll(async () => {
-    await prisma.user.delete({ where: { id: user.id } });
+    await prisma.user.deleteMany({
+      where: { id: { in: [user.id, other.id] } },
+    });
     await prisma.$disconnect();
   });
-  it('leaves out every study line and keeps the newest 50', async () => {
-    await prisma.user.create({
-      data: { ...user, name: 'T', email: `${user.id}@example.com` },
-    });
+  it('lists seven days of what was sent, Rumi’s reminders too, newest first and bounded', async () => {
+    for (const u of [user, other])
+      await prisma.user.create({
+        data: { ...u, name: 'T', email: `${u.id}@example.com` },
+      });
     const now = new Date('2026-11-02T18:00:00Z');
-    const row = (type: string, minutesAgo: number, n: number) => ({
+    const row = (
+      type: string,
+      minutesAgo: number,
+      n: number,
+      over: { userId?: string; readAt?: Date } = {},
+    ) => ({
       userId: user.id,
       type: type as 'UPCOMING_BLOCK',
-      title: 't',
+      title: `${type} ${n}`,
       body: 'b',
       scheduledFor: new Date(+now - minutesAgo * 60000),
-      dedupeKey: `${user.id}:${type}:${n}`,
+      dedupeKey: `${over.userId ?? user.id}:${type}:${n}`,
+      ...over,
     });
     await prisma.notificationLog.createMany({
       data: [
-        ...[
-          'STUDY_MORNING',
-          'STUDY_MIDDAY',
-          'STUDY_EVENING',
-          'STUDY_BLOCK',
-        ].map((t, i) => row(t, 1, i)),
-        ...Array.from({ length: 60 }, (_, i) =>
-          row('UPCOMING_BLOCK', i + 2, i),
-        ),
+        row('STUDY_MORNING', 1, 0),
+        row('STUDY_EVENING', 2, 0, { readAt: now }),
+        row('INTERVIEW', 3, 0),
+        // Six days old: still listed. Eight days old, or not due yet: not listed.
+        row('UPCOMING_BLOCK', 6 * 1440, 1),
+        row('UPCOMING_BLOCK', 8 * 1440, 2),
+        row('UPCOMING_BLOCK', -30, 3),
+        // Another owner's is never read.
+        row('INTERVIEW', 1, 9, { userId: other.id }),
       ],
     });
-    const rows = await attentionReminders(user, now);
-    expect(rows).toHaveLength(50);
-    expect(rows.every((r) => r.type === 'UPCOMING_BLOCK')).toBe(true);
-    expect(rows[0].dedupeKey).toBe(`${user.id}:UPCOMING_BLOCK:0`);
+    const rows = await bellNotifications(user, now);
+    expect(rows.map((r) => r.title)).toEqual([
+      'STUDY_MORNING 0',
+      'STUDY_EVENING 0',
+      'INTERVIEW 0',
+      'UPCOMING_BLOCK 1',
+    ]);
+    // A read one stays in the list, as read.
+    expect(rows.map((r) => !!r.readAt)).toEqual([false, true, false, false]);
+    await prisma.notificationLog.createMany({
+      data: Array.from({ length: 70 }, (_, i) =>
+        row('OVERDUE_TASK', i + 10, i),
+      ),
+    });
+    expect(await bellNotifications(user, now)).toHaveLength(60);
   });
 });

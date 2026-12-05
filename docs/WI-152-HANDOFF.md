@@ -125,3 +125,15 @@ Two form titles carry one plain line under them ("Something you still have to do
 Checks: 1012 tests; 27 of 27 journeys in Chromium, WebKit and Firefox; at 390 px every state's primary action is on the first screen.
 
 Left as it is: the very first screen of an empty workspace keeps its older design until the first goal exists (WI-153); Rumi's round button stays floating on a phone (Start no longer sits under it); the quotation stays on a phone; no "Was it one of these?" list in Did something else.
+
+## 9. The bell (2026-12-04, branch `feat/wi-152-bell`, no migration)
+
+The owner asked for a way to read or clear everything in the bell. An audit found that reminders and things to do were one list, Rumi's reminders never reached it, a reminder vanished after a day, and nothing could be cleared together.
+
+- **Two lists** (`today/bell.ts`, pure; `today/attention.tsx`; `today/attention-rows.tsx`): Notifications are `bellNotifications` (`today/reads.ts`): every `NotificationLog` row due in the last seven days, read or not, sixty at most. To do is `attentionItems` with no reminders merged in.
+- **Mark all read**: `readAllNotificationsAction` (`server/actions.ts`); a press on an unread row is the existing `readNotificationAction`.
+- **Clear and Clear all**: `clearToDoAction` (`today/actions.ts`) keeps the cleared keys (`todoKey`: the item's id and its due time) in the cookie `silsila-bell-cleared` for a year, eighty at most. Nothing is recorded: the work is not marked done, and the same thing due again has a new key. It is per browser.
+- **On every page**: `AttentionBell` reads its own owner and the day's interviews and is mounted in the layout beside the streak chip, behind its own Suspense and error boundary. It adds its reads (four memoized snapshots, the notifications and the day's interviews) to every page.
+- Changed on purpose: `tests/today-reads-database.test.ts` held WI-145's rule that Rumi's lines stay off this list and that it is bounded at fifty; it now holds the new list (seven days, Rumi's included, sixty).
+
+Checks: 1015 tests; 27 of 27 journeys in Chromium, WebKit and Firefox (the Practice journey now waits for its save before the next page, which the bell's snapshot read made necessary).

@@ -11,7 +11,12 @@ import {
 } from 'lucide-react';
 import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
-import { readNotificationAction } from '@/server/actions';
+import {
+  readAllNotificationsAction,
+  readNotificationAction,
+} from '@/server/actions';
+import { clearToDoAction } from './actions';
+import { todoKey } from './bell';
 import { attentionPage, type AttentionItem } from './domain';
 
 const icons = {
@@ -24,7 +29,14 @@ const icons = {
 } as const;
 
 /** One attention row: a neutral icon tile, the category label, title, due context, one way on. */
-function AttentionRow({ item }: { item: AttentionItem }) {
+function AttentionRow({
+  item,
+  rest = false,
+}: {
+  item: AttentionItem;
+  /** In the bell: "Clear" takes the row off the bell. */
+  rest?: boolean;
+}) {
   const Icon = icons[item.source];
   const body = (
     <>
@@ -52,21 +64,142 @@ function AttentionRow({ item }: { item: AttentionItem }) {
       ) : (
         <span className="attention-link is-static">{body}</span>
       )}
-      {item.notificationIds.length > 0 && (
+      {rest && (
         <ActionForm
-          action={readNotificationAction}
+          action={clearToDoAction}
           broadcast="attention"
           className="attention-read"
         >
-          {item.notificationIds.map((id) => (
-            <input key={id} type="hidden" name="id" value={id} />
-          ))}
-          <Button variant="link" aria-label={`Mark read: ${item.title}`}>
-            Mark read
+          <input type="hidden" name="key" value={todoKey(item)} />
+          <Button variant="link" aria-label={`Clear: ${item.title}`}>
+            Clear
           </Button>
         </ActionForm>
       )}
     </li>
+  );
+}
+
+const HEAD =
+  'm-0 text-[0.72rem] font-bold tracking-[0.1em] text-meta uppercase';
+
+/**
+ * The bell's two lists (2026-12-04). Notifications first: unread ones are dark with a dot and
+ * a press marks one read; "Mark all read" clears them together. Then To do, each row with
+ * "Clear", and "Clear all".
+ */
+export function BellLists({
+  notes,
+  unread,
+  todos,
+  cleared,
+}: {
+  notes: {
+    id: string;
+    title: string;
+    body: string;
+    when: string;
+    unread: boolean;
+  }[];
+  unread: number;
+  todos: AttentionItem[];
+  /** To-dos the owner cleared from the bell. */
+  cleared: number;
+}) {
+  return (
+    <>
+      <section aria-labelledby="bell-notes" className="mb-6">
+        <div className="mb-1 flex items-center justify-between gap-3">
+          <h3 id="bell-notes" className={HEAD}>
+            Notifications{unread ? ` · ${unread} new` : ''}
+          </h3>
+          {unread > 0 && (
+            <ActionForm
+              action={readAllNotificationsAction}
+              broadcast="attention"
+            >
+              <Button variant="link">Mark all read</Button>
+            </ActionForm>
+          )}
+        </div>
+        {notes.length ? (
+          <ul className="m-0 flex list-none flex-col p-0">
+            {notes.map((n) => (
+              <li
+                key={n.id}
+                className="border-t border-divider first:border-t-0"
+              >
+                {n.unread ? (
+                  <ActionForm action={readNotificationAction}>
+                    <input type="hidden" name="id" value={n.id} />
+                    <button className="grid w-full cursor-pointer grid-cols-[0.6rem_minmax(0,1fr)_auto] items-baseline gap-x-2 border-0 bg-transparent px-0 py-2.5 text-left hover:bg-surface-2">
+                      <span
+                        aria-hidden="true"
+                        className="size-2 self-center rounded-full bg-primary"
+                      />
+                      <span className="font-semibold text-ink [overflow-wrap:anywhere]">
+                        <span className="sr-only">Mark read: </span>
+                        {n.title}
+                      </span>
+                      <span className="text-[0.8rem] whitespace-nowrap text-meta">
+                        {n.when}
+                      </span>
+                      {n.body && (
+                        <span className="col-start-2 col-end-4 line-clamp-3 text-[0.88rem] text-ink-2 [overflow-wrap:anywhere]">
+                          {n.body}
+                        </span>
+                      )}
+                    </button>
+                  </ActionForm>
+                ) : (
+                  <div className="grid grid-cols-[0.6rem_minmax(0,1fr)_auto] items-baseline gap-x-2 py-2.5">
+                    <span />
+                    <span className="text-meta [overflow-wrap:anywhere]">
+                      {n.title}
+                    </span>
+                    <span className="text-[0.8rem] whitespace-nowrap text-meta">
+                      {n.when}
+                    </span>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="m-0 text-[0.92rem] text-meta">
+            Nothing in the last 7 days.
+          </p>
+        )}
+      </section>
+      <section aria-labelledby="bell-todo">
+        <div className="mb-1 flex items-center justify-between gap-3">
+          <h3 id="bell-todo" className={HEAD}>
+            To do{todos.length ? ` · ${todos.length}` : ''}
+          </h3>
+          {todos.length > 1 && (
+            <ActionForm action={clearToDoAction} broadcast="attention">
+              {todos.map((t) => (
+                <input key={t.id} type="hidden" name="key" value={todoKey(t)} />
+              ))}
+              <Button variant="link">Clear all</Button>
+            </ActionForm>
+          )}
+        </div>
+        {todos.length ? (
+          <ul className="plain-list attention-list">
+            {todos.map((item) => (
+              <AttentionRow key={item.id} item={item} rest />
+            ))}
+          </ul>
+        ) : (
+          <p className="m-0 text-[0.92rem] text-meta">
+            {cleared
+              ? `Nothing left here. ${cleared} cleared; the work is still on its own page.`
+              : 'Nothing waits for you.'}
+          </p>
+        )}
+      </section>
+    </>
   );
 }
 

@@ -1,40 +1,29 @@
 import 'server-only';
+import { BELL_DAYS } from './bell';
 import { db } from '@/server/db';
 import type { ScheduleUser } from '@/server/lock';
 
 /**
- * Unread reminders that are due, for Needs attention; study nudges and Rumi's lines have their
- * own card (WI-028; the afternoon line since WI-145). The newest 50 of the last day.
+ * The bell's notifications (2026-12-04): everything that was sent in the last seven days,
+ * read or not, Rumi's reminders included, newest first. One statement.
  */
-export const attentionReminders = (user: ScheduleUser, now: Date) =>
+export const bellNotifications = (user: ScheduleUser, now: Date) =>
   db().notificationLog.findMany({
     where: {
       userId: user.id,
-      readAt: null,
-      // WI-150: a reminder older than a day leaves the inbox by itself (it stays in the
-      // record); a reminder about a coming block leaves once that hour has passed.
-      scheduledFor: { lte: now, gte: new Date(+now - 86_400_000) },
-      NOT: {
-        type: 'UPCOMING_BLOCK',
-        scheduledFor: { lt: new Date(+now - 3_600_000) },
-      },
-      type: {
-        notIn: [
-          'STUDY_MORNING',
-          'STUDY_MIDDAY',
-          'STUDY_EVENING',
-          'STUDY_BLOCK',
-        ],
+      scheduledFor: {
+        lte: now,
+        gte: new Date(+now - BELL_DAYS * 86_400_000),
       },
     },
     orderBy: { scheduledFor: 'desc' },
-    take: 50,
+    take: 60,
     select: {
       id: true,
-      type: true,
       title: true,
+      body: true,
       scheduledFor: true,
-      dedupeKey: true,
+      readAt: true,
     },
   });
 
