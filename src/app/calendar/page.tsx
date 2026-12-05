@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { BAR_TITLE } from '@/components/bar-title';
 import { isDeleted } from '@/features/deletes/domain';
 import { openTemplates } from '@/features/schedule/templates';
 import { Briefcase, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -11,6 +12,8 @@ import { dayKey, hhmm } from '@/lib/time';
 import { dateInput } from '@/features/schedule/domain';
 import { weekDays, shiftDay } from '@/lib/day';
 import { RoutineForm, CategoryOptions } from '@/features/schedule/forms';
+import { deleteRoutineAction } from '@/features/schedule/actions';
+import { ConfirmDelete } from '@/components/confirm-delete';
 import { BlockRowShell } from '@/features/schedule/block-row';
 import {
   blockResolution,
@@ -117,7 +120,7 @@ export default async function Calendar({
     days,
     today,
   });
-  const blockRow = (b: (typeof weekBlocks)[number]) => {
+  const blockRow = (b: (typeof weekBlocks)[number], withDay = false) => {
     const resolution = blockResolution(b, now);
     const sync = syncing
       ? blockSyncView(b, connection.calendarId, connection.excludedCategories)
@@ -129,6 +132,7 @@ export default async function Calendar({
     const round = roundOf(b);
     const title = blockTitle(b, round);
     const day = dayKey(b.plannedStart, user.timezone);
+    const meta = `${rowMeta(b, round, now, user.timezone)}${google}`;
     return (
       <BlockRowShell
         key={b.id}
@@ -136,7 +140,8 @@ export default async function Calendar({
         unresolved={
           resolution === 'not-recorded' || resolution === 'needs-update'
         }
-        time={hhmm(b.plannedStart, user.timezone)}
+        // A row of an earlier day says which day it was.
+        time={`${withDay ? `${dayName(day)} · ` : ''}${hhmm(b.plannedStart, user.timezone)}`}
         icon={
           round ? (
             <Briefcase size={16} aria-hidden="true" className="category-icon" />
@@ -146,8 +151,13 @@ export default async function Calendar({
         }
         title={title}
         quiet={!round && !isFocusCategory(b.category, study)}
-        meta={`${rowMeta(b, round, now, user.timezone)}${google}`}
-        status={resolutionText[resolution]}
+        meta={meta}
+        // "Skipped: Let go · Skipped" said it twice.
+        status={
+          meta.startsWith(resolutionText[resolution])
+            ? ''
+            : resolutionText[resolution]
+        }
         side={
           <Link
             className="agenda-details"
@@ -173,11 +183,10 @@ export default async function Calendar({
         prev={`/calendar?date=${shiftDay(days[0], -7)}`}
         next={`/calendar?date=${shiftDay(days[0], 7)}`}
       />
-      <header className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+      <header className={BAR_TITLE}>
         <h1 className="m-0 text-[1.9rem] leading-none phone:text-[1.5rem]">
           Goal
         </h1>
-        <span className="text-[1.02rem] text-ink-2">{weekRange(days)}</span>
         <nav className="flex items-center gap-1" aria-label="Week navigation">
           <Link
             className="button secondary small inline-grid min-w-9 place-items-center px-0"
@@ -187,6 +196,10 @@ export default async function Calendar({
           >
             <ChevronLeft size={16} aria-hidden="true" />
           </Link>
+          {/* The arrows sit around what they change, as on Home. */}
+          <span className="px-1.5 text-[1.02rem] whitespace-nowrap text-ink-2">
+            {weekRange(days)}
+          </span>
           <Link
             className="button secondary small inline-grid min-w-9 place-items-center px-0"
             href={`/calendar?date=${shiftDay(days[0], 7)}`}
@@ -230,7 +243,7 @@ export default async function Calendar({
                 : 'All goals done'
               : weekOver
                 ? 'No goals were chosen'
-                : 'No goals yet'}
+                : 'No goals chosen yet'}
           </h2>
           {fact.total > 0 && (
             <p className="m-0 text-[0.9rem] text-meta">
@@ -247,6 +260,7 @@ export default async function Calendar({
               weekStart={days[0]}
               days={openDays}
               room={listed.length < MAX_WEEK_GOALS}
+              week={thisWeekShown ? 'this week' : weekRange(days)}
             />
             {thisWeekShown && suggestions.length > 0 && (
               <WeekSuggestions weekStart={days[0]} suggestions={suggestions} />
@@ -268,17 +282,19 @@ export default async function Calendar({
           zone={user.timezone}
           openDays={openDays}
           over={weekOver}
-          renderBlock={blockRow}
+          renderBlock={(b) => blockRow(b)}
         />
         {board.earlier.length > 0 && (
           <div className="border-t border-divider px-5 py-2 phone:px-4">
             <Disclosure
               variant="link"
-              label={`Earlier this week · ${board.earlier.length}`}
+              label={`${thisWeekShown ? 'Earlier this week' : 'Planned that week'} · ${board.earlier.length}`}
             >
-              <ol className="plain-list agenda-rows agenda is-compact">
-                {board.earlier.map((b) => blockRow(b))}
-              </ol>
+              <div className="agenda is-compact">
+                <ol className="plain-list agenda-rows">
+                  {board.earlier.map((b) => blockRow(b, true))}
+                </ol>
+              </div>
             </Disclosure>
           </div>
         )}
@@ -315,6 +331,7 @@ export default async function Calendar({
       )}
       <SidePanel id="routines" title="Routines">
         <div className="routines-panel">
+          <FeedbackOutlet channel="routines" className="mb-3" />
           <Disclosure
             label="Add routine"
             variant={routines.length ? 'secondary' : 'primary'}
@@ -328,12 +345,15 @@ export default async function Calendar({
             />
           </Disclosure>
           {routines.map((r) => (
-            <div key={r.id} className="routine-row">
+            <div
+              key={r.id}
+              className="routine-row grid-cols-[minmax(0,1fr)_auto_auto]"
+            >
               <div>
                 <strong>{r.title}</strong>
                 <p className="muted">
-                  {r.weekdays.map((d) => WEEKDAY[d]).join(', ')} ·{' '}
-                  {r.startLocal}–{r.endLocal}
+                  {r.weekdays.map((d) => WEEKDAY[d]).join(' ')} · {r.startLocal}
+                  –{r.endLocal}
                   {r.enabled ? '' : ' · Paused'}
                 </p>
               </div>
@@ -344,6 +364,17 @@ export default async function Calendar({
               >
                 <RoutineForm routine={r} goals={goals} />
               </Disclosure>
+              {/* One question, in place; then the routine is gone (2026-12-05). */}
+              <div className="col-start-3 row-start-1 [&:has(form)]:col-span-full [&:has(form)]:col-start-1 [&:has(form)]:row-start-2">
+                <ConfirmDelete
+                  action={deleteRoutineAction}
+                  id={r.id}
+                  label="Delete"
+                  name={`Delete routine ${r.title}`}
+                  question={`Delete ${r.title}? Its goals from now on go too. Past days and recorded time stay.`}
+                  broadcast="routines"
+                />
+              </div>
             </div>
           ))}
         </div>

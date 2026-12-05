@@ -92,7 +92,6 @@ export function BellLists({
   notes,
   unread,
   todos,
-  cleared,
 }: {
   notes: {
     id: string;
@@ -103,22 +102,22 @@ export function BellLists({
   }[];
   unread: number;
   todos: AttentionItem[];
-  /** To-dos the owner cleared from the bell. */
-  cleared: number;
 }) {
   return (
     <>
       <section aria-labelledby="bell-notes" className="mb-6">
         <div className="mb-1 flex items-center justify-between gap-3">
           <h3 id="bell-notes" className={HEAD}>
-            Notifications{unread ? ` · ${unread} new` : ''}
+            New{unread ? ` · ${unread}` : ''}
           </h3>
           {unread > 0 && (
             <ActionForm
               action={readAllNotificationsAction}
               broadcast="attention"
             >
-              <Button variant="link">Mark all read</Button>
+              <Button variant="link" aria-label="Clear all notifications">
+                Clear all
+              </Button>
             </ActionForm>
           )}
         </div>
@@ -151,24 +150,12 @@ export function BellLists({
                       )}
                     </button>
                   </ActionForm>
-                ) : (
-                  <div className="grid grid-cols-[0.6rem_minmax(0,1fr)_auto] items-baseline gap-x-2 py-2.5">
-                    <span />
-                    <span className="text-meta [overflow-wrap:anywhere]">
-                      {n.title}
-                    </span>
-                    <span className="text-[0.8rem] whitespace-nowrap text-meta">
-                      {n.when}
-                    </span>
-                  </div>
-                )}
+                ) : null}
               </li>
             ))}
           </ul>
         ) : (
-          <p className="m-0 text-[0.92rem] text-meta">
-            Nothing in the last 7 days.
-          </p>
+          <p className="m-0 text-[0.92rem] text-meta">Nothing new.</p>
         )}
       </section>
       <section aria-labelledby="bell-todo">
@@ -181,7 +168,9 @@ export function BellLists({
               {todos.map((t) => (
                 <input key={t.id} type="hidden" name="key" value={todoKey(t)} />
               ))}
-              <Button variant="link">Clear all</Button>
+              <Button variant="link" aria-label="Clear all to-dos">
+                Clear all
+              </Button>
             </ActionForm>
           )}
         </div>
@@ -192,11 +181,7 @@ export function BellLists({
             ))}
           </ul>
         ) : (
-          <p className="m-0 text-[0.92rem] text-meta">
-            {cleared
-              ? `Nothing left here. ${cleared} cleared; the work is still on its own page.`
-              : 'Nothing waits for you.'}
-          </p>
+          <p className="m-0 text-[0.92rem] text-meta">Nothing waits for you.</p>
         )}
       </section>
     </>

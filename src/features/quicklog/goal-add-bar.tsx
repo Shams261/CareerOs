@@ -13,7 +13,10 @@ export function GoalAddBar({
   weekStart,
   days,
   room,
+  week,
 }: {
+  /** "this week", or the week shown by its dates ("7 – 13 Dec"). */
+  week: string;
   weekStart: string;
   /** The days still open in the week shown, with their labels. */
   days: { day: string; label: string }[];
@@ -34,12 +37,12 @@ export function GoalAddBar({
       <input type="hidden" name="listed" value={room ? 'true' : 'false'} />
       <div className="flex flex-wrap items-center gap-2">
         <label className="m-0 min-w-0 flex-1 basis-56">
-          <span className="sr-only">A goal for this week</span>
+          <span className="sr-only">A goal for {week}</span>
           <input
             name="title"
             required
             maxLength={160}
-            placeholder="Add a goal for this week"
+            placeholder={`Add a goal for ${week}`}
             data-shortcut="add-block"
             className="mt-0"
           />

@@ -4,13 +4,16 @@ import { db } from '@/server/db';
 import type { ScheduleUser } from '@/server/lock';
 
 /**
- * The bell's notifications (2026-12-04): everything that was sent in the last seven days,
- * read or not, Rumi's reminders included, newest first. One statement.
+ * The bell's notifications: what was sent in the last seven days and is not read yet, Rumi's
+ * reminders included, newest first. A read or cleared one leaves the bell at once (2026-12-05,
+ * the owner's ask: after Clear the panel is empty); the row itself stays in the database.
+ * One statement.
  */
 export const bellNotifications = (user: ScheduleUser, now: Date) =>
   db().notificationLog.findMany({
     where: {
       userId: user.id,
+      readAt: null,
       scheduledFor: {
         lte: now,
         gte: new Date(+now - BELL_DAYS * 86_400_000),

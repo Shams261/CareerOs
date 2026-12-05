@@ -17,6 +17,7 @@ import {
 import { progressWords } from '@/features/week/domain';
 import { addOwnGoal } from '@/features/week/service';
 import { UserError } from '@/lib/action-error';
+import { weekOf } from '@/lib/day';
 import { weekdayDate } from '@/lib/time';
 
 const perform = (work: () => Promise<string>) =>
@@ -99,14 +100,19 @@ export async function addBoardGoalAction(_state: ActionState, form: FormData) {
   return perform(async () => {
     const user = await owner();
     const data = Object.fromEntries(form);
-    const day = String(form.get('day') ?? '');
-    if (!day) {
-      if (form.get('startLocal'))
+    let day = String(form.get('day') ?? '');
+    // A time with "Any day" means today, while the week shown is this one.
+    if (!day && form.get('startLocal')) {
+      const today = dayKey(new Date(), user.timezone);
+      if (weekOf(today) !== String(form.get('weekStart') ?? ''))
         throw new UserError('Choose a day for that time.');
+      day = today;
+    }
+    if (!day) {
       const g = await addOwnGoal(user, { ...data, day: undefined });
       return `Added: ${g.title}.`;
     }
-    const made = await addDayGoal(user, data);
+    const made = await addDayGoal(user, { ...data, day });
     return `Added: ${made.title}.`;
   });
 }

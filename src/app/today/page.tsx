@@ -1,3 +1,4 @@
+import { cn } from '@/lib/utils';
 import { PanelButton, SidePanel } from '@/components/side-panel';
 import { LogWorkForm } from '@/features/quicklog/log-form';
 import { Suspense } from 'react';
@@ -33,7 +34,7 @@ import { WeekSide } from '@/features/today/week-side';
 import { AddGoalForm } from '@/features/quicklog/goal-form';
 import { MAX_WEEK_GOALS } from '@/features/week/domain';
 
-export const metadata = { title: 'Today' };
+export const metadata = { title: 'Home' };
 
 /**
  * Today (WI-020; reshaped in WI-152, ADR-036): a short header card (greeting, quotation, the
@@ -84,7 +85,7 @@ export default async function Today({
         ? (passed?.id ?? null)
         : null;
   const top = !isToday ? null : hero?.kind === 'launcher' && live ? (
-    <div className="border-y border-divider bg-primary-soft [&_.launcher]:m-0 [&_.launcher]:rounded-none [&_.launcher]:border-0 [&_.launcher]:bg-transparent [&_.launcher]:px-5 [&_.launcher]:py-5 phone:[&_.launcher]:px-4 [&_.launcher-eyebrow]:text-ink-2 [&_.launcher]:grid-cols-1 [&_.launcher_h2]:text-[1.5rem] phone:[&_.launcher_h2]:text-[1.375rem] [&_.launcher-side]:justify-self-start [&_.launcher-action]:flex [&_.launcher-action]:items-center [&_.launcher-action]:gap-2">
+    <div className="border-y border-divider bg-primary-soft [&_.launcher]:m-0 [&_.launcher]:rounded-none [&_.launcher]:border-0 [&_.launcher]:bg-transparent [&_.launcher]:px-5 [&_.launcher]:py-8 phone:[&_.launcher]:px-4 phone:[&_.launcher]:py-5 [&_.launcher-eyebrow]:text-ink-2 [&_.launcher]:grid-cols-1 [&_.launcher_h2]:mt-1 [&_.launcher_h2]:text-[2rem] phone:[&_.launcher_h2]:text-[1.375rem] [&_.launcher-side]:justify-self-start [&_.launcher-action]:flex [&_.launcher-action]:items-center [&_.launcher-action]:gap-2">
       <Launcher
         state={live}
         blocks={v.blocks}
@@ -179,7 +180,14 @@ export default async function Today({
           <Suspense fallback={null}>
             <CalendarAttention user={user} />
           </Suspense>
-          <div className={`today-workspace${isToday ? ' is-today' : ''}`}>
+          <div
+            className={cn(
+              'today-workspace',
+              // The day's card is the page: the side column is three short facts (2026-12-05).
+              isToday &&
+                'is-today home-day min-[1100px]:grid-cols-[minmax(0,1fr)_256px] min-[1100px]:gap-x-10',
+            )}
+          >
             <Agenda
               entries={v.entries}
               blocks={v.blocks}

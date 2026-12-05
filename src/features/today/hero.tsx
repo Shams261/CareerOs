@@ -19,9 +19,9 @@ import { PlanWithRumi } from './plan-with-rumi';
 
 // The first, large row of the day's card (2026-12-04): tinted, edge to edge, no card of its own.
 const CARD =
-  'flex flex-col gap-3 border-y border-divider bg-primary-soft px-5 py-5 phone:px-4';
+  'flex flex-col gap-5 border-y border-divider bg-primary-soft px-5 py-8 phone:gap-3 phone:px-4 phone:py-5 [&_.button]:min-h-12 [&_.button]:gap-1.5 [&_.button]:px-5 [&_.button]:text-[0.98rem] phone:[&_.button]:min-h-11';
 const TITLE =
-  'm-0 text-[1.5rem] font-semibold leading-tight [overflow-wrap:anywhere] phone:text-[1.375rem]';
+  'm-0 mt-1 text-[2rem] font-semibold leading-tight [overflow-wrap:anywhere] phone:text-[1.375rem]';
 const ROW = 'flex flex-wrap items-center gap-2';
 
 /**

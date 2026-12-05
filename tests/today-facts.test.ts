@@ -52,6 +52,17 @@ describe('Facts on Today (WI-059)', () => {
     expect(factsLine(facts)).toBe(
       'Yesterday: 0 of 2 goals recorded · This week: 1h 15m recorded of 5h 30m planned',
     );
+    // Yesterday's goals were let go already: nothing is left to take, so no offer.
+    const letGo = recentFacts({
+      past: [block('2026-10-27', 'SKIPPED'), block('2026-10-27', 'SKIPPED')],
+      todayBlocks: [],
+      sessions: [],
+      monday: '2026-10-26',
+      yesterday: '2026-10-27',
+      now: at(today, '09:00'),
+    });
+    expect(letGo.yesterday).toEqual({ planned: 2, recorded: 0 });
+    expect(quietYesterday(letGo)).toBe(false);
     // Nothing planned yesterday: no yesterday fact, and not quiet.
     const none = recentFacts({
       past: [],

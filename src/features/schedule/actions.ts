@@ -12,7 +12,12 @@ import { db, owner } from '@/server/db';
 import { minutes } from '@/lib/time';
 import { recordedText } from './row';
 import { syncSoon } from '@/features/calendar/background';
-import { saveBlock, saveRoutine, PreviewRequired } from './editing';
+import {
+  saveBlock,
+  saveRoutine,
+  deleteRoutine,
+  PreviewRequired,
+} from './editing';
 import { dateInput } from './domain';
 import { recordReview } from './service';
 import { locked } from '@/server/lock';
@@ -75,6 +80,18 @@ export async function blockAction(_state: ActionState, form: FormData) {
         : 'Saved for this day.';
   });
 }
+/** Delete a routine, with the goals it had planned from now on that nobody touched. */
+export async function deleteRoutineAction(_state: ActionState, form: FormData) {
+  return perform(async () => {
+    const gone = await deleteRoutine(
+      await owner(),
+      z.string().min(1).parse(form.get('id')),
+    );
+    return gone.cancelled
+      ? `Deleted: ${gone.title}, with ${gone.cancelled} planned ${gone.cancelled === 1 ? 'goal' : 'goals'}.`
+      : `Deleted: ${gone.title}.`;
+  });
+}
 export async function routineAction(_state: ActionState, form: FormData) {
   return perform(async () => {
     const raw = {
@@ -86,11 +103,9 @@ export async function routineAction(_state: ActionState, form: FormData) {
       sync: form.get('scope') === 'future',
       token: String(form.get('token') ?? ''),
       version: String(form.get('version') ?? ''),
-      remove: form.get('remove') === 'on',
       allowOverlap: form.get('allowOverlap') === 'on',
     });
     const days = (n: number) => `${n} planned day${n === 1 ? '' : 's'}`;
-    if (form.get('remove') === 'on') return 'Routine removed.';
     if (!form.get('id'))
       return added ? `Routine added to ${days(added)}.` : 'Routine added.';
     return changed

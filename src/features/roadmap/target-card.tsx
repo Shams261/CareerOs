@@ -1,3 +1,4 @@
+import { shortDate } from '@/lib/time';
 import type { Goal } from '@/generated/prisma/client';
 import { ActionForm } from '@/components/action-form';
 import { ConfirmDelete } from '@/components/confirm-delete';
@@ -59,7 +60,7 @@ export function TargetLine({
   );
 }
 
-/** Every Target with its form, behind the card's Edit (the Roadmap page held it until WI-152). */
+/** The Targets, behind the line's Edit: the active one with its form, the others one line each. */
 export function TargetsPanel({
   goals,
   leadId = null,
@@ -72,47 +73,89 @@ export function TargetsPanel({
 }) {
   const active = goals.filter((g) => g.status === 'ACTIVE');
   const rest = goals.filter((g) => g.status !== 'ACTIVE');
+  const lead = active.find((g) => g.id === leadId) ?? active[0];
+  const others = active.filter((g) => g !== lead);
   return (
     <SidePanel id="goals" title="Targets">
-      {active.map((g) => (
-        <div className="panel-section" key={g.id}>
-          <h3 data-panel-focus={`goal-${g.id}`} tabIndex={-1}>
-            {g.title}
+      {/* One Target is the active one and has its form open; the others are one line each
+          (2026-12-05: four full forms stood one under another). */}
+      {lead && (
+        <div className="panel-section">
+          <h3 data-panel-focus={`goal-${lead.id}`} tabIndex={-1}>
+            {lead.title}
           </h3>
-          {g.id === leadId ? (
-            chosenId === g.id && (
-              <ActionForm
-                action={activeTargetAction}
-                label="Use the nearest target"
-              >
-                <input type="hidden" name="id" value="" />
-                <Button variant="link">
-                  You chose this target. Use the nearest one instead
-                </Button>
-              </ActionForm>
-            )
-          ) : (
+          {chosenId === lead.id && (
             <ActionForm
               action={activeTargetAction}
-              label={`Make ${g.title} the active target`}
+              label="Use the nearest target"
             >
-              <input type="hidden" name="id" value={g.id} />
+              <input type="hidden" name="id" value="" />
               <Button variant="link">
-                Make active<span className="sr-only">: {g.title}</span>
+                You chose this target. Use the nearest one instead
               </Button>
             </ActionForm>
           )}
-          <GoalForm goal={g} />
+          <GoalForm goal={lead} />
           <div className="panel-danger">
             <ConfirmDelete
               action={deleteGoalAction}
-              id={g.id}
+              id={lead.id}
               label="Delete target"
-              question={`Delete the target ${g.title}? Its roadmaps, routines and goals stay, no longer linked to it.`}
+              question={`Delete the target ${lead.title}? Its roadmaps, routines and goals stay, no longer linked to it.`}
             />
           </div>
         </div>
-      ))}
+      )}
+      {others.length > 0 && (
+        <div className="panel-section">
+          <h3>Your other targets</h3>
+          {others.map((g) => (
+            <div
+              className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-1 border-t border-divider py-2.5 first-of-type:border-t-0 [&>.disclosure]:contents [&_.disclosure-panel]:col-span-full"
+              key={g.id}
+            >
+              <div className="min-w-0">
+                <strong
+                  data-panel-focus={`goal-${g.id}`}
+                  tabIndex={-1}
+                  className="[overflow-wrap:anywhere]"
+                >
+                  {g.title}
+                </strong>
+                {g.targetDate && (
+                  <p className="muted m-0">
+                    {shortDate(g.targetDate.toISOString().slice(0, 10))}
+                  </p>
+                )}
+              </div>
+              <ActionForm
+                action={activeTargetAction}
+                label={`Make ${g.title} the active target`}
+              >
+                <input type="hidden" name="id" value={g.id} />
+                <Button variant="link">
+                  Make active<span className="sr-only">: {g.title}</span>
+                </Button>
+              </ActionForm>
+              <Disclosure
+                variant="link"
+                label="Edit"
+                srLabel={`Edit target ${g.title}`}
+              >
+                <GoalForm goal={g} />
+                <div className="panel-danger">
+                  <ConfirmDelete
+                    action={deleteGoalAction}
+                    id={g.id}
+                    label="Delete target"
+                    question={`Delete the target ${g.title}? Its roadmaps, routines and goals stay, no longer linked to it.`}
+                  />
+                </div>
+              </Disclosure>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="panel-section">
         <Disclosure
           variant="link"

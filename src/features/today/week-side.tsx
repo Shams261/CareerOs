@@ -7,9 +7,9 @@ import { PanelButton, SidePanel } from './panels';
 import type { TodayView } from './page-data';
 
 const LABEL =
-  'm-0 text-[0.72rem] font-bold tracking-[0.1em] text-meta uppercase';
+  'm-0 text-[0.75rem] font-bold tracking-[0.1em] text-meta uppercase';
 const TILE =
-  'flex flex-col gap-1 border-b border-divider py-4 first:pt-0 last:border-b-0 phone:rounded-lg phone:border phone:border-border phone:bg-surface-2 phone:p-3 phone:first:pt-3 phone:last:border-b';
+  'flex flex-col gap-1.5 border-b border-divider py-5 first:pt-0 last:border-b-0 phone:rounded-lg phone:border phone:border-border phone:bg-surface-2 phone:p-3 phone:first:pt-3 phone:last:border-b';
 
 /**
  * Beside the day (Home, 2026-12-04): three quiet facts, each one press from its place. This
@@ -34,7 +34,7 @@ export function WeekSide({ v }: { v: TodayView }) {
             <>
               <PanelButton
                 panel="week-goals"
-                className="link-button text-left text-[1.05rem] font-semibold text-ink no-underline"
+                className="link-button text-left text-[1.15rem] font-semibold text-ink no-underline"
               >
                 {weekNow.done} of {plural(weekNow.total, 'goal')}
               </PanelButton>
@@ -68,11 +68,11 @@ export function WeekSide({ v }: { v: TodayView }) {
             <ArrowRight size={14} aria-hidden="true" />
           </Link>
         </section>
-        <section className={`${TILE} phone:hidden`} aria-label="Your target">
+        <section className={TILE} aria-label="Your target">
           <p className={LABEL}>Target</p>
           <PanelButton
             panel="goal"
-            className="link-button text-left text-[1.05rem] font-semibold text-ink no-underline [overflow-wrap:anywhere]"
+            className="link-button text-left text-[1.15rem] font-semibold text-ink no-underline [overflow-wrap:anywhere]"
           >
             {nearestGoal ? nearestGoal.title : 'Set a target'}
           </PanelButton>
@@ -82,7 +82,7 @@ export function WeekSide({ v }: { v: TodayView }) {
             </span>
           )}
         </section>
-        <section className={TILE} aria-label="Notes">
+        <section className={`${TILE} phone:col-span-2`} aria-label="Notes">
           <p className={LABEL}>Notes</p>
           <PanelButton
             panel="notes"
