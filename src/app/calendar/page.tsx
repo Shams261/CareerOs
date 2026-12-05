@@ -342,12 +342,12 @@ export default async function Calendar({
         </p>
       </section>
       {unplanned && (
-        <div className="week-prepare">
+        <div className="mt-7">
           <PrepareNextWeekForm monday={days[0]} />
         </div>
       )}
       <SidePanel id="routines" title="Routines">
-        <div className="routines-panel">
+        <div>
           <FeedbackOutlet channel="routines" className="mb-3" />
           <Disclosure
             label="Add routine"
@@ -364,7 +364,9 @@ export default async function Calendar({
           {routines.map((r) => (
             <div
               key={r.id}
-              className="routine-row grid-cols-[minmax(0,1fr)_auto_auto]"
+              // A routine's row: its words, Edit and Delete on one line; an open form takes the
+              // whole width under them. The first row keeps a gap under "Add routine".
+              className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-4 gap-y-1 border-t border-border py-4 [&_.disclosure-panel]:col-span-full [&_.muted]:mt-0.5 [&>.disclosure]:contents [.disclosure+&]:mt-4 [.disclosure-panel+&]:mt-4"
             >
               <div>
                 <strong>{r.title}</strong>

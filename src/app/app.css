@@ -416,10 +416,6 @@ summary {
 details[open] > summary {
   margin-bottom: 16px;
 }
-.routine-row {
-  padding: 16px 0;
-  border-top: 1px solid var(--border);
-}
 @media (max-width: 700px) {
   .form-grid {
     grid-template-columns: 1fr;
@@ -987,21 +983,6 @@ summary {
   .day-line > :last-child {
     grid-column: 2;
   }
-}
-.routine-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px 16px;
-  align-items: center;
-}
-.routine-row > .disclosure {
-  display: contents;
-}
-.routine-row .disclosure-panel {
-  grid-column: 1 / -1;
-}
-.routine-row .muted {
-  margin-top: 2px;
 }
 .page-head > .disclosure {
   display: contents;
@@ -3456,15 +3437,6 @@ a.attention-link:hover .attention-title {
   .agenda-actions {
     justify-content: flex-start;
   }
-}
-
-.week-prepare {
-  margin-top: 28px;
-}
-/* The gap under "Add routine": the first row is never the first div of the panel. */
-.routines-panel > .disclosure + .routine-row,
-.routines-panel > .disclosure-panel + .routine-row {
-  margin-top: 16px;
 }
 
 /* WI-022: Jobs as moves. The list and the rail reuse Today's workspace and rows. */
