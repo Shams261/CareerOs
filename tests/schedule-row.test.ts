@@ -44,7 +44,9 @@ describe('rowMeta', () => {
     );
   });
   it('names the past states and the skip reason', () => {
-    expect(rowMeta(block(), null, now, zone)).toBe('No session recorded');
+    expect(rowMeta(block(), null, now, zone)).toBe(
+      'Time passed, nothing recorded',
+    );
     expect(
       rowMeta(
         block({ sessions: [session('07:00', '07:20')] }),

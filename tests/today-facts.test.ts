@@ -69,7 +69,7 @@ describe('Facts on Today (WI-059)', () => {
     expect(completedLine(45, { title: 'System design', at: '20:00' })).toBe(
       'Done · 45 min recorded. Next: System design at 20:00.',
     );
-    expect(completedLine(0, null)).toBe('Done. Nothing else is planned today.');
+    expect(completedLine(0, null)).toBe('Done.');
   });
 });
 

@@ -19,7 +19,7 @@ export function LogWorkForm() {
   return (
     <ActionForm
       action={logWorkAction}
-      label="Log what I did"
+      label="Did something else"
       className="flex flex-col gap-4"
       resetOnSuccess
       closePanelOnSuccess
@@ -68,7 +68,7 @@ export function LogWorkForm() {
           />
         </label>
       </div>
-      <Button>Log it</Button>
+      <Button>Save as done</Button>
     </ActionForm>
   );
 }

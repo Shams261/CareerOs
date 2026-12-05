@@ -75,7 +75,7 @@ describe.skipIf(!url)('Command bar (PostgreSQL)', () => {
       // WI-059: a block that ended without a record, and the everyday adds.
       'Log time|Earlier drill|07:00–08:00',
       // WI-149: work already done is logged from anywhere.
-      'Log what I did||',
+      'Did something else||',
       'Add routine||',
       'Add application||',
     ]);
@@ -128,7 +128,7 @@ describe.skipIf(!url)('Command bar (PostgreSQL)', () => {
       'Add routine',
       'Review day',
       'Add a goal',
-      'Log what I did',
+      'Did something else',
       'Add application',
       'Record an attempt',
     ]);

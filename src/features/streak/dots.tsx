@@ -22,13 +22,16 @@ const NAME = [
 /** The week as seven dots, Monday to Sunday (WI-150). */
 export function WeekDots({ week }: { week: { day: string; dot: Dot }[] }) {
   return (
-    <ol className="m-0 flex list-none gap-1.5 p-0" aria-label="This week">
+    <ol
+      className="m-0 flex list-none gap-1.5 p-0 phone:gap-1"
+      aria-label="This week"
+    >
       {week.map((d, i) => (
         <li
           key={d.day}
           aria-label={`${NAME[i]}: ${WORD[d.dot]}`}
           className={cn(
-            'flex size-7 items-center justify-center rounded-pill border text-[0.72rem] font-semibold',
+            'flex size-7 flex-none items-center justify-center rounded-pill border text-[0.72rem] font-semibold phone:size-6',
             d.dot === 'counted' && 'border-primary bg-primary text-surface',
             d.dot === 'bridged' &&
               'border-primary bg-primary-soft text-primary',

@@ -88,9 +88,10 @@ export function Launcher({
       <>
         {round
           ? `${round.company} · Interview`
-          : block
-            ? categoryGroup(block.category)
-            : categoryGroup(state.session.category)}
+          : (block
+              ? categoryGroup(block.category)
+              : categoryGroup(state.session.category)
+            ).replace(/^Other$/, '')}
         {round && <> · {prepLink(round)}</>}
         {intention && <span className="launcher-intention">“{intention}”</span>}
       </>
@@ -164,7 +165,10 @@ export function Launcher({
         )
       : 0;
     const facts = [
-      round || kind.toLowerCase() !== title.toLowerCase() ? kind : null,
+      // A goal with no kind says nothing where its kind would be.
+      round || (kind !== 'Other' && kind.toLowerCase() !== title.toLowerCase())
+        ? kind
+        : null,
       !paused && state.kind === 'next'
         ? `Starts in ${startsInLabel(block.plannedStart, now)}`
         : null,

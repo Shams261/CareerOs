@@ -100,3 +100,28 @@ Not checked: the installed app on the Android phone; a real lock screen; the Sun
 5. Reminder kinds are still thirteen. This item changed when they push, not how many there are (WI-153).
 6. Public sign-up, a first-run for a new person, the Practice and Jobs switches and deleting what section 5 lists are not built, by the brief.
 7. The default curriculum bundle is still to be rebuilt and published (WI-148's open step); unchanged here.
+
+## 8. Home redrawn after the owner's review (2026-12-04, branch `feat/wi-152-home-redraw`, no migration)
+
+After WI-152 went live the owner called Home cluttered. Three designs were drawn by three independent designers (`output/home-samples/`), the owner chose the second with one idea of the third, and two independent audits plus a third reviewer's verdict (`output/home-audit/Silsila-Home-Audit.pdf`) were applied: thirteen of seventeen findings in full, three in part, one left by the owner's word (the Add a goal form). A last walk as a first-time user on an empty workspace (`output/wi-152/walk.spec.ts`) found six more defects, all fixed.
+
+| Part               | Now                                                                                                                | Code                                                                                         |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| Header             | Day arrows, the date as the picker, the bell; no More menu                                                         | `today/header.tsx`, `today/date-pick.tsx`                                                    |
+| Top                | Greeting and quotation on the canvas; one streak with its one line                                                 | `today/home-card.tsx` (`HomeHello`), `streak/line.tsx`                                       |
+| The day            | One card: heading, count and "See my day"; the goal that is on or next as the first row; the other goals; the foot | `today/agenda.tsx` (`top`, `count`, `review`, `footer`, `heroBlockId`), `app/today/page.tsx` |
+| A row shown large  | Its own row stays mounted but hidden, so its panel still opens                                                     | `schedule/block-row.tsx` (`hidden`)                                                          |
+| Finishing          | "Done" everywhere; Done and Move on a passed goal; "Add time" in the row's menu                                    | `today/agenda.tsx`, `today/hero.tsx`, `schedule/forms.tsx` (`extra`)                         |
+| Counted goal       | "I did [1] more · Save"                                                                                            | `quicklog/goal-controls.tsx`                                                                 |
+| Acknowledgement    | One line inside the card                                                                                           | `today/done-banner.tsx`                                                                      |
+| See my day         | Done and Left lists first; "Still open" goals with no time in Close the day                                        | `today/sections/day-panels.tsx` (`DayLists`, `OpenGoals`)                                    |
+| Did something else | The old "Log what I did", one line of what it is, "Save as done"                                                   | `quicklog/log-form.tsx`, `command/service.ts`                                                |
+| Beside the day     | This week, the Target, Notes; the week's list opens as a panel                                                     | `today/week-side.tsx`                                                                        |
+
+Deleted: `setup/rail.tsx`, `setup/card.tsx`, `setup/actions.ts`, `nudges/off-card.tsx`, `nudges/off-card-dismiss.tsx`, `roadmap/summary.tsx` (the Activity chain), `today/live-summary.tsx`, and their styles. Settings now always lists the setup steps that are left.
+
+Two form titles carry one plain line under them ("Something you still have to do.", "Finished work that was not on your list."): the owner's choice, an exception to "no explanatory paragraph under a form" for these two.
+
+Checks: 1012 tests; 27 of 27 journeys in Chromium, WebKit and Firefox; at 390 px every state's primary action is on the first screen.
+
+Left as it is: the very first screen of an empty workspace keeps its older design until the first goal exists (WI-153); Rumi's round button stays floating on a phone (Start no longer sits under it); the quotation stays on a phone; no "Was it one of these?" list in Did something else.

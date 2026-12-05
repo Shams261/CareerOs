@@ -1,6 +1,5 @@
 import 'server-only';
 import { isOtherReminder } from '@/features/reminders/domain';
-import { cookies } from 'next/headers';
 import { formatDistance } from 'date-fns';
 import { db, type owner } from '@/server/db';
 import { savedRumiButton, savedTextSize, savedTheme } from '@/server/theme';
@@ -9,7 +8,6 @@ import { healthCheck } from '@/server/health';
 import { pushConfig } from '@/lib/env';
 import { dayKey } from '@/lib/time';
 import { setupState } from '@/features/setup/service';
-import { SETUP_COOKIE } from '@/features/setup/domain';
 import { curriculumSummary } from '@/features/curriculum/service';
 import { activeDevices } from '@/features/push/service';
 import { nudgeSetting } from '@/features/nudges/service';
@@ -92,9 +90,6 @@ export async function settingsPage(
   const today = dayKey(now, user.timezone);
   const prefOf = (type: string) => prefs.find((p) => p.type === type) ?? null;
   const job = (name: string) => jobs.find((j) => j.name === name);
-  // Make Silsila yours (WI-050), the same steps as Today's; it disappears once all are done.
-  // Today shows it; Settings repeats it only while Today's card is hidden for now (WI-058).
-  const hiddenOnToday = !!(await cookies()).get(SETUP_COOKIE);
   return {
     user,
     now,
@@ -124,7 +119,8 @@ export async function settingsPage(
       .filter((p) => p.enabled && isOtherReminder(p.type))
       .map((p) => p.type),
     steps: setup,
-    remaining: hiddenOnToday ? setup.filter((s) => !s.done) : [],
+    // Home no longer carries the setup steps (2026-12-04): Settings is their one place.
+    remaining: setup.filter((s) => !s.done),
     healthy:
       health.database === 'ok' &&
       health.sessionTimeZone === 'UTC' &&

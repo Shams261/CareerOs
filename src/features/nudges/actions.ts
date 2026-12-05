@@ -1,8 +1,5 @@
 'use server';
 import { runAction } from '@/server/action';
-import { revalidatePath } from 'next/cache';
-import { cookies } from 'next/headers';
-import { browserCookie } from '@/lib/cookie';
 import { z } from 'zod';
 import { db, owner } from '@/server/db';
 import { dayKey, hhmm } from '@/lib/time';
@@ -12,7 +9,7 @@ import { saveBlock } from '@/features/schedule/editing';
 import { execute } from '@/features/execution/service';
 import type { ActionState } from '@/lib/action-state';
 import { syncSoon } from '@/features/calendar/background';
-import { NUDGES_CARD_COOKIE, PAUSED_FOREVER } from './domain';
+import { PAUSED_FOREVER } from './domain';
 import { resumePart } from './learn-service';
 import {
   closeNudges,
@@ -193,11 +190,4 @@ export async function moveToTomorrowAction(_s: ActionState, form: FormData) {
     syncSoon(user);
     return `Moved to tomorrow at ${start}.`;
   });
-}
-
-/** Dismiss on Today's "Study nudges are off" card: hidden for 30 days (WI-060). */
-export async function dismissNudgesCardAction() {
-  await owner();
-  (await cookies()).set(NUDGES_CARD_COOKIE, '1', browserCookie(30));
-  revalidatePath('/today');
 }

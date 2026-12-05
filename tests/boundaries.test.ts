@@ -159,8 +159,6 @@ describe('module boundaries (WI-123)', () => {
     const WITHOUT: Record<string, string> = {
       'features/theme-actions.ts':
         'a cookie for this browser, no record and no message',
-      'features/setup/actions.ts':
-        'a cookie for this browser, no record and no message',
       'features/listen/actions.ts':
         'answers with the monthly budget beside the words; only its own AI refusals speak, the rest is logged by name',
     };
@@ -184,11 +182,8 @@ describe('module boundaries (WI-123)', () => {
         'a redirect to Google',
       'features/agent/actions.ts voiceStateAction':
         'a read for the composer; its caller falls back to no microphone',
-      'features/nudges/actions.ts dismissNudgesCardAction':
-        'a cookie for this browser',
       'features/today/actions.ts hideFirstStepsAction':
         'a cookie for this browser',
-      'features/setup/actions.ts hideSetupAction': 'a cookie for this browser',
       'features/theme-actions.ts saveTheme': 'a cookie for this browser',
       'features/theme-actions.ts saveTextSize': 'a cookie for this browser',
     };

@@ -29,6 +29,8 @@ export function UntimedGoals({
   /** The goal the top of the page offers: its Start is there. */
   heroGoalId: string | null;
 }) {
+  // The goal shown large at the top of the day is not listed a second time.
+  goals = goals.filter((g) => g.id !== heroGoalId);
   if (!goals.length) return null;
   const tomorrow = new Date(`${today}T12:00:00Z`);
   tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
@@ -42,7 +44,7 @@ export function UntimedGoals({
         const here = forDay(g, day);
         const open = !g.done && here && day === today;
         const facts = [
-          g.source,
+          g.source === 'Your own' ? null : g.source,
           g.progress ? progressWords(g.progress, g.unit) : null,
           g.loggedToday > 0 && day === today
             ? `${g.loggedToday} done today`

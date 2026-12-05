@@ -117,7 +117,7 @@ export function rowMeta(
         ? `${sessionLength(recorded, true)} recorded`
         : 'Completed';
     case 'not-recorded':
-      return 'No session recorded';
+      return 'Time passed, nothing recorded';
     case 'needs-update':
       return `${sessionLength(
         recorded,
@@ -175,8 +175,8 @@ export function completedLine(
   next: { title: string; at: string } | null,
 ) {
   return `Done${recorded > 0 ? ` · ${formatDuration(recorded)} recorded` : ''}.${
-    next
-      ? ` Next: ${next.title} at ${next.at}.`
-      : ' Nothing else is planned today.'
+    // With nothing timed ahead it says only what happened: a goal with no time may still be
+    // open, so "nothing else is planned" was not always true (2026-12-04).
+    next ? ` Next: ${next.title} at ${next.at}.` : ''
   }`;
 }

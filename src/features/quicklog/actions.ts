@@ -104,11 +104,10 @@ export async function finishGoalAction(_state: ActionState, form: FormData) {
   return perform(async () => {
     const done = await finishGoal(await owner(), Object.fromEntries(form));
     const unit = String(form.get('unit') ?? '') || null;
-    if (!done.progress) return 'Goal done.';
+    // The day's card says what was done, once, by name; this is only the press's answer.
+    if (!done.progress) return 'Done.';
     const words = progressWords(done.progress, unit);
-    return done.done
-      ? `Goal done: ${words}.`
-      : `Logged ${done.added}. ${words} done, ${done.progress.left} left.`;
+    return done.done ? `Done: ${words}.` : `Saved: ${words}.`;
   });
 }
 

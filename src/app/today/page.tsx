@@ -19,7 +19,8 @@ import { TodayHead } from '@/features/today/sections/head';
 import { GoalPanel } from '@/features/today/sections/goal-panel';
 import { DayPanels } from '@/features/today/sections/day-panels';
 import { aiConfig } from '@/lib/env';
-import { HomeCard, WeekLine } from '@/features/today/home-card';
+import { HomeHello } from '@/features/today/home-card';
+import { Plus } from 'lucide-react';
 import { DoneBanner } from '@/features/today/done-banner';
 import {
   DoneHero,
@@ -67,6 +68,52 @@ export default async function Today({
       : null;
   // Yesterday had goals and none was recorded: they stay one link from being let go.
   const quietDay = v.facts && quietYesterday(v.facts) ? v.yesterday : null;
+  // One place, two names (2026-12-04): a look at the day while it is open, its close from
+  // the evening, and its edit once closed.
+  const reviewName = v.reviewed
+    ? 'Day closed · edit'
+    : v.closing
+      ? 'Close the day'
+      : 'See my day';
+  // The goal that is on or next is the first, large row of the day's one card; its own row
+  // in the list below is not shown a second time (Home, 2026-12-04).
+  const heroBlockId =
+    hero?.kind === 'launcher'
+      ? v.launcherBlockId
+      : hero?.kind === 'passed'
+        ? (passed?.id ?? null)
+        : null;
+  const top = !isToday ? null : hero?.kind === 'launcher' && live ? (
+    <div className="border-y border-divider bg-primary-soft [&_.launcher]:m-0 [&_.launcher]:rounded-none [&_.launcher]:border-0 [&_.launcher]:bg-transparent [&_.launcher]:px-5 [&_.launcher]:py-5 phone:[&_.launcher]:px-4 [&_.launcher]:grid-cols-1 [&_.launcher_h2]:text-[1.5rem] phone:[&_.launcher_h2]:text-[1.375rem] [&_.launcher-side]:justify-self-start [&_.launcher-action]:flex [&_.launcher-action]:items-center [&_.launcher-action]:gap-2">
+      <Launcher
+        state={live}
+        blocks={v.blocks}
+        rounds={v.rounds}
+        zone={user.timezone}
+        now={now}
+      />
+    </div>
+  ) : hero?.kind === 'passed' && passed ? (
+    <PassedHero
+      block={passed}
+      goal={
+        v.week.find((g) => g.kind === 'own' && g.id === passed.weekGoalId) ??
+        null
+      }
+      zone={user.timezone}
+    />
+  ) : hero?.kind === 'goal' && heroGoal ? (
+    <GoalHero goal={heroGoal} tomorrow={shiftDay(today, 1)} />
+  ) : hero?.kind === 'empty' ? (
+    <EmptyHero weekOpen={weekOpen} rumi={!!aiConfig()} quietDay={quietDay} />
+  ) : hero?.kind === 'done' ? (
+    <DoneHero
+      done={v.goalsToday.done}
+      planned={v.goalsToday.planned}
+      weekOpen={weekOpen}
+      quietDay={quietDay}
+    />
+  ) : null;
   return (
     <>
       <ExecutionRefresh />
@@ -85,10 +132,10 @@ export default async function Today({
         <>
           <p className="mb-4 text-right">
             <PanelButton panel="log-work" className="link-button">
-              Already worked today? Log what I did
+              Already worked today? Record it
             </PanelButton>
           </p>
-          <SidePanel id="log-work" title="Log what I did" variant="modal">
+          <SidePanel id="log-work" title="Did something else" variant="modal">
             <LogWorkForm />
           </SidePanel>
         </>
@@ -111,54 +158,8 @@ export default async function Today({
               routines on Goal.
             </p>
           )}
-          {/* Greeting, quotation and the one streak, then where the week stands (WI-152). */}
-          {isToday && <HomeCard v={v} />}
-          {isToday && <WeekLine v={v} />}
-          {/* A goal just finished is acknowledged once, above what comes next. */}
-          {v.banner && <DoneBanner banner={v.banner} />}
-          {/* The top of Today is in one of four states (WI-152): a goal that is on or next,
-              a goal whose time has passed, a goal with no time, or an empty day. Each has one
-              primary action, and on a phone it is on the first screen. */}
-          {hero?.kind === 'launcher' && live && (
-            <div className="today-workspace">
-              <Launcher
-                state={live}
-                blocks={v.blocks}
-                rounds={v.rounds}
-                zone={user.timezone}
-                now={now}
-              />
-            </div>
-          )}
-          {hero?.kind === 'passed' && passed && (
-            <PassedHero
-              block={passed}
-              goal={
-                v.week.find(
-                  (g) => g.kind === 'own' && g.id === passed.weekGoalId,
-                ) ?? null
-              }
-              zone={user.timezone}
-            />
-          )}
-          {hero?.kind === 'goal' && heroGoal && (
-            <GoalHero goal={heroGoal} tomorrow={shiftDay(today, 1)} />
-          )}
-          {hero?.kind === 'empty' && (
-            <EmptyHero
-              weekOpen={weekOpen}
-              rumi={!!aiConfig()}
-              quietDay={quietDay}
-            />
-          )}
-          {hero?.kind === 'done' && (
-            <DoneHero
-              done={v.goalsToday.done}
-              planned={v.goalsToday.planned}
-              weekOpen={weekOpen}
-              quietDay={quietDay}
-            />
-          )}
+          {/* Greeting, quotation and the one streak: no card, nothing repeated. */}
+          {isToday && <HomeHello v={v} />}
           {/* The morning brief stays on Today (WI-152). Outside the card: the answer stays
               visible after the card closes. */}
           {isToday && <FeedbackOutlet channel="nudge" className="mb-4" />}
@@ -190,6 +191,51 @@ export default async function Today({
               launcherBlockId={v.launcherBlockId}
               targets={v.targets}
               hasRoutines={v.routines > 0}
+              heroBlockId={heroBlockId}
+              count={
+                isToday && v.goalsToday.planned
+                  ? `${v.goalsToday.done} of ${v.goalsToday.planned} done`
+                  : null
+              }
+              top={
+                <>
+                  {/* A goal just finished is said once, in one line, inside the day. */}
+                  {v.banner && <DoneBanner banner={v.banner} />}
+                  {top}
+                </>
+              }
+              review={
+                day <= today ? (
+                  <PanelButton
+                    panel="review"
+                    className="link-button text-[0.85rem] font-semibold"
+                  >
+                    {reviewName}
+                  </PanelButton>
+                ) : null
+              }
+              footer={
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-divider px-5 py-3">
+                  {/* The empty day already offers Add a goal as its one primary. */}
+                  {hero?.kind !== 'empty' && (
+                    <PanelButton
+                      panel="add-block"
+                      className="button secondary small"
+                      data-shortcut="add-block"
+                    >
+                      <Plus size={15} aria-hidden="true" /> Add a goal
+                    </PanelButton>
+                  )}
+                  {isToday && (
+                    <PanelButton
+                      panel="log-work"
+                      className="link-button text-[0.92rem] font-semibold"
+                    >
+                      Did something else
+                    </PanelButton>
+                  )}
+                </div>
+              }
               addForm={
                 <AddGoalForm
                   day={day}
