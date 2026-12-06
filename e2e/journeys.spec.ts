@@ -612,7 +612,7 @@ test('a roadmap item is studied with Rumi: Grill me as a card, Explain it as a q
   await expect(item).toHaveAttribute('data-open', 'true');
   await item.getByRole('button', { name: 'Explain it' }).click();
   await expect(
-    drawer.locator('.rumi-message[data-role="owner"]').last(),
+    drawer.locator('article[data-role="owner"]').last(),
   ).toContainText('Explain Design a rate limiter', { timeout: 10_000 });
 });
 
@@ -729,9 +729,10 @@ test('Talk sends what was heard, reads the answer and listens again', async ({
   await expect(bar).toContainText('Sending what you said', { timeout: 5_000 });
   await expect(bar.getByRole('button', { name: 'Edit' })).toBeVisible();
   // Sent by itself after the pause, answered, read aloud, and then nothing more was heard.
-  await expect(
-    page.locator('.rumi-message[data-role="owner"]').last(),
-  ).toContainText('what is on today', { timeout: 10_000 });
+  await expect(page.locator('article[data-role="owner"]').last()).toContainText(
+    'what is on today',
+    { timeout: 10_000 },
+  );
   await expect(
     page.getByText('Nothing was heard, so Talk stopped.'),
   ).toBeVisible({
@@ -865,10 +866,12 @@ test('the Rumi button shows on every page and the key opens the drawer', async (
   for (const path of ['/jobs', '/dsa']) {
     await page.goto(path);
     // WI-113: each page also has one of Rumi's poses in it.
-    await expect(page.locator('.rumi-pose').first()).toBeVisible();
-    const button = page.locator('button.rumi-fab');
+    await expect(page.locator('[data-pose]').first()).toBeVisible();
+    const button = page.locator('button[aria-controls="rumi-drawer"]');
     await expect(button).toBeVisible();
-    await expect(button.locator('.rumi-mark img').first()).toBeVisible();
+    await expect(
+      button.locator('[data-rumi="mark"] img').first(),
+    ).toBeVisible();
   }
   await page.keyboard.press('ControlOrMeta+/');
   const drawer = page.getByRole('dialog', { name: 'Ask Rumi' });
@@ -882,17 +885,25 @@ test('the Rumi button shows on every page and the key opens the drawer', async (
   // The key works while typing, and closes the drawer again.
   await page.keyboard.press('ControlOrMeta+/');
   await expect(drawer).toBeHidden();
-  await expect(page.locator('button.rumi-fab')).toBeFocused();
+  await expect(
+    page.locator('button[aria-controls="rumi-drawer"]'),
+  ).toBeFocused();
   // WI-115: the owner can hide the button from its own ×, and Undo brings it back.
-  await page.locator('button.rumi-fab').hover();
+  await page.locator('button[aria-controls="rumi-drawer"]').hover();
   await page.getByRole('button', { name: 'Hide the Rumi button' }).click();
-  await expect(page.locator('button.rumi-fab')).toHaveCount(0);
+  await expect(page.locator('button[aria-controls="rumi-drawer"]')).toHaveCount(
+    0,
+  );
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.locator('button.rumi-fab')).toBeVisible();
+  await expect(
+    page.locator('button[aria-controls="rumi-drawer"]'),
+  ).toBeVisible();
   // Hidden again, Rumi still opens with the key.
-  await page.locator('button.rumi-fab').hover();
+  await page.locator('button[aria-controls="rumi-drawer"]').hover();
   await page.getByRole('button', { name: 'Hide the Rumi button' }).click();
-  await expect(page.locator('button.rumi-fab')).toHaveCount(0);
+  await expect(page.locator('button[aria-controls="rumi-drawer"]')).toHaveCount(
+    0,
+  );
   await page.keyboard.press('ControlOrMeta+/');
   await expect(drawer).toBeVisible();
 });

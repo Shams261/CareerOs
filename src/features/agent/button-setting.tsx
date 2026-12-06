@@ -30,7 +30,7 @@ export function RumiButtonContext({ initial }: { initial: ButtonPref }) {
 export function RumiButtonSetting({ initial }: { initial: ButtonPref }) {
   const pref = useButtonPref(initial);
   return (
-    <span className="rumi-button-setting">
+    <span className="inline-flex flex-wrap items-center gap-3">
       <label className="check">
         <input
           type="checkbox"
@@ -41,6 +41,7 @@ export function RumiButtonSetting({ initial }: { initial: ButtonPref }) {
       </label>
       <select
         aria-label="Corner of the Rumi button"
+        className="h-[34px] min-h-0 px-2 py-1"
         value={pref.side}
         disabled={!pref.shown}
         onChange={(e) =>

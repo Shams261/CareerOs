@@ -37,7 +37,11 @@ export function ReflectStep({ v }: { v: ReviewView }) {
           className="card rail-card has-corner-pose"
           aria-labelledby="facts-heading"
         >
-          <RumiPose pose="writing" size={64} className="corner-pose" />
+          <RumiPose
+            pose="writing"
+            size={64}
+            className="corner-pose absolute top-3 right-3"
+          />
           <h2 id="facts-heading" className={RAIL_HEADING}>
             The week in short
           </h2>

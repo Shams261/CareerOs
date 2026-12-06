@@ -189,7 +189,11 @@ export function PlanStep({ v }: { v: ReviewView }) {
           className="card rail-card has-corner-pose"
           aria-labelledby="close-heading"
         >
-          <RumiPose pose="high-five" size={64} className="corner-pose" />
+          <RumiPose
+            pose="high-five"
+            size={64}
+            className="corner-pose absolute top-3 right-3"
+          />
           <h2 id="close-heading" className={RAIL_HEADING}>
             Close the week
           </h2>

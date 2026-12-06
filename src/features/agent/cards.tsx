@@ -6,6 +6,7 @@ import { ActionForm, UndoButton } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
 import { FeedbackOutlet } from '@/components/feedback-outlet';
 import { weekdayDate } from '@/lib/time';
+import { cn } from '@/lib/utils';
 import {
   answerSuggestionAction,
   applyProposalAction,
@@ -21,6 +22,24 @@ import type { WriteAction } from './write-domain';
 import { AGENT_NAME } from '@/features/agent/constants';
 import type { Kept, Proposal, Suggestion } from './plan-domain';
 import { addable } from '@/features/agent/card-rules';
+import {
+  CARD,
+  CARD_ACTIONS,
+  CARD_DONE,
+  CARD_HEAD,
+  CARD_REASON,
+  PLAN_KIND,
+  PLAN_LABEL,
+  PLAN_MAIN,
+  PLAN_REMOVE,
+  PLAN_ROW,
+  PLAN_ROW_OPEN,
+  PLAN_TIME,
+  QUOTED,
+} from './classes';
+
+// A review card's field, its label above it.
+const REVIEW_LABEL = 'm-0 grid gap-1 text-[14px]';
 
 const Ids = ({ messageId, cardId }: { messageId: string; cardId: string }) => (
   <>
@@ -67,38 +86,38 @@ export function ProposalCard({
   const channel = `rumi-plan-${proposal.id}`;
   return (
     <div
-      className="rumi-card"
+      className={CARD}
       role="group"
       aria-label={`Plan for ${weekdayDate(proposal.day)}`}
     >
-      <p className="rumi-card-head">
+      <p className={CARD_HEAD}>
         <span className="eyebrow">Plan</span>
         <span>
           {proposal.day === today ? 'Today' : weekdayDate(proposal.day)}
         </span>
       </p>
       {proposal.prepares && proposal.status === 'shown' && (
-        <p className="rumi-plan-prepares">
+        <p className="text-[13px] text-ink-2">
           Next week is not prepared yet: this first adds your routines for the
           week of {weekdayDate(proposal.prepares)}, then these blocks.
         </p>
       )}
       {kept.length > 0 && (
-        <ul className="plain-list rumi-plan">
+        <ul className="plain-list">
           {kept.map(({ b, i }) => (
-            <li key={i}>
-              <span className="rumi-plan-time">
+            <li key={i} className={open ? PLAN_ROW_OPEN : PLAN_ROW}>
+              <span className={PLAN_TIME}>
                 {edits[i]?.start ?? b.start}–{edits[i]?.end ?? b.end}
               </span>
-              <span className="rumi-plan-main">
-                <span className="rumi-plan-title">
-                  {b.title} <span className="rumi-plan-kind">· {b.kind}</span>
+              <span className={PLAN_MAIN}>
+                <span>
+                  {b.title} <span className={PLAN_KIND}>· {b.kind}</span>
                 </span>
-                <span className="rumi-plan-reason">{b.reason}</span>
+                <span className={CARD_REASON}>{b.reason}</span>
                 {open && (
                   <button
                     type="button"
-                    className="link-button rumi-plan-change"
+                    className="link-button mt-0.5 justify-self-start text-[13px] whitespace-nowrap"
                     aria-expanded={editing === i}
                     onClick={() => setEditing(editing === i ? null : i)}
                   >
@@ -106,8 +125,8 @@ export function ProposalCard({
                   </button>
                 )}
                 {open && editing === i && (
-                  <span className="rumi-plan-edit">
-                    <label>
+                  <span className="mt-1.5 flex flex-wrap gap-2">
+                    <label className={PLAN_LABEL}>
                       Start
                       <input
                         type="time"
@@ -123,7 +142,7 @@ export function ProposalCard({
                         }
                       />
                     </label>
-                    <label>
+                    <label className={PLAN_LABEL}>
                       End
                       <input
                         type="time"
@@ -146,7 +165,7 @@ export function ProposalCard({
               {open && (
                 <button
                   type="button"
-                  className="rumi-plan-remove"
+                  className={PLAN_REMOVE}
                   aria-label={`Leave out ${b.title} ${b.start}–${b.end}`}
                   onClick={() => setSkip((s) => [...s, i])}
                 >
@@ -158,11 +177,11 @@ export function ProposalCard({
         </ul>
       )}
       {leftOut.length > 0 && (
-        <div className="rumi-left-out">
-          <p className="rumi-plan-reason">Left out · {leftOut.length}</p>
-          <ul className="plain-list">
+        <div>
+          <p className={CARD_REASON}>Left out · {leftOut.length}</p>
+          <ul className="plain-list mt-0.5 gap-0.5">
             {leftOut.map(({ b, i }) => (
-              <li key={i} className="rumi-plan-reason">
+              <li key={i} className={CARD_REASON}>
                 {b.start}–{b.end} {b.title}: {b.conflict ?? 'you took it out'}
                 {!b.conflict && open && (
                   <>
@@ -182,22 +201,22 @@ export function ProposalCard({
         </div>
       )}
       {extra.length > 0 && (
-        <ul className="plain-list rumi-plan">
+        <ul className="plain-list">
           {extra.map((x, j) => (
-            <li key={`extra-${j}`}>
-              <span className="rumi-plan-time">
+            <li key={`extra-${j}`} className={open ? PLAN_ROW_OPEN : PLAN_ROW}>
+              <span className={PLAN_TIME}>
                 {x.start}–{x.end}
               </span>
-              <span className="rumi-plan-main">
-                <span className="rumi-plan-title">
-                  {x.title} <span className="rumi-plan-kind">· {x.kind}</span>
+              <span className={PLAN_MAIN}>
+                <span>
+                  {x.title} <span className={PLAN_KIND}>· {x.kind}</span>
                 </span>
-                <span className="rumi-plan-reason">Added by you</span>
+                <span className={CARD_REASON}>Added by you</span>
               </span>
               {open && (
                 <button
                   type="button"
-                  className="rumi-plan-remove"
+                  className={PLAN_REMOVE}
                   aria-label={`Take out ${x.title} ${x.start}–${x.end}`}
                   onClick={() => setExtra((e) => e.filter((_, k) => k !== j))}
                 >
@@ -212,7 +231,7 @@ export function ProposalCard({
         extra.length < 4 &&
         (adding ? (
           <form
-            className="rumi-plan-add"
+            className="my-2 grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto_auto] items-end gap-2 phone:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
             aria-label="Add a goal to this plan"
             onSubmit={(e) => {
               e.preventDefault();
@@ -229,28 +248,30 @@ export function ProposalCard({
               setAdding(false);
             }}
           >
-            <label>
+            <label className={PLAN_LABEL}>
               Title
               <input name="title" required maxLength={80} />
             </label>
-            <label>
+            <label className={PLAN_LABEL}>
               Kind
               <input name="kind" maxLength={40} placeholder="DSA" />
             </label>
-            <label>
+            <label className={PLAN_LABEL}>
               Start
               <input name="start" type="time" required />
             </label>
-            <label>
+            <label className={PLAN_LABEL}>
               End
               <input name="end" type="time" required />
             </label>
-            <Button className="secondary small">Add to this card</Button>
+            <Button className="secondary small col-[1/-1] justify-self-start">
+              Add to this card
+            </Button>
           </form>
         ) : (
           <button
             type="button"
-            className="link-button rumi-plan-add-link"
+            className="link-button mx-0 mt-1.5 mb-1 block justify-self-start text-left"
             onClick={() => setAdding(true)}
           >
             + Add a goal
@@ -258,16 +279,16 @@ export function ProposalCard({
         ))}
       <FeedbackOutlet channel={channel} />
       {status === 'applied' ? (
-        <p className="rumi-card-done">
+        <p className={CARD_DONE}>
           Added.{' '}
           <Link href={where} prefetch={false} className="link">
             Open {proposal.day === today ? 'Today' : 'Goal'}
           </Link>
         </p>
       ) : status === 'dismissed' ? (
-        <p className="rumi-card-done">Dismissed.</p>
+        <p className={CARD_DONE}>Dismissed.</p>
       ) : (
-        <div className="rumi-card-actions">
+        <div className={CARD_ACTIONS}>
           {can > 0 && (
             <ActionForm
               action={applyProposalAction}
@@ -321,14 +342,14 @@ export function SuggestionCard({
 }) {
   const [status, setStatus] = useState(suggestion.status);
   return (
-    <div className="rumi-card" role="group" aria-label={`${AGENT_NAME} knows`}>
-      <p className="rumi-card-head">
+    <div className={CARD} role="group" aria-label={`${AGENT_NAME} knows`}>
+      <p className={CARD_HEAD}>
         <span className="eyebrow">Keep in mind?</span>
       </p>
-      <p className="rumi-suggestion">“{suggestion.text}”</p>
-      <p className="rumi-plan-reason">{suggestion.reason}</p>
+      <p className="m-0 font-semibold">“{suggestion.text}”</p>
+      <p className={CARD_REASON}>{suggestion.reason}</p>
       {status === 'shown' ? (
-        <div className="rumi-card-actions">
+        <div className={CARD_ACTIONS}>
           {(['yes', 'no'] as const).map((keep) => (
             <ActionForm
               key={keep}
@@ -345,7 +366,7 @@ export function SuggestionCard({
           ))}
         </div>
       ) : (
-        <p className="rumi-card-done">
+        <p className={CARD_DONE}>
           {status === 'kept' ? (
             <>
               Kept.{' '}
@@ -388,17 +409,13 @@ export function RequestCard({
         })
       : null;
   return (
-    <div
-      className="rumi-card"
-      role="group"
-      aria-label={`${words.eyebrow} card`}
-    >
-      <p className="rumi-card-head">
+    <div className={CARD} role="group" aria-label={`${words.eyebrow} card`}>
+      <p className={CARD_HEAD}>
         <span className="eyebrow">{words.eyebrow}</span>
       </p>
-      <ul className="plain-list rumi-card-lines">
+      <ul className="plain-list list-none pl-0">
         {card.summary.map((line, i) => (
-          <li key={i} className={i ? 'rumi-plan-reason' : 'rumi-card-title'}>
+          <li key={i} className={i ? CARD_REASON : 'font-semibold'}>
             {line}
           </li>
         ))}
@@ -407,7 +424,7 @@ export function RequestCard({
       {status === 'applied' ? (
         // Just pressed here, the result and its Undo show above in the card's outlet.
         fresh ? null : (
-          <p className="rumi-card-done">
+          <p className={CARD_DONE}>
             {words.done}{' '}
             {card.canUndo && (
               <UndoButton
@@ -421,9 +438,9 @@ export function RequestCard({
           </p>
         )
       ) : status === 'dismissed' ? (
-        <p className="rumi-card-done">Dismissed.</p>
+        <p className={CARD_DONE}>Dismissed.</p>
       ) : (
-        <div className="rumi-card-actions">
+        <div className={CARD_ACTIONS}>
           <ActionForm
             action={applyRequestAction}
             label={words.apply}
@@ -432,14 +449,15 @@ export function RequestCard({
               setFresh(true);
               setStatus('applied');
             }}
-            className={review ? 'rumi-review-form' : undefined}
+            className={review ? 'grid w-full gap-2' : undefined}
           >
             <Ids messageId={messageId} cardId={card.id} />
             {review && (
               <>
-                <label>
+                <label className={REVIEW_LABEL}>
                   What happened
                   <textarea
+                    className="w-full"
                     name="notes"
                     rows={3}
                     maxLength={2000}
@@ -447,25 +465,28 @@ export function RequestCard({
                     defaultValue={review.notes}
                   />
                 </label>
-                <label>
+                <label className={REVIEW_LABEL}>
                   What got in the way
                   <input
+                    className="w-full"
                     name="blocker"
                     maxLength={500}
                     defaultValue={review.blocker ?? ''}
                   />
                 </label>
-                <label>
+                <label className={REVIEW_LABEL}>
                   Carry to tomorrow
                   <input
+                    className="w-full"
                     name="carryForward"
                     maxLength={500}
                     defaultValue={review.carryForward ?? ''}
                   />
                 </label>
-                <label>
+                <label className={REVIEW_LABEL}>
                   How did it go (1–5)
                   <select
+                    className="w-full"
                     name="rating"
                     defaultValue={review.rating ? String(review.rating) : ''}
                   >
@@ -479,7 +500,9 @@ export function RequestCard({
                 </label>
               </>
             )}
-            <Button className="small">{words.apply}</Button>
+            <Button className={review ? 'small justify-self-start' : 'small'}>
+              {words.apply}
+            </Button>
           </ActionForm>
           <ActionForm
             action={dismissRequestAction}
@@ -508,7 +531,7 @@ export function ActionRows({
 }) {
   return (
     <ul
-      className="plain-list rumi-actions"
+      className="plain-list list-none pl-0"
       aria-label={`Changes ${AGENT_NAME} made`}
     >
       {actions.map((a) => (
@@ -530,23 +553,35 @@ function ActionRow({
   const [error, setError] = useState('');
   const where = action.tool === 'add_block' ? null : '/today';
   return (
-    <li className="rumi-action" data-status={status}>
-      <span className="rumi-action-label">{action.label}</span>
-      <span className="rumi-action-detail">
-        {action.tool === 'add_note' ? <q>{action.detail}</q> : action.detail}
+    <li
+      className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 rounded-md border border-l-[3px] border-border border-l-primary bg-surface px-3 py-2 text-[14px] data-[status=undone]:border-l-border"
+      data-status={status}
+    >
+      <span className="font-semibold">{action.label}</span>
+      <span
+        className={cn(
+          'min-w-0 [overflow-wrap:anywhere]',
+          status === 'undone' && 'text-meta line-through',
+        )}
+      >
+        {action.tool === 'add_note' ? (
+          <q className={QUOTED}>{action.detail}</q>
+        ) : (
+          action.detail
+        )}
       </span>
       {status === 'undone' ? (
         <span className="muted">Undone</span>
       ) : (
         <>
           {where && (
-            <Link href={where} prefetch={false} className="link">
+            <Link href={where} prefetch={false} className="link min-h-6">
               Today
             </Link>
           )}
           <button
             type="button"
-            className="undo-link"
+            className="undo-link min-h-6"
             disabled={busy}
             onClick={async () => {
               setBusy(true);
@@ -577,13 +612,13 @@ function ActionRow({
 export function KeptRows({ kept }: { kept: Kept[] }) {
   return (
     <ul
-      className="plain-list rumi-kept"
+      className="plain-list text-[14px]"
       aria-label={`Noted in ${AGENT_NAME} knows`}
     >
       {kept.map((k) => (
         <li key={k.id}>
           <span className="muted">Noted in {AGENT_NAME} knows:</span>{' '}
-          <q>{k.text}</q>{' '}
+          <q className={QUOTED}>{k.text}</q>{' '}
           <UndoButton
             undo={{ kind: 'remove-memory', payload: { id: k.id } }}
             onDone={() => {}}

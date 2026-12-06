@@ -1,5 +1,7 @@
 import { blinkDelay, HEAD_SRC, POSES } from './mascot';
 import { Lids } from './pose';
+import { cn } from '@/lib/utils';
+import { MARK, MARK_BADGE, MARK_HAPPY, MARK_OPEN } from './classes';
 
 /**
  * Rumi's icon (WI-111): the head of the owner's Rumi render, small. It blinks through two
@@ -30,14 +32,15 @@ export function RumiMark({
 }) {
   return (
     <span
-      className={['rumi-mark', className].filter(Boolean).join(' ')}
+      className={cn(MARK, className)}
+      data-rumi="mark"
       data-state={state}
       style={{ height: size, width: Math.round((size * HEAD.w) / HEAD.h) }}
       aria-hidden="true"
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- a small static webp, no loader */}
       <img
-        className="rumi-mark-open"
+        className={MARK_OPEN}
         src={HEAD_SRC.open}
         alt=""
         width={HEAD.w}
@@ -48,7 +51,7 @@ export function RumiMark({
       {happy && (
         // eslint-disable-next-line @next/next/no-img-element -- a small static webp, no loader
         <img
-          className="rumi-mark-happy"
+          className={MARK_HAPPY}
           src={HEAD_SRC.happy}
           alt=""
           decoding="async"
@@ -56,7 +59,11 @@ export function RumiMark({
         />
       )}
       <Lids lids={HEAD.lids} delay={blinkDelay(`mark-${size}`)} />
-      {closed && <span className="rumi-mark-badge">×</span>}
+      {closed && (
+        <span className={MARK_BADGE} data-rumi="badge">
+          ×
+        </span>
+      )}
     </span>
   );
 }

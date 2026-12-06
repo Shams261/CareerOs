@@ -141,6 +141,10 @@ export function useComposerVoice({
   };
 }
 
+// A round control beside Send; filled and pulsing while it listens.
+const MIC =
+  'inline-grid h-11 w-11 cursor-pointer place-items-center rounded-[999px] border border-border bg-surface text-inherit focus-visible:[outline:2px_solid_var(--focus)] focus-visible:outline-offset-2 data-[on=true]:border-primary data-[on=true]:bg-primary data-[on=true]:text-[rgb(255_255_255)] motion-safe:data-[on=true]:animate-[rumi-mic-pulse_1.4s_ease-in-out_infinite]';
+
 export function MicButton({
   listening,
   onClick,
@@ -151,7 +155,7 @@ export function MicButton({
   return (
     <button
       type="button"
-      className="rumi-mic"
+      className={MIC}
       data-on={listening ? 'true' : undefined}
       aria-pressed={listening}
       aria-label={listening ? 'Stop listening' : 'Speak your question'}
@@ -286,7 +290,7 @@ export function TalkButton({
   return (
     <button
       type="button"
-      className="rumi-mic"
+      className={MIC}
       data-on={on ? 'true' : undefined}
       aria-pressed={on}
       aria-label={on ? 'Stop talking' : `Talk with ${AGENT_NAME}`}
@@ -350,7 +354,11 @@ export function TalkBar({
 
 export function StopReading({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" className="link-button rumi-stop" onClick={onClick}>
+    <button
+      type="button"
+      className="link-button inline-flex items-center gap-1"
+      onClick={onClick}
+    >
       <Square size={12} aria-hidden="true" /> Stop reading
     </button>
   );

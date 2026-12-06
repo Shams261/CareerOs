@@ -1,3 +1,5 @@
+import { cn } from '@/lib/utils';
+import { LID, POSE, POSE_FIGURE, ZZZ, ZZZ_LETTERS } from './classes';
 import { blinkDelay, POSES, poseSrc, type Lid, type Pose } from './mascot';
 
 /** Two eyelids over a pose's open eyes; CSS closes them for a moment every few seconds. */
@@ -7,7 +9,8 @@ export function Lids({ lids, delay }: { lids: readonly Lid[]; delay: number }) {
       {lids.map((l, i) => (
         <span
           key={i}
-          className="rumi-lid"
+          className={LID}
+          data-rumi="lid"
           style={{
             left: `${l.x}%`,
             top: `${l.y}%`,
@@ -43,15 +46,20 @@ export function RumiPose({
   const info = POSES[pose];
   return (
     <span
-      className={['rumi-pose', className].filter(Boolean).join(' ')}
+      className={cn(POSE, className)}
       data-pose={pose}
       style={{ width: size, ['--pose' as string]: `${size}px` }}
       aria-hidden="true"
     >
       {/* The tile stays put; the figure inside it moves, over a floor shadow (WI-112). */}
-      <span className="rumi-pose-figure" data-motion={info.motion}>
+      <span
+        className={POSE_FIGURE}
+        data-rumi="figure"
+        data-motion={info.motion}
+      >
         {/* eslint-disable-next-line @next/next/no-img-element -- a small static webp, no loader */}
         <img
+          className="block h-auto w-full"
           src={poseSrc(pose)}
           width={info.w}
           height={info.h}
@@ -64,10 +72,10 @@ export function RumiPose({
         <Lids lids={info.lids} delay={blinkDelay(pose)} />
       </span>
       {info.motion === 'sleep' && (
-        <span className="rumi-zzz">
-          <i>z</i>
-          <i>z</i>
-          <i>Z</i>
+        <span className={ZZZ} data-rumi="zzz">
+          <i className={ZZZ_LETTERS[0]}>z</i>
+          <i className={ZZZ_LETTERS[1]}>z</i>
+          <i className={ZZZ_LETTERS[2]}>Z</i>
         </span>
       )}
     </span>

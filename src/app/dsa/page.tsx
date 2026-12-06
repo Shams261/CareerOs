@@ -368,7 +368,7 @@ export default async function Dsa({
       )}
       {!topics.length ? (
         <section className="card setup-card" aria-labelledby="setup-heading">
-          <RumiPose pose="thinking" size={104} className="setup-pose" />
+          <RumiPose pose="thinking" size={104} className="mb-3.5 block" />
           <p className="eyebrow">Start here</p>
           <h2 id="setup-heading">Practice is organised by topic.</h2>
           <p>
