@@ -49,7 +49,7 @@ const CARD_DISCLOSURE =
 /** A card: white, a hairline and a soft shadow, 24px in (18px on a phone); it rises in. */
 export const CARD = `look:mb-6 look:rounded-lg look:border look:border-border look:bg-surface look:p-6 look:[box-shadow:var(--shadow-sm)] look:phone:p-[18px] look:motion-safe:animate-[silsila-rise_var(--motion-slow)_var(--motion-easing)_both] ${CARD_DISCLOSURE}`;
 /** A flat section: a list on the canvas under a ruled heading, no box. */
-export const CARD_FLAT = `look:mx-0 look:mt-2 look:mb-[34px] look:rounded-lg look:[border:0] look:bg-transparent look:p-0 look:[box-shadow:none] ${CARD_DISCLOSURE} look:[&>h2]:mb-1.5 look:[&>h2]:[border-bottom:1px_solid_var(--border)] look:[&>h2]:pb-2.5 look:[&>[data-ui~=section-head]]:mb-1.5 look:[&>[data-ui~=section-head]]:[border-bottom:1px_solid_var(--border)] look:[&>[data-ui~=section-head]]:pb-2.5 look:[&_[data-ui~=dsa-item]:last-child]:[border-bottom:0] look:[&_.note-row:last-child]:[border-bottom:0]`;
+export const CARD_FLAT = `look:mx-0 look:mt-2 look:mb-[34px] look:rounded-lg look:[border:0] look:bg-transparent look:p-0 look:[box-shadow:none] ${CARD_DISCLOSURE} look:[&>h2]:mb-1.5 look:[&>h2]:[border-bottom:1px_solid_var(--border)] look:[&>h2]:pb-2.5 look:[&>[data-ui~=section-head]]:mb-1.5 look:[&>[data-ui~=section-head]]:[border-bottom:1px_solid_var(--border)] look:[&>[data-ui~=section-head]]:pb-2.5 look:[&_[data-ui~=dsa-item]:last-child]:[border-bottom:0] look:[&_[data-ui~=note-row]:last-child]:[border-bottom:0]`;
 /** The first-steps card: a teal top edge, the reading width, a larger heading. */
 export const SETUP_CARD = `look:mb-6 look:rounded-lg look:border look:border-t-[3px] look:border-border look:border-t-primary look:bg-surface look:p-6 look:max-w-[var(--reading-max)] look:[box-shadow:var(--shadow-sm)] look:phone:p-[18px] look:motion-safe:animate-[silsila-rise_var(--motion-slow)_var(--motion-easing)_both] ${CARD_DISCLOSURE} look:[&_h2]:mb-2 look:[&_h2]:text-[24px] look:[&_h2]:tracking-[-0.02em] look:[&>p]:mb-[18px]`;
 
@@ -228,4 +228,110 @@ export const WEEK_REGION =
   'look:min-[1600px]:mx-auto look:min-[1600px]:max-w-[1180px] look:[&.is-pending_[data-ui~=week-items]]:opacity-55 look:[&.is-pending_[data-ui~=week-items]]:[transition:opacity_var(--motion-fast)_var(--motion-easing)]';
 /** A list's search and filters on one line (full width on a phone; in a roadmap head, compact). */
 export const ITEM_FILTERS =
-  'look:flex look:flex-wrap look:items-center look:gap-2 look:[&_label]:m-0 look:[&_input]:box-border look:[&_input]:h-10 look:[&_input]:text-[14px] look:[&_select]:box-border look:[&_select]:h-10 look:[&_select]:text-[14px] look:[&_input[type=search]]:w-[220px] look:[&_select]:min-h-10 look:[&_select]:min-w-[150px] look:[&_select]:px-3 look:[&_select]:py-1.5 look:phone:[&_input[type=search]]:w-full look:phone:[&_select]:w-full look:[.roadmap-head_&_input[type=search]]:w-[200px] look:phone:[.roadmap-head_&]:order-3 look:phone:[.roadmap-head_&]:min-w-0 look:phone:[.roadmap-head_&]:basis-full look:phone:[.roadmap-head_&]:flex-nowrap look:phone:[.roadmap-head_&_label:first-child]:min-w-0 look:phone:[.roadmap-head_&_label:first-child]:flex-1 look:phone:[.roadmap-head_&_input[type=search]]:w-full look:phone:[.roadmap-head_&_select]:w-[118px] look:phone:[.roadmap-head_&_select]:min-w-0';
+  'look:flex look:flex-wrap look:items-center look:gap-2 look:[&_label]:m-0 look:[&_input]:box-border look:[&_input]:h-10 look:[&_input]:text-[14px] look:[&_select]:box-border look:[&_select]:h-10 look:[&_select]:text-[14px] look:[&_input[type=search]]:w-[220px] look:[&_select]:min-h-10 look:[&_select]:min-w-[150px] look:[&_select]:px-3 look:[&_select]:py-1.5 look:phone:[&_input[type=search]]:w-full look:phone:[&_select]:w-full look:[[data-ui~=roadmap-head]_&_input[type=search]]:w-[200px] look:phone:[[data-ui~=roadmap-head]_&]:order-3 look:phone:[[data-ui~=roadmap-head]_&]:min-w-0 look:phone:[[data-ui~=roadmap-head]_&]:basis-full look:phone:[[data-ui~=roadmap-head]_&]:flex-nowrap look:phone:[[data-ui~=roadmap-head]_&_label:first-child]:min-w-0 look:phone:[[data-ui~=roadmap-head]_&_label:first-child]:flex-1 look:phone:[[data-ui~=roadmap-head]_&_input[type=search]]:w-full look:phone:[[data-ui~=roadmap-head]_&_select]:w-[118px] look:phone:[[data-ui~=roadmap-head]_&_select]:min-w-0';
+
+/*
+ * The page's frame (Phase B, the last of app.css): heads, Today's workspace and its rail, the
+ * attention rows and the small pieces several pages share.
+ */
+
+/** A page's head: the title at the left, its actions at the right; stacked on a phone. Hook: `page-head`. */
+export const PAGE_HEAD =
+  'look:mb-6 look:flex look:flex-wrap look:items-end look:justify-between look:gap-x-6 look:gap-y-3 look:phone:flex-col look:phone:items-start look:[&_h1]:mb-0';
+/** A head with Rumi's pose before the title: the two on one centred line. */
+export const PAGE_HEAD_POSE = merge(
+  PAGE_HEAD,
+  'look:items-center look:phone:items-center',
+);
+/** Practice's and Jobs' head: on a phone the title and More on one row, the primary under them. Hook: `practice-head`. */
+export const PAGE_HEAD_PRACTICE = merge(
+  PAGE_HEAD,
+  'look:phone:grid look:phone:grid-cols-[minmax(0,1fr)_auto] look:phone:items-center look:phone:gap-x-3 look:phone:gap-y-2.5',
+);
+/** A problem's or an application's head: closer on a phone. */
+export const PAGE_HEAD_PROBLEM = merge(PAGE_HEAD, 'look:phone:gap-2.5');
+/** The cluster at a head's right, the primary last. */
+export const PAGE_HEAD_ACTIONS =
+  'look:flex look:flex-wrap look:items-center look:gap-x-2.5 look:gap-y-2';
+/** In Practice's head the cluster's parts join the head's own grid on a phone. */
+export const PAGE_HEAD_ACTIONS_PRACTICE = merge(
+  PAGE_HEAD_ACTIONS,
+  'look:phone:contents',
+);
+
+/** A head as Today's: the title row, then a summary. Hook: `today-head` (and `roadmap-head` on a roadmap). */
+export const TODAY_HEAD = 'look:mb-[18px]';
+/** A roadmap's head: centred as one reading block on a wide window. */
+export const ROADMAP_HEAD = merge(
+  TODAY_HEAD,
+  'look:min-[1600px]:mx-auto look:min-[1600px]:max-w-[1180px]',
+);
+/** The head's one row: the title, then its actions; it never wraps but on a roadmap's phone. */
+export const TODAY_HEAD_ROW =
+  'look:relative look:flex look:flex-nowrap look:items-center look:gap-x-5 look:gap-y-3 look:phone:gap-2';
+/** The title and what sits beside it (a date, the arrows); the h1 smaller and on one line on a phone. */
+export const TODAY_TITLE =
+  'look:mr-auto look:flex look:min-w-0 look:flex-[1_1_auto] look:flex-wrap look:items-baseline look:gap-x-3.5 look:gap-y-2 look:phone:flex-nowrap look:phone:items-center look:phone:gap-1.5 look:[&_h1]:m-0 look:[&_h1]:text-[36px] look:[&_h1]:tracking-[-0.02em] look:phone:[&_h1]:text-[24px] look:phone:[&_h1]:whitespace-nowrap';
+/** A head's actions at the right; a button in it may wrap its words. */
+export const TODAY_HEAD_ACTIONS =
+  'look:flex look:flex-wrap look:items-center look:justify-end look:gap-2.5 look:[&>[data-ui~=button]]:max-w-full look:[&>[data-ui~=button]]:text-left look:[&>[data-ui~=button]]:whitespace-normal';
+/** A head's facts under the title, a dot between them (one to a line on a phone). Hook: `today-summary`. */
+export const TODAY_SUMMARY =
+  "look:mx-0 look:mt-2.5 look:mb-0 look:flex look:flex-wrap look:items-center look:gap-2.5 look:text-[16px] look:text-ink-2 look:[&>span+span]:before:content-['_·_'] look:phone:[&>span]:block look:phone:[&>span+span]:before:content-none";
+
+/** A section's heading and its count or action, on the baseline. Hook: `agenda-head`. */
+export const AGENDA_HEAD =
+  'look:mb-1.5 look:flex look:items-baseline look:justify-between look:gap-3';
+export const AGENDA_HEADING =
+  'look:m-0 look:text-[28px] look:tracking-[-0.01em]';
+
+/** Today's workspace: the day; Home's goal that is on is tinted by `--row-tint`. */
+export const TODAY_WORKSPACE =
+  "look:mt-4 look:grid look:grid-cols-[minmax(0,1fr)] look:items-start look:gap-x-8 look:gap-y-0 look:[grid-template-areas:'launcher'_'agenda'] look:[--row-tint:var(--today-row-tint)] look:phone:pb-4";
+/** With a rail of 340px beside the day; one column below 1100px, the rail last. */
+export const TODAY_WORKSPACE_RAIL = merge(
+  TODAY_WORKSPACE,
+  "look:grid-cols-[minmax(0,1fr)_340px] look:grid-rows-[auto_1fr] look:[grid-template-areas:'launcher_rail'_'agenda_rail'] look:max-[1100px]:grid-cols-[minmax(0,1fr)] look:max-[1100px]:grid-rows-none look:max-[1100px]:gap-0 look:max-[1100px]:[grid-template-areas:'launcher'_'agenda'_'rail']",
+);
+/** The rail beside the day; under it below 1100px. */
+export const TODAY_RAIL =
+  'look:min-w-0 look:[grid-area:rail] look:max-[1100px]:mt-6 look:max-[1100px]:flex look:max-[1100px]:flex-col';
+/** The list beside a rail (Jobs, the Weekly review). */
+export const RAIL_MAIN = 'look:min-w-0 look:[grid-area:main]';
+/** A rail card with Rumi's pose in its corner: its heading and first line keep clear of it. */
+export const CORNER_POSE_CARD =
+  'look:relative look:min-h-24 look:[&>h2]:pr-[76px] look:[&>p:first-of-type]:pr-[76px]';
+/** A row of a rail's list, ruled off from the one above. */
+export const RAIL_ITEM =
+  'look:border-t look:border-t-divider look:first:[border-top:0]';
+
+/** One attention row: ruled off from the one above; its tile takes the source's tint. */
+export const ATTENTION_ROW =
+  'look:border-t look:border-t-divider look:px-0 look:py-1 look:first:[border-top:0] look:data-[source=practice]:[--tile-bg:var(--practice-tile-bg)] look:data-[source=practice]:[--tile-fg:var(--practice-tile-fg)] look:data-[source=roadmap]:[--tile-bg:var(--info-bg)] look:data-[source=roadmap]:[--tile-fg:var(--info-text)] look:data-[source=notification]:[--tile-bg:var(--warning-bg)] look:data-[source=notification]:[--tile-fg:var(--warning-text)] look:data-[source=weekly]:[--tile-bg:var(--success-bg)] look:data-[source=weekly]:[--tile-fg:var(--success-text)] look:data-[source=rumi]:[--tile-bg:var(--primary-soft)] look:data-[source=rumi]:[--tile-fg:var(--primary)]';
+/** The row's body: the tile, the words, what is at the right; a link's title turns teal under the pointer. */
+export const ATTENTION_LINK =
+  'look:grid look:grid-cols-[48px_minmax(0,1fr)_auto] look:items-center look:gap-x-[18px] look:gap-y-0 look:rounded-[10px] look:px-0 look:py-3.5 look:text-inherit look:[a&:hover_[data-ui~=attention-title]]:text-primary look:[button&]:w-full look:[button&]:cursor-pointer look:[button&]:[background:none] look:[button&]:[border:0] look:[button&]:px-0 look:[button&]:py-4 look:[button&]:text-left look:[button&]:text-inherit';
+/** The source's tile: 48px, its icon in the source's colour. */
+export const ATTENTION_ICON =
+  'look:inline-flex look:size-12 look:items-center look:justify-center look:rounded-[12px] look:[background:var(--tile-bg,var(--tint))] look:[color:var(--tile-fg,var(--primary))]';
+export const ATTENTION_MAIN = 'look:grid look:min-w-0 look:gap-px';
+/** The small label over a row's title: spaced capitals in the meta grey. */
+export const ATTENTION_LABEL =
+  'look:text-[13px] look:font-semibold look:tracking-[0.08em] look:text-meta look:uppercase';
+/** A row's title. Hook: `attention-title`. */
+export const ATTENTION_TITLE =
+  'look:text-[18px] look:font-semibold look:text-ink look:[overflow-wrap:anywhere] look:motion-safe:[transition:background-color_160ms_var(--motion-easing),color_160ms_var(--motion-easing),border-color_160ms_var(--motion-easing)]';
+export const ATTENTION_CONTEXT = 'look:text-[16px] look:text-ink-2';
+export const ATTENTION_CHEVRON = 'look:text-meta';
+/** An empty list's line. */
+export const ATTENTION_EMPTY =
+  'look:mx-0 look:my-2 look:text-[14px] look:text-ink-2';
+/** The same line in a rail card, closer to its heading. */
+export const RAIL_EMPTY =
+  'look:mx-0 look:mt-1 look:mb-0 look:text-[14px] look:text-ink-2';
+
+/** Chips that fill a form (a template, a kind, a length). Hook: `template-chips`. */
+export const TEMPLATE_CHIPS = 'look:mb-3.5 look:flex look:flex-wrap look:gap-2';
+/** One chip; teal while pressed. */
+export const TEMPLATE_CHIP =
+  'look:min-h-8 look:cursor-pointer look:rounded-pill look:border look:border-border look:bg-surface look:px-3 look:py-1 look:text-[13px] look:font-medium look:text-ink look:hover:border-primary look:hover:text-primary look:aria-pressed:border-primary look:aria-pressed:bg-primary-soft look:aria-pressed:font-semibold look:aria-pressed:text-primary';

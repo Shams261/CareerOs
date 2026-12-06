@@ -32,9 +32,14 @@ import { dayKey, shortDate } from '@/lib/time';
 import { formatInTimeZone } from 'date-fns-tz';
 import { buttonProps, linkProps } from '@/components/ui/button-class';
 import {
+  ROADMAP_HEAD,
+  TODAY_HEAD_ACTIONS,
+  TODAY_HEAD_ROW,
+  TODAY_TITLE,
   WEEK_HEAD,
   WEEK_HEAD_FACTS,
   WEEK_REGION,
+  ui,
 } from '@/components/ui/classes';
 
 const dateLabel = (d: Date) =>
@@ -148,9 +153,9 @@ export default async function Lesson({
           { key: 'Escape', label: 'Close the open lesson', press: 'row-close' },
         ]}
       />
-      <header className="today-head roadmap-head">
-        <div className="today-head-row">
-          <div className="today-title">
+      <header className={ROADMAP_HEAD} data-ui="today-head roadmap-head">
+        <div className={ui(TODAY_HEAD_ROW, 'look:phone:flex-wrap')}>
+          <div className={ui(TODAY_TITLE, 'look:phone:mr-0')}>
             <Link
               prefetch={false}
               {...linkProps(
@@ -161,7 +166,7 @@ export default async function Lesson({
               <ArrowLeft size={14} aria-hidden="true" /> Practice
             </Link>
           </div>
-          <div className="today-head-actions">
+          <div className={ui(TODAY_HEAD_ACTIONS, 'look:phone:contents')}>
             <PanelButton
               panel="lesson-schedule"
               {...buttonProps({ variant: 'secondary', size: 'small' })}

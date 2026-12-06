@@ -18,9 +18,10 @@ const LONG_PRESS_MS = 550;
 
 // The corner it sits in (the left one clears the sidebar; a phone has none), above the phone's
 // bar; folded small while the page scrolls or a pose shows, whole again under the pointer; gone
-// on a phone while the sheet is (a side panel hides it from app.css).
+// on a phone while the sheet is; gone while a side panel or a modal is open, and beside Focus's
+// card (Focus and the drawer never share the screen).
 const WRAP =
-  'group/wrap fixed right-6 bottom-6 z-30 touch-none data-[dragging=true]:cursor-grabbing data-[side=left]:right-auto data-[side=left]:left-[272px] data-[tucked=true]:origin-[100%_100%] data-[tucked=true]:[transform:scale(0.55)] data-[tucked=true]:opacity-85 data-[tucked=true]:data-[side=left]:origin-[0_100%] data-[tucked=true]:hover:[transform:none] data-[tucked=true]:hover:opacity-100 data-[tucked=true]:focus-within:[transform:none] data-[tucked=true]:focus-within:opacity-100 motion-safe:[&:not([data-dragging=true])]:[transition:transform_220ms_ease,opacity_220ms_ease] phone:right-4 phone:bottom-[calc(76px+env(safe-area-inset-bottom))] phone:has-[[aria-expanded=true]]:hidden phone:data-[side=left]:right-auto phone:data-[side=left]:left-4';
+  'group/wrap fixed right-6 bottom-6 z-30 touch-none data-[dragging=true]:cursor-grabbing data-[side=left]:right-auto data-[side=left]:left-[272px] data-[tucked=true]:origin-[100%_100%] data-[tucked=true]:[transform:scale(0.55)] data-[tucked=true]:opacity-85 data-[tucked=true]:data-[side=left]:origin-[0_100%] data-[tucked=true]:hover:[transform:none] data-[tucked=true]:hover:opacity-100 data-[tucked=true]:focus-within:[transform:none] data-[tucked=true]:focus-within:opacity-100 motion-safe:[&:not([data-dragging=true])]:[transition:transform_220ms_ease,opacity_220ms_ease] phone:right-4 phone:bottom-[calc(76px+env(safe-area-inset-bottom))] phone:has-[[aria-expanded=true]]:hidden phone:data-[side=left]:right-auto phone:data-[side=left]:left-4 [[data-ui~=shell]:has([data-ui~=focus-card])_&]:hidden [html[data-panel-open]_&]:hidden';
 // The button is the mascot itself, with nothing drawn around it.
 const FAB =
   'group/fab relative inline-grid h-[60px] w-[60px] cursor-pointer place-items-center rounded-[50%] [border:0] bg-transparent p-0 focus-visible:[outline:2px_solid_var(--focus-ring)] focus-visible:outline-offset-[3px]';

@@ -5,7 +5,7 @@
 
 /** An eyelid over an open eye: shut for a moment every few seconds, faster while Rumi works. */
 export const LID =
-  "pointer-events-none absolute rounded-[50%] [transform:scaleY(0)] after:absolute after:top-[44%] after:right-[12%] after:left-[12%] after:h-[12%] after:min-h-px after:rounded-[999px] after:bg-[rgb(196_247_232)] after:[box-shadow:0_0_3px_rgb(127_245_222)] after:content-[''] group-hover/fab:opacity-0 group-focus-visible/fab:opacity-0 motion-safe:animate-[rumi-lid_5.2s_ease-in-out_infinite] motion-safe:group-data-[state=busy]/mark:[animation-duration:2.4s] [.nav_&]:animate-none!";
+  "pointer-events-none absolute rounded-[50%] [transform:scaleY(0)] after:absolute after:top-[44%] after:right-[12%] after:left-[12%] after:h-[12%] after:min-h-px after:rounded-[999px] after:bg-[rgb(196_247_232)] after:[box-shadow:0_0_3px_rgb(127_245_222)] after:content-[''] group-hover/fab:opacity-0 group-focus-visible/fab:opacity-0 motion-safe:animate-[rumi-lid_5.2s_ease-in-out_infinite] motion-safe:group-data-[state=busy]/mark:[animation-duration:2.4s] [[data-ui~=nav]_&]:animate-none!";
 
 /** Rumi's head as an icon; it bobs while Rumi reads or writes. */
 export const MARK =

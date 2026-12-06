@@ -12,10 +12,10 @@
   padding: 0;
   margin-bottom: 6px;
 }
-.quick-kinds :global(.template-chips) {
+.quick-kinds :global([data-ui~='template-chips']) {
   margin-bottom: 10px;
 }
-:global(.block-form) .quick-kinds :global(.template-chips) {
+:global(.block-form) .quick-kinds :global([data-ui~='template-chips']) {
   margin-bottom: 4px;
 }
 .quick-when {
@@ -31,7 +31,7 @@
 .quick-when legend {
   margin-bottom: 6px;
 }
-.quick-when .quick-length :global(.template-chips) {
+.quick-when .quick-length :global([data-ui~='template-chips']) {
   min-height: 44px;
   align-items: center;
   margin-bottom: 0;

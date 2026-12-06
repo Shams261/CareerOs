@@ -1,13 +1,13 @@
 /*
  * The stylesheet's entry (WI-137). Tailwind first; then Silsila's tokens, unlayered, so they are
- * the values every utility and rule reads; then the hand-written styles in the components layer,
- * below Tailwind's utilities. New UI uses Tailwind classes named from these tokens.
+ * the values every utility reads. Every page is styled with Tailwind classes named from these
+ * tokens; the hand-written app.css is gone (2026-12-06), and what is left here is the element
+ * defaults and the keyframes.
  */
 @import 'tailwindcss';
 @import './design-tokens.css';
-@import './app.css' layer(components);
 
-/* Phone layouts follow the app's one breakpoint, as in app.css: `phone:hidden`. */
+/* Phone layouts follow the app's one breakpoint: `phone:hidden`. */
 @custom-variant phone (@media (max-width: 700px));
 /* Dark is the owner's choice in Settings (`html.dark`), never the system's. */
 @custom-variant dark (&:where(.dark, .dark *));

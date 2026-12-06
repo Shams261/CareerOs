@@ -41,6 +41,23 @@ const items = [
 const PHONE = ['/today', '/calendar', '/dsa', '/progress'] as const;
 /** The phone bar's shorter words. */
 const SHORT: Record<string, string> = { '/rumi': 'Rumi' };
+/** The sidebar's list; it gives way to the phone bar on a phone. Hook `nav`: Rumi's lids rest in it. */
+const NAV =
+  'grid gap-[7px] [scrollbar-color:var(--border-strong)_transparent] [scrollbar-width:thin] phone:hidden phone:gap-1 phone:overflow-auto phone:px-0 phone:pt-[3px] phone:pb-[7px]';
+/** A place in the list: tinted with a teal edge while open, grey under the pointer otherwise. */
+const NAV_LINK =
+  'flex min-h-11 items-center gap-3 rounded-[10px] px-3.5 py-3 text-[14px] font-medium text-meta motion-safe:[transition:background-color_var(--motion-fast)_var(--motion-easing),border-color_var(--motion-fast)_var(--motion-easing)] hover:bg-primary-soft hover:font-semibold hover:text-primary hover:not-aria-[current=page]:bg-subtle hover:not-aria-[current=page]:text-ink aria-[current=page]:bg-primary-soft aria-[current=page]:font-semibold aria-[current=page]:text-primary aria-[current=page]:[box-shadow:inset_3px_0_0_var(--primary)] phone:px-3 phone:py-2.5 phone:whitespace-nowrap';
+/** The phone's bottom bar; it steps aside while Focus is open (WI-058). */
+const NAV_BAR =
+  'hidden phone:fixed phone:inset-x-0 phone:bottom-0 phone:z-20 phone:grid phone:grid-cols-[repeat(5,1fr)] phone:border-t phone:border-t-border phone:bg-surface phone:px-1 phone:pt-1.5 phone:pb-[calc(6px+env(safe-area-inset-bottom))] [[data-ui~=shell]:has([data-ui~=focus-card])_&]:hidden';
+/** A place in the bar: its icon over its word; teal while open. */
+const NAV_BAR_ITEM =
+  'phone:flex phone:min-h-12 phone:cursor-pointer phone:flex-col phone:items-center phone:gap-[3px] phone:rounded-sm phone:px-0.5 phone:py-1.5 phone:text-[11px] phone:font-medium phone:text-meta phone:aria-[current=page]:bg-primary-soft phone:aria-[current=page]:font-semibold phone:aria-[current=page]:text-primary phone:aria-expanded:bg-primary-soft phone:aria-expanded:font-semibold phone:aria-expanded:text-primary';
+/** More's sheet over the bar. */
+const NAV_MORE =
+  'hidden phone:fixed phone:inset-x-0 phone:bottom-[calc(66px+env(safe-area-inset-bottom))] phone:z-[19] phone:grid phone:gap-1 phone:border-t phone:border-t-border phone:bg-surface phone:p-3 phone:[box-shadow:var(--shadow-md)] phone:motion-safe:animate-[silsila-rise_var(--motion-normal)_var(--motion-easing)_both]';
+const NAV_MORE_LINK =
+  'phone:flex phone:min-h-11 phone:items-center phone:gap-3 phone:rounded-sm phone:px-3.5 phone:py-2.5 phone:text-[14px] phone:font-medium phone:text-meta phone:aria-[current=page]:bg-primary-soft phone:aria-[current=page]:font-semibold phone:aria-[current=page]:text-primary';
 const bar = PHONE.map((href) => items.find((i) => i[0] === href)!);
 const rest = items.filter(
   ([href]) => !(PHONE as readonly string[]).includes(href),
@@ -53,10 +70,12 @@ const rest = items.filter(
 function MenuLink({
   href,
   current,
+  className,
   children,
 }: {
   href: string;
   current: 'page' | undefined;
+  className: string;
   children: ReactNode;
 }) {
   const [intent, setIntent] = useState(false);
@@ -66,6 +85,7 @@ function MenuLink({
       href={href}
       prefetch={intent}
       aria-current={current}
+      className={className}
       onMouseEnter={show}
       onFocus={show}
       onTouchStart={show}
@@ -95,23 +115,34 @@ export function Navigation() {
   const moreIsCurrent = rest.some(([href]) => current(href));
   return (
     <>
-      <nav className="nav" aria-label="Main navigation">
+      <nav className={NAV} data-ui="nav" aria-label="Main navigation">
         {items.map(([href, title, Icon]) => (
-          <MenuLink key={href} href={href} current={current(href)}>
+          <MenuLink
+            key={href}
+            href={href}
+            current={current(href)}
+            className={NAV_LINK}
+          >
             <Icon size={18} aria-hidden="true" />
             {title}
           </MenuLink>
         ))}
       </nav>
-      <nav className="nav-bar" aria-label="Main navigation">
+      <nav className={NAV_BAR} aria-label="Main navigation">
         {bar.map(([href, title, Icon]) => (
-          <MenuLink key={href} href={href} current={current(href)}>
+          <MenuLink
+            key={href}
+            href={href}
+            current={current(href)}
+            className={NAV_BAR_ITEM}
+          >
             <Icon size={20} aria-hidden="true" />
             <span>{SHORT[href] ?? title}</span>
           </MenuLink>
         ))}
         <button
           type="button"
+          className={NAV_BAR_ITEM}
           aria-expanded={more}
           aria-controls="nav-more"
           aria-current={!more && moreIsCurrent ? 'page' : undefined}
@@ -126,13 +157,14 @@ export function Navigation() {
         </button>
       </nav>
       {more && (
-        <div className="nav-more" id="nav-more" role="dialog" aria-label="More">
+        <div className={NAV_MORE} id="nav-more" role="dialog" aria-label="More">
           {rest.map(([href, title, Icon]) => (
             <Link
               key={href}
               href={href}
               prefetch={false}
               aria-current={current(href)}
+              className={NAV_MORE_LINK}
             >
               <Icon size={18} aria-hidden="true" />
               {title}

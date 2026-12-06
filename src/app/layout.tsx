@@ -48,6 +48,31 @@ export async function generateViewport(): Promise<Viewport> {
   };
 }
 export const dynamic = 'force-dynamic';
+
+/*
+ * The shell (Phase B, from app.css): the sidebar and the page side by side, the sidebar's column
+ * narrower below 1101px; on a phone one column, the sidebar's head a fixed strip at the top and
+ * the menu a bar at the bottom. The shell carries the `shell` hook: the rules for what it holds
+ * (Focus's card, Home's launcher, Rumi's round button) read it.
+ */
+const SHELL =
+  'grid min-h-screen grid-cols-[248px_minmax(0,1fr)] grid-rows-[auto_1fr] max-[1101px]:grid-cols-[224px_minmax(0,1fr)] phone:block';
+/** The sidebar and the header stay while the page scrolls (2026-12-05); on a phone it is not sticky. */
+const SIDEBAR =
+  'sticky top-0 col-[1] row-[1/span_2] flex h-screen flex-col gap-[35px] self-start overflow-y-auto border-r border-r-border bg-surface-2 px-6 py-[34px] phone:static phone:h-auto phone:gap-0 phone:overflow-visible phone:[border-right:0] phone:px-0 phone:pt-16 phone:pb-0';
+/** The logo and search; on a phone the fixed top strip (the streak and the bell come from the header). */
+const SIDEBAR_HEAD =
+  'grid gap-3.5 phone:fixed phone:inset-x-0 phone:top-0 phone:z-30 phone:h-16 phone:grid-cols-[1fr_auto] phone:items-center phone:border-b phone:border-b-border phone:bg-surface-2 phone:px-[18px] phone:py-0';
+/**
+ * The page: centred, 1280px at most. Room under the last row for Rumi's round button (WI-062),
+ * and on a wider screen a gutter on the button's side so it never sits on a row's chevron
+ * (WI-141); Home's day takes the gutter's room (its right column ends far above the button).
+ */
+const CONTENT =
+  'col-[2] row-[2] mx-auto my-0 w-full max-w-(--content-max) min-w-0 px-12 pt-5 pb-9 min-[701px]:max-[1101px]:p-[25px] phone:px-[18px] phone:pt-[22px] phone:pb-[88px] min-[701px]:[[data-ui~=shell]:has([data-rumi=button])_&]:pb-[104px] phone:[[data-ui~=shell]:has([data-rumi=button])_&]:pb-[calc(148px+env(safe-area-inset-bottom))] min-[701px]:[[data-ui~=shell]:has([data-rumi=button][data-side=right])_&]:pr-24 min-[701px]:[[data-ui~=shell]:has([data-rumi=button][data-side=right])_&:has([data-home-day])]:pr-12';
+/** The header's side room follows the page's, with the same gutter, so the bell never moves (2026-12-05). */
+const APP_BAR_IN =
+  'mx-auto flex h-14 w-full max-w-(--content-max) items-center justify-end gap-2 px-12 phone:h-16 phone:px-0 min-[701px]:[[data-ui~=shell]:has([data-rumi=button][data-side=right])_&]:pr-24';
 export default async function RootLayout({
   children,
 }: {
@@ -67,7 +92,10 @@ export default async function RootLayout({
         data-size={size}
       >
         <body>
-          <main id="main" className="login-shell">
+          <main
+            id="main"
+            className="grid min-h-screen place-items-center px-5 py-12 phone:px-4 phone:py-6"
+          >
             {children}
           </main>
         </body>
@@ -80,15 +108,18 @@ export default async function RootLayout({
       data-size={size}
     >
       <body>
-        <a href="#main" className="skip">
+        <a
+          href="#main"
+          className="absolute -left-[9999px] focus:top-2.5 focus:left-5 focus:z-10 focus:bg-surface focus:p-2.5"
+        >
           Skip to content
         </a>
         <Suspense fallback={null}>
           <NavigationProgress />
         </Suspense>
-        <div className="shell">
-          <aside className="sidebar" aria-label="Workspace">
-            <div className="sidebar-head">
+        <div className={SHELL} data-ui="shell">
+          <aside className={SIDEBAR} aria-label="Workspace">
+            <div className={SIDEBAR_HEAD}>
               <Link
                 prefetch={false}
                 href="/today"
@@ -106,7 +137,12 @@ export default async function RootLayout({
               </HideOnFocus>
             </Suspense>
             <Navigation />
-            <footer className={ui(MUTED, 'mt-auto')}>
+            <footer
+              className={ui(
+                MUTED,
+                'mt-auto border-t border-t-border pt-6 phone:hidden',
+              )}
+            >
               <form action={signOutAction} className="mt-2">
                 <button {...linkProps()}>Sign out</button>
               </form>
@@ -118,7 +154,7 @@ export default async function RootLayout({
             className="app-bar sticky top-0 z-20 col-start-2 row-start-1 border-b border-divider bg-canvas phone:fixed phone:right-[70px] phone:z-[31] phone:border-0 phone:bg-transparent"
             aria-label="Streak and notifications"
           >
-            <div className="app-bar-in mx-auto flex h-14 w-full max-w-(--content-max) items-center justify-end gap-2 phone:h-16">
+            <div className={APP_BAR_IN}>
               <Suspense fallback={null}>
                 <StreakChip />
               </Suspense>
@@ -129,7 +165,7 @@ export default async function RootLayout({
               </AttentionBoundary>
             </div>
           </header>
-          <main id="main" className="content">
+          <main id="main" className={CONTENT}>
             {children}
           </main>
           <PresenceBeat />

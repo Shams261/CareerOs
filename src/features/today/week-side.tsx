@@ -7,6 +7,7 @@ import { WeekGoalList } from '@/features/quicklog/goal-list';
 import { PanelButton, SidePanel } from './panels';
 import type { TodayView } from './page-data';
 import { buttonProps, linkProps } from '@/components/ui/button-class';
+import { TODAY_RAIL } from '@/components/ui/classes';
 
 const LABEL =
   'm-0 text-[0.75rem] font-bold tracking-[0.1em] text-meta uppercase';
@@ -37,7 +38,8 @@ export function WeekSide({ v }: { v: TodayView }) {
     <>
       <aside
         className={cn(
-          'today-rail flex flex-col phone:mt-4 phone:mb-16 phone:grid phone:grid-cols-2 phone:gap-2',
+          TODAY_RAIL,
+          'flex flex-col phone:mt-4 phone:mb-16 phone:grid phone:grid-cols-2 phone:gap-2',
           under &&
             'mt-6 min-[701px]:grid min-[701px]:grid-cols-3 min-[701px]:gap-x-10',
         )}

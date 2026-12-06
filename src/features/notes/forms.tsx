@@ -11,6 +11,7 @@ import {
   PLAIN_LIST,
   ui,
 } from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 
 /** One field in the shell: a thought you do not want to lose lands on Today. */
 export function CaptureForm() {
@@ -18,7 +19,7 @@ export function CaptureForm() {
     <ActionForm
       action={addNoteAction}
       label="Note to self"
-      className="capture look:[&_[data-ui~=form-message]]:mt-1 look:[&_[data-ui~=form-success]]:mt-1"
+      className="look:[&_fieldset]:grid look:[&_fieldset]:gap-1.5 look:[&_input]:text-[13px] look:phone:mt-2.5 look:phone:[&_fieldset]:grid-cols-[1fr_auto] look:phone:[&_fieldset]:items-center look:[&_[data-ui~=form-message]]:mt-1 look:[&_[data-ui~=form-success]]:mt-1"
       resetOnSuccess
     >
       <input
@@ -59,7 +60,11 @@ export function NoteList({ notes }: { notes: QuickNote[] }) {
     <ul className={PLAIN_LIST}>
       {notes.map((n) => (
         <li
-          className={`note-row${gone.has(n.id) ? ' is-gone' : ''}`}
+          className={cn(
+            'look:border-t look:border-t-divider look:px-0 look:py-3 look:first:[border-top:0] look:first:pt-0',
+            gone.has(n.id) && 'look:hidden',
+          )}
+          data-ui="note-row"
           key={n.id}
         >
           <p className={LEARNING_NOTES}>{n.body}</p>

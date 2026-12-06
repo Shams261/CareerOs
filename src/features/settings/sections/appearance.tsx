@@ -9,7 +9,13 @@ import { ThemeSwitch } from '../theme-switch';
 import { TextSizeSwitch } from '../text-size-switch';
 import { textSizeLabel } from '@/lib/theme';
 import type { SettingsView } from '../page-data';
-import { CHECK, PLAIN_LIST, ui } from '@/components/ui/classes';
+import {
+  AGENDA_HEAD,
+  AGENDA_HEADING,
+  CHECK,
+  PLAIN_LIST,
+  ui,
+} from '@/components/ui/classes';
 import { cn } from '@/lib/utils';
 
 /** Appearance: theme, text size, shortcuts, name, the daily line and the day print. */
@@ -21,12 +27,12 @@ export function AppearanceGroup({ v }: { v: SettingsView }) {
       className={SETTINGS_GROUP}
       aria-labelledby="theme-heading"
     >
-      <div className="agenda-head">
-        <h2 id="theme-heading" className="agenda-heading">
+      <div className={AGENDA_HEAD} data-ui="agenda-head">
+        <h2 id="theme-heading" className={AGENDA_HEADING}>
           Appearance
         </h2>
       </div>
-      <ul className={ui(PLAIN_LIST, 'attention-list look:m-0')}>
+      <ul className={ui(PLAIN_LIST, 'look:m-0')}>
         <SettingRow
           source="practice"
           icon={<Sun size={22} />}

@@ -15,6 +15,7 @@ import {
   CARD,
   EYEBROW,
   MUTED,
+  PAGE_HEAD,
   PAGE_HEAD_BUTTONS,
   ui,
 } from '@/components/ui/classes';
@@ -35,7 +36,7 @@ export default async function LookBack() {
         <ArrowLeft size={14} aria-hidden="true" /> Weekly review
       </Link>
       <p className={ui(EYEBROW, 'mt-4')}>Look back</p>
-      <div className={`page-head ${PAGE_HEAD_BUTTONS}`}>
+      <div className={ui(PAGE_HEAD, PAGE_HEAD_BUTTONS)} data-ui="page-head">
         <h1>Your season so far</h1>
         {data && (
           <span className={ui(MUTED, 'text-[14px]')}>

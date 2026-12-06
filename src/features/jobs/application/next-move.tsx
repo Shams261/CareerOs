@@ -6,7 +6,12 @@ import { NextActionBox } from '@/features/jobs/next-action';
 import { MoreMenu } from '@/components/more-menu';
 import { randomUUID } from 'node:crypto';
 import type { ApplicationView } from '../page-data';
-import { MENU_ITEM, PANEL_SECTION } from '@/components/ui/classes';
+import {
+  ATTENTION_LABEL,
+  MENU_ITEM,
+  PANEL_SECTION,
+  ui,
+} from '@/components/ui/classes';
 import { buttonProps } from '@/components/ui/button-class';
 
 // The next action as one strip, no card around it: the words, then what to press; a phone
@@ -28,7 +33,9 @@ export function NextMove({ v }: { v: ApplicationView }) {
       >
         <div className="grid min-w-0 gap-0.5">
           {/* The label in the secondary ink: meta grey is too faint on the tint (WI-052, axe). */}
-          <span className="attention-label block text-ink-2">Next action</span>
+          <span className={ui(ATTENTION_LABEL, 'block text-ink-2')}>
+            Next action
+          </span>
           <strong className="text-[17px]">
             {hasAction
               ? (app.nextAction ?? 'Follow up')

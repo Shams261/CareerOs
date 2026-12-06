@@ -20,7 +20,19 @@ import { continueTarget, revisionQueue } from '@/features/roadmap/domain';
 import { roadmapRevisionRows } from '@/features/attention/domain';
 import { AttentionPages } from '@/features/today/attention-rows';
 import { buttonProps, linkProps } from '@/components/ui/button-class';
-import { EMPTY, MUTED, TODAY_UTIL, ui } from '@/components/ui/classes';
+import {
+  AGENDA_HEAD,
+  AGENDA_HEADING,
+  ATTENTION_EMPTY,
+  EMPTY,
+  MUTED,
+  TODAY_HEAD,
+  TODAY_HEAD_ACTIONS,
+  TODAY_HEAD_ROW,
+  TODAY_TITLE,
+  TODAY_UTIL,
+  ui,
+} from '@/components/ui/classes';
 import { cn } from '@/lib/utils';
 export const metadata = { title: 'Roadmap' };
 
@@ -70,12 +82,12 @@ export default async function RoadmapPage() {
           { key: 'n', label: 'Add your own roadmap', press: 'new-roadmap' },
         ]}
       />
-      <header className="today-head">
-        <div className="today-head-row">
-          <div className="today-title">
+      <header className={TODAY_HEAD} data-ui="today-head">
+        <div className={TODAY_HEAD_ROW}>
+          <div className={TODAY_TITLE}>
             <h1>Roadmap</h1>
           </div>
-          <div className="today-head-actions">
+          <div className={TODAY_HEAD_ACTIONS}>
             <UtilityMenu>
               <Link
                 {...buttonProps(
@@ -105,8 +117,8 @@ export default async function RoadmapPage() {
           </p>
         )}
         <section aria-labelledby="roadmaps-heading" className="mt-[34px]">
-          <div className="agenda-head">
-            <h2 id="roadmaps-heading" className="agenda-heading">
+          <div className={AGENDA_HEAD} data-ui="agenda-head">
+            <h2 id="roadmaps-heading" className={AGENDA_HEADING}>
               Roadmaps{' '}
               {live.length > 0 && (
                 <span
@@ -182,7 +194,7 @@ export default async function RoadmapPage() {
           {dueRows.length ? (
             <AttentionPages items={dueRows} />
           ) : (
-            <p className="attention-empty">Nothing due for revision.</p>
+            <p className={ATTENTION_EMPTY}>Nothing due for revision.</p>
           )}
         </SidePanel>
       </div>

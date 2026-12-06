@@ -20,8 +20,13 @@ import {
   CARD,
   FORM_MESSAGE,
   MUTED,
+  PAGE_HEAD,
   PAGE_HEAD_BUTTONS,
   PLAIN_LIST,
+  TODAY_HEAD,
+  TODAY_HEAD_ROW,
+  TODAY_SUMMARY,
+  TODAY_TITLE,
   ui,
 } from '@/components/ui/classes';
 
@@ -100,7 +105,7 @@ export default async function Rumi({
   if (!state.configured)
     return (
       <>
-        <div className={`page-head ${PAGE_HEAD_BUTTONS}`}>
+        <div className={ui(PAGE_HEAD, PAGE_HEAD_BUTTONS)} data-ui="page-head">
           <h1 className={TITLE}>
             <RumiMark size={36} />
             Ask {AGENT_NAME}
@@ -123,9 +128,9 @@ export default async function Rumi({
   const current = open?.id ?? null;
   return (
     <>
-      <header className="today-head">
-        <div className="today-head-row">
-          <div className="today-title">
+      <header className={TODAY_HEAD} data-ui="today-head">
+        <div className={TODAY_HEAD_ROW}>
+          <div className={TODAY_TITLE}>
             <h1 className={TITLE}>
               <RumiMark size={36} />
               Ask {AGENT_NAME}
@@ -141,7 +146,7 @@ export default async function Rumi({
             Conversations
           </PanelButton>
         </div>
-        <p className="today-summary">
+        <p className={TODAY_SUMMARY} data-ui="today-summary">
           {state.blocked
             ? `${AGENT_NAME} is off: ${state.blocked}. Check the provider again in Settings.`
             : 'Reads your schedule, study, practice and jobs · never your notes'}

@@ -3,9 +3,10 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * No dead CSS (WI-124): every class a selector in `app.css` (until WI-137 `globals.css`) names appears somewhere in the
- * code, or is built from a `prefix-${…}` template. A screen that is removed takes its styles with
- * it; this fails until it does.
+ * No dead CSS (WI-124): every class a selector in a hand-written stylesheet names (app.css until
+ * 2026-12-06; now `globals.css` and the tokens, the CSS Modules having their own test) appears
+ * somewhere in the code, or is built from a `prefix-${…}` template. A screen that is removed
+ * takes its styles with it; this fails until it does.
  */
 const ROOT = process.cwd();
 function walk(dir: string, out: string[] = []) {
@@ -32,9 +33,11 @@ const prefixes = [
 const alive = (c: string) =>
   words.has(c) || prefixes.some((p) => c.startsWith(p));
 
-describe('app.css (WI-124)', () => {
+describe('the stylesheets (WI-124)', () => {
   it('names no class the code never uses', () => {
-    const css = readFileSync(join(ROOT, 'src/app/app.css'), 'utf8')
+    const css = ['globals.css', 'design-tokens.css']
+      .map((f) => readFileSync(join(ROOT, 'src/app', f), 'utf8'))
+      .join('\n')
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/url\([^)]*\)/g, '');
     const selectors = [...css.matchAll(/([^{};]+)\{/g)]

@@ -60,7 +60,7 @@ Details: [architecture document](docs/architecture/SILSILA-ARCHITECTURE.md) ([PD
 
 ## Stack
 
-Next.js 16.4 (webpack build), React 19, strict TypeScript, PostgreSQL 17 through Prisma 7 and its PostgreSQL adapter, Zod 4, date-fns and date-fns-tz, Tailwind 4 on Silsila's design tokens for new UI above hand-written styles in `src/app/app.css`, pnpm, ESLint, Prettier, Vitest, and Playwright with axe.
+Next.js 16.4 (webpack build), React 19, strict TypeScript, PostgreSQL 17 through Prisma 7 and its PostgreSQL adapter, Zod 4, date-fns and date-fns-tz, Tailwind 4 on Silsila's design tokens (every page; no hand-written stylesheet since 2026-12-06), pnpm, ESLint, Prettier, Vitest, and Playwright with axe.
 
 ## Production
 

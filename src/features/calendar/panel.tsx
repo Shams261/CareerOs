@@ -31,6 +31,8 @@ import { blockCategories, syncWindowBlocks } from './reads';
 import { linkProps } from '@/components/ui/button-class';
 import {
   ACTIONS,
+  AGENDA_HEAD,
+  AGENDA_HEADING,
   CHECK,
   DSA_FORM,
   FORM_MESSAGE,
@@ -83,8 +85,8 @@ export async function GoogleCalendarPanel({
   if (!configured)
     return (
       <>
-        <div className="agenda-head">
-          <h2 id="google-heading" className="agenda-heading">
+        <div className={AGENDA_HEAD} data-ui="agenda-head">
+          <h2 id="google-heading" className={AGENDA_HEADING}>
             Google Calendar
           </h2>
         </div>
@@ -130,8 +132,8 @@ export async function GoogleCalendarPanel({
   if (!connected)
     return (
       <>
-        <div className="agenda-head">
-          <h2 id="google-heading" className="agenda-heading">
+        <div className={AGENDA_HEAD} data-ui="agenda-head">
+          <h2 id="google-heading" className={AGENDA_HEADING}>
             Google Calendar
           </h2>
           <form action={connectCalendarAction}>
@@ -156,8 +158,8 @@ export async function GoogleCalendarPanel({
     : 'scheduled updates';
   return (
     <>
-      <div className="agenda-head">
-        <h2 id="google-heading" className="agenda-heading">
+      <div className={AGENDA_HEAD} data-ui="agenda-head">
+        <h2 id="google-heading" className={AGENDA_HEADING}>
           Google Calendar
         </h2>
         {conn.status === 'CONNECTED' ? (
@@ -178,7 +180,7 @@ export async function GoogleCalendarPanel({
             errorMessages.unexpected}
         </p>
       )}
-      <ul className={ui(PLAIN_LIST, 'attention-list look:m-0')}>
+      <ul className={ui(PLAIN_LIST, 'look:m-0')}>
         <SettingRow
           source="roadmap"
           icon={<Calendar size={22} />}

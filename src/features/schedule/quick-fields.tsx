@@ -2,7 +2,11 @@
 import { useRef, useState } from 'react';
 import styles from './quick-fields.module.css';
 import { buttonProps } from '@/components/ui/button-class';
-import { FORM_GRID } from '@/components/ui/classes';
+import {
+  FORM_GRID,
+  TEMPLATE_CHIP,
+  TEMPLATE_CHIPS,
+} from '@/components/ui/classes';
 
 /** The kinds a block offers as chips; another stored kind shows as its own chip (WI-066). */
 const KINDS = [
@@ -84,12 +88,12 @@ export function QuickBlockFields({
       <fieldset className={styles['quick-kinds']}>
         <legend>Kind</legend>
         <input type="hidden" name="category" value={kind} />
-        <div className="template-chips">
+        <div className={TEMPLATE_CHIPS} data-ui="template-chips">
           {kinds.map((value) => (
             <button
               key={value}
               type="button"
-              className={`template-chip${kind === value ? ' is-on' : ''}`}
+              className={TEMPLATE_CHIP}
               aria-pressed={kind === value}
               onClick={() => setKind(value)}
             >
@@ -116,12 +120,12 @@ export function QuickBlockFields({
           className={`${styles['quick-kinds']} ${styles['quick-length']}`}
         >
           <legend>Length</legend>
-          <div className="template-chips">
+          <div className={TEMPLATE_CHIPS} data-ui="template-chips">
             {BLOCK_LENGTHS.map((d) => (
               <button
                 key={d}
                 type="button"
-                className={`template-chip${length === d ? ' is-on' : ''}`}
+                className={TEMPLATE_CHIP}
                 aria-pressed={length === d}
                 onClick={() => fit(start, d)}
               >
@@ -248,12 +252,12 @@ export function LengthFields({
       </div>
       <fieldset className={styles['quick-kinds']}>
         <legend>Length</legend>
-        <div className="template-chips">
+        <div className={TEMPLATE_CHIPS} data-ui="template-chips">
           {lengths.map((d) => (
             <button
               key={d}
               type="button"
-              className={`template-chip${length === d ? ' is-on' : ''}`}
+              className={TEMPLATE_CHIP}
               aria-pressed={length === d}
               onClick={() => fit(d)}
             >

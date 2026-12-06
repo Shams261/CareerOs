@@ -1,6 +1,7 @@
 'use client';
 import { useRef, useState } from 'react';
 import { QUICK_PICKS, quickTargets } from './horizon';
+import { TEMPLATE_CHIP, TEMPLATE_CHIPS, ui } from '@/components/ui/classes';
 
 /** The device's date; the owner's device is in the owner's zone. */
 const localToday = () => new Intl.DateTimeFormat('en-CA').format(new Date());
@@ -15,12 +16,15 @@ export function TargetDateField({ defaultValue }: { defaultValue: string }) {
   return (
     <fieldset className="col-span-full">
       <legend className="mb-1.5 p-0 text-[13px] font-semibold">By</legend>
-      <div className="template-chips mb-0 flex flex-wrap items-center gap-2">
+      <div
+        className={ui(TEMPLATE_CHIPS, 'mb-0 flex flex-wrap items-center gap-2')}
+        data-ui="template-chips"
+      >
         {QUICK_PICKS.map((p) => (
           <button
             key={p.key}
             type="button"
-            className={`template-chip${picked === p.key ? ' is-on' : ''}`}
+            className={TEMPLATE_CHIP}
             aria-pressed={picked === p.key}
             onClick={() => {
               if (!input.current) return;

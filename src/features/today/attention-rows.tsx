@@ -19,7 +19,19 @@ import { clearToDoAction } from './actions';
 import { todoKey } from './bell';
 import { attentionPage, type AttentionItem } from './domain';
 import { buttonProps } from '@/components/ui/button-class';
-import { MUTED, PLAIN_LIST, ui } from '@/components/ui/classes';
+import {
+  ATTENTION_CHEVRON,
+  ATTENTION_CONTEXT,
+  ATTENTION_ICON,
+  ATTENTION_LABEL,
+  ATTENTION_LINK,
+  ATTENTION_MAIN,
+  ATTENTION_ROW,
+  ATTENTION_TITLE,
+  MUTED,
+  PLAIN_LIST,
+  ui,
+} from '@/components/ui/classes';
 import { cn } from '@/lib/utils';
 
 const icons = {
@@ -43,29 +55,31 @@ function AttentionRow({
   const Icon = icons[item.source];
   const body = (
     <>
-      <span className="attention-icon" aria-hidden="true">
+      <span className={ATTENTION_ICON} aria-hidden="true">
         <Icon size={22} />
       </span>
-      <span className="attention-main">
-        <span className="attention-label">{item.label}</span>
-        <span className="attention-title">{item.title}</span>
-        <span className="attention-context">{item.context}</span>
+      <span className={ATTENTION_MAIN}>
+        <span className={ATTENTION_LABEL}>{item.label}</span>
+        <span className={ATTENTION_TITLE} data-ui="attention-title">
+          {item.title}
+        </span>
+        <span className={ATTENTION_CONTEXT}>{item.context}</span>
       </span>
     </>
   );
   return (
-    <li className="attention-row" data-source={item.source}>
+    <li className={ATTENTION_ROW} data-source={item.source}>
       {item.href ? (
-        <Link className="attention-link" href={item.href} prefetch={false}>
+        <Link className={ATTENTION_LINK} href={item.href} prefetch={false}>
           {body}
           <ChevronRight
             size={18}
             aria-hidden="true"
-            className="attention-chevron"
+            className={ATTENTION_CHEVRON}
           />
         </Link>
       ) : (
-        <span className="attention-link is-static">{body}</span>
+        <span className={ATTENTION_LINK}>{body}</span>
       )}
       {rest && (
         <ActionForm
@@ -178,7 +192,7 @@ export function BellLists({
           )}
         </div>
         {todos.length ? (
-          <ul className={ui(PLAIN_LIST, 'attention-list look:m-0')}>
+          <ul className={ui(PLAIN_LIST, 'look:m-0')}>
             {todos.map((item) => (
               <AttentionRow key={item.id} item={item} rest />
             ))}
@@ -197,7 +211,7 @@ export function AttentionPages({ items }: { items: AttentionItem[] }) {
   const view = attentionPage(items, page);
   return (
     <>
-      <ul className={ui(PLAIN_LIST, 'attention-list look:m-0')}>
+      <ul className={ui(PLAIN_LIST, 'look:m-0')}>
         {view.items.map((item) => (
           <AttentionRow key={item.id} item={item} />
         ))}

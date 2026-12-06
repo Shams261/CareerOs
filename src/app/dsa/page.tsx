@@ -61,6 +61,8 @@ import {
   CARD_FLAT,
   EYEBROW,
   MUTED,
+  PAGE_HEAD_ACTIONS_PRACTICE,
+  PAGE_HEAD_PRACTICE,
   PLAIN_LIST,
   PRACTICE_FACTS,
   SECTION_HEAD,
@@ -334,10 +336,13 @@ export default async function Dsa({
       .join(' · ');
   return (
     <>
-      <div className={`page-head is-practice ${PAGE_HEAD_BUTTONS}`}>
+      <div
+        className={ui(PAGE_HEAD_PRACTICE, PAGE_HEAD_BUTTONS)}
+        data-ui="page-head practice-head"
+      >
         <h1>Practice</h1>
         {topics.length > 0 && (
-          <div className="page-head-actions">
+          <div className={PAGE_HEAD_ACTIONS_PRACTICE}>
             {/* One cluster at the right, the primary last (WI-093). Topics and the quiz sit
                 in More; on a phone Add a problem joins them and the primary takes its own
                 row under the title. */}

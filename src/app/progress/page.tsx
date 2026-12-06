@@ -26,6 +26,8 @@ import { buttonProps, linkProps } from '@/components/ui/button-class';
 import {
   CARD,
   CARD_FLAT,
+  PAGE_HEAD,
+  PAGE_HEAD_ACTIONS,
   PAGE_HEAD_BUTTONS,
   SECTION_HEAD,
   ui,
@@ -68,9 +70,9 @@ export default async function Progress() {
   ];
   return (
     <>
-      <div className={`page-head ${PAGE_HEAD_BUTTONS}`}>
+      <div className={ui(PAGE_HEAD, PAGE_HEAD_BUTTONS)} data-ui="page-head">
         <h1>Progress</h1>
-        <div className="page-head-actions">
+        <div className={PAGE_HEAD_ACTIONS}>
           <Link
             {...buttonProps({ variant: 'link' })}
             href="/review"

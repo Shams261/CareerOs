@@ -24,10 +24,7 @@ export function ApplicationRail({ v }: { v: ApplicationView }) {
   return (
     <>
       {showPrep && !prepRound && (
-        <section
-          className={ui(CARD, 'rail-card')}
-          aria-labelledby="prep-heading"
-        >
+        <section className={CARD} aria-labelledby="prep-heading">
           <div className={RAIL_HEAD}>
             <h2 id="prep-heading" className={RAIL_HEADING}>
               Prepare with {AGENT_NAME}
@@ -37,10 +34,7 @@ export function ApplicationRail({ v }: { v: ApplicationView }) {
         </section>
       )}
       {/* One Details card (WI-096): only the lines that exist, Edit opens the panel. */}
-      <section
-        className={ui(CARD, 'rail-card')}
-        aria-labelledby="details-heading"
-      >
+      <section className={CARD} aria-labelledby="details-heading">
         <div className={RAIL_HEAD}>
           <h2 id="details-heading" className={RAIL_HEADING}>
             Details
