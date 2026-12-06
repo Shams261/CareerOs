@@ -141,6 +141,21 @@ describe('the four states of Today’s top (WI-152)', () => {
     });
   });
 
+  it('a goal moved past Sunday into next week is not today’s any more', () => {
+    // 2026-12-06, a Sunday: Move to Monday carried the goal into next week, and the old row
+    // stayed for today, so Home kept offering it as if nothing had moved.
+    const carried = goal({
+      id: 'carried',
+      loggedToday: 2,
+      settledAt: at('12:00'),
+      progress: five(2),
+    });
+    expect(forDay(carried, today)).toBe(false);
+    expect(homeHero({ ...base, untimed: [carried], planned: 0 })).toEqual({
+      kind: 'empty',
+    });
+  });
+
   it('an empty day is empty, and a day with every answer is done', () => {
     expect(homeHero(base)).toEqual({ kind: 'empty' });
     expect(homeHero({ ...base, planned: 2 })).toEqual({ kind: 'done' });

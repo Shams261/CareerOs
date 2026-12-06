@@ -30,6 +30,7 @@ export function GoalBoard<B>({
   zone,
   openDays,
   over,
+  ahead = false,
   renderBlock,
 }: {
   groups: BoardGroup<WeekGoalView, B>[];
@@ -39,6 +40,8 @@ export function GoalBoard<B>({
   openDays: { day: string; label: string }[];
   /** The week is over: its goals are read, not changed. */
   over: boolean;
+  /** The week has not begun: units are logged on the day they are done, so none yet. */
+  ahead?: boolean;
   renderBlock: (block: B) => ReactNode;
 }) {
   const label = (g: BoardGroup<WeekGoalView, B>) =>
@@ -87,6 +90,7 @@ export function GoalBoard<B>({
                   zone={zone}
                   openDays={openDays}
                   over={over}
+                  ahead={ahead}
                 />
               ),
             )}
@@ -107,6 +111,7 @@ function GoalRow<B>({
   zone,
   openDays,
   over,
+  ahead,
 }: {
   goal: WeekGoalView;
   at: Date | null;
@@ -117,6 +122,7 @@ function GoalRow<B>({
   zone: string;
   openDays: { day: string; label: string }[];
   over: boolean;
+  ahead: boolean;
 }) {
   const facts = [
     at ? hhmm(at, zone) : null,
@@ -175,16 +181,19 @@ function GoalRow<B>({
               label={started ? 'Continue' : 'Start'}
             />
           )}
+          {/* A week still to come takes no units yet: "+1 done" would only be refused. */}
           {g.kind === 'own' ? (
-            <FinishGoal
-              goalId={g.id}
-              title={g.title}
-              requestId={randomUUID()}
-              left={g.progress?.left}
-              unit={g.unit}
-              small
-              broadcast="week"
-            />
+            ahead && g.progress ? null : (
+              <FinishGoal
+                goalId={g.id}
+                title={g.title}
+                requestId={randomUUID()}
+                left={g.progress?.left}
+                unit={g.unit}
+                small
+                broadcast="week"
+              />
+            )
           ) : (
             g.href && (
               <Link

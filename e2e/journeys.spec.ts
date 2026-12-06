@@ -167,6 +167,19 @@ test('a student adds a goal with no target or roadmap, logs two of five, moves t
   await page.goto(`/calendar?date=${tomorrow}`);
   const week = page.getByRole('region', { name: /week’s goals/ });
   await expect(week).toContainText('2 of 5 questions');
+  // On a Sunday tomorrow is next week: the goal was carried there, with what was done, and a
+  // week still to come takes no units yet, so it offers no +1 done (2026-12-06).
+  if (sunday) {
+    await expect(week).toContainText('carried');
+    await expect(
+      week.getByRole('button', { name: `+1 done: ${goal}` }),
+    ).toHaveCount(0);
+    await page.goto('/today');
+    await expect(
+      page.getByRole('list', { name: 'Goals for any time' }),
+    ).toContainText('the rest is next week');
+    return;
+  }
   for (const done of [3, 4, 5]) {
     await week.getByRole('button', { name: `+1 done: ${goal}` }).click();
     await expect(week).toContainText(`${done} of 5 questions`);
@@ -752,7 +765,12 @@ test('the weekly review walks its three steps and closes the week', async ({
   await expect(page).toHaveURL(/step=plan/);
   await expect(page.locator('.today-summary')).toContainText('Draft');
   await accessible(page);
-  // A priority with Undo, then the week closes from the rail.
+  // A priority with Undo, then the week closes from the rail. On a Sunday the week after it
+  // already holds the goal an earlier journey carried there, so the count is read first.
+  const heading = page.locator('#priorities-heading');
+  const before = Number(
+    /(\d+) of 7/.exec((await heading.textContent()) ?? '')?.[1] ?? 0,
+  );
   await page
     .getByLabel('Priority', { exact: true })
     .fill('Finish Sliding Window');
@@ -760,7 +778,7 @@ test('the weekly review walks its three steps and closes the week', async ({
   const row = page.locator('.prep-item', { hasText: 'Finish Sliding Window' });
   await expect(row).toBeVisible();
   // A review's priorities are the goals of the week after it: the same seven (WI-152).
-  await expect(page.locator('#priorities-heading')).toContainText('1 of 7');
+  await expect(heading).toContainText(`${before + 1} of 7`);
   await page
     .getByRole('button', { name: 'Remove: Finish Sliding Window' })
     .click();
@@ -769,7 +787,7 @@ test('the weekly review walks its three steps and closes the week', async ({
   await expect(row).toBeVisible();
   await expect(
     page.locator('section[aria-labelledby="close-heading"]'),
-  ).toContainText('Reflection saved as a draft · 1 priority');
+  ).toContainText(`Reflection saved as a draft · ${before + 1} priorit`);
   await page.getByRole('button', { name: 'Complete review' }).click();
   await expect(page.locator('.today-summary')).toContainText('Completed');
   await expect(
