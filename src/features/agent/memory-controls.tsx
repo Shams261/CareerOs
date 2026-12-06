@@ -45,7 +45,7 @@ export function MemoryToggle({
   const [message, setMessage] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (
-    <label className="check rumi-toggle">
+    <label className="check m-0">
       <input
         type="checkbox"
         checked={on}
@@ -64,7 +64,7 @@ export function MemoryToggle({
       />
       {on ? 'On' : 'Off'}
       {message && (
-        <span className="muted rumi-toggle-note" role="status">
+        <span className="muted text-[13px]" role="status">
           {' '}
           · {message}
         </span>

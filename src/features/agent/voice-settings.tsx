@@ -14,13 +14,16 @@ import { AGENT_NAME } from '@/features/agent/constants';
 import { useCanDictate, useCanSpeak, type VoiceState } from './voice';
 import { dictationError, SILENCE_MS, VOICE_LANGS } from './voice-domain';
 
+// What this browser can do: the ability on the left, the answer on the right.
+const CHECK_ROW = 'flex justify-between gap-3 border-b border-b-divider py-1.5';
+
 export function VoiceSettings({ state }: { state: VoiceState }) {
   return (
-    <div className="voice-settings">
+    <div className="grid gap-4">
       <ActionForm
         action={voiceSettingsAction}
         label="Voice"
-        className="voice-form"
+        className="grid gap-2.5 [:where(&_p)]:m-0"
       >
         <p>
           The microphone uses your browser’s own speech recognition: Chrome
@@ -86,14 +89,14 @@ function DeviceCheck({ state }: { state: VoiceState }) {
   return (
     <section className="panel-section" aria-labelledby="voice-check">
       <h3 id="voice-check">Check this device</h3>
-      <ul className="plain-list voice-check">
-        <li>
+      <ul className="plain-list">
+        <li className={CHECK_ROW}>
           <span>Speech to text</span>
           <span className="muted">
             {canDictate ? 'Available in this browser' : 'Not in this browser'}
           </span>
         </li>
-        <li>
+        <li className={CHECK_ROW}>
           <span>Reading aloud</span>
           <span className="muted">
             {canSpeak ? 'Available in this browser' : 'Not in this browser'}

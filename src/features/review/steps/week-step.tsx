@@ -50,7 +50,7 @@ export function WeekStep({ v }: { v: ReviewView }) {
       {weekEmpty && (
         // An empty week says what to do and what this step will show (WI-059).
         <section className="card setup-card" aria-labelledby="week-heading">
-          <RumiPose pose="sitting" size={104} className="setup-pose" />
+          <RumiPose pose="sitting" size={104} className="mb-3.5 block" />
           <p className="eyebrow">Start here</p>
           <h2 id="week-heading">Nothing planned this week</h2>
           <p>

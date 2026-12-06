@@ -3,9 +3,17 @@ import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { Check } from 'lucide-react';
 import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import { itemOpAction } from '@/features/roadmap/actions';
 import { grillAction, keepCardAction } from './actions';
 import { SentFields } from './sent-fields';
+import {
+  GRILL,
+  GRILL_FACTS,
+  MARKS as MARK_ROW,
+  POINTS,
+  QUESTION,
+} from './classes';
 import {
   DEFAULT_TICKS,
   hasSubstance,
@@ -18,6 +26,8 @@ import {
 } from './domain';
 
 type Mark = 'had' | 'partly' | 'missed';
+// A field's tick in "What will be sent".
+const TICK = 'check m-0 text-[15px]';
 const MARKS: [Mark, string][] = [
   ['had', 'Had it'],
   ['partly', 'Partly'],
@@ -99,10 +109,10 @@ export function GrillMe({
 
   if (!ladder)
     return (
-      <div className="grill">
+      <div className={GRILL}>
         <section aria-labelledby="grill-sent">
           <h3 id="grill-sent">What will be sent</h3>
-          <fieldset className="grill-ticks">
+          <fieldset className="m-0 grid gap-1.5 [border:0] p-0">
             <legend className="sr-only">Fields to send</legend>
             {(
               [
@@ -111,7 +121,7 @@ export function GrillMe({
                 ['checkpoint', 'Done when', item.checkpoint],
               ] as const
             ).map(([key, label, value]) => (
-              <label className="check" key={key}>
+              <label className={TICK} key={key}>
                 <input
                   type="checkbox"
                   checked={ticks[key] && !!value?.trim()}
@@ -124,7 +134,7 @@ export function GrillMe({
                 {!value?.trim() && <span className="muted"> · empty</span>}
               </label>
             ))}
-            <label className="check">
+            <label className={TICK}>
               <input
                 type="checkbox"
                 checked={ticks.references && !!references}
@@ -135,13 +145,13 @@ export function GrillMe({
               />
               Reference names <span className="muted">· without links</span>
             </label>
-            <label className="check">
+            <label className={TICK}>
               <input type="checkbox" checked={false} disabled readOnly />
               Your note <span className="muted">· never sent</span>
             </label>
           </fieldset>
           <SentFields payload={payload} noteRow={false} />
-          <p className="grill-facts muted">
+          <p className={GRILL_FACTS}>
             {MODEL_LABEL} · {PROVIDER_LABEL} · {spent}
           </p>
         </section>
@@ -166,7 +176,7 @@ export function GrillMe({
     const count = (m: Mark) =>
       Object.values(marks).filter((v) => v === m).length;
     return (
-      <div className="grill">
+      <div className={GRILL}>
         <h3 ref={heading} tabIndex={-1}>
           Ladder done
         </h3>
@@ -205,11 +215,11 @@ export function GrillMe({
   const rung = ladder.rungs[at];
   const open = shown.has(at);
   return (
-    <div className="grill">
+    <div className={GRILL}>
       <p className="eyebrow">
         Rung {at + 1} of {ladder.rungs.length} · {rung.change}
       </p>
-      <h3 ref={heading} tabIndex={-1} className="grill-question">
+      <h3 ref={heading} tabIndex={-1} className={QUESTION}>
         {rung.question}
       </h3>
       <label>
@@ -226,21 +236,20 @@ export function GrillMe({
         </Button>
       ) : (
         <>
-          <ul className="grill-points" ref={revealed} tabIndex={-1}>
+          <ul className={POINTS} ref={revealed} tabIndex={-1}>
             {rung.points.map((p) => (
               <li key={p}>{p}</li>
             ))}
           </ul>
-          <div
-            className="grill-marks"
-            role="group"
-            aria-label="How did you do?"
-          >
+          <div className={MARK_ROW} role="group" aria-label="How did you do?">
             {MARKS.map(([m, label], i) => (
               <button
                 key={m}
                 type="button"
-                className={`button secondary small${marks[at] === m ? ' is-on' : ''}`}
+                className={cn(
+                  'button secondary small',
+                  marks[at] === m && 'border-primary bg-primary-soft',
+                )}
                 aria-pressed={marks[at] === m}
                 onClick={() => setMarks((s) => ({ ...s, [at]: m }))}
               >
@@ -251,7 +260,7 @@ export function GrillMe({
               </button>
             ))}
           </div>
-          <div className="actions grill-next">
+          <div className="actions m-0 items-center">
             <span data-grill-keep>
               {kept.has(at) ? (
                 <span className="pill success">Kept as a card</span>

@@ -14,6 +14,10 @@ import { RumiMark } from '@/features/agent/mark';
 import { readMetadata, readTools } from '@/features/agent/plan-domain';
 import { conversation, conversations } from '@/features/agent/service';
 import { RumiChat } from '@/features/agent/chat';
+import { cn } from '@/lib/utils';
+
+// The title with Rumi's head beside it.
+const TITLE = 'flex items-center gap-2';
 
 export const metadata = { title: `Ask ${AGENT_NAME}` };
 
@@ -32,16 +36,25 @@ function ConversationList({
         <Plus size={16} aria-hidden="true" /> New conversation
       </Link>
       {list.length ? (
-        <ul className="plain-list rumi-conversations">
+        <ul className="plain-list m-0 grid gap-0.5">
           {list.map((c) => (
             <li key={c.id}>
               <Link
                 href={`/rumi?c=${c.id}`}
                 prefetch={false}
                 aria-current={c.id === current ? 'page' : undefined}
+                className="grid gap-0.5 rounded-md px-2.5 py-2 text-ink no-underline hover:bg-surface-2 aria-[current=page]:bg-primary-soft"
               >
-                <span className="rumi-conversation-title">{c.title}</span>
-                <span className="rumi-conversation-date">
+                <span className="text-[14px] font-semibold [overflow-wrap:anywhere]">
+                  {c.title}
+                </span>
+                {/* Meta text on the teal tint needs the secondary ink for contrast. */}
+                <span
+                  className={cn(
+                    'text-[12px]',
+                    c.id === current ? 'text-ink-2' : 'text-meta',
+                  )}
+                >
                   {shortDate(dayKey(c.updatedAt, zone))}
                   {/* Two conversations with the same title are told apart by time (WI-058). */}
                   {list.some((o) => o.id !== c.id && o.title === c.title)
@@ -75,7 +88,7 @@ export default async function Rumi({
     return (
       <>
         <div className="page-head">
-          <h1 className="rumi-title">
+          <h1 className={TITLE}>
             <RumiMark size={36} />
             Ask {AGENT_NAME}
           </h1>
@@ -100,14 +113,14 @@ export default async function Rumi({
       <header className="today-head">
         <div className="today-head-row">
           <div className="today-title">
-            <h1 className="rumi-title">
+            <h1 className={TITLE}>
               <RumiMark size={36} />
               Ask {AGENT_NAME}
             </h1>
           </div>
           <PanelButton
             panel="rumi-conversations"
-            className="button secondary small rumi-list-button"
+            className="button secondary small hidden max-[901px]:inline-flex"
           >
             Conversations
           </PanelButton>
@@ -123,8 +136,11 @@ export default async function Rumi({
           This conversation no longer exists. Start a new one.
         </p>
       )}
-      <div className="rumi-layout">
-        <nav className="rumi-side" aria-label="Conversations">
+      <div className="grid grid-cols-[240px_minmax(0,1fr)] items-start gap-5 max-[901px]:grid-cols-[minmax(0,1fr)]">
+        <nav
+          className="sticky top-4 grid gap-3 max-[901px]:hidden [:where(&_.button)]:justify-self-start"
+          aria-label="Conversations"
+        >
           <ConversationList
             list={list}
             current={current}

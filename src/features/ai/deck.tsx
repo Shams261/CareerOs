@@ -5,6 +5,7 @@ import { Check } from 'lucide-react';
 import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
 import { itemOpAction } from '@/features/roadmap/actions';
+import { MARKS as MARK_ROW, POINTS, QUESTION } from './classes';
 
 type Mark = 'had' | 'partly' | 'missed';
 const MARKS: [Mark, string][] = [
@@ -84,9 +85,12 @@ export function RevisionDeck({
           {count('missed')}
         </p>
         <p className="muted">These marks are not saved.</p>
-        <ul className="plain-list deck-items">
+        <ul className="plain-list">
           {finished.map((i) => (
-            <li key={i.id}>
+            <li
+              key={i.id}
+              className="flex flex-wrap items-center justify-between gap-x-3.5 gap-y-2 border-t border-t-divider py-2"
+            >
               <span>
                 <Link className="link" href={i.href} prefetch={false}>
                   {i.title}
@@ -97,6 +101,7 @@ export function RevisionDeck({
                 action={itemOpAction}
                 label={`Mark ${i.title} revised`}
                 broadcast="deck"
+                className="m-0"
               >
                 <input type="hidden" name="id" value={i.id} />
                 <Button className="small" name="op" value="revised">
@@ -126,12 +131,7 @@ export function RevisionDeck({
         Card {at + 1} of {cards.length}
         {item ? ` · ${item.title}` : ''}
       </p>
-      <h2
-        id="deck-question"
-        ref={heading}
-        tabIndex={-1}
-        className="grill-question"
-      >
+      <h2 id="deck-question" ref={heading} tabIndex={-1} className={QUESTION}>
         {card.question}
       </h2>
       {card.change && <p className="muted">{card.change}</p>}
@@ -141,16 +141,12 @@ export function RevisionDeck({
         </Button>
       ) : (
         <>
-          <ul className="grill-points">
+          <ul className={POINTS}>
             {card.points.map((p) => (
               <li key={p}>{p}</li>
             ))}
           </ul>
-          <div
-            className="grill-marks"
-            role="group"
-            aria-label="How did you do?"
-          >
+          <div className={MARK_ROW} role="group" aria-label="How did you do?">
             {MARKS.map(([m, label], i) => (
               <button
                 key={m}

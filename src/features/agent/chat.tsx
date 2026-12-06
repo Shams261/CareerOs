@@ -40,6 +40,26 @@ import { MESSAGE_MAX } from '@/features/agent/constants';
 import { readingLine, readLine, renderText } from '@/features/agent/text';
 import { AGENT_NAME } from '@/features/agent/constants';
 import { RumiMark } from './mark';
+import { cn } from '@/lib/utils';
+
+// The chat as a card on Rumi's page; in the drawer it fills the sheet and its log scrolls.
+const CHAT_PAGE =
+  'grid min-w-0 gap-3.5 rounded-lg border border-border bg-surface p-6 [box-shadow:var(--shadow-sm)] max-[901px]:p-4';
+const CHAT_DRAWER =
+  'flex min-h-0 min-w-0 flex-1 flex-col gap-3.5 bg-surface px-4 pt-3 pb-4';
+// The delete question on one line: the form's fieldset holds its parts.
+const CONFIRM =
+  '[:where(&_fieldset)]:flex [:where(&_fieldset)]:flex-wrap [:where(&_fieldset)]:items-center [:where(&_fieldset)]:gap-x-3.5 [:where(&_fieldset)]:gap-y-2 [:where(&_fieldset)]:text-[14px]';
+// A message; the owner's own sits to the right on the teal tint.
+const MESSAGE =
+  'grid max-w-[72ch] gap-1 data-[role=owner]:justify-self-end data-[role=owner]:rounded-lg data-[role=owner]:bg-primary-soft data-[role=owner]:px-3.5 data-[role=owner]:py-2.5';
+// Who is speaking: the secondary ink on the tint, for contrast; Rumi's with its head beside it.
+const WHO = 'm-0 text-[12px] font-semibold';
+const WHO_OWNER = `${WHO} text-ink-2`;
+const WHO_RUMI = `${WHO} inline-flex items-center gap-1.5 text-meta`;
+// Rumi's answer: paragraphs and lists close together, long words broken.
+const REPLY =
+  'grid gap-2 leading-[1.55] [overflow-wrap:anywhere] [:where(&_ol)]:m-0 [:where(&_ol)]:grid [:where(&_ol)]:list-decimal [:where(&_ol)]:gap-1 [:where(&_ol)]:pl-5 [:where(&_p)]:m-0 [:where(&_ul)]:m-0 [:where(&_ul)]:grid [:where(&_ul)]:list-disc [:where(&_ul)]:gap-1 [:where(&_ul)]:pl-5';
 
 type Message = {
   id: string;
@@ -361,20 +381,25 @@ export function RumiChat({
   }, [messages.length, pending]);
 
   return (
-    <section className="rumi-chat" aria-label={title ?? `Ask ${AGENT_NAME}`}>
+    <section
+      className={drawer ? CHAT_DRAWER : CHAT_PAGE}
+      aria-label={title ?? `Ask ${AGENT_NAME}`}
+    >
       {current && (
-        <div className="rumi-chat-head">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           {drawer ? (
             <a className="link" href={`/rumi?c=${current}`}>
               Open full page
             </a>
           ) : (
-            <h2 className="rumi-chat-title">{title ?? 'New conversation'}</h2>
+            <h2 className="m-0 text-[17px] [overflow-wrap:anywhere]">
+              {title ?? 'New conversation'}
+            </h2>
           )}
           {confirmDelete ? (
             <ActionForm
               action={deleteConversationAction}
-              className="rumi-confirm"
+              className={CONFIRM}
               onSuccess={() => {
                 if (!drawer) return router.replace('/rumi');
                 setCurrent(null);
@@ -404,11 +429,17 @@ export function RumiChat({
           )}
         </div>
       )}
-      <div className="rumi-log" aria-live="polite">
+      <div
+        className={cn(
+          'grid gap-4',
+          drawer && 'min-h-0 flex-1 content-start overflow-y-auto',
+        )}
+        aria-live="polite"
+      >
         {messages.length === 0 && (
-          <div className="rumi-empty">
-            <RumiPose pose="hello" size={124} className="rumi-empty-mark" />
-            <p className="rumi-empty-lead">
+          <div className="grid gap-3">
+            <RumiPose pose="hello" size={124} className="block" />
+            <p className="m-0 text-ink-2">
               {AGENT_NAME} reads your schedule, study, practice and jobs, and
               answers from them. It never sees your notes.
             </p>
@@ -420,12 +451,15 @@ export function RumiChat({
                 {brief}
               </p>
             )}
-            <ul className="rumi-prompts" aria-label="Suggested questions">
+            <ul
+              className="m-0 flex list-none flex-wrap gap-2 p-0"
+              aria-label="Suggested questions"
+            >
               {promptsFor(pageRef(page)).map((p) => (
                 <li key={p}>
                   <button
                     type="button"
-                    className="rumi-prompt"
+                    className="cursor-pointer rounded-pill border border-border bg-surface-2 px-3 py-2 text-left text-[14px] text-ink hover:border-primary"
                     onClick={() => send(p)}
                     disabled={pending}
                   >
@@ -439,10 +473,10 @@ export function RumiChat({
         {messages.map((m) => (
           <article
             key={m.id}
-            className="rumi-message"
+            className={MESSAGE}
             data-role={m.role === 'USER' ? 'owner' : 'rumi'}
           >
-            <p className="rumi-who">
+            <p className={m.role === 'USER' ? WHO_OWNER : WHO_RUMI}>
               {m.role === 'USER' ? (
                 'You'
               ) : (
@@ -453,12 +487,14 @@ export function RumiChat({
               )}
             </p>
             {m.role === 'USER' ? (
-              <p className="rumi-own">{m.content}</p>
+              <p className="m-0 whitespace-pre-wrap [overflow-wrap:anywhere]">
+                {m.content}
+              </p>
             ) : (
-              <div className="rumi-reply">
+              <div className={REPLY}>
                 <RumiText text={m.content} />
                 {m.tools && readLine(m.tools) && (
-                  <p className="rumi-read">{readLine(m.tools)}</p>
+                  <p className="text-[12px] text-ink-2">{readLine(m.tools)}</p>
                 )}
                 {m.actions && m.actions.length > 0 && (
                   <ActionRows messageId={m.id} actions={m.actions} />
@@ -483,18 +519,21 @@ export function RumiChat({
           </article>
         ))}
         {pending && draft && (
-          <article className="rumi-message is-draft" data-role="rumi">
-            <p className="rumi-who">
+          <article className={MESSAGE} data-role="rumi">
+            <p className={WHO_RUMI}>
               <RumiMark size={18} state="busy" />
               {AGENT_NAME}
             </p>
-            <div className="rumi-reply">
+            <div className={`${REPLY} text-ink-2`}>
               <RumiText text={draft} />
             </div>
           </article>
         )}
         {pending && !draft && (
-          <p className="rumi-reading" role="status">
+          <p
+            className="m-0 flex items-center gap-2 text-[14px] text-ink-2"
+            role="status"
+          >
             <RumiMark size={22} state="busy" />
             {(() => {
               // A change in progress names itself (WI-102); otherwise the reads so far.
@@ -506,7 +545,7 @@ export function RumiChat({
           </p>
         )}
         {error && (
-          <p className="form-message rumi-error" role="alert">
+          <p className="form-message m-0" role="alert">
             {error}
           </p>
         )}
@@ -514,7 +553,7 @@ export function RumiChat({
         <div ref={end} />
       </div>
       <form
-        className="rumi-compose"
+        className="grid auto-cols-auto grid-flow-col grid-cols-[minmax(0,1fr)] items-end gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           send(text);
@@ -526,6 +565,7 @@ export function RumiChat({
         <textarea
           ref={input}
           id="rumi-input"
+          className="max-h-[200px] min-h-[52px] w-full resize-y"
           rows={2}
           maxLength={MESSAGE_MAX}
           placeholder={`Ask ${AGENT_NAME} about your week, roadmap or interviews`}
@@ -560,7 +600,7 @@ export function RumiChat({
         )}
         <button
           type="submit"
-          className="button rumi-send"
+          className="button h-11 w-11 p-0"
           disabled={pending || !text.trim()}
           aria-label="Send"
         >
@@ -580,7 +620,10 @@ export function RumiChat({
       )}
       {talk.phase === 'off' &&
         (mic.listening || mic.interim || mic.error || reader.speaking) && (
-          <p className="rumi-voice-line" aria-live="polite">
+          <p
+            className="m-0 mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-meta"
+            aria-live="polite"
+          >
             {mic.error ||
               (mic.listening
                 ? mic.interim
@@ -591,7 +634,7 @@ export function RumiChat({
           </p>
         )}
       {/* The spend lives in Settings; here only when the month is near its cap (WI-060). */}
-      {near && <p className="rumi-budget">{budget}</p>}
+      {near && <p className="m-0 text-[12px] text-meta">{budget}</p>}
     </section>
   );
 }

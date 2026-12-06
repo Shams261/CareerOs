@@ -30,6 +30,9 @@ const hiddenOn = (path: string) =>
 const localToday = () => new Intl.DateTimeFormat('en-CA').format(new Date());
 const NONE: never[] = [];
 const noSubscribe = () => () => {};
+// A sheet above the round button, in its corner; on a phone the whole width above the bar.
+const DRAWER =
+  'fixed right-6 bottom-[88px] z-30 flex max-h-[min(680px,calc(100vh-120px))] w-[min(440px,calc(100vw-48px))] flex-col overflow-hidden rounded-lg border border-border bg-surface [box-shadow:var(--shadow-md)] data-[side=left]:right-auto data-[side=left]:left-[272px] phone:right-0 phone:bottom-[calc(64px+env(safe-area-inset-bottom))] phone:left-0 phone:max-h-[calc(100vh-140px)] phone:w-full phone:rounded-b-none phone:data-[side=left]:left-0 [&[hidden]]:hidden';
 
 /**
  * Rumi from any page (WI-060): a round button at the bottom right opens a chat drawer beside
@@ -101,9 +104,7 @@ export function RumiDrawer({
       if (!isRumiKey(e)) return;
       if (path === '/rumi' || path.startsWith('/rumi/')) {
         e.preventDefault();
-        document
-          .querySelector<HTMLTextAreaElement>('.rumi-compose textarea')
-          ?.focus();
+        document.querySelector<HTMLTextAreaElement>('#rumi-input')?.focus();
         return;
       }
       if (hidden) return;
@@ -193,14 +194,14 @@ export function RumiDrawer({
         <div
           ref={panel}
           id="rumi-drawer"
-          className="rumi-drawer"
+          className={DRAWER}
           data-side={pref.side}
           role="dialog"
           aria-label={`Ask ${AGENT_NAME}`}
           hidden={!open}
         >
-          <div className="rumi-drawer-head">
-            <h2>
+          <div className="flex items-center justify-between gap-3 border-b border-b-divider px-4 py-3">
+            <h2 className="m-0 flex items-center gap-2 text-[17px]">
               <RumiMark size={26} />
               {AGENT_NAME}
             </h2>

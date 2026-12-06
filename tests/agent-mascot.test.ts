@@ -97,11 +97,11 @@ describe("Rumi's poses (WI-111)", () => {
     expect(html).toContain('loading="lazy"');
     // WI-112: the tile is sized from the pose's own width, never from the card around it.
     expect(html).toContain('--pose:100px');
-    expect(html).toContain('class="rumi-pose-figure" data-motion="breathe"');
-    expect(html.match(/class="rumi-lid"/g)).toHaveLength(2);
+    expect(html).toContain('data-rumi="figure" data-motion="breathe"');
+    expect(html.match(/data-rumi="lid"/g)).toHaveLength(2);
     expect(
       renderToStaticMarkup(createElement(RumiPose, { pose: 'sleeping' })),
-    ).toContain('rumi-zzz');
+    ).toContain('data-rumi="zzz"');
     expect(
       renderToStaticMarkup(
         createElement(RumiPose, { pose: 'goal-flag', priority: true }),
@@ -118,13 +118,13 @@ describe("Rumi's poses (WI-111)", () => {
     expect(
       renderToStaticMarkup(createElement(RumiMark, { size: 60, happy: true })),
     ).toContain(HEAD_SRC.happy);
-    expect(html.match(/class="rumi-lid"/g)).toHaveLength(2);
-    expect(html).not.toContain('rumi-mark-badge');
+    expect(html.match(/data-rumi="lid"/g)).toHaveLength(2);
+    expect(html).not.toContain('data-rumi="badge"');
     expect(
       renderToStaticMarkup(
         createElement(RumiMark, { size: 60, closed: true, state: 'busy' }),
       ),
-    ).toMatch(/data-state="busy".*rumi-mark-badge/s);
+    ).toMatch(/data-state="busy".*data-rumi="badge"/s);
   });
   it('opens Rumi on ⌘/ or Ctrl+/ only', () => {
     expect(isRumiKey(key('/', { metaKey: true }))).toBe(true);

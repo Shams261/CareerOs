@@ -17,11 +17,11 @@ export function WeekSummary({ monday }: { monday: string }) {
   if (gone) return null;
   if (text === null)
     return (
-      <div className="week-summary has-pose">
+      <div className="my-3 flex items-center gap-3">
         <RumiPose pose="calendar" size={80} />
         <button
           type="button"
-          className="button secondary small"
+          className="button secondary small justify-self-start"
           disabled={pending}
           aria-busy={pending || undefined}
           onClick={() =>
@@ -45,13 +45,18 @@ export function WeekSummary({ monday }: { monday: string }) {
       </div>
     );
   return (
-    <div className="week-summary">
-      <RumiPose pose="calendar" size={64} className="week-summary-pose" />
+    <div className="relative my-3 grid gap-2">
+      <RumiPose
+        pose="calendar"
+        size={64}
+        className="absolute -top-2.5 right-0"
+      />
       <label htmlFor="week-summary-text" className="eyebrow">
         {AGENT_NAME} on this week
       </label>
       <textarea
         id="week-summary-text"
+        className="w-full"
         rows={3}
         maxLength={1000}
         value={text}
@@ -65,7 +70,7 @@ export function WeekSummary({ monday }: { monday: string }) {
       <div className="actions">
         <button
           type="button"
-          className="button small"
+          className="button small justify-self-start"
           disabled={pending || !text.trim()}
           onClick={() =>
             start(async () => {
@@ -78,7 +83,7 @@ export function WeekSummary({ monday }: { monday: string }) {
         </button>
         <button
           type="button"
-          className="button secondary small"
+          className="button secondary small justify-self-start"
           onClick={() => setGone(true)}
         >
           Remove

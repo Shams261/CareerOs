@@ -195,7 +195,7 @@ export default async function Jobs({
       )}
       {!apps.length ? (
         <section className="card setup-card" aria-labelledby="setup-heading">
-          <RumiPose pose="heading-out" size={104} className="setup-pose" />
+          <RumiPose pose="heading-out" size={104} className="mb-3.5 block" />
           <p className="eyebrow">Start here</p>
           <h2 id="setup-heading">Track your first application.</h2>
           <p>
@@ -414,7 +414,7 @@ export default async function Jobs({
               <RumiPose
                 pose="interview-ready"
                 size={64}
-                className="corner-pose"
+                className="corner-pose absolute top-3 right-3"
               />
               <div className={`${RAIL_HEAD} pr-[76px]`}>
                 <h2 id="next-interviews-heading" className={RAIL_HEADING}>

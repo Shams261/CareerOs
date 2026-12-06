@@ -30,7 +30,7 @@ export function AiSettings({ state, zone }: { state: State; zone: string }) {
       </p>
     );
   return (
-    <div className="ai-settings">
+    <div className="grid gap-3.5">
       <p className="status-line">
         <span>
           {MODEL_LABEL} · {PROVIDER_LABEL}
@@ -65,7 +65,7 @@ export function AiSettings({ state, zone }: { state: State; zone: string }) {
       <ActionForm action={aiCheckAction} label="Check the provider again">
         <Button className="secondary small">Check the provider again</Button>
       </ActionForm>
-      <ul className="ai-rules">
+      <ul className="m-0 list-disc pl-[18px] text-[14px] text-ink-2">
         <li>
           Only the title, scope, “done when” and reference names you tick are
           sent. Your notes never are.
@@ -79,6 +79,11 @@ export function AiSettings({ state, zone }: { state: State; zone: string }) {
 
 const limitLabel = (l: number | null) =>
   l === null ? 'No limit' : dollars(l).replace('.00', '');
+// A limit as a chip: a pill with its radio inside, teal once chosen.
+const CHIP =
+  'choice inline-flex w-auto flex-none gap-2 rounded-[999px] px-3 py-1.5 text-[14px] whitespace-nowrap has-[input:checked]:border-primary has-[input:checked]:bg-primary-soft has-[input:checked]:font-semibold has-[input:checked]:text-primary';
+const CHIP_RADIO = 'h-3.5 min-h-0 w-3.5 flex-none';
+
 /**
  * The owner's monthly AI limit (WI-114): No limit by default, a few common amounts, or any
  * amount. It only stops new AI calls for the rest of the month; nothing else depends on it.
@@ -87,11 +92,12 @@ function LimitForm({ limit }: { limit: number | null }) {
   const isChoice = LIMIT_CHOICES.includes(limit);
   return (
     <ActionForm action={aiLimitAction} label="Monthly AI limit">
-      <fieldset className="choice-group is-chips ai-limit">
+      <fieldset className="choice-group is-chips items-center">
         <legend>Monthly AI limit</legend>
         {LIMIT_CHOICES.map((l) => (
-          <label key={String(l)} className="choice">
+          <label key={String(l)} className={CHIP}>
             <input
+              className={CHIP_RADIO}
               type="radio"
               name="limit"
               value={l === null ? 'none' : String(l / 1e6)}
@@ -100,8 +106,9 @@ function LimitForm({ limit }: { limit: number | null }) {
             {limitLabel(l)}
           </label>
         ))}
-        <label className="choice">
+        <label className={CHIP}>
           <input
+            className={CHIP_RADIO}
             type="radio"
             name="limit"
             value="other"
@@ -109,9 +116,10 @@ function LimitForm({ limit }: { limit: number | null }) {
           />
           Other
         </label>
-        <label className="ai-limit-amount">
+        <label className="inline-flex items-center gap-1.5 text-[14px] text-ink-2">
           <span>US$</span>
           <input
+            className="h-[34px] min-h-0 w-24 px-2.5 py-1"
             type="number"
             name="amount"
             min="0.1"

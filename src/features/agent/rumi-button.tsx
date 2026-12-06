@@ -16,6 +16,21 @@ import {
 /** A press held this long on a touch screen shows the × (WI-115). */
 const LONG_PRESS_MS = 550;
 
+// The corner it sits in (the left one clears the sidebar; a phone has none), above the phone's
+// bar; folded small while the page scrolls or a pose shows, whole again under the pointer; gone
+// on a phone while the sheet is (a side panel hides it from app.css).
+const WRAP =
+  'group/wrap fixed right-6 bottom-6 z-30 touch-none data-[dragging=true]:cursor-grabbing data-[side=left]:right-auto data-[side=left]:left-[272px] data-[tucked=true]:origin-[100%_100%] data-[tucked=true]:[transform:scale(0.55)] data-[tucked=true]:opacity-85 data-[tucked=true]:data-[side=left]:origin-[0_100%] data-[tucked=true]:hover:[transform:none] data-[tucked=true]:hover:opacity-100 data-[tucked=true]:focus-within:[transform:none] data-[tucked=true]:focus-within:opacity-100 motion-safe:[&:not([data-dragging=true])]:[transition:transform_220ms_ease,opacity_220ms_ease] phone:right-4 phone:bottom-[calc(76px+env(safe-area-inset-bottom))] phone:has-[[aria-expanded=true]]:hidden phone:data-[side=left]:right-auto phone:data-[side=left]:left-4';
+// The button is the mascot itself, with nothing drawn around it.
+const FAB =
+  'group/fab relative inline-grid h-[60px] w-[60px] cursor-pointer place-items-center rounded-[50%] [border:0] bg-transparent p-0 focus-visible:[outline:2px_solid_var(--focus-ring)] focus-visible:outline-offset-[3px]';
+// A soft shadow under the head, which tips a little under the pointer.
+const FAB_MARK =
+  '[filter:drop-shadow(0_6px_12px_rgb(27_26_22/0.26))] motion-safe:[transition:transform_180ms_ease] motion-safe:group-hover/fab:[transform:translateY(-2px)_rotate(-4deg)]';
+// The × that hides the button: shown under the pointer, on keyboard focus or after a long press.
+const HIDE =
+  'pointer-events-none absolute -top-1.5 -left-1.5 z-[2] grid h-6 w-6 cursor-pointer place-items-center rounded-[50%] border border-border-strong bg-surface p-0 text-ink-2 opacity-0 [box-shadow:var(--shadow-sm)] group-hover/wrap:pointer-events-auto group-hover/wrap:opacity-100 group-focus-within/wrap:pointer-events-auto group-focus-within/wrap:opacity-100 group-data-[reveal=true]/wrap:pointer-events-auto group-data-[reveal=true]/wrap:opacity-100 group-data-[side=left]/wrap:-right-1.5 group-data-[side=left]/wrap:left-auto focus-visible:[outline:2px_solid_var(--focus-ring)] focus-visible:outline-offset-2 motion-safe:[transition:opacity_140ms_ease]';
+
 /**
  * The round Rumi button (WI-115): Rumi's head in a corner of every page. The owner can hide it
  * from its own ×, drag it to the other corner, or switch it in Settings; it folds small into
@@ -79,7 +94,7 @@ export function RumiButton({
     );
     const main = document.getElementById('main');
     const scan = () =>
-      main?.querySelectorAll('.rumi-pose').forEach((el) => io.observe(el));
+      main?.querySelectorAll('[data-pose]').forEach((el) => io.observe(el));
     let pending: ReturnType<typeof setTimeout> | undefined;
     const later = () => {
       clearTimeout(pending);
@@ -109,7 +124,8 @@ export function RumiButton({
 
   return (
     <div
-      className="rumi-fab-wrap"
+      className={WRAP}
+      data-rumi="button"
       data-side={pref.side}
       data-tucked={!open && !drag && isTucked ? 'true' : undefined}
       data-reveal={reveal ? 'true' : undefined}
@@ -129,7 +145,7 @@ export function RumiButton({
       <button
         ref={buttonRef}
         type="button"
-        className="rumi-fab"
+        className={FAB}
         aria-label={open ? `Close ${AGENT_NAME}` : `Ask ${AGENT_NAME}`}
         aria-expanded={open}
         aria-controls="rumi-drawer"
@@ -189,12 +205,17 @@ export function RumiButton({
           onToggle();
         }}
       >
-        <RumiMark size={60} closed={open} happy={hovered} />
+        <RumiMark
+          size={60}
+          closed={open}
+          happy={hovered}
+          className={FAB_MARK}
+        />
       </button>
       {!open && (
         <button
           type="button"
-          className="rumi-fab-hide"
+          className={HIDE}
           aria-label={`Hide the ${AGENT_NAME} button`}
           title={`Hide the ${AGENT_NAME} button`}
           onClick={hide}

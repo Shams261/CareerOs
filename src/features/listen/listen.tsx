@@ -19,11 +19,18 @@ import {
   type StudyItem,
 } from '@/features/ai/domain';
 import { SentFields } from '@/features/ai/sent-fields';
+import { GRILL, GRILL_FACTS } from '@/features/ai/classes';
+import { cn } from '@/lib/utils';
 import { listenAction } from './actions';
 import { sourcePlan, TIER_LABEL, type Passage } from './domain';
 import type { ListenScript } from './service';
 
 const noop = () => () => undefined;
+// A line of the script: its number in a narrow column, the text and its sources beside it.
+const LINE =
+  'grid grid-cols-[26px_1fr] gap-x-1.5 gap-y-1 rounded-md py-2 pr-2.5 pl-1.5 leading-[1.5] [counter-increment:line] before:pt-0.5 before:text-right before:text-[13px] before:text-meta before:tabular-nums before:content-[counter(line)]';
+// The voice and the speed: as wide as their words, as tall as the buttons beside them.
+const PLAYER_SELECT = 'min-h-11 w-auto max-w-full';
 const RATES = [
   ['0.9', 'Slower'],
   ['1', 'Normal'],
@@ -131,14 +138,14 @@ export function Listen({
 
   if (!script)
     return (
-      <div className="grill listen">
+      <div className={GRILL}>
         <section aria-labelledby="listen-sent">
           <h3 id="listen-sent">What will be sent</h3>
           <SentFields payload={payload} />
-          <p className="muted listen-note">
+          <p className="muted m-0 text-[13px]">
             With passages from these sources, fetched when you press Listen.
           </p>
-          <ul className="listen-sources">
+          <ul className="mx-0 my-2.5 grid list-none gap-2 p-0 text-[14px]">
             {plan.fetch.map((s) => (
               <li key={s.url}>
                 <span
@@ -155,7 +162,7 @@ export function Listen({
               </li>
             ))}
           </ul>
-          <p className="grill-facts muted">
+          <p className={GRILL_FACTS}>
             A line is kept only when official docs, or two different sites,
             support it. {MODEL_LABEL} · {PROVIDER_LABEL} · {spent}
           </p>
@@ -176,26 +183,31 @@ export function Listen({
       <a
         key={p.id}
         href={`#listen-${p.id}`}
-        className="listen-chip"
+        className="inline-flex min-h-6 items-center rounded-[999px] border border-border px-[7px] py-0 text-[12px] font-semibold text-primary no-underline"
         title={`${p.label} · ${TIER_LABEL[p.tier]}`}
       >
         {p.id}
       </a>
     ) : null;
   return (
-    <div className="grill listen">
+    <div className={GRILL}>
       <h3 ref={heading} tabIndex={-1}>
         Listen · {script.lines.length} checked lines
       </h3>
       {canSpeak ? (
-        <div className="listen-player">
+        <div className="flex flex-wrap items-center gap-2.5">
           {at === null ? (
-            <Button type="button" onClick={() => speakFrom(0)}>
+            <Button
+              type="button"
+              className="min-w-24"
+              onClick={() => speakFrom(0)}
+            >
               Play
             </Button>
           ) : paused ? (
             <Button
               type="button"
+              className="min-w-24"
               onClick={() => {
                 speechSynthesis.resume();
                 setPaused(false);
@@ -206,6 +218,7 @@ export function Listen({
           ) : (
             <Button
               type="button"
+              className="min-w-24"
               onClick={() => {
                 speechSynthesis.pause();
                 setPaused(true);
@@ -215,14 +228,15 @@ export function Listen({
             </Button>
           )}
           {at !== null && (
-            <Button type="button" className="secondary" onClick={stop}>
+            <Button type="button" className="secondary min-w-24" onClick={stop}>
               Stop
             </Button>
           )}
           {voices.length > 1 && (
-            <label>
+            <label className="m-0 inline-flex">
               <span className="sr-only">Voice</span>
               <select
+                className={PLAYER_SELECT}
                 value={voice}
                 onChange={(e) => {
                   stop();
@@ -238,9 +252,10 @@ export function Listen({
               </select>
             </label>
           )}
-          <label>
+          <label className="m-0 inline-flex">
             <span className="sr-only">Speed</span>
             <select
+              className={PLAYER_SELECT}
               value={rate}
               onChange={(e) => {
                 stop();
@@ -260,27 +275,29 @@ export function Listen({
           This browser has no voice to read with; the script is below to read.
         </p>
       )}
-      <ol className="listen-lines">
+      <ol className="m-0 grid list-none gap-1 p-0 [counter-reset:line]">
         {script.lines.map((l, i) => (
           <li
             key={i}
-            className={at === i + 1 ? 'is-speaking' : undefined}
+            className={cn(LINE, at === i + 1 && 'bg-primary-soft')}
             aria-current={at === i + 1 ? 'true' : undefined}
           >
-            <span>{l.text}</span>{' '}
-            <span className="listen-chips">
+            <span className="col-start-2">{l.text}</span>{' '}
+            <span className="col-start-2 inline-flex flex-wrap gap-1">
               {l.sources.map((id) => chip(byId.get(id)))}
             </span>
           </li>
         ))}
       </ol>
-      {script.dropped && <p className="muted listen-note">{script.dropped}</p>}
+      {script.dropped && (
+        <p className="muted m-0 text-[13px]">{script.dropped}</p>
+      )}
       <section aria-labelledby="listen-passages">
         <h4 id="listen-passages">Passages used</h4>
-        <ul className="listen-passages">
+        <ul className="m-0 grid list-none gap-3.5 p-0">
           {script.passages.map((p) => (
             <li key={p.id} id={`listen-${p.id}`}>
-              <p className="listen-passage-head">
+              <p className="text-[13px] [overflow-wrap:anywhere]">
                 <strong>{p.id}</strong>{' '}
                 <span
                   className={`pill ${p.tier === 'official' ? 'success' : ''}`}
@@ -299,12 +316,14 @@ export function Listen({
                   · {p.host} · fetched {fetchedLabel(p.fetchedAt)}
                 </span>
               </p>
-              <blockquote>{p.text}</blockquote>
+              <blockquote className="m-0 border-l-[3px] border-l-border bg-surface-2 px-3 py-2 text-[14px] leading-[1.55] [overflow-wrap:anywhere]">
+                {p.text}
+              </blockquote>
             </li>
           ))}
         </ul>
         {script.failed.length > 0 && (
-          <p className="muted listen-note">
+          <p className="muted m-0 text-[13px]">
             Couldn’t read: {script.failed.map((f) => f.label).join(', ')}.
           </p>
         )}

@@ -23,6 +23,10 @@ import { MemoryToggle, StyleSwitch } from './memory-controls';
 
 export { memoryContext } from './memory-domain';
 
+// A switch's row: what it is on the left, the control on the right, a hairline under it.
+const SETTING_ROW =
+  'flex flex-wrap items-center justify-between gap-3 border-b border-b-divider py-2.5 text-[14px]';
+
 const STYLE_WORDS: Record<RumiStyle, string> = {
   firm: 'Firm',
   warm: 'Warm',
@@ -50,8 +54,8 @@ export function MemorySettings({
   );
   const rumi = lines.filter((l) => l.source === 'RUMI').length;
   return (
-    <div className="rumi-memory">
-      <div className="rumi-setting-row">
+    <div className="grid gap-3.5 [:where(&_.button)]:justify-self-start">
+      <div className={SETTING_ROW}>
         <span>
           <strong>Style</strong>
           <span className="muted"> · how {AGENT_NAME} speaks</span>
@@ -62,7 +66,7 @@ export function MemorySettings({
           options={RUMI_STYLES.map((s) => [s, STYLE_WORDS[s]])}
         />
       </div>
-      <div className="rumi-setting-row">
+      <div className={SETTING_ROW}>
         <span>
           <strong>Notes from conversations</strong>
           <span className="muted">
@@ -79,12 +83,12 @@ export function MemorySettings({
           const rows = lines.filter((l) => l.kind === kind);
           if (!rows.length) return null;
           return (
-            <section key={kind} className="rumi-memory-group">
-              <h3 className="rumi-memory-kind">
+            <section key={kind} className="mt-3.5">
+              <h3 className="tracking-[0.06em] text-ink-2 uppercase">
                 {KIND_LABELS[kind]}s
                 <span className="muted"> · {rows.length}</span>
               </h3>
-              <ul className="plain-list rumi-memory-list">
+              <ul className="plain-list m-0 grid gap-2">
                 {rows.map((l) => {
                   const facts = [
                     l.source === 'RUMI'
@@ -98,10 +102,13 @@ export function MemorySettings({
                       : null,
                   ].filter(Boolean);
                   return (
-                    <li key={l.id}>
-                      <span>
+                    <li
+                      key={l.id}
+                      className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 [overflow-wrap:anywhere]"
+                    >
+                      <span className="min-w-0">
                         {l.text}
-                        <span className="muted rumi-memory-facts">
+                        <span className="muted text-[13px]">
                           {' '}
                           · {facts.join(' · ')}
                         </span>
@@ -110,6 +117,7 @@ export function MemorySettings({
                         action={removeMemoryAction}
                         label="Remove this line"
                         broadcast="rumi-memory"
+                        className="shrink-0 [overflow-wrap:normal]"
                       >
                         <input type="hidden" name="id" value={l.id} />
                         <Button className="secondary small">Remove</Button>
@@ -133,9 +141,9 @@ export function MemorySettings({
           action={addMemoryAction}
           label={`Add a line for ${AGENT_NAME}`}
           resetOnSuccess
-          className="rumi-memory-add"
+          className="mt-4 grid grid-cols-[minmax(0,1fr)_140px_auto] items-end gap-2 phone:grid-cols-[minmax(0,1fr)]"
         >
-          <label>
+          <label className="m-0">
             Keep in mind
             <input
               name="text"
@@ -144,7 +152,7 @@ export function MemorySettings({
               placeholder="I focus best between 06:00 and 09:00"
             />
           </label>
-          <label>
+          <label className="m-0">
             Kind
             <select name="kind" defaultValue="PREFERENCE">
               {MEMORY_KINDS.map((k) => (
