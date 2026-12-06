@@ -3,6 +3,7 @@ import { ActionForm } from '@/components/action-form';
 import { FormMore } from '@/components/form-more';
 import { Button } from '@/components/ui/button';
 import { addGoalAction } from './actions';
+import { ACTIONS, CHECK } from '@/components/ui/classes';
 
 const LENGTHS = [15, 25, 45, 60] as const;
 /** A chip that is a native radio: its look follows `:checked`, so a restored draft shows it. */
@@ -122,7 +123,7 @@ export function AddGoalForm({
       </FormMore>
       <input type="hidden" name="listed" value="false" />
       {!past && (
-        <label className="check">
+        <label className={CHECK} data-ui="check">
           <input
             type="checkbox"
             name="listed"
@@ -135,7 +136,7 @@ export function AddGoalForm({
             : 'This week already has 7 goals: this one is for the day only'}
         </label>
       )}
-      <div className="actions">
+      <div className={ACTIONS} data-ui="actions">
         <Button>Add goal</Button>
         {day === today && (
           <Button variant="secondary" name="start" value="1">

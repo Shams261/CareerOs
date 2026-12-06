@@ -4,6 +4,16 @@ import Link from 'next/link';
 import { Check, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { drillResult, type Card, type Pick } from './deck';
+import { buttonProps, linkProps } from '@/components/ui/button-class';
+import {
+  ACTIONS,
+  DRILL_CARD,
+  DRILL_KEY,
+  EYEBROW,
+  MUTED,
+  ui,
+} from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 
 const level = { EASY: 'Easy', MEDIUM: 'Medium', HARD: 'Hard' } as const;
 
@@ -61,30 +71,30 @@ export function WhichPattern({ deck }: { deck: Card[] }) {
       (c, i) => picks[i] && picks[i].picked !== c.answer,
     );
     return (
-      <section className="drill-card" aria-labelledby="drill-result">
+      <section className={DRILL_CARD} aria-labelledby="drill-result">
         <h2 id="drill-result" ref={heading} tabIndex={-1}>
           {result.line}
         </h2>
         {result.mixedUp.length ? (
           <>
-            <p className="muted">Mixed up</p>
+            <p className={MUTED}>Mixed up</p>
             <ul className="m-0 pl-[18px]">
               {result.mixedUp.map((pair) => (
                 <li key={pair}>{pair}</li>
               ))}
             </ul>
-            <p className="muted">The problems</p>
+            <p className={MUTED}>The problems</p>
             <ul className="mx-0 mt-0 mb-4 grid gap-1 pl-[18px]">
               {missed.map((c) => (
                 <li key={c.problemId}>
                   <Link
-                    className="link"
+                    {...linkProps()}
                     href={`/dsa/${c.problemId}`}
                     prefetch={false}
                   >
                     {c.title}
                   </Link>{' '}
-                  <span className="muted">· {c.answer}</span>
+                  <span className={MUTED}>· {c.answer}</span>
                 </li>
               ))}
             </ul>
@@ -92,7 +102,7 @@ export function WhichPattern({ deck }: { deck: Card[] }) {
         ) : (
           <p>No patterns mixed up this time.</p>
         )}
-        <div className="actions">
+        <div className={ACTIONS} data-ui="actions">
           <Button
             type="button"
             onClick={() => {
@@ -102,7 +112,11 @@ export function WhichPattern({ deck }: { deck: Card[] }) {
           >
             Drill again
           </Button>
-          <Link className="button secondary" href="/dsa" prefetch={false}>
+          <Link
+            {...buttonProps({ variant: 'secondary' })}
+            href="/dsa"
+            prefetch={false}
+          >
             Back to Practice
           </Link>
         </div>
@@ -112,15 +126,15 @@ export function WhichPattern({ deck }: { deck: Card[] }) {
 
   const right = picked === card.answer;
   return (
-    <section className="drill-card" aria-labelledby="drill-title">
-      <p className="eyebrow">
+    <section className={DRILL_CARD} aria-labelledby="drill-title">
+      <p className={EYEBROW}>
         Card {index + 1} of {deck.length} · {level[card.difficulty]}
       </p>
       <h2 id="drill-title" ref={heading} tabIndex={-1}>
         {card.title}
       </h2>
       <fieldset className="m-0 grid gap-2 p-0 [border:0]">
-        <legend className="muted mb-1.5 text-[14px]">
+        <legend className={ui(MUTED, 'mb-1.5 text-[14px]')}>
           Which pattern solves it?
         </legend>
         {card.options.map((option, i) => {
@@ -140,7 +154,7 @@ export function WhichPattern({ deck }: { deck: Card[] }) {
               disabled={!!picked && option !== picked && option !== card.answer}
               onClick={() => choose(option)}
             >
-              <span className="drill-key" aria-hidden="true">
+              <span className={DRILL_KEY} aria-hidden="true">
                 {i + 1}
               </span>
               <span className="flex-1">{option}</span>
@@ -163,7 +177,7 @@ export function WhichPattern({ deck }: { deck: Card[] }) {
             </p>
             <p className="drill-reveal-links">
               <Link
-                className="link"
+                {...linkProps()}
                 href={`/dsa/${card.problemId}`}
                 prefetch={false}
               >

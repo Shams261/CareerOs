@@ -12,6 +12,18 @@ import { MAX_PRIORITIES } from './domain';
 import { ArrowRight, Check, ChevronUp, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { FormMore } from '@/components/form-more';
+import { buttonProps } from '@/components/ui/button-class';
+import {
+  ACTIONS,
+  DSA_FORM,
+  FORM_GRID,
+  MUTED,
+  PLAIN_LIST,
+  pillClass,
+  ui,
+  REVIEW_FORM,
+  PREP_ITEM,
+} from '@/components/ui/classes';
 
 const prompts = [
   ['biggestWin', 'What went well?'],
@@ -33,11 +45,14 @@ export function ReviewForm({
     <ActionForm
       action={reviewAction}
       label="Weekly reflection"
-      className="dsa-form review-form"
+      className={ui(DSA_FORM, REVIEW_FORM)}
       draft={`reflection:${weekStart}`}
     >
       <input type="hidden" name="weekStart" value={weekStart} />
-      <div className="form-grid max-w-[62ch] grid-cols-[minmax(0,1fr)]">
+      <div
+        className={ui(FORM_GRID, 'max-w-[62ch] grid-cols-[minmax(0,1fr)]')}
+        data-ui="form-grid"
+      >
         {prompts.map(([name, label]) => (
           <label key={name}>
             {label}
@@ -50,8 +65,8 @@ export function ReviewForm({
           </label>
         ))}
       </div>
-      <div className="actions">
-        <Button className="secondary" name="intent" value="draft">
+      <div className={ACTIONS} data-ui="actions">
+        <Button variant="secondary" name="intent" value="draft">
           Save draft
         </Button>
         <Button name="intent" value="next">
@@ -73,15 +88,15 @@ export function PriorityList({
     return (
       <>
         <FeedbackOutlet channel="priorities" />
-        <p className="muted">No priorities yet.</p>
+        <p className={MUTED}>No priorities yet.</p>
       </>
     );
   return (
     <>
       <FeedbackOutlet channel="priorities" />
-      <ol className="plain-list">
+      <ol className={PLAIN_LIST}>
         {priorities.map((p, i) => (
-          <li className="prep-item" key={p.id}>
+          <li className={PREP_ITEM} data-ui="prep-item" key={p.id}>
             <span>
               {p.completedAt ? (
                 <>
@@ -95,10 +110,10 @@ export function PriorityList({
                 ? ` · target ${p.target}${p.targetUnit ? ` ${p.targetUnit}` : ''}`
                 : ''}
               {p.category ? (
-                <span className="muted"> · {p.category}</span>
+                <span className={MUTED}> · {p.category}</span>
               ) : null}
             </span>
-            <span className="actions">
+            <span className={ACTIONS} data-ui="actions">
               {(editable
                 ? ([
                     'up',
@@ -122,7 +137,7 @@ export function PriorityList({
                     <input type="hidden" name="id" value={p.id} />
                     <input type="hidden" name="op" value={op} />
                     <button
-                      className="button secondary"
+                      {...buttonProps({ variant: 'secondary' })}
                       aria-label={`${labels[op]}: ${p.title}`}
                     >
                       {glyphs[op] ?? labels[op]}
@@ -159,7 +174,7 @@ export function PriorityForm({
 }) {
   if (count >= MAX_PRIORITIES)
     return (
-      <p className="muted">
+      <p className={MUTED}>
         {MAX_PRIORITIES} priorities chosen. Remove one to add another.
       </p>
     );
@@ -168,7 +183,7 @@ export function PriorityForm({
       action={priorityAction}
       label="Add priority"
       broadcast="priorities"
-      className="dsa-form"
+      className={DSA_FORM}
       resetOnSuccess
       draft={`priority:${weekStart}`}
     >
@@ -184,10 +199,12 @@ export function PriorityForm({
             placeholder="Add a priority"
           />
         </label>
-        <Button className="secondary shrink-0">Add priority</Button>
+        <Button variant="secondary" className="shrink-0">
+          Add priority
+        </Button>
       </div>
       <FormMore label="More: category, target, goal">
-        <div className="form-grid">
+        <div className={FORM_GRID} data-ui="form-grid">
           <label>
             Category
             <input name="category" maxLength={60} placeholder="DSA" />
@@ -244,7 +261,7 @@ export function CompleteReviewForm({
       <input type="hidden" name="weekStart" value={weekStart} />
       <div className="mt-1.5 flex flex-wrap justify-start gap-2">
         {completedAt ? (
-          <span className="pill success">Completed</span>
+          <span className={pillClass('success')}>Completed</span>
         ) : (
           <Button>Complete review</Button>
         )}

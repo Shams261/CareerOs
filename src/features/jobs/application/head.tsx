@@ -9,6 +9,15 @@ import { StageRow } from '@/features/jobs/stage-row';
 import { MoreMenu } from '@/components/more-menu';
 import { randomUUID } from 'node:crypto';
 import type { ApplicationView } from '../page-data';
+import { buttonProps, linkProps } from '@/components/ui/button-class';
+import {
+  MENU_ITEM,
+  MENU_ITEM_DANGER,
+  PRACTICE_FACTS,
+  ui,
+} from '@/components/ui/classes';
+import { PAGE_HEAD_BUTTONS } from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 
 /** The back link, the company and role with the posting and ⋯, the stage as a pipeline and the facts line (WI-096). */
 export function ApplicationHead({ v }: { v: ApplicationView }) {
@@ -16,10 +25,12 @@ export function ApplicationHead({ v }: { v: ApplicationView }) {
   return (
     <>
       <ZoneOptions />
-      <Link className="link" href="/jobs" prefetch={false}>
+      <Link {...linkProps()} href="/jobs" prefetch={false}>
         <ArrowLeft size={14} aria-hidden="true" /> Jobs
       </Link>
-      <div className="page-head is-problem mb-1 phone:grid phone:grid-cols-[minmax(0,1fr)] phone:gap-2">
+      <div
+        className={`page-head is-problem mb-1 phone:grid phone:grid-cols-[minmax(0,1fr)] phone:gap-2 ${PAGE_HEAD_BUTTONS}`}
+      >
         <div>
           <p className="mx-0 mt-0 mb-0.5 text-[15px] text-ink-2">
             {app.company}
@@ -34,7 +45,7 @@ export function ApplicationHead({ v }: { v: ApplicationView }) {
         <div className="page-head-actions">
           {app.jobUrl && (
             <a
-              className="button secondary"
+              {...buttonProps({ variant: 'secondary' })}
               href={app.jobUrl}
               target="_blank"
               rel="noopener noreferrer"
@@ -43,13 +54,13 @@ export function ApplicationHead({ v }: { v: ApplicationView }) {
             </a>
           )}
           <MoreMenu label={`More for ${app.company}`}>
-            <PanelButton panel="details" className="more-menu-item">
+            <PanelButton panel="details" className={MENU_ITEM}>
               Edit application
             </PanelButton>
             <PanelButton
               panel="details"
               focus="delete"
-              className="more-menu-item danger"
+              className={MENU_ITEM_DANGER}
             >
               Delete application
             </PanelButton>
@@ -65,7 +76,7 @@ export function ApplicationHead({ v }: { v: ApplicationView }) {
         requestId={randomUUID()}
       />
       <FeedbackOutlet channel="stage" className="mt-2" />
-      <p className="status-line practice-facts mb-5">
+      <p className={ui(PRACTICE_FACTS, 'mb-5')} data-ui="practice-facts">
         <span>
           Applied{' '}
           {app.appliedAt ? shortDate(calendarDate(app.appliedAt)) : 'not yet'}

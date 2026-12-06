@@ -3,6 +3,8 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { AGENT_NAME } from '@/features/agent/constants';
 import { draftWeekAction } from './actions';
+import { buttonProps } from '@/components/ui/button-class';
+import { FORM_MESSAGE } from '@/components/ui/classes';
 
 /** Weekly review → Next week (WI-107): Rumi drafts the week as plan cards, one per day. */
 export function DraftWeekButton() {
@@ -13,7 +15,7 @@ export function DraftWeekButton() {
     <div className="draft-week">
       <button
         type="button"
-        className="button"
+        {...buttonProps({})}
         disabled={pending}
         aria-busy={pending || undefined}
         onClick={() =>
@@ -30,7 +32,7 @@ export function DraftWeekButton() {
           : `Draft next week with ${AGENT_NAME}`}
       </button>
       {error && (
-        <p className="form-message" role="alert">
+        <p className={FORM_MESSAGE} data-ui="form-message" role="alert">
           {error}
         </p>
       )}

@@ -29,6 +29,19 @@ import {
   subscribeDrafts,
   writeDraft,
 } from './drafts';
+import { linkProps } from '@/components/ui/button-class';
+import {
+  FORM_MESSAGE,
+  FORM_SUCCESS,
+  PREVIEW,
+  UNDO_LINK,
+  UNDO_RESULT,
+  ui,
+} from '@/components/ui/classes';
+
+/** A field the browser refused is ringed in red until the next try. */
+const INVALID =
+  'look:[&_[data-invalid]]:!border-danger look:[&_[data-invalid]]:[box-shadow:0_0_0_3px_var(--danger-soft)]';
 
 /** How long a success message stays beside the button before it clears. */
 export const SUCCESS_VISIBLE_MS = 3000;
@@ -170,13 +183,13 @@ export function ActionForm({
     <form
       ref={formRef}
       aria-label={label}
-      className={className}
+      className={ui(INVALID, className)}
       onSubmit={(event) => {
         event.preventDefault();
         setInvalid(null);
         event.currentTarget
-          .querySelectorAll('.is-invalid')
-          .forEach((el) => el.classList.remove('is-invalid'));
+          .querySelectorAll('[data-invalid]')
+          .forEach((el) => el.removeAttribute('data-invalid'));
         const button = (event.nativeEvent as SubmitEvent).submitter;
         submitter.current = button;
         const form = new FormData(event.currentTarget, button);
@@ -194,9 +207,9 @@ export function ActionForm({
         }, 0);
         const el = event.target as HTMLInputElement;
         event.currentTarget
-          .querySelectorAll('.is-invalid')
-          .forEach((n) => n.classList.remove('is-invalid'));
-        el.classList.add('is-invalid');
+          .querySelectorAll('[data-invalid]')
+          .forEach((n) => n.removeAttribute('data-invalid'));
+        el.setAttribute('data-invalid', '');
         el.focus();
         setInvalid(requiredMessage(el));
       }}
@@ -205,7 +218,7 @@ export function ActionForm({
         <input type="hidden" name="token" value={state.token ?? ''} />
         <FormResult.Provider value={state}>{children}</FormResult.Provider>
         {state.preview && (
-          <div className="preview">
+          <div className={PREVIEW}>
             <strong>Review affected goals</strong>
             <ul>
               {state.preview.map((line, i) => (
@@ -224,11 +237,11 @@ export function ActionForm({
         </p>
       )}
       {draft && kept && !pending && (
-        <p className="form-draft">
+        <p className="look:mx-0 look:mt-2.5 look:mb-0 look:text-[13px] look:text-meta">
           Draft kept on this device.
           <button
             type="button"
-            className="undo-link"
+            className={ui(UNDO_LINK, 'look:font-semibold look:text-primary')}
             onClick={() => {
               clearDraft(draft);
               formRef.current?.reset();
@@ -239,19 +252,20 @@ export function ActionForm({
         </p>
       )}
       {invalid && !pending && (
-        <p className="form-message" role="alert">
+        <p className={FORM_MESSAGE} data-ui="form-message" role="alert">
           {invalid}
         </p>
       )}
       {shown?.message && !pending && (
         <p
-          className={shown.ok ? 'form-success' : 'form-message'}
+          className={shown.ok ? FORM_SUCCESS : FORM_MESSAGE}
+          data-ui={shown.ok ? 'form-success' : 'form-message'}
           role={shown.ok ? 'status' : 'alert'}
         >
           {shown.ok && <Check size={14} aria-hidden="true" />}
           {shown.message}
           {shown.ok && shown.link && (
-            <Link prefetch={false} className="link" href={shown.link.href}>
+            <Link prefetch={false} {...linkProps()} href={shown.link.href}>
               {shown.link.label}
             </Link>
           )}
@@ -302,11 +316,11 @@ export function UndoButton({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState('');
-  if (result) return <span className="undo-result">{result}</span>;
+  if (result) return <span className={UNDO_RESULT}>{result}</span>;
   return (
     <button
       type="button"
-      className="undo-link"
+      className={UNDO_LINK}
       disabled={busy}
       onClick={async () => {
         setBusy(true);

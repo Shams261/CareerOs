@@ -9,6 +9,9 @@ import { agentSetting } from '@/features/agent/memory-service';
 import { readVoiceLang } from '@/features/agent/voice-domain';
 import { mockFor } from '@/features/prep/mock';
 import { MockInterview } from '@/features/prep/mock-ui';
+import { linkProps } from '@/components/ui/button-class';
+import { EYEBROW, PAGE_HEAD_BUTTONS, ui } from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 
 export const metadata = { title: 'Mock interview' };
 
@@ -28,14 +31,14 @@ export default async function MockPage({
   return (
     <>
       <Link
-        className="link"
+        {...linkProps()}
         href={`/jobs/${id}/prep/${docId}`}
         prefetch={false}
       >
         <ArrowLeft size={14} aria-hidden="true" /> {mock.company} prep doc
       </Link>
-      <p className="eyebrow mt-4">With {AGENT_NAME}</p>
-      <div className="page-head has-pose">
+      <p className={ui(EYEBROW, 'mt-4')}>With {AGENT_NAME}</p>
+      <div className={`page-head has-pose ${PAGE_HEAD_BUTTONS}`}>
         <RumiPose pose="mock-interview" size={64} className="mr-[-4px]" />
         <h1>Mock interview · {mock.company}</h1>
       </div>

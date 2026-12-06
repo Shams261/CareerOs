@@ -1,6 +1,8 @@
 'use client';
 import { useRef, useState } from 'react';
 import styles from './quick-fields.module.css';
+import { buttonProps } from '@/components/ui/button-class';
+import { FORM_GRID } from '@/components/ui/classes';
 
 /** The kinds a block offers as chips; another stored kind shows as its own chip (WI-066). */
 const KINDS = [
@@ -149,7 +151,7 @@ export function QuickBlockFields({
           {' · '}
           <button
             type="button"
-            className="link-button"
+            {...buttonProps({ variant: 'link' })}
             onClick={() => {
               setEditingEnd(true);
               setTimeout(() => endRef.current?.focus(), 0);
@@ -175,7 +177,7 @@ export function QuickBlockFields({
           <input type="hidden" name="description" value="" />
           <button
             type="button"
-            className={`link-button ${styles['quick-note-toggle']}`}
+            {...buttonProps({ variant: 'link' }, styles['quick-note-toggle'])}
             onClick={() => setNoting(true)}
           >
             + Add a note
@@ -220,7 +222,7 @@ export function LengthFields({
   };
   return (
     <>
-      <div className="form-grid">
+      <div className={FORM_GRID} data-ui="form-grid">
         <label>
           {startLabel}
           <input

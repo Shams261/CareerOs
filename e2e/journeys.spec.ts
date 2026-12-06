@@ -330,7 +330,7 @@ test('a roadmap item is added and marked done', async ({ page }) => {
   await page.reload();
   const open = page.locator('[data-week-item][data-open]');
   await open.getByRole('button', { name: /^More for / }).click();
-  const menu = open.locator('.more-menu-items');
+  const menu = open.locator('[data-ui="more-menu-items"]');
   await expect(menu).toBeVisible();
   const box = (await menu.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
@@ -776,7 +776,9 @@ test('the weekly review walks its three steps and closes the week', async ({
     .getByLabel('Priority', { exact: true })
     .fill('Finish Sliding Window');
   await page.getByRole('button', { name: 'Add priority' }).click();
-  const row = page.locator('.prep-item', { hasText: 'Finish Sliding Window' });
+  const row = page.locator('[data-ui="prep-item"]', {
+    hasText: 'Finish Sliding Window',
+  });
   await expect(row).toBeVisible();
   // A review's priorities are the goals of the week after it: the same seven (WI-152).
   await expect(heading).toContainText(`${before + 1} of 7`);
@@ -1153,7 +1155,7 @@ test('Practice holds the DSA curriculum: three phases, lessons, due today and th
   const edit = page.getByRole('form', { name: 'Edit problem' });
   await edit.getByLabel('Phase').selectOption('VARIATIONS');
   await edit.getByRole('button', { name: 'Save problem' }).click();
-  await expect(page.locator('.eyebrow')).toContainText('Variations');
+  await expect(page.locator('[data-ui="eyebrow"]')).toContainText('Variations');
   // WI-147. The curriculum arrives the way a legacy workspace had it, is classified by the
   // manifest and cut over to Practice; the journey then reads it as the owner.
   const out = execFileSync(
@@ -1192,7 +1194,7 @@ test('Practice holds the DSA curriculum: three phases, lessons, due today and th
   // 44 from the curriculum and the owner's own Two Sum, solved on their own above.
   await expect(phases).toContainText('1 of 45 solved');
   await expect(phases).toContainText('0 of 42 solved');
-  await expect(page.locator('.practice-facts')).toContainText(
+  await expect(page.locator('[data-ui="practice-facts"]')).toContainText(
     '0 of 133 solved independently',
   );
   // One recommendation (WI-152): nothing is unfinished, planned for today or due, so it is
@@ -1222,7 +1224,7 @@ test('Practice holds the DSA curriculum: three phases, lessons, due today and th
 
   // A filter narrows the rows and never the progress; the search can widen to every phase.
   await page.goto('/dsa?phase=essentials&q=median');
-  await expect(page.locator('.practice-facts')).toContainText(
+  await expect(page.locator('[data-ui="practice-facts"]')).toContainText(
     '0 of 133 solved independently',
   );
   await expect(page.locator('[data-problem]')).toHaveCount(1);
@@ -1270,12 +1272,14 @@ test('Practice holds the DSA curriculum: three phases, lessons, due today and th
   await accessible(page);
   // Marking the lesson done is a lesson's mark: Practice counts it, and no attempt appears.
   await page.keyboard.press('d');
-  await expect(page.locator('.week-head-facts')).toContainText('1 done');
+  await expect(page.locator('[data-ui="week-head-facts"]')).toContainText(
+    '1 done',
+  );
   await page.goto('/dsa?phase=essentials');
-  await expect(page.locator('.practice-facts')).toContainText(
+  await expect(page.locator('[data-ui="practice-facts"]')).toContainText(
     /1 of \d+ lessons done/,
   );
-  await expect(page.locator('.practice-facts')).toContainText(
+  await expect(page.locator('[data-ui="practice-facts"]')).toContainText(
     '0 of 133 solved independently',
   );
   await page.goto(`/roadmap/${ids.roadmapId}#item-${ids.questionId}`);
@@ -1431,7 +1435,9 @@ test('a practical engineering item: copy the exercise prompt, schedule, finish w
   if ((await openToggle.getAttribute('aria-expanded')) !== 'true')
     await openToggle.click();
   await open.getByRole('button', { name: 'Mark done' }).click();
-  await expect(page.locator('.week-head-facts')).toContainText('1 done');
+  await expect(page.locator('[data-ui="week-head-facts"]')).toContainText(
+    '1 done',
+  );
   await fitsPhone(
     page,
     `/roadmap/${pse.id}?section=${encodeURIComponent('03 · Debugging & Bug Squash')}`,

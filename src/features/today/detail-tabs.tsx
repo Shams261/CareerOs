@@ -2,6 +2,7 @@
 import { useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { usePanelFocus } from '@/components/side-panel';
+import { DISCLOSURE_LINK, DISCLOSURE_CHEVRON } from '@/components/ui/classes';
 
 /**
  * Log time · Edit as two small toggles sharing one place in a block's modal (WI-068, WI-069).
@@ -23,7 +24,7 @@ export function DetailTabs({
           <button
             type="button"
             key={item.key}
-            className="disclosure-link"
+            className={DISCLOSURE_LINK}
             aria-expanded={chosen === item.key}
             onClick={() => setChosen(chosen === item.key ? null : item.key)}
           >
@@ -31,7 +32,7 @@ export function DetailTabs({
             <ChevronDown
               size={14}
               aria-hidden="true"
-              className="disclosure-chevron"
+              className={DISCLOSURE_CHEVRON}
             />
           </button>
         ))}

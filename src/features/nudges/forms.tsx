@@ -17,10 +17,13 @@ import {
   type LineLanguage,
   type NudgeSetting,
 } from './domain';
+import { ACTIONS, CHECK, DSA_FORM, MUTED, ui } from '@/components/ui/classes';
 
 // The form's groups stand apart with no frame; a tick box inside sits tight to its group.
-const FORM =
-  'dsa-form [&_label.check]:m-0 [&>fieldset]:mx-0 [&>fieldset]:mt-4 [&>fieldset]:mb-0 [&>fieldset]:gap-[22px] [&>fieldset]:border-0 [&>fieldset]:p-0';
+const FORM = ui(
+  DSA_FORM,
+  '[&_label[data-ui~=check]]:m-0 [&>fieldset]:mx-0 [&>fieldset]:mt-4 [&>fieldset]:mb-0 [&>fieldset]:gap-[22px] [&>fieldset]:border-0 [&>fieldset]:p-0',
+);
 // One kind of nudge: its switch, its time and the line as it will read.
 const MODE = 'm-0 grid gap-2.5 border-0 p-0';
 const LEGEND = 'mb-1 font-semibold';
@@ -73,7 +76,7 @@ export function NudgeSettingsForm({
       >
         <fieldset className={MODE}>
           <legend className={LEGEND}>Morning encouragement</legend>
-          <label className="check">
+          <label className={CHECK} data-ui="check">
             <input
               type="checkbox"
               name="morningEnabled"
@@ -94,7 +97,7 @@ export function NudgeSettingsForm({
         </fieldset>
         <fieldset className={MODE}>
           <legend className={LEGEND}>When a study goal starts</legend>
-          <label className="check">
+          <label className={CHECK} data-ui="check">
             <input
               type="checkbox"
               name="blockStartEnabled"
@@ -122,7 +125,7 @@ export function NudgeSettingsForm({
         </fieldset>
         <fieldset className={MODE}>
           <legend className={LEGEND}>Evening check-in</legend>
-          <label className="check">
+          <label className={CHECK} data-ui="check">
             <input
               type="checkbox"
               name="eveningEnabled"
@@ -144,7 +147,7 @@ export function NudgeSettingsForm({
         {rumi && (
           <fieldset className={MODE}>
             <legend className={LEGEND}>{AGENT_NAME} writes the lines</legend>
-            <label className="check">
+            <label className={CHECK} data-ui="check">
               <input
                 type="checkbox"
                 name="rumiLines"
@@ -163,7 +166,7 @@ export function NudgeSettingsForm({
                 ))}
               </select>
             </label>
-            <label className="check">
+            <label className={CHECK} data-ui="check">
               <input
                 type="checkbox"
                 name="middayEnabled"
@@ -186,7 +189,7 @@ export function NudgeSettingsForm({
             </p>
           </fieldset>
         )}
-        <label className="check">
+        <label className={CHECK} data-ui="check">
           <input
             type="checkbox"
             name="learnTimes"
@@ -201,7 +204,7 @@ export function NudgeSettingsForm({
         <fieldset className={DAYS}>
           <legend className={DAYS_LEGEND}>Days</legend>
           {WEEKDAYS.map(([name, bit]) => (
-            <label className="check" key={name}>
+            <label className={CHECK} data-ui="check" key={name}>
               <input
                 type="checkbox"
                 name="days"
@@ -212,7 +215,7 @@ export function NudgeSettingsForm({
             </label>
           ))}
         </fieldset>
-        <label className="check">
+        <label className={CHECK} data-ui="check">
           <input
             type="checkbox"
             name="onlyStudyDays"
@@ -223,7 +226,7 @@ export function NudgeSettingsForm({
         <fieldset className={DAYS}>
           <legend className={DAYS_LEGEND}>Study categories</legend>
           {groups.map((g) => (
-            <label className="check" key={g}>
+            <label className={CHECK} data-ui="check" key={g}>
               <input
                 type="checkbox"
                 name="studyCategories"
@@ -264,13 +267,15 @@ export function NudgeSettingsForm({
           className={PAUSE}
         >
           <input type="hidden" name="part" value={part} />
-          <p className="muted">
+          <p className={MUTED}>
             {part === 'midday'
               ? 'Afternoon'
               : part[0].toUpperCase() + part.slice(1)}{' '}
             line paused by your feedback
           </p>
-          <Button className="secondary small">Resume</Button>
+          <Button variant="secondary" size="small">
+            Resume
+          </Button>
         </ActionForm>
       ))}
       <ActionForm
@@ -278,24 +283,39 @@ export function NudgeSettingsForm({
         label="Pause study nudges"
         className={PAUSE}
       >
-        <p className="muted">
+        <p className={MUTED}>
           {paused
             ? setting.pausedUntil === PAUSED_FOREVER
               ? 'Paused until you turn them on.'
               : `Paused through ${setting.pausedUntil}.`
             : 'Pause'}
         </p>
-        <div className="actions">
+        <div className={ACTIONS} data-ui="actions">
           {paused ? (
-            <Button className="secondary small" name="pause" value="resume">
+            <Button
+              variant="secondary"
+              size="small"
+              name="pause"
+              value="resume"
+            >
               Resume
             </Button>
           ) : (
             <>
-              <Button className="secondary small" name="pause" value="week">
+              <Button
+                variant="secondary"
+                size="small"
+                name="pause"
+                value="week"
+              >
                 This week
               </Button>
-              <Button className="secondary small" name="pause" value="forever">
+              <Button
+                variant="secondary"
+                size="small"
+                name="pause"
+                value="forever"
+              >
                 Until I turn it on
               </Button>
             </>

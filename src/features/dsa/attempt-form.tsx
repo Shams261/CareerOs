@@ -5,6 +5,16 @@ import { ActionForm } from '@/components/action-form';
 import type { ActionState } from '@/lib/action-state';
 import { attemptAction } from './actions';
 import { Button } from '@/components/ui/button';
+import {
+  DSA_FORM,
+  FORM_SUCCESS,
+  MUTED,
+  ui,
+  CHIPS,
+  CHIP_CHOICE,
+  CHOICE_ON,
+} from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 
 const inferred = { YES: 'GREEN', PARTIAL: 'YELLOW', NO: 'RED' } as const;
 type How = keyof typeof inferred;
@@ -38,7 +48,11 @@ export function AttemptForm({
     <>
       {note && (
         <p
-          className="form-success mx-0 mt-0 mb-3 inline-flex items-center gap-1.5"
+          className={ui(
+            FORM_SUCCESS,
+            'mx-0 mt-0 mb-3 inline-flex items-center gap-1.5',
+          )}
+          data-ui="form-success"
           role="status"
         >
           <Check size={14} aria-hidden="true" /> {note}
@@ -83,14 +97,14 @@ function AttemptFields({
     <ActionForm
       action={attemptAction}
       label="Record attempt"
-      className="dsa-form"
+      className={DSA_FORM}
       onSettled={(result) => {
         if (result.ok) onSaved(result);
       }}
     >
       <input type="hidden" name="problemId" value={problemId} />
       <input type="hidden" name="requestId" value={requestId} />
-      <fieldset className="choice-group is-chips">
+      <fieldset className={ui(CHIPS, 'look:mt-4')}>
         <legend>How did it go?</legend>
         {(
           [
@@ -101,7 +115,7 @@ function AttemptFields({
         ).map(([value, label]) => (
           <label
             key={value}
-            className={`choice${how === value ? ' is-on' : ''}`}
+            className={cn(CHIP_CHOICE, how === value && CHOICE_ON)}
           >
             <input
               type="radio"
@@ -118,7 +132,7 @@ function AttemptFields({
       {/* The confidence as chips, chosen by the answer and open to change, with the minutes
           beside them (WI-093). */}
       <div className="mx-0 mt-3.5 mb-3 flex flex-wrap items-end gap-x-7 gap-y-3">
-        <fieldset className="choice-group is-chips m-0">
+        <fieldset className={ui(CHIPS, 'm-0')}>
           <legend>Confidence now</legend>
           {(
             [
@@ -129,7 +143,7 @@ function AttemptFields({
           ).map(([value, label]) => (
             <label
               key={value}
-              className={`choice${confidence === value ? ' is-on' : ''}`}
+              className={cn(CHIP_CHOICE, confidence === value && CHOICE_ON)}
             >
               <input
                 type="radio"
@@ -148,7 +162,7 @@ function AttemptFields({
         </fieldset>
         <label className="m-0">
           Minutes{' '}
-          <span className="muted">
+          <span className={MUTED}>
             {defaultMinutes ? '(from the session)' : '(optional)'}
           </span>
           <input

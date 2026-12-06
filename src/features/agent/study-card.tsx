@@ -5,6 +5,7 @@ import { X } from 'lucide-react';
 import { AGENT_NAME } from './constants';
 import { RumiMark } from './mark';
 import type { StudyRequest } from '@/lib/rumi';
+import { buttonProps } from '@/components/ui/button-class';
 
 // Loaded when a chip asks for them, so the drawer on every page stays light.
 const GrillMe = dynamic(() =>
@@ -48,7 +49,7 @@ export function StudyCard({
         </h3>
         <button
           type="button"
-          className="link-button inline-flex items-center"
+          {...buttonProps({ variant: 'link' }, 'inline-flex items-center')}
           onClick={onClose}
           aria-label={`Close ${title}`}
         >

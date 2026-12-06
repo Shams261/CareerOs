@@ -5,6 +5,7 @@ import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { quickAttemptAction } from './actions';
+import { FORM_SUCCESS, ui } from '@/components/ui/classes';
 
 const ANSWERS = [
   ['YES', 'On my own', 'Solid'],
@@ -105,7 +106,11 @@ export function QuickAttempt({
         ))}
       </div>
       {note && (
-        <p className="form-success m-0" role="status">
+        <p
+          className={ui(FORM_SUCCESS, 'm-0')}
+          data-ui="form-success"
+          role="status"
+        >
           <Check size={14} aria-hidden="true" /> {note}
         </p>
       )}

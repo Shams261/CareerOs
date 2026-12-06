@@ -26,6 +26,25 @@ import {
   SecondaryActions,
   SkipStep,
 } from '@/features/execution/secondary-actions';
+import { buttonProps } from '@/components/ui/button-class';
+import {
+  ACTIONS,
+  CHECK,
+  FORM_GRID,
+  ui,
+  REVIEW_FORM,
+} from '@/components/ui/classes';
+
+/** A score as a row of small squares; the chosen one filled teal, Clear grey. */
+const RATING_STEP =
+  'look:relative look:inline-flex look:min-h-11 look:min-w-11 look:cursor-pointer look:items-center look:justify-center look:rounded-[10px] look:border look:border-border look:bg-surface-2 look:px-3 look:py-0 look:font-semibold look:has-[input:checked]:border-primary look:has-[input:checked]:bg-primary look:has-[input:checked]:text-on-brand look:has-[input:focus-visible]:[outline:3px_solid_var(--focus)] look:has-[input:focus-visible]:[outline-offset:2px] look:[&_input]:absolute look:[&_input]:h-px look:[&_input]:opacity-0';
+const RATING_CLEAR = ui(
+  RATING_STEP,
+  'look:font-medium look:text-ink-2 look:has-[input:checked]:border-border look:has-[input:checked]:bg-subtle look:has-[input:checked]:text-ink',
+);
+/** A goal's form: its fields close together. */
+export const BLOCK_FORM =
+  'look:[&>[data-ui~=form-grid]]:mb-0.5 look:[&>label]:mb-0.5';
 export type GoalOption = { id: string; title: string };
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export function CategoryOptions() {
@@ -76,7 +95,7 @@ export function BlockForm({
       broadcast="blocks"
       closeOnSuccess
       draft={block ? undefined : `block:${day}`}
-      className="block-form"
+      className={`block-form ${BLOCK_FORM}`}
     >
       <input type="hidden" name="id" value={block?.id ?? ''} />
       <input
@@ -133,7 +152,7 @@ export function BlockForm({
       )}
       {block && (
         <FormMore label="More: target, priority, the day it ends">
-          <div className="form-grid">
+          <div className={FORM_GRID} data-ui="form-grid">
             <label>
               Target
               <select name="goalId" defaultValue={block?.goalId ?? ''}>
@@ -219,9 +238,9 @@ export function RoutineForm({
       </label>
       <fieldset>
         <legend>Repeat on</legend>
-        <div className="weekday-picker grid grid-cols-7 gap-x-2 gap-y-0 phone:grid-cols-4 [&>label]:mb-0 [&>label]:gap-1.5">
+        <div className="look:flex look:flex-wrap look:gap-[15px] look:phone:gap-2 grid grid-cols-7 gap-x-2 gap-y-0 phone:grid-cols-4 [&>label]:mb-0 [&>label]:gap-1.5">
           {[1, 2, 3, 4, 5, 6, 0].map((d) => (
-            <label className="check" key={d}>
+            <label className={CHECK} data-ui="check" key={d}>
               <input
                 type="checkbox"
                 name="weekdays"
@@ -235,7 +254,7 @@ export function RoutineForm({
           ))}
         </div>
       </fieldset>
-      <div className="form-grid">
+      <div className={FORM_GRID} data-ui="form-grid">
         <label>
           Start time
           <input
@@ -268,7 +287,7 @@ export function RoutineForm({
         label="More: category, target, priority, notes"
         defaultOpen={moreOpen}
       >
-        <div className="form-grid">
+        <div className={FORM_GRID} data-ui="form-grid">
           <label>
             Category
             <input
@@ -310,7 +329,7 @@ export function RoutineForm({
         {compact ? (
           <input type="hidden" name="enabled" value="on" />
         ) : (
-          <label className="check">
+          <label className={CHECK} data-ui="check">
             <input
               type="checkbox"
               name="enabled"
@@ -319,12 +338,12 @@ export function RoutineForm({
             Active
           </label>
         )}
-        <label className="check">
+        <label className={CHECK} data-ui="check">
           <input type="checkbox" name="allowOverlap" /> Allow overlap with other
           routines or goals
         </label>
       </FormMore>
-      <div className="actions">
+      <div className={ACTIONS} data-ui="actions">
         <Button>{routine ? 'Save routine' : 'Add routine'}</Button>
       </div>
     </ActionForm>
@@ -368,7 +387,9 @@ export function ExecutionControls({
 }) {
   const deleteButton = canDelete ? (
     <Button
-      className={`secondary danger${more ? ' small' : ''}`}
+      variant="secondary"
+      tone="danger"
+      size={more ? 'small' : undefined}
       name="action"
       value="delete"
     >
@@ -385,7 +406,7 @@ export function ExecutionControls({
       toast={launcher}
     >
       <input type="hidden" name="id" value={block.id} />
-      <div className="actions">
+      <div className={ACTIONS} data-ui="actions">
         {['PLANNED', 'IN_PROGRESS'].includes(block.status) ? (
           <>
             {(canStart || running) &&
@@ -396,25 +417,25 @@ export function ExecutionControls({
                   // The launcher's running session finishes with Complete first (WI-060).
                   <>
                     <Link
-                      className="button secondary"
+                      {...buttonProps({ variant: 'secondary' })}
                       href="/focus"
                       prefetch={false}
                     >
                       Focus<span className="sr-only">: {block.title}</span>
                     </Link>
                     <button
-                      className="button secondary"
+                      {...buttonProps({ variant: 'secondary' })}
                       name="action"
                       value="stop"
                     >
                       Pause<span className="sr-only">: {block.title}</span>
                     </button>
-                    <button className="button" name="action" value="complete">
+                    <button {...buttonProps({})} name="action" value="complete">
                       Done<span className="sr-only">: {block.title}</span>
                     </button>
                   </>
                 ) : (
-                  <button className="button" name="action" value="stop">
+                  <button {...buttonProps({})} name="action" value="stop">
                     Pause<span className="sr-only">: {block.title}</span>
                   </button>
                 )
@@ -423,11 +444,14 @@ export function ExecutionControls({
                 // block Resumes, and the launcher offers Complete beside it (WI-067).
                 <>
                   <button
-                    className={
+                    {...buttonProps(
                       current
-                        ? 'button'
-                        : `button secondary${more ? ' small' : ''}`
-                    }
+                        ? {}
+                        : {
+                            variant: 'secondary',
+                            size: more ? 'small' : undefined,
+                          },
+                    )}
                     name="action"
                     value="focus"
                     data-shortcut={current ? 'start' : undefined}
@@ -438,7 +462,7 @@ export function ExecutionControls({
                   {/* Start, Done, Move in that order on every goal (2026-12-05). */}
                   {launcher && (
                     <button
-                      className="button secondary"
+                      {...buttonProps({ variant: 'secondary' })}
                       name="action"
                       value="complete"
                     >
@@ -452,7 +476,7 @@ export function ExecutionControls({
                 {extra}
                 {more && !current && canStart && !hideStart && !running && (
                   <button
-                    className="button secondary small"
+                    {...buttonProps({ variant: 'secondary', size: 'small' })}
                     name="action"
                     value="focus"
                   >
@@ -461,7 +485,8 @@ export function ExecutionControls({
                   </button>
                 )}
                 <Button
-                  className={`secondary${more ? ' small' : ''}`}
+                  variant="secondary"
+                  size={more ? 'small' : undefined}
                   name="action"
                   value="complete"
                 >
@@ -478,13 +503,18 @@ export function ExecutionControls({
           </>
         ) : more ? (
           <SecondaryActions title={block.title} always>
-            <Button className="secondary small" name="action" value="reset">
+            <Button
+              variant="secondary"
+              size="small"
+              name="action"
+              value="reset"
+            >
               Not done<span className="sr-only">: {block.title}</span>
             </Button>
             {deleteButton}
           </SecondaryActions>
         ) : (
-          <Button className="secondary" name="action" value="reset">
+          <Button variant="secondary" name="action" value="reset">
             Not done<span className="sr-only">: {block.title}</span>
           </Button>
         )}
@@ -521,7 +551,7 @@ export function ManualSessionForm({
         lengths={LOG_LENGTHS}
       />
       <FormMore label="More: another day, a note">
-        <div className="form-grid">
+        <div className={FORM_GRID} data-ui="form-grid">
           <label>
             Started on
             <input
@@ -549,11 +579,11 @@ export function ManualSessionForm({
       {/* A planned block with time on it still asks for a decision (WI-098); one press
           can give both (WI-151). */}
       {block.status === 'PLANNED' ? (
-        <div className="actions mt-3">
+        <div className={ui(ACTIONS, 'mt-3')} data-ui="actions">
           <Button name="done" value="1">
             Save time and mark done
           </Button>
-          <Button className="secondary">Save time</Button>
+          <Button variant="secondary">Save time</Button>
         </div>
       ) : (
         <Button className="mt-3">Save time</Button>
@@ -572,17 +602,17 @@ export function ReviewForm({
     <ActionForm
       action={reviewAction}
       label="Daily review"
-      className="review-form"
+      className={REVIEW_FORM}
       draft={`daily-review:${day}`}
       broadcast="review"
       closeOnSuccess
     >
       <input type="hidden" name="day" value={day} />
-      <fieldset className="rating-steps">
+      <fieldset className="look:m-0 look:border-0 look:p-0 look:[&_legend]:mb-1.5 look:[&_legend]:font-medium">
         <legend>Overall day (optional)</legend>
-        <div className="rating-options">
+        <div className="look:flex look:flex-wrap look:gap-1.5">
           {[1, 2, 3, 4, 5].map((n) => (
-            <label className="rating-step" key={n}>
+            <label className={RATING_STEP} key={n}>
               <input
                 type="radio"
                 name="rating"
@@ -592,7 +622,7 @@ export function ReviewForm({
               <span>{n}</span>
             </label>
           ))}
-          <label className="rating-step rating-clear">
+          <label className={RATING_CLEAR}>
             <input
               type="radio"
               name="rating"

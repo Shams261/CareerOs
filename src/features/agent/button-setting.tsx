@@ -7,6 +7,7 @@ import {
   type ButtonPref,
   type Side,
 } from './button-pref';
+import { CHECK } from '@/components/ui/classes';
 
 /**
  * Settings → Rumi button (WI-115): shown or not, and which corner, for this browser. Saves on
@@ -31,7 +32,7 @@ export function RumiButtonSetting({ initial }: { initial: ButtonPref }) {
   const pref = useButtonPref(initial);
   return (
     <span className="inline-flex flex-wrap items-center gap-3">
-      <label className="check">
+      <label className={CHECK} data-ui="check">
         <input
           type="checkbox"
           checked={pref.shown}

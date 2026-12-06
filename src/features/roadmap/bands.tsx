@@ -5,6 +5,8 @@ import { ChevronDown, ChevronRight, Route } from 'lucide-react';
 import { PanelButton } from '@/components/side-panel';
 import { cn } from '@/lib/utils';
 import { CHEVRON, CHEVRON_OPEN, DUE_COUNT } from './classes';
+import { buttonProps } from '@/components/ui/button-class';
+import { pillClass, PLAIN_LIST, ui } from '@/components/ui/classes';
 
 // A roadmap's band: its icon, name, counts and chevron on one line; a phone drops the icon and
 // puts the counts under the name.
@@ -97,7 +99,7 @@ export function RoadmapBands({
         ? remembered
         : null;
   return (
-    <ul className="plain-list mt-1 grid gap-2.5">
+    <ul className={ui(PLAIN_LIST, 'mt-1 grid gap-2.5')}>
       {roadmaps.map((r) => {
         const isOpen = open === r.id;
         const left = r.total - r.done;
@@ -144,7 +146,7 @@ export function RoadmapBands({
             </h3>
             <div id={listId} hidden={!isOpen}>
               {isOpen && (
-                <ol className={`plain-list ${WEEKS}`}>
+                <ol className={ui(PLAIN_LIST, WEEKS)}>
                   {r.sections.map((s) => {
                     const isCurrent = s.name === r.current;
                     return (
@@ -166,7 +168,12 @@ export function RoadmapBands({
                             <span className="group-hover:underline group-hover:underline-offset-[3px]">
                               {s.name}
                               {isCurrent && (
-                                <span className="pill priority ml-2 px-[7px] py-0.5 align-[2px] text-[10px]">
+                                <span
+                                  className={pillClass(
+                                    'priority',
+                                    'ml-2 px-[7px] py-0.5 align-[2px] text-[10px]',
+                                  )}
+                                >
                                   Current
                                 </span>
                               )}
@@ -197,7 +204,10 @@ export function RoadmapBands({
                   <li className="px-3.5 py-2.5">
                     <PanelButton
                       panel={`add-items:${r.id}`}
-                      className="link-button text-[14.5px] font-semibold"
+                      {...buttonProps(
+                        { variant: 'link' },
+                        'text-[14.5px] font-semibold',
+                      )}
                     >
                       + Add a week or items to {r.title}
                     </PanelButton>

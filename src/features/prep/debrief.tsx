@@ -4,6 +4,14 @@ import { useRouter } from 'next/navigation';
 import { AGENT_NAME } from '@/features/agent/constants';
 import { debriefAction } from './actions';
 import { DEBRIEF_QUESTIONS, type DebriefField } from './mock-domain';
+import { buttonProps } from '@/components/ui/button-class';
+import {
+  ACTIONS,
+  EYEBROW,
+  FORM_MESSAGE,
+  PREP_NOTE,
+  ui,
+} from '@/components/ui/classes';
 
 /**
  * Debrief with Rumi (WI-108): three fixed questions, one at a time, answered in the owner's
@@ -27,7 +35,11 @@ export function DebriefPanel({
   const last = step === DEBRIEF_QUESTIONS.length - 1;
   if (result?.ok)
     return (
-      <p className="form-message is-success" role="status">
+      <p
+        className={ui(FORM_MESSAGE, 'is-success')}
+        data-ui="form-message"
+        role="status"
+      >
         {result.message}
       </p>
     );
@@ -44,7 +56,7 @@ export function DebriefPanel({
         });
       }}
     >
-      <p className="eyebrow">
+      <p className={EYEBROW}>
         {AGENT_NAME} asks · {step + 1} of {DEBRIEF_QUESTIONS.length}
       </p>
       <label className="m-0 grid gap-1.5">
@@ -61,25 +73,25 @@ export function DebriefPanel({
         />
       </label>
       {result && !result.ok && (
-        <p className="form-message" role="alert">
+        <p className={FORM_MESSAGE} data-ui="form-message" role="alert">
           {result.message}
         </p>
       )}
-      <div className="actions">
+      <div className={ACTIONS} data-ui="actions">
         {step > 0 && (
           <button
             type="button"
-            className="button secondary small"
+            {...buttonProps({ variant: 'secondary', size: 'small' })}
             onClick={() => setStep(step - 1)}
           >
             Back
           </button>
         )}
-        <button className="button small" disabled={pending}>
+        <button {...buttonProps({ size: 'small' })} disabled={pending}>
           {last ? (pending ? 'Saving…' : 'Save debrief') : 'Next'}
         </button>
       </div>
-      <p className="prep-note">
+      <p className={PREP_NOTE}>
         Saved on this interview in your words. {AGENT_NAME} never reads them
         back.
       </p>

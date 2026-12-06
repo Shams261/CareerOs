@@ -1,5 +1,6 @@
 'use client';
 import { useFormResult } from '@/components/action-form';
+import { CHECK } from '@/components/ui/classes';
 
 /**
  * "Allow this overlap" shows only after Save refused an overlap (WI-070), under that message,
@@ -9,7 +10,7 @@ export function OverlapCheck() {
   const result = useFormResult();
   if (!result?.message.startsWith('Overlap:')) return null;
   return (
-    <label className="check">
+    <label className={CHECK} data-ui="check">
       <input type="checkbox" name="allowOverlap" /> Allow this overlap
     </label>
   );

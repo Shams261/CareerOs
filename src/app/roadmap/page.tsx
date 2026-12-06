@@ -19,6 +19,9 @@ import {
 import { continueTarget, revisionQueue } from '@/features/roadmap/domain';
 import { roadmapRevisionRows } from '@/features/attention/domain';
 import { AttentionPages } from '@/features/today/attention-rows';
+import { buttonProps, linkProps } from '@/components/ui/button-class';
+import { EMPTY, MUTED, TODAY_UTIL, ui } from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 export const metadata = { title: 'Roadmap' };
 
 /**
@@ -75,7 +78,10 @@ export default async function RoadmapPage() {
           <div className="today-head-actions">
             <UtilityMenu>
               <Link
-                className="link-button today-util"
+                {...buttonProps(
+                  { variant: 'link', hook: 'today-util' },
+                  TODAY_UTIL,
+                )}
                 href="/calendar"
                 prefetch={false}
               >
@@ -91,7 +97,7 @@ export default async function RoadmapPage() {
           <p className="mx-0 mt-3.5 mb-1.5 flex flex-wrap gap-x-5 gap-y-1.5 text-[15px]">
             <PanelButton
               panel="revision"
-              className="link-button [&_svg]:align-[-0.12em]"
+              {...buttonProps({ variant: 'link' }, '[&_svg]:align-[-0.12em]')}
             >
               {dueRows.length} due for revision{' '}
               <ArrowRight size={14} aria-hidden="true" />
@@ -105,7 +111,7 @@ export default async function RoadmapPage() {
               {live.length > 0 && (
                 <span
                   data-part="count"
-                  className="muted text-[15px] font-medium"
+                  className={ui(MUTED, 'text-[15px] font-medium')}
                 >
                   · {live.length}
                 </span>
@@ -117,7 +123,7 @@ export default async function RoadmapPage() {
             <div className="grid max-w-(--reading-max) justify-items-start gap-1 px-0 pt-2 pb-3">
               <RoadmapIllustration className="mb-2.5 text-primary" />
               <h3 className="m-0">Your first roadmap</h3>
-              <p className="empty m-0">
+              <p className={ui(EMPTY, 'm-0')}>
                 A roadmap is the list of topics and questions you want to be
                 ready for, in weeks or sections, with what you have covered and
                 what came up in interviews. Import your study material, or start
@@ -142,7 +148,7 @@ export default async function RoadmapPage() {
               />
             </SidePanel>
           ))}
-          <div className="mt-[26px] flex justify-center [&_.disclosure-panel]:mx-auto [&_.disclosure-panel]:w-full [&_.disclosure-panel]:max-w-[640px]">
+          <div className="mt-[26px] flex justify-center [&_[data-ui~=disclosure-panel]]:mx-auto [&_[data-ui~=disclosure-panel]]:w-full [&_[data-ui~=disclosure-panel]]:max-w-[640px]">
             <Disclosure
               label="Add your own roadmap"
               variant={live.length ? 'secondary' : 'primary'}
@@ -162,7 +168,7 @@ export default async function RoadmapPage() {
                 <p key={r.id}>
                   <Link
                     prefetch={false}
-                    className="link"
+                    {...linkProps()}
                     href={`/roadmap/${r.id}`}
                   >
                     {r.title}

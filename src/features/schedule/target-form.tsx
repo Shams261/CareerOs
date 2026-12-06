@@ -6,6 +6,7 @@ import { closePanel } from '@/components/side-panel';
 import { blockAction } from './actions';
 import { OverlapCheck } from './overlap-check';
 import { QuickBlockFields } from './quick-fields';
+import { BLOCK_FORM } from './forms';
 
 /**
  * Schedule a problem or a lesson (WI-147): the plan's own Add a block form with the title and
@@ -36,7 +37,7 @@ export function ScheduleTargetForm({
     <ActionForm
       action={blockAction}
       label="Schedule"
-      className="block-form"
+      className={`block-form ${BLOCK_FORM}`}
       onSuccess={closePanel}
     >
       <input type="hidden" name="id" value="" />

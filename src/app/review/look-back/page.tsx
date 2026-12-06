@@ -10,6 +10,15 @@ import {
   SEASON_SIDE,
   SeasonGrid,
 } from '@/features/look-back/view';
+import { buttonProps, linkProps } from '@/components/ui/button-class';
+import {
+  CARD,
+  EYEBROW,
+  MUTED,
+  PAGE_HEAD_BUTTONS,
+  ui,
+} from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 
 export const metadata = { title: 'Look back' };
 
@@ -22,23 +31,23 @@ export default async function LookBack() {
   const data = await lookBack(user);
   return (
     <>
-      <Link className="link" href="/review" prefetch={false}>
+      <Link {...linkProps()} href="/review" prefetch={false}>
         <ArrowLeft size={14} aria-hidden="true" /> Weekly review
       </Link>
-      <p className="eyebrow mt-4">Look back</p>
-      <div className="page-head">
+      <p className={ui(EYEBROW, 'mt-4')}>Look back</p>
+      <div className={`page-head ${PAGE_HEAD_BUTTONS}`}>
         <h1>Your season so far</h1>
         {data && (
-          <span className="muted text-[14px]">
+          <span className={ui(MUTED, 'text-[14px]')}>
             {data.grid.range} · every square is one day
           </span>
         )}
       </div>
       {!data ? (
-        <section className="card" aria-labelledby="look-back-empty">
+        <section className={CARD} aria-labelledby="look-back-empty">
           <h2 id="look-back-empty">Nothing recorded yet</h2>
           <p>Your season starts with the first recorded session.</p>
-          <Link className="button" href="/today" prefetch={false}>
+          <Link {...buttonProps({})} href="/today" prefetch={false}>
             Open Today
           </Link>
         </section>
@@ -46,7 +55,7 @@ export default async function LookBack() {
         <div className={SEASON}>
           <div className={SEASON_CARD}>
             <SeasonGrid weeks={data.grid.weeks} />
-            <p className="muted m-0 text-[14px]">
+            <p className={ui(MUTED, 'm-0 text-[14px]')}>
               Open a square to see that day. A thin single ring is a rest day.
               {data.grid.clipped ? ' The last 26 weeks are shown.' : ''}
             </p>

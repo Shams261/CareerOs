@@ -6,6 +6,14 @@ import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
 import { itemOpAction } from '@/features/roadmap/actions';
 import { MARKS as MARK_ROW, POINTS, QUESTION } from './classes';
+import { buttonProps, linkProps } from '@/components/ui/button-class';
+import {
+  DRILL_CARD,
+  DRILL_KEY,
+  EYEBROW,
+  MUTED,
+  PLAIN_LIST,
+} from '@/components/ui/classes';
 
 type Mark = 'had' | 'partly' | 'missed';
 const MARKS: [Mark, string][] = [
@@ -76,7 +84,7 @@ export function RevisionDeck({
     const count = (m: Mark) =>
       Object.values(marks).filter((v) => v === m).length;
     return (
-      <section className="drill-card" aria-labelledby="deck-done">
+      <section className={DRILL_CARD} aria-labelledby="deck-done">
         <h2 id="deck-done" ref={heading} tabIndex={-1}>
           That’s today’s revision.
         </h2>
@@ -84,18 +92,18 @@ export function RevisionDeck({
           Had it {count('had')} · Partly {count('partly')} · Missed{' '}
           {count('missed')}
         </p>
-        <p className="muted">These marks are not saved.</p>
-        <ul className="plain-list">
+        <p className={MUTED}>These marks are not saved.</p>
+        <ul className={PLAIN_LIST}>
           {finished.map((i) => (
             <li
               key={i.id}
               className="flex flex-wrap items-center justify-between gap-x-3.5 gap-y-2 border-t border-t-divider py-2"
             >
               <span>
-                <Link className="link" href={i.href} prefetch={false}>
+                <Link {...linkProps()} href={i.href} prefetch={false}>
                   {i.title}
                 </Link>
-                <span className="muted"> · {i.roadmap}</span>
+                <span className={MUTED}> · {i.roadmap}</span>
               </span>
               <ActionForm
                 action={itemOpAction}
@@ -104,7 +112,7 @@ export function RevisionDeck({
                 className="m-0"
               >
                 <input type="hidden" name="id" value={i.id} />
-                <Button className="small" name="op" value="revised">
+                <Button size="small" name="op" value="revised">
                   <Check size={14} aria-hidden="true" /> Mark revised
                 </Button>
               </ActionForm>
@@ -113,7 +121,7 @@ export function RevisionDeck({
         </ul>
         <Button
           type="button"
-          className="secondary"
+          variant="secondary"
           onClick={() => {
             setMarks({});
             setAt(0);
@@ -126,15 +134,15 @@ export function RevisionDeck({
   }
 
   return (
-    <section className="drill-card" aria-labelledby="deck-question">
-      <p className="eyebrow">
+    <section className={DRILL_CARD} aria-labelledby="deck-question">
+      <p className={EYEBROW}>
         Card {at + 1} of {cards.length}
         {item ? ` · ${item.title}` : ''}
       </p>
       <h2 id="deck-question" ref={heading} tabIndex={-1} className={QUESTION}>
         {card.question}
       </h2>
-      {card.change && <p className="muted">{card.change}</p>}
+      {card.change && <p className={MUTED}>{card.change}</p>}
       {!open ? (
         <Button type="button" onClick={() => setOpen(true)}>
           Show the points
@@ -151,10 +159,10 @@ export function RevisionDeck({
               <button
                 key={m}
                 type="button"
-                className="button secondary small"
+                {...buttonProps({ variant: 'secondary', size: 'small' })}
                 onClick={() => mark(m)}
               >
-                <span className="drill-key" aria-hidden="true">
+                <span className={DRILL_KEY} aria-hidden="true">
                   {i + 1}
                 </span>{' '}
                 {label}

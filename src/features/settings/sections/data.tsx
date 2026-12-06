@@ -6,6 +6,8 @@ import { restoreCurriculumAction } from '@/features/curriculum/actions';
 import { SETTINGS_GROUP, SettingRow } from '../rows';
 import { dayKey, shortDate } from '@/lib/time';
 import type { SettingsView } from '../page-data';
+import { PLAIN_LIST, ui } from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 
 /** Data: the curriculum, export and, when it needs the owner, the system (Rumi and AI have their own group since WI-141). */
 export function DataGroup({ v }: { v: SettingsView }) {
@@ -21,7 +23,7 @@ export function DataGroup({ v }: { v: SettingsView }) {
           Data
         </h2>
       </div>
-      <ul className="plain-list attention-list">
+      <ul className={ui(PLAIN_LIST, 'attention-list look:m-0')}>
         {curriculum && (
           <SettingRow
             source="roadmap"

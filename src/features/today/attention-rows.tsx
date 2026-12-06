@@ -18,6 +18,9 @@ import {
 import { clearToDoAction } from './actions';
 import { todoKey } from './bell';
 import { attentionPage, type AttentionItem } from './domain';
+import { buttonProps } from '@/components/ui/button-class';
+import { MUTED, PLAIN_LIST, ui } from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 
 const icons = {
   'interview-prep': Briefcase,
@@ -175,7 +178,7 @@ export function BellLists({
           )}
         </div>
         {todos.length ? (
-          <ul className="plain-list attention-list">
+          <ul className={ui(PLAIN_LIST, 'attention-list look:m-0')}>
             {todos.map((item) => (
               <AttentionRow key={item.id} item={item} rest />
             ))}
@@ -194,7 +197,7 @@ export function AttentionPages({ items }: { items: AttentionItem[] }) {
   const view = attentionPage(items, page);
   return (
     <>
-      <ul className="plain-list attention-list">
+      <ul className={ui(PLAIN_LIST, 'attention-list look:m-0')}>
         {view.items.map((item) => (
           <AttentionRow key={item.id} item={item} />
         ))}
@@ -206,18 +209,18 @@ export function AttentionPages({ items }: { items: AttentionItem[] }) {
         >
           <button
             type="button"
-            className="button secondary small"
+            {...buttonProps({ variant: 'secondary', size: 'small' })}
             disabled={view.page === 1}
             onClick={() => setPage(view.page - 1)}
           >
             Previous
           </button>
-          <span className="muted">
+          <span className={MUTED}>
             Page {view.page} of {view.pages}
           </span>
           <button
             type="button"
-            className="button secondary small"
+            {...buttonProps({ variant: 'secondary', size: 'small' })}
             disabled={view.page === view.pages}
             onClick={() => setPage(view.page + 1)}
           >

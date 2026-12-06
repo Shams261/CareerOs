@@ -3,6 +3,8 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { AGENT_NAME } from '@/features/agent/constants';
 import { planFromDocAction } from './actions';
+import { buttonProps } from '@/components/ui/button-class';
+import { FORM_MESSAGE } from '@/components/ui/classes';
 
 /**
  * "Plan until the date" (WI-105): the doc's study order as plan cards in a new conversation
@@ -16,7 +18,7 @@ export function PlanUntilButton({ docId }: { docId: string }) {
     <>
       <button
         type="button"
-        className="button mt-4"
+        {...buttonProps({}, 'mt-4')}
         disabled={pending}
         aria-busy={pending || undefined}
         onClick={() =>
@@ -33,7 +35,7 @@ export function PlanUntilButton({ docId }: { docId: string }) {
           : 'Plan until the date'}
       </button>
       {error && (
-        <p className="form-message" role="alert">
+        <p className={FORM_MESSAGE} data-ui="form-message" role="alert">
           {error}
         </p>
       )}

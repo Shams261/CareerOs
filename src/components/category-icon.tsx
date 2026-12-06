@@ -11,6 +11,7 @@ import {
   Monitor,
 } from 'lucide-react';
 import { categoryKey } from '@/lib/categories';
+import { CATEGORY_ICON } from '@/components/ui/classes';
 
 const icons = {
   DSA: Code2,
@@ -33,5 +34,12 @@ export function CategoryIcon({
   size?: number;
 }) {
   const Icon = icons[categoryKey(category) as keyof typeof icons] ?? Circle;
-  return <Icon size={size} aria-hidden="true" className="category-icon" />;
+  return (
+    <Icon
+      size={size}
+      aria-hidden="true"
+      className={CATEGORY_ICON}
+      data-ui="category-icon"
+    />
+  );
 }

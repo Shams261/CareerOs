@@ -33,6 +33,8 @@ import { UntimedGoals } from '@/features/today/untimed';
 import { WeekSide } from '@/features/today/week-side';
 import { AddGoalForm } from '@/features/quicklog/goal-form';
 import { MAX_WEEK_GOALS } from '@/features/week/domain';
+import { buttonProps } from '@/components/ui/button-class';
+import { FORM_MESSAGE, ui } from '@/components/ui/classes';
 
 export const metadata = { title: 'Home' };
 
@@ -132,7 +134,7 @@ export default async function Today({
       {v.firstRun && (
         <>
           <p className="mb-4 text-right">
-            <PanelButton panel="log-work" className="link-button">
+            <PanelButton panel="log-work" {...buttonProps({ variant: 'link' })}>
               Already worked today? Record it
             </PanelButton>
           </p>
@@ -154,7 +156,11 @@ export default async function Today({
           <TodayHead v={v} />
           {isToday && <GoalPanel v={v} />}
           {v.generationError && (
-            <p role="alert" className="form-message mb-5">
+            <p
+              role="alert"
+              className={ui(FORM_MESSAGE, 'mb-5')}
+              data-ui="form-message"
+            >
               This week could not be planned: {v.generationError}. Check your
               routines on Goal.
             </p>
@@ -241,7 +247,10 @@ export default async function Today({
                 day <= today ? (
                   <PanelButton
                     panel="review"
-                    className="link-button text-[0.85rem] font-semibold"
+                    {...buttonProps(
+                      { variant: 'link' },
+                      'text-[0.85rem] font-semibold',
+                    )}
                   >
                     {reviewName}
                   </PanelButton>
@@ -253,7 +262,7 @@ export default async function Today({
                   {hero?.kind !== 'empty' && (
                     <PanelButton
                       panel="add-block"
-                      className="button secondary small"
+                      {...buttonProps({ variant: 'secondary', size: 'small' })}
                       data-shortcut="add-block"
                     >
                       <Plus size={15} aria-hidden="true" /> Add a goal
@@ -262,7 +271,10 @@ export default async function Today({
                   {isToday && (
                     <PanelButton
                       panel="log-work"
-                      className="link-button text-[0.92rem] font-semibold"
+                      {...buttonProps(
+                        { variant: 'link' },
+                        'text-[0.92rem] font-semibold',
+                      )}
                     >
                       Did something else
                     </PanelButton>

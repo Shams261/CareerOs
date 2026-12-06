@@ -6,6 +6,17 @@ import { plural } from '@/lib/copy';
 import { symbol, weekday, weekLabel } from '../labels';
 import { Bar, Fact, Facts, KINDS, KINDS_ROW } from './parts';
 import type { ReviewView } from '../page-data';
+import { linkProps } from '@/components/ui/button-class';
+import {
+  CARD,
+  JOB_FACTS,
+  LEARNING_HISTORY,
+  MUTED,
+  PLAIN_LIST,
+  STATUS_LINE,
+  ui,
+} from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 
 // The week's days side by side, as many columns as fit.
 const DAYS =
@@ -16,9 +27,9 @@ export function DetailsStep({ v }: { v: ReviewView }) {
   const { zone, w, s, carry, next, trend, history, max } = v;
   return (
     <>
-      <section className="card" aria-labelledby="execution-heading">
+      <section className={CARD} aria-labelledby="execution-heading">
         <h2 id="execution-heading">Execution</h2>
-        <dl className="job-facts">
+        <dl className={JOB_FACTS}>
           <Fact label="Planned goals" value={s.totals.planned} />
           <Fact label="Done" value={s.totals.completed} />
           <Fact label="Skipped" value={s.totals.skipped} />
@@ -45,17 +56,17 @@ export function DetailsStep({ v }: { v: ReviewView }) {
             <div key={d.day}>
               <strong>
                 {weekday(d.day)}{' '}
-                <span className="muted">{shortDate(d.day)}</span>
+                <span className={MUTED}>{shortDate(d.day)}</span>
               </strong>
-              <ul className="plain-list">
+              <ul className={PLAIN_LIST}>
                 {d.items.map((i) => (
                   <li key={i.id}>
                     <span aria-hidden="true">{symbol[i.state][0]}</span>{' '}
                     {i.title}{' '}
-                    <span className="muted">{symbol[i.state][1]}</span>
+                    <span className={MUTED}>{symbol[i.state][1]}</span>
                   </li>
                 ))}
-                {!d.items.length && <li className="muted">No plan</li>}
+                {!d.items.length && <li className={MUTED}>No plan</li>}
               </ul>
             </div>
           ))}
@@ -63,7 +74,7 @@ export function DetailsStep({ v }: { v: ReviewView }) {
         {s.routines.length > 0 && (
           <>
             <h3 className="mt-4">By category</h3>
-            <ul className="plain-list">
+            <ul className={PLAIN_LIST}>
               {s.routines.slice(0, 8).map((r) => (
                 <li key={r.label}>
                   {r.label}: {r.completed} done · {r.planned} planned
@@ -77,11 +88,11 @@ export function DetailsStep({ v }: { v: ReviewView }) {
         {trend.length > 0 && (
           <>
             <h3 className="mt-4">Recent weeks</h3>
-            <ul className={`plain-list ${KINDS} mt-2.5`}>
+            <ul className={ui(PLAIN_LIST, KINDS, 'mt-2.5')}>
               {trend.map((t) => (
                 <li key={t.monday} className={KINDS_ROW}>
                   <span>Week of {shortDate(t.monday)}</span>
-                  <span className="muted">
+                  <span className={MUTED}>
                     {formatMinutes(t.focus)} focus ·{' '}
                     {plural(t.applications, 'application')}
                   </span>
@@ -93,7 +104,7 @@ export function DetailsStep({ v }: { v: ReviewView }) {
         {w.goals.length > 0 && (
           <>
             <h3 className="mt-4">By goal</h3>
-            <ul className="plain-list">
+            <ul className={PLAIN_LIST}>
               {w.goals.map((g) => (
                 <li key={g.goal}>
                   {g.goal}: planned {formatMinutes(g.planned)} · actual{' '}
@@ -105,7 +116,7 @@ export function DetailsStep({ v }: { v: ReviewView }) {
         )}
       </section>
 
-      <section className="card" aria-labelledby="progress-heading">
+      <section className={CARD} aria-labelledby="progress-heading">
         <h2 id="progress-heading">Progress</h2>
         <h3>DSA{w.dsa.topic ? ` · current topic ${w.dsa.topic}` : ''}</h3>
         <Facts
@@ -120,7 +131,7 @@ export function DetailsStep({ v }: { v: ReviewView }) {
           ]}
         />
         {w.dsa.attempts > 0 && (
-          <p className="muted">
+          <p className={MUTED}>
             Practice now:{' '}
             {(['RED', 'YELLOW', 'GREEN'] as const)
               .map(
@@ -165,11 +176,11 @@ export function DetailsStep({ v }: { v: ReviewView }) {
           <>
             <h3 className="mt-4">Interview notes this week</h3>
             {w.reflections.map((r) => (
-              <article className="learning-history" key={r.id}>
+              <article className={LEARNING_HISTORY} key={r.id}>
                 <h4>
                   <Link
                     prefetch={false}
-                    className="link"
+                    {...linkProps()}
                     href={`/jobs/${r.applicationId}#round-${r.id}`}
                   >
                     {r.company} — {r.title}
@@ -177,10 +188,10 @@ export function DetailsStep({ v }: { v: ReviewView }) {
                 </h4>
                 {r.toImprove && <p>Improve: “{r.toImprove}”</p>}
                 {r.wentWell && (
-                  <p className="muted">Went well: “{r.wentWell}”</p>
+                  <p className={MUTED}>Went well: “{r.wentWell}”</p>
                 )}
                 {r.topicsAsked && (
-                  <p className="muted">Topics: {r.topicsAsked}</p>
+                  <p className={MUTED}>Topics: {r.topicsAsked}</p>
                 )}
               </article>
             ))}
@@ -192,9 +203,9 @@ export function DetailsStep({ v }: { v: ReviewView }) {
         carry.learning.length ||
         carry.jobs.length ||
         s.unrecordedBlocks.length) > 0 && (
-        <section className="card" aria-labelledby="carry-heading">
+        <section className={CARD} aria-labelledby="carry-heading">
           <h2 id="carry-heading">Still open</h2>
-          <ul className="plain-list">
+          <ul className={PLAIN_LIST}>
             {carry.dsa.length > 0 && (
               <li>
                 DSA revisions missed, ladder still on: {carry.dsa.length}{' '}
@@ -202,7 +213,7 @@ export function DetailsStep({ v }: { v: ReviewView }) {
                   <Link
                     prefetch={false}
                     key={p.id}
-                    className="link mr-2"
+                    {...linkProps('mr-2')}
                     href={`/dsa/${p.id}`}
                   >
                     {p.title}
@@ -217,7 +228,7 @@ export function DetailsStep({ v }: { v: ReviewView }) {
                   <Link
                     prefetch={false}
                     key={t.id}
-                    className="link mr-2"
+                    {...linkProps('mr-2')}
                     href={`/learn/topics/${t.id}`}
                   >
                     {t.title}
@@ -232,7 +243,7 @@ export function DetailsStep({ v }: { v: ReviewView }) {
                   <Link
                     prefetch={false}
                     key={a.id}
-                    className="link mr-2"
+                    {...linkProps('mr-2')}
                     href={`/jobs/${a.id}`}
                   >
                     {a.company}
@@ -247,7 +258,7 @@ export function DetailsStep({ v }: { v: ReviewView }) {
                   <Link
                     prefetch={false}
                     key={b.id}
-                    className="link mr-2"
+                    {...linkProps('mr-2')}
                     href={`/today?date=${b.day}`}
                   >
                     {b.title} ({weekday(b.day)})
@@ -260,15 +271,15 @@ export function DetailsStep({ v }: { v: ReviewView }) {
       )}
 
       {next && (
-        <section className="card" aria-labelledby="preview-heading">
+        <section className={CARD} aria-labelledby="preview-heading">
           <h2 id="preview-heading">
             Next week&apos;s schedule{' '}
-            <span className="muted">
+            <span className={MUTED}>
               · {next.generatedDays} of 7 days planned
             </span>
           </h2>
           {next.dsa.weak.length > 0 && (
-            <p className="status-line">
+            <p className={STATUS_LINE}>
               Shaky and okay problems:{' '}
               {next.dsa.weak
                 .map(
@@ -279,7 +290,7 @@ export function DetailsStep({ v }: { v: ReviewView }) {
             </p>
           )}
           {next.learning.needsReview.length > 0 && (
-            <p className="status-line">
+            <p className={STATUS_LINE}>
               Needs review:{' '}
               {next.learning.needsReview.map((t) => t.title).join(', ')}
             </p>
@@ -289,18 +300,18 @@ export function DetailsStep({ v }: { v: ReviewView }) {
               <div key={d.day}>
                 <strong>
                   {weekday(d.day)}{' '}
-                  <span className="muted">
+                  <span className={MUTED}>
                     {d.generated ? 'planned' : 'from routines'}
                   </span>
                 </strong>
-                <ul className="plain-list">
+                <ul className={PLAIN_LIST}>
                   {d.items.map((i, n) => (
                     <li key={n}>
                       {hhmm(i.start, zone)}–{hhmm(i.end, zone)} {i.title}
                     </li>
                   ))}
                   {!d.items.length && (
-                    <li className="muted">Nothing scheduled</li>
+                    <li className={MUTED}>Nothing scheduled</li>
                   )}
                 </ul>
               </div>
@@ -309,17 +320,17 @@ export function DetailsStep({ v }: { v: ReviewView }) {
         </section>
       )}
 
-      <section className="card" aria-labelledby="history-heading">
+      <section className={CARD} aria-labelledby="history-heading">
         <h2 id="history-heading">Past reviews</h2>
         {history.length ? (
-          <ul className="plain-list">
+          <ul className={PLAIN_LIST}>
             {history.map((h) => {
               const m = h.weekStart.toISOString().slice(0, 10);
               return (
                 <li key={m}>
                   <Link
                     prefetch={false}
-                    className="link"
+                    {...linkProps()}
                     href={`/review?week=${m}`}
                   >
                     {weekLabel(m)}
@@ -332,12 +343,12 @@ export function DetailsStep({ v }: { v: ReviewView }) {
             })}
           </ul>
         ) : (
-          <p className="muted">No written reviews yet.</p>
+          <p className={MUTED}>No written reviews yet.</p>
         )}
-        <p className="status-line mt-4">
+        <p className={ui(STATUS_LINE, 'mt-4')}>
           <Link
             prefetch={false}
-            className="link"
+            {...linkProps()}
             href="/settings#notifications-heading"
           >
             Reminder preference in Settings

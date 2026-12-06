@@ -8,6 +8,22 @@ import { SubjectForm } from '@/features/learning/forms';
 import { TopicList } from '@/features/learning/components';
 import { Disclosure } from '@/components/disclosure';
 import { ArrowRight } from 'lucide-react';
+import { linkProps } from '@/components/ui/button-class';
+import {
+  CARD,
+  CARD_FLAT,
+  DSA_ITEM,
+  EYEBROW,
+  FORM_GRID,
+  LEARNING_NOTES,
+  MUTED,
+  PAGE_HEAD_BUTTONS,
+  SECTION_HEAD,
+  SETUP_CARD,
+  STATUS_LINE,
+  ui,
+} from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 export const metadata = { title: 'Learn' };
 export default async function Learn() {
   const user = await owner(),
@@ -23,8 +39,8 @@ export default async function Learn() {
       weekly.studied || weekly.reviewed || weekly.ready || weekly.minutes;
   return (
     <>
-      <p className="eyebrow">Technical learning</p>
-      <div className="page-head">
+      <p className={EYEBROW}>Technical learning</p>
+      <div className={`page-head ${PAGE_HEAD_BUTTONS}`}>
         <h1>Learning</h1>
         {data.subjects.length > 0 && (
           <Disclosure label="Add subject" variant="primary">
@@ -33,9 +49,9 @@ export default async function Learn() {
         )}
       </div>
       {!data.subjects.length ? (
-        <section className="card setup-card" aria-labelledby="setup-heading">
+        <section className={SETUP_CARD} aria-labelledby="setup-heading">
           <BrandMark className="mb-3.5 h-6 w-12 text-border-strong" />
-          <p className="eyebrow">Start here</p>
+          <p className={EYEBROW}>Start here</p>
           <h2 id="setup-heading">Learning is organised by subject.</h2>
           <p>
             Add the subject you are focusing on now. Topics, notes and reviews
@@ -45,15 +61,15 @@ export default async function Learn() {
         </section>
       ) : (
         <>
-          <section className="card border-t-[3px] border-t-primary">
-            <div className="form-grid">
+          <section className={ui(CARD, 'border-t-[3px] border-t-primary')}>
+            <div className={FORM_GRID} data-ui="form-grid">
               <div>
-                <p className="eyebrow">Current focus</p>
+                <p className={EYEBROW}>Current focus</p>
                 <h2 className="mt-3">
                   {current ? (
                     <Link
                       prefetch={false}
-                      className="link"
+                      {...linkProps()}
                       href={`/learn/subjects/${current.id}`}
                     >
                       {current.name}
@@ -62,20 +78,20 @@ export default async function Learn() {
                     'No current focus'
                   )}
                 </h2>
-                <p className="muted">
+                <p className={MUTED}>
                   {current
                     ? `${data.topics.filter((t) => t.subjectId === current.id).length} topics`
                     : 'Choose a subject below and mark it as the current focus.'}
                 </p>
               </div>
               <div>
-                <p className="eyebrow">This week</p>
+                <p className={EYEBROW}>This week</p>
                 <h2 className="mt-3">
                   {weekHasData
                     ? `${weekly.studied} studied · ${weekly.reviewed} reviewed`
                     : 'Nothing recorded yet'}
                 </h2>
-                <p className="muted">
+                <p className={MUTED}>
                   {weekHasData
                     ? `${weekly.ready} became interview ready · ${weekly.minutes} min recorded`
                     : `${queue.length} review${queue.length === 1 ? '' : 's'} due`}
@@ -85,12 +101,12 @@ export default async function Learn() {
             </div>
           </section>
           <section
-            className="card"
+            className={CARD}
             id="review-queue"
             aria-labelledby="queue-heading"
           >
             <h2 id="queue-heading">Due for review</h2>
-            {!queue.length && <p className="muted">Nothing due.</p>}
+            {!queue.length && <p className={MUTED}>Nothing due.</p>}
             {(['overdue', 'today', 'upcoming'] as const)
               .filter((group) => queue.some((t) => dueState(t, day) === group))
               .map((group) => (
@@ -109,7 +125,7 @@ export default async function Learn() {
                 </div>
               ))}
           </section>
-          <section className="card" aria-labelledby="next-heading">
+          <section className={CARD} aria-labelledby="next-heading">
             <h2 id="next-heading">
               Next up{current ? ` in ${current.name}` : ''}
             </h2>
@@ -127,13 +143,13 @@ export default async function Learn() {
                 day={day}
               />
             ) : (
-              <p className="muted">
+              <p className={MUTED}>
                 {current ? (
                   <>
                     No unstarted topics.{' '}
                     <Link
                       prefetch={false}
-                      className="link"
+                      {...linkProps()}
                       href={`/learn/subjects/${current.id}`}
                     >
                       Add a topic <ArrowRight size={14} aria-hidden="true" />
@@ -145,23 +161,23 @@ export default async function Learn() {
               </p>
             )}
           </section>
-          <section className="card flat" aria-labelledby="subjects-heading">
-            <div className="section-head">
+          <section className={CARD_FLAT} aria-labelledby="subjects-heading">
+            <div className={SECTION_HEAD} data-ui="section-head">
               <h2 id="subjects-heading">Subjects</h2>
             </div>
             {active.map((s) => {
               const ts = data.topics.filter((t) => t.subjectId === s.id);
               return (
-                <div className="dsa-item" key={s.id}>
+                <div className={DSA_ITEM} data-ui="dsa-item" key={s.id}>
                   <Link
                     prefetch={false}
-                    className="link"
+                    {...linkProps()}
                     href={`/learn/subjects/${s.id}`}
                   >
                     {s.name}
                     {s.id === current?.id ? ' · Current focus' : ''}
                   </Link>
-                  <p className="muted">
+                  <p className={MUTED}>
                     {ts.length} topics ·{' '}
                     {ts.filter((t) => t.status === 'INTERVIEW_READY').length}{' '}
                     interview ready ·{' '}
@@ -172,7 +188,7 @@ export default async function Learn() {
                 </div>
               );
             })}
-            {!active.length && <p className="muted">No active subjects.</p>}
+            {!active.length && <p className={MUTED}>No active subjects.</p>}
             {data.subjects.length > active.length && (
               <Disclosure
                 variant="link"
@@ -185,43 +201,43 @@ export default async function Learn() {
                     <p key={s.id}>
                       <Link
                         prefetch={false}
-                        className="link"
+                        {...linkProps()}
                         href={`/learn/subjects/${s.id}`}
                       >
                         {s.name}
                       </Link>{' '}
-                      <span className="muted">· {statusLabel(s.status)}</span>
+                      <span className={MUTED}>· {statusLabel(s.status)}</span>
                     </p>
                   ))}
               </Disclosure>
             )}
           </section>
           {data.recent.length > 0 && (
-            <section className="card flat" aria-labelledby="recent-heading">
+            <section className={CARD_FLAT} aria-labelledby="recent-heading">
               <h2 id="recent-heading">Recent activity</h2>
               {data.recent.map((a) => (
-                <div className="dsa-item" key={a.id}>
+                <div className={DSA_ITEM} data-ui="dsa-item" key={a.id}>
                   <Link
                     prefetch={false}
-                    className="link"
+                    {...linkProps()}
                     href={`/learn/topics/${a.topicId}`}
                   >
                     {a.topic.subject.name} — {a.topic.title}
                   </Link>
-                  <p className="muted">
+                  <p className={MUTED}>
                     {statusLabel(a.activityType)} ·{' '}
                     {dayKey(a.performedAt, user.timezone)} ·{' '}
                     {statusLabel(a.statusAfter)}
                   </p>
-                  {a.notes && <p className="learning-notes">{a.notes}</p>}
+                  {a.notes && <p className={LEARNING_NOTES}>{a.notes}</p>}
                 </div>
               ))}
             </section>
           )}
-          <p className="status-line mb-5">
+          <p className={ui(STATUS_LINE, 'mb-5')}>
             <Link
               prefetch={false}
-              className="link"
+              {...linkProps()}
               href="/settings#notifications-heading"
             >
               Reminder settings

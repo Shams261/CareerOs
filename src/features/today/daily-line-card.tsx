@@ -4,6 +4,8 @@ import { useSecondTick } from '@/lib/clock-tick';
 import { RefreshCw } from 'lucide-react';
 import { clockLabel, dailyQuote, greeting, type DayPart } from './daily-line';
 import styles from './daily-line.module.css';
+import { buttonProps } from '@/components/ui/button-class';
+import { CHECK } from '@/components/ui/classes';
 
 /**
  * The daily line is a per-browser choice (Settings → Appearance). Since WI-152 (the owner's
@@ -52,14 +54,14 @@ const useDailyLineEnabled = (initial = true) => {
 
 export function DailyLineToggle({
   label = 'On',
-  className = 'check',
+  className = CHECK,
 }: {
   label?: string;
   className?: string;
 }) {
   const enabled = useDailyLineEnabled();
   return (
-    <label className={className}>
+    <label className={className} data-ui="check">
       <input
         type="checkbox"
         checked={enabled}
@@ -131,7 +133,7 @@ export function DailyLine({
         <span className={styles['daily-by']}> — {quote.by}</span>
         <button
           type="button"
-          className={`link-button ${styles['daily-another']}`}
+          {...buttonProps({ variant: 'link' }, styles['daily-another'])}
           onClick={() => setOffset((o) => o + 1)}
           aria-label="Another quotation"
         >
@@ -170,7 +172,10 @@ export function QuoteLine({
       <span className="not-italic text-meta"> {quote.by}</span>
       <button
         type="button"
-        className="link-button ml-1 inline-grid size-8 place-items-center align-middle"
+        {...buttonProps(
+          { variant: 'link' },
+          'ml-1 inline-grid size-8 place-items-center align-middle',
+        )}
         onClick={() => setOffset((o) => o + 1)}
         aria-label="Another quotation"
       >

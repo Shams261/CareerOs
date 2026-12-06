@@ -17,6 +17,8 @@ import { VoiceSettings } from '@/features/agent/voice-settings';
 import { readVoiceLang, VOICE_LANGS } from '@/features/agent/voice-domain';
 import { AGENT_NAME } from '@/features/agent/constants';
 import type { SettingsView } from '../page-data';
+import { PLAIN_LIST, ui } from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 
 const voiceLangName = (code: string) =>
   VOICE_LANGS.find(([c]) => c === code)?.[1] ?? 'English (India)';
@@ -38,7 +40,7 @@ export function RumiGroup({ v }: { v: SettingsView }) {
           {AGENT_NAME} and AI
         </h2>
       </div>
-      <ul className="plain-list attention-list">
+      <ul className={ui(PLAIN_LIST, 'attention-list look:m-0')}>
         <SettingRow
           source="roadmap"
           icon={<MessagesSquare size={22} />}

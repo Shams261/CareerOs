@@ -9,6 +9,8 @@ import {
 import { Ellipsis } from 'lucide-react';
 import { opensUp } from '@/components/menu-room';
 import { cn } from '@/lib/utils';
+import { buttonProps } from '@/components/ui/button-class';
+import { ACTIONS, ui } from '@/components/ui/classes';
 
 /**
  * The row's menu, open: a small card under (or above) its button, its entries stacked and
@@ -17,9 +19,9 @@ import { cn } from '@/lib/utils';
 const MENU = cn(
   'absolute top-[calc(100%+6px)] right-0 z-[6] grid min-w-[200px] gap-0.5 rounded-[12px] border border-border bg-surface p-1.5 [box-shadow:var(--shadow-md)]',
   'data-[up]:top-auto data-[up]:bottom-[calc(100%+6px)] phone:left-auto phone:max-w-[calc(100vw-32px)]',
-  '[&_.button]:w-full [&_.button]:justify-start [&_.button]:border-transparent [&_.button]:bg-transparent [&_.button]:shadow-none [&_.button:hover]:bg-subtle phone:[&_.button]:min-h-10',
+  '[&_[data-ui~=button]]:w-full [&_[data-ui~=button]]:justify-start [&_[data-ui~=button]]:border-transparent [&_[data-ui~=button]]:bg-transparent [&_[data-ui~=button]]:shadow-none [&_[data-ui~=button]:hover]:bg-subtle phone:[&_[data-ui~=button]]:min-h-10',
   '[&_[data-skip]]:grid [&_[data-skip-ask]]:static [&_[data-skip-ask]]:w-auto [&_[data-skip-ask]]:border-0 [&_[data-skip-ask]]:px-2 [&_[data-skip-ask]]:pt-1 [&_[data-skip-ask]]:pb-1.5 [&_[data-skip-ask]]:shadow-none',
-  '[&_[data-skip-ask]_.actions_.button]:w-auto [&_[data-skip-ask]_.actions_.button]:border-border [&_[data-skip-ask]_.actions_.button:not(.secondary)]:bg-primary [&_[data-skip-ask]_.actions_.button:not(.secondary)]:text-[color:var(--on-primary)]',
+  '[&_[data-skip-ask]_[data-ui~=actions]_[data-ui~=button]]:w-auto [&_[data-skip-ask]_[data-ui~=actions]_[data-ui~=button]]:border-border [&_[data-skip-ask]_[data-ui~=actions]_[data-ui~=button]:not([data-ui~=secondary])]:bg-primary [&_[data-skip-ask]_[data-ui~=actions]_[data-ui~=button]:not([data-ui~=secondary])]:text-[color:var(--on-primary)]',
 );
 
 /**
@@ -78,11 +80,11 @@ export function SecondaryActions({
       <button
         ref={toggle}
         type="button"
-        className={cn(
-          'button secondary',
+        {...buttonProps(
+          { variant: 'secondary', size: always ? 'small' : undefined },
           always
             ? // The row's quiet "⋯": no box, the meta ink, a 40px target on a phone.
-              'small min-h-7 border-0 bg-transparent bg-none px-1 py-0 text-meta hover:text-primary phone:min-h-10 phone:min-w-10'
+              'min-h-7 border-0 bg-transparent bg-none px-1 py-0 text-meta hover:text-primary phone:min-h-10 phone:min-w-10'
             : 'hidden phone:inline-flex phone:min-w-11 phone:px-2.5',
         )}
         aria-expanded={open}
@@ -124,7 +126,10 @@ export function SkipStep({
     return (
       <button
         type="button"
-        className={`button secondary${small ? ' small' : ''}`}
+        {...buttonProps({
+          variant: 'secondary',
+          size: small ? 'small' : undefined,
+        })}
         onClick={() => setAsking(true)}
       >
         Skip<span className="sr-only">: {title}</span>
@@ -134,7 +139,10 @@ export function SkipStep({
     <span className="relative inline-flex" data-skip>
       <button
         type="button"
-        className={`button secondary${small ? ' small' : ''}`}
+        {...buttonProps({
+          variant: 'secondary',
+          size: small ? 'small' : undefined,
+        })}
         aria-expanded="true"
         onClick={() => setAsking(false)}
       >
@@ -160,13 +168,17 @@ export function SkipStep({
             }
           }}
         />
-        <span className="actions flex gap-1.5">
-          <button className="button small" name="action" value="skip">
+        <span className={ui(ACTIONS, 'flex gap-1.5')} data-ui="actions">
+          <button
+            {...buttonProps({ size: 'small' })}
+            name="action"
+            value="skip"
+          >
             Skip goal<span className="sr-only">: {title}</span>
           </button>
           <button
             type="button"
-            className="button secondary small"
+            {...buttonProps({ variant: 'secondary', size: 'small' })}
             onClick={() => setAsking(false)}
           >
             Keep

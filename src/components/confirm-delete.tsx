@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
 import type { ActionState } from '@/lib/action-state';
+import { buttonProps } from '@/components/ui/button-class';
+import { ACTIONS } from '@/components/ui/classes';
 
 /**
  * Delete with one confirmation (WI-060): the first press asks in place, naming what goes;
@@ -34,7 +36,7 @@ export function ConfirmDelete({
     return (
       <button
         type="button"
-        className="button destructive small"
+        {...buttonProps({ variant: 'destructive', size: 'small' })}
         aria-label={name}
         onClick={() => setAsking(true)}
       >
@@ -47,18 +49,18 @@ export function ConfirmDelete({
       label={name ?? label}
       broadcast={broadcast}
       closeOnSuccess={closeOnSuccess}
-      className="confirm-delete"
+      className="look:grid look:gap-2 look:rounded-md look:border look:border-danger-soft look:bg-surface-2 look:p-3"
       onSuccess={() => setAsking(false)}
     >
       <input type="hidden" name="id" value={id} />
-      <p className="confirm-delete-question">{question}</p>
-      <div className="actions">
-        <Button variant="destructive" className="small">
+      <p className="look:m-0 look:font-semibold look:text-ink">{question}</p>
+      <div className={ACTIONS} data-ui="actions">
+        <Button variant="destructive" size="small">
           {label}
         </Button>
         <button
           type="button"
-          className="button secondary small"
+          {...buttonProps({ variant: 'secondary', size: 'small' })}
           onClick={() => setAsking(false)}
         >
           Keep

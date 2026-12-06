@@ -11,6 +11,15 @@
 @custom-variant phone (@media (max-width: 700px));
 /* Dark is the owner's choice in Settings (`html.dark`), never the system's. */
 @custom-variant dark (&:where(.dark, .dark *));
+/*
+ * A shared look (a button, a card, a menu): its classes sit in a sub-layer under the utilities,
+ * where the hand-written rules used to sit, so any utility on the element still wins.
+ */
+@custom-variant look {
+  @layer look {
+    @slot;
+  }
+}
 
 /*
  * Silsila's tokens as Tailwind's theme. Colours read the runtime tokens (`inline`), so dark mode
@@ -63,4 +72,391 @@
   --font-ui: var(--font-ui);
   --font-display: var(--font-display);
   --radius-pill: var(--radius-pill);
+}
+
+/*
+ * The element defaults (WI-137 final step): what every page's html, body, headings, links and
+ * form controls look like before a class says otherwise. Tailwind's base layer, after its
+ * preflight, so a utility on an element still wins.
+ */
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0;
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-ui), Inter, system-ui, sans-serif;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    font-size: 15px;
+  }
+  a {
+    text-decoration: none;
+    color: inherit;
+  }
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+  button,
+  a,
+  input {
+    outline-offset: 4px;
+  }
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  summary:focus-visible {
+    outline: 3px solid var(--focus);
+  }
+  button {
+    cursor: pointer;
+  }
+  h1 {
+    font-size: 36px;
+    letter-spacing: -1.3px;
+    line-height: 1.2;
+    font-weight: 600;
+    margin: 8px 0 12px;
+  }
+  h2 {
+    font-size: 19px;
+    font-weight: 600;
+    margin: 0 0 18px;
+  }
+  h3 {
+    font-size: 15px;
+    font-weight: 600;
+  }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    text-align: left;
+    font-size: 13px;
+  }
+  td,
+  th {
+    padding: 18px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  th {
+    color: var(--muted);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  label {
+    display: block;
+    margin: 14px 0;
+  }
+  input[type='time'] {
+    border: 1px solid var(--border);
+    padding: 10px;
+    border-radius: 6px;
+    margin-left: 12px;
+  }
+  @media (max-width: 700px) {
+    h1 {
+      font-size: 30px;
+    }
+  }
+  fieldset {
+    border: 0;
+    padding: 0;
+    min-width: 0;
+  }
+  input:not([type='checkbox']):not([type='hidden']),
+  select,
+  textarea {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--foreground);
+    padding: 10px;
+    border-radius: 10px;
+    margin: 6px 0 0;
+  }
+  textarea {
+    min-height: 70px;
+    resize: vertical;
+  }
+  label {
+    font-size: 13px;
+  }
+  input[type='checkbox'] {
+    accent-color: var(--primary);
+  }
+  summary {
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--primary);
+    line-height: 1.7;
+  }
+  details[open] > summary {
+    margin-bottom: 16px;
+  }
+  h1 {
+    font-size: clamp(28px, 3vw, 36px);
+    letter-spacing: -0.035em;
+  }
+  h2 {
+    letter-spacing: -0.02em;
+  }
+  input:not([type='checkbox']):not([type='hidden']),
+  select,
+  textarea {
+    background: var(--surface-2);
+    min-height: 44px;
+    border-color: var(--border);
+  }
+  input:hover,
+  select:hover,
+  textarea:hover {
+    border-color: var(--stone);
+  }
+  input[type='checkbox'] {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+  }
+  summary {
+    min-height: 32px;
+    padding: 4px 0;
+  }
+  ::selection {
+    background: var(--tint);
+    color: var(--foreground);
+  }
+  kbd {
+    display: inline-block;
+    min-width: 26px;
+    padding: 3px 7px;
+    border: 1px solid var(--border-strong);
+    border-bottom-width: 2px;
+    border-radius: 6px;
+    background: var(--surface-muted);
+    font-family: var(--font-ui);
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+  }
+  h4 {
+    margin: 0 0 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--foreground);
+  }
+  p svg,
+  span > svg {
+    display: inline-block;
+    vertical-align: -0.15em;
+  }
+  /* WI-087: text size. The whole app scales a step up on screens wider than a phone; `--ui-zoom`
+   keeps viewport-based heights honest under the scale. */
+  html {
+    --ui-zoom: 1;
+    /* A control reached by the keyboard or a link is never left under the header. */
+    scroll-padding-top: 76px;
+  }
+  @media (min-width: 701px) {
+    html[data-size='large'] {
+      zoom: 1.12;
+      --ui-zoom: 1.12;
+    }
+  }
+  @media (min-width: 701px) {
+    html[data-size='larger'] {
+      zoom: 1.25;
+      --ui-zoom: 1.25;
+    }
+  }
+}
+
+/* The motion names that utilities and the remaining rules call by name (`animate-[rise-in_…]`). */
+@keyframes silsila-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes silsila-rise {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes silsila-breathe {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.35;
+    }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes silsila-shimmer {
+    50% {
+      opacity: 0.55;
+    }
+  }
+}
+@keyframes silsila-pop {
+  0% {
+    transform: scale(0.8);
+  }
+  40% {
+    transform: scale(1.35);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes silsila-slide-in {
+    from {
+      transform: translateX(24px);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+}
+@keyframes rumi-lid {
+  0%,
+  93%,
+  100% {
+    transform: scaleY(0);
+  }
+  95%,
+  97% {
+    transform: scaleY(1);
+  }
+}
+@keyframes rumi-breathe {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.025, 1.015);
+  }
+}
+@keyframes rumi-pose-sway {
+  from {
+    transform: rotate(-2.5deg);
+  }
+  to {
+    transform: rotate(2.5deg);
+  }
+}
+@keyframes rumi-bob {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-3px);
+  }
+}
+@keyframes rumi-float {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-7px);
+  }
+}
+@keyframes rumi-zzz {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  30% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+@keyframes week-glow {
+  0% {
+    box-shadow: 0 0 0 0 var(--primary-soft);
+  }
+  40% {
+    box-shadow: 0 0 0 6px var(--primary-soft);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+@keyframes week-rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes done-burst {
+  0% {
+    opacity: 0;
+    transform: rotate(calc(var(--n) * 45deg)) translateX(0);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(calc(var(--n) * 45deg)) translateX(22px);
+  }
+}
+@keyframes row-land {
+  0% {
+    background: var(--tint);
+    transform: translateY(6px);
+  }
+  30% {
+    transform: translateY(0);
+  }
+  100% {
+    background: transparent;
+  }
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes ring-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes rumi-mic-pulse {
+    50% {
+      box-shadow: 0 0 0 6px var(--primary-soft);
+    }
+  }
 }

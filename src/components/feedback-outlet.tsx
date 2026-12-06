@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { Check } from 'lucide-react';
 import { subscribeFeedback, type Feedback } from './feedback-channel';
 import { SUCCESS_VISIBLE_MS, UNDO_VISIBLE_MS, UndoButton } from './action-form';
+import { linkProps } from '@/components/ui/button-class';
+import { FORM_SUCCESS, ui } from '@/components/ui/classes';
 
 /**
  * Shows the success message (with its Undo or link) of any `ActionForm` that broadcasts on `channel`.
@@ -31,7 +33,11 @@ export function FeedbackOutlet({
   if (!shown) return null;
   const { state } = shown;
   return (
-    <p className={`form-success ${className}`} role="status">
+    <p
+      className={ui(FORM_SUCCESS, className)}
+      data-ui="form-success"
+      role="status"
+    >
       <Check size={14} aria-hidden="true" />
       {state.message}
       {state.undo && (
@@ -41,7 +47,7 @@ export function FeedbackOutlet({
         />
       )}
       {state.link && (
-        <Link className="link" href={state.link.href} prefetch={false}>
+        <Link {...linkProps()} href={state.link.href} prefetch={false}>
           {state.link.label}
         </Link>
       )}

@@ -27,6 +27,18 @@ import type { Row } from './week-items';
 import { StudyHint } from './study-hint';
 import { cn } from '@/lib/utils';
 import { statusBadgeClass } from './classes';
+import { buttonProps, linkProps } from '@/components/ui/button-class';
+import {
+  CHIP,
+  EYEBROW,
+  ITEM_LINKS,
+  MENU_ITEM,
+  MENU_ITEM_DANGER,
+  MUTED,
+  PLAIN_LIST,
+  pillClass,
+  ui,
+} from '@/components/ui/classes';
 
 // A part of the card and the small capital label over it.
 const BLOCK = 'grid gap-2';
@@ -61,7 +73,7 @@ const TOOLS =
 // The foot: one primary, Asked in an interview and the menu on one line with room between.
 // (Its old top rule named a token that does not exist, so no line was ever drawn.)
 const FOOT =
-  'flex flex-wrap items-center gap-x-3 gap-y-2 pt-3.5 [&_.more-menu]:ml-0';
+  'flex flex-wrap items-center gap-x-3 gap-y-2 pt-3.5 [&_[data-ui~=more-menu]]:ml-0';
 // A card kept from Grill Me.
 const KEPT =
   'grid gap-1 rounded-md border border-border px-3 py-2.5 [&_form]:m-0 [&_p]:m-0';
@@ -170,12 +182,12 @@ export function ItemBody({
       {meta.length > 0 && (
         <p className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-[13.5px] text-ink-2">
           {item.askedInInterview && (
-            <span className="pill success">Asked in an interview</span>
+            <span className={pillClass('success')}>Asked in an interview</span>
           )}
           {facts?.difficulty && <span>{facts.difficulty}</span>}
           {estimate && <span>{estimate}</span>}
           {!practice && status !== 'DONE' && (
-            <span className="muted">Revision 7 days after done</span>
+            <span className={MUTED}>Revision 7 days after done</span>
           )}
         </p>
       )}
@@ -185,7 +197,11 @@ export function ItemBody({
             <dt className={STAT_NAME}>Confidence</dt>
             <dd className={STAT_VALUE}>
               <span
-                className={`pill ${links.dsaProblem.attemptsCount ? tone[links.dsaProblem.confidence] : ''}`}
+                className={pillClass(
+                  links.dsaProblem.attemptsCount
+                    ? tone[links.dsaProblem.confidence]
+                    : null,
+                )}
               >
                 {links.dsaProblem.attemptsCount
                   ? confidenceWord(links.dsaProblem.confidence)
@@ -214,12 +230,12 @@ export function ItemBody({
       {facts && (facts.lists.length > 0 || facts.companies.length > 0) && (
         <p className="flex flex-wrap gap-1.5">
           {facts.lists.map((l) => (
-            <span className="chip" key={l}>
+            <span className={CHIP} key={l}>
               {l}
             </span>
           ))}
           {facts.companies.length > 0 && (
-            <span className="chip">Asked at {facts.companies.join(', ')}</span>
+            <span className={CHIP}>Asked at {facts.companies.join(', ')}</span>
           )}
         </p>
       )}
@@ -262,7 +278,7 @@ export function ItemBody({
       {(references.length > 0 || item.url) && (
         <div className={BLOCK}>
           <b className={LABEL}>{practice ? 'Solve' : 'Study here first'}</b>
-          <ul className="plain-list grid gap-1.5">
+          <ul className={ui(PLAIN_LIST, 'grid gap-1.5')}>
             {item.url && (
               <li>
                 <a
@@ -313,18 +329,18 @@ export function ItemBody({
         </div>
       )}
       {(links.learningTopic || links.dsaTopic) && (
-        <p className="item-links">
+        <p className={ITEM_LINKS}>
           {links.learningTopic && (
             <Link
               prefetch={false}
-              className="link"
+              {...linkProps()}
               href={`/learn/topics/${links.learningTopic.id}`}
             >
               {links.learningTopic.subject} — {links.learningTopic.title}
             </Link>
           )}
           {links.dsaTopic && (
-            <span className="muted">Practice topic: {links.dsaTopic.name}</span>
+            <span className={MUTED}>Practice topic: {links.dsaTopic.name}</span>
           )}
         </p>
       )}
@@ -360,7 +376,7 @@ export function ItemBody({
                 {grillable && (
                   <button
                     type="button"
-                    className="button secondary small"
+                    {...buttonProps({ variant: 'secondary', size: 'small' })}
                     data-grill-open
                     onClick={() => study('grill')}
                   >
@@ -370,7 +386,7 @@ export function ItemBody({
                 {listenable && (
                   <button
                     type="button"
-                    className="button secondary small"
+                    {...buttonProps({ variant: 'secondary', size: 'small' })}
                     data-listen-open
                     onClick={() => study('listen')}
                   >
@@ -379,7 +395,7 @@ export function ItemBody({
                 )}
                 <button
                   type="button"
-                  className="button secondary small"
+                  {...buttonProps({ variant: 'secondary', size: 'small' })}
                   onClick={() => study('explain')}
                 >
                   Explain it
@@ -441,12 +457,14 @@ export function ItemBody({
           className="grid gap-2"
           aria-label={`Kept cards for ${item.title}`}
         >
-          <p className="eyebrow m-0">Kept cards · {cards.length}</p>
-          <ul className="plain-list">
+          <p className={ui(EYEBROW, 'm-0')}>Kept cards · {cards.length}</p>
+          <ul className={PLAIN_LIST}>
             {cards.map((c) => (
               <li key={c.id} className={KEPT}>
                 <p className="font-semibold">{c.question}</p>
-                {c.change && <p className="muted text-[14px]">{c.change}</p>}
+                {c.change && (
+                  <p className={ui(MUTED, 'text-[14px]')}>{c.change}</p>
+                )}
                 <ul className="m-0 list-disc pl-[18px] text-[14px]">
                   {c.points.map((p) => (
                     <li key={p}>{p}</li>
@@ -458,7 +476,7 @@ export function ItemBody({
                   label={`Remove the card ${c.question}`}
                 >
                   <input type="hidden" name="id" value={c.id} />
-                  <Button variant="link" className="danger small">
+                  <Button variant="link" tone="danger">
                     Remove card
                   </Button>
                 </ActionForm>
@@ -487,17 +505,17 @@ export function ItemBody({
         <input type="hidden" name="id" value={item.id} />
         <div className={FOOT}>
           {primary === 'attempt' && (
-            <Link prefetch={false} className="button" href={practice!}>
+            <Link prefetch={false} {...buttonProps({})} href={practice!}>
               Record an attempt
             </Link>
           )}
           {primary === 'done' && (
-            <button className="button" name="op" value="done">
+            <button {...buttonProps({})} name="op" value="done">
               <Check size={15} aria-hidden="true" /> Mark done
             </button>
           )}
           {primary === 'revised' && (
-            <button className="button" name="op" value="revised">
+            <button {...buttonProps({})} name="op" value="revised">
               <Check size={15} aria-hidden="true" /> Mark revised
             </button>
           )}
@@ -507,8 +525,8 @@ export function ItemBody({
             </span>
           )}
           <button
-            className={cn(
-              'button secondary small',
+            {...buttonProps(
+              { variant: 'secondary', size: 'small' },
               // Pressed, it keeps the teal tint.
               item.askedInInterview &&
                 'border-primary-soft bg-primary-soft text-primary',
@@ -523,28 +541,25 @@ export function ItemBody({
             {today && !practice && (
               <PanelButton
                 panel={`item-schedule:${item.id}`}
-                className="more-menu-item"
+                className={MENU_ITEM}
               >
                 Schedule
               </PanelButton>
             )}
-            <PanelButton
-              panel={`item-edit:${item.id}`}
-              className="more-menu-item"
-            >
+            <PanelButton panel={`item-edit:${item.id}`} className={MENU_ITEM}>
               Edit
             </PanelButton>
             {!practice && status === 'DONE' && (
-              <button className="more-menu-item" name="op" value="reopen">
+              <button className={MENU_ITEM} name="op" value="reopen">
                 Reopen
               </button>
             )}
             {!practice && status === 'IN_PROGRESS' && (
-              <button className="more-menu-item" name="op" value="unstart">
+              <button className={MENU_ITEM} name="op" value="unstart">
                 Back to not started
               </button>
             )}
-            <button className="more-menu-item danger" name="op" value="remove">
+            <button className={MENU_ITEM_DANGER} name="op" value="remove">
               Remove
             </button>
           </MoreMenu>

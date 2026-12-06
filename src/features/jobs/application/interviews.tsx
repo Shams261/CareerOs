@@ -30,6 +30,22 @@ import { DebriefPanel } from '@/features/prep/debrief';
 import { PrepTools } from './prep-tools';
 import { PrepLink } from './prep-link';
 import type { ApplicationView } from '../page-data';
+import { buttonProps, linkProps } from '@/components/ui/button-class';
+import {
+  CARD,
+  EMPTY,
+  INLINE_DELETE,
+  JOB_FACTS,
+  LEARNING_NOTES,
+  MENU_ITEM,
+  MUTED,
+  PANEL_DANGER,
+  PANEL_SECTION,
+  PLAIN_LIST,
+  PREP_ITEM,
+  SECTION_HEAD,
+  pillClass,
+} from '@/components/ui/classes';
 
 // One interview: its date tile, what it is, and its menu at the right; a phone puts the menu
 // under the words.
@@ -40,15 +56,15 @@ const DATE_TILE =
   'mt-0.5 rounded-sm border border-border bg-surface-2 px-0 py-1.5 text-center';
 // Type, time and place in the secondary ink; a link among them keeps the line's size.
 const CONTEXT =
-  'mx-0 mt-0.5 mb-0 text-[14px] text-ink-2 [&_.link]:text-[length:inherit]';
+  'mx-0 mt-0.5 mb-0 text-[14px] text-ink-2 [&_[data-ui~=link]]:text-[length:inherit]';
 const LIST_HEADING =
   'mx-0 mt-2 mb-0.5 text-[13px] font-semibold tracking-[0.04em] text-meta uppercase';
 // The round's buttons on one line, whatever forms wrap them; a link among them is quiet.
 const ACTIONS =
-  'mt-2 flex flex-wrap items-center gap-2 [&_.actions]:contents [&_.link-button]:min-h-7 [&_.link-button]:text-[15px] [&_.link-button]:font-medium [&_.link-button]:text-ink-2 [&_.link-button]:no-underline [&_.link-button:hover]:text-primary [&_.link-button:hover]:underline [&_fieldset]:contents [&_form]:contents';
+  'mt-2 flex flex-wrap items-center gap-2 [&_[data-ui~=actions]]:contents [&_[data-ui~=link-button]]:min-h-7 [&_[data-ui~=link-button]]:text-[15px] [&_[data-ui~=link-button]]:font-medium [&_[data-ui~=link-button]]:text-ink-2 [&_[data-ui~=link-button]]:no-underline [&_[data-ui~=link-button]:hover]:text-primary [&_[data-ui~=link-button]:hover]:underline [&_fieldset]:contents [&_form]:contents';
 // The menu and the chevron; on a phone they start the row, so the menu's list opens rightward.
 const SIDE =
-  'flex items-center gap-2.5 justify-self-end phone:col-[2] phone:justify-self-start phone:[&_.more-menu-items]:right-auto phone:[&_.more-menu-items]:left-0';
+  'flex items-center gap-2.5 justify-self-end phone:col-[2] phone:justify-self-start phone:[&_[data-ui~=more-menu-items]]:right-auto phone:[&_[data-ui~=more-menu-items]]:left-0';
 // A prep item's ×: a small square that turns red when pointed at.
 const REMOVE =
   'inline-grid size-7 min-h-7 min-w-7 cursor-pointer place-items-center rounded-sm border-0 bg-transparent text-meta hover:bg-danger-soft hover:text-danger';
@@ -57,17 +73,17 @@ const REMOVE =
 export function Interviews({ v }: { v: ApplicationView }) {
   const { app, now, zone, open, primary, resultRound, links, prepRound } = v;
   return (
-    <section className="card" aria-labelledby="interviews-heading">
-      <div className="section-head">
+    <section className={CARD} aria-labelledby="interviews-heading">
+      <div className={SECTION_HEAD} data-ui="section-head">
         <h2 id="interviews-heading">Interviews</h2>
         {open && (
-          <PanelButton panel="add-round" className="link-button">
+          <PanelButton panel="add-round" {...buttonProps({ variant: 'link' })}>
             Add interview
           </PanelButton>
         )}
       </div>
       <FeedbackOutlet channel="rounds" className="mb-3" />
-      {!app.rounds.length && <p className="empty">No interviews yet.</p>}
+      {!app.rounds.length && <p className={EMPTY}>No interviews yet.</p>}
       {app.rounds.map((r) => {
         const prep = r.prepItems.filter((p) => p.kind === 'PREP'),
           gaps = r.prepItems.filter((p) => p.kind === 'GAP'),
@@ -91,7 +107,7 @@ export function Interviews({ v }: { v: ApplicationView }) {
             <div className="min-w-0">
               <h3 className="m-0 flex flex-wrap items-center gap-2 text-[17px]">
                 {r.title}
-                <span className={`pill${awaitingResult ? ' warning' : ''}`}>
+                <span className={pillClass(awaitingResult ? 'warning' : null)}>
                   {awaitingResult ? 'Result needed' : label(r.status)}
                 </span>
               </h3>
@@ -107,7 +123,7 @@ export function Interviews({ v }: { v: ApplicationView }) {
                   <>
                     {' · '}
                     <Link
-                      className="link"
+                      {...linkProps()}
                       href={`/today?date=${dayKey(r.scheduleBlock.plannedStart, zone)}#block-${r.scheduleBlock.id}`}
                       prefetch={false}
                     >
@@ -126,12 +142,12 @@ export function Interviews({ v }: { v: ApplicationView }) {
                   <ResourceLink url={r.meetingUrl}>Meeting link</ResourceLink>
                 </p>
               )}
-              {r.notes && <p className="learning-notes">{r.notes}</p>}
+              {r.notes && <p className={LEARNING_NOTES}>{r.notes}</p>}
               {(r.outcomeNotes ||
                 r.topicsAsked ||
                 r.wentWell ||
                 r.toImprove) && (
-                <dl className="job-facts">
+                <dl className={JOB_FACTS}>
                   {[
                     ['How it went', r.outcomeNotes],
                     ['Topics asked', r.topicsAsked],
@@ -141,8 +157,8 @@ export function Interviews({ v }: { v: ApplicationView }) {
                     .filter(([, v]) => v)
                     .map(([k, v]) => (
                       <div key={k}>
-                        <dt className="muted">{k}</dt>
-                        <dd className="learning-notes">{v}</dd>
+                        <dt className={MUTED}>{k}</dt>
+                        <dd className={LEARNING_NOTES}>{v}</dd>
                       </div>
                     ))}
                 </dl>
@@ -152,7 +168,10 @@ export function Interviews({ v }: { v: ApplicationView }) {
                 <>
                   <PanelButton
                     panel={`debrief-${r.id}`}
-                    className="button secondary small mt-2"
+                    {...buttonProps(
+                      { variant: 'secondary', size: 'small' },
+                      'mt-2',
+                    )}
                   >
                     Debrief with {AGENT_NAME}
                   </PanelButton>
@@ -176,10 +195,11 @@ export function Interviews({ v }: { v: ApplicationView }) {
                   {prep.length > 0 && (
                     <>
                       <h4 className={LIST_HEADING}>Preparation</h4>
-                      <ul className="plain-list">
+                      <ul className={PLAIN_LIST}>
                         {prep.map((p) => (
                           <li
-                            className={`prep-item${p.completed ? ' is-done' : ''}`}
+                            className={PREP_ITEM}
+                            data-ui="prep-item"
                             key={p.id}
                           >
                             <PrepCheck
@@ -194,7 +214,7 @@ export function Interviews({ v }: { v: ApplicationView }) {
                               action={deletePrepItemAction}
                               broadcast={`round-${r.id}`}
                               label={`Delete ${p.title}`}
-                              className="inline-delete"
+                              className={INLINE_DELETE}
                             >
                               <input type="hidden" name="id" value={p.id} />
                               <button
@@ -212,10 +232,11 @@ export function Interviews({ v }: { v: ApplicationView }) {
                   {gaps.length > 0 && (
                     <>
                       <h4 className={LIST_HEADING}>Weak areas to study</h4>
-                      <ul className="plain-list">
+                      <ul className={PLAIN_LIST}>
                         {gaps.map((p) => (
                           <li
-                            className={`prep-item${p.completed ? ' is-done' : ''}`}
+                            className={PREP_ITEM}
+                            data-ui="prep-item"
                             key={p.id}
                           >
                             <PrepCheck
@@ -230,7 +251,7 @@ export function Interviews({ v }: { v: ApplicationView }) {
                               action={deletePrepItemAction}
                               broadcast={`round-${r.id}`}
                               label={`Delete ${p.title}`}
-                              className="inline-delete"
+                              className={INLINE_DELETE}
                             >
                               <input type="hidden" name="id" value={p.id} />
                               <button
@@ -254,7 +275,7 @@ export function Interviews({ v }: { v: ApplicationView }) {
                   <PanelButton
                     panel={panelId}
                     focus="prep"
-                    className="button secondary small"
+                    {...buttonProps({ variant: 'secondary', size: 'small' })}
                   >
                     Add prep
                   </PanelButton>
@@ -263,11 +284,11 @@ export function Interviews({ v }: { v: ApplicationView }) {
                   <PanelButton
                     panel={panelId}
                     focus="result"
-                    className={
+                    {...buttonProps(
                       primary === 'log-result' && resultRound?.id === r.id
-                        ? 'button'
-                        : 'button secondary small'
-                    }
+                        ? {}
+                        : { variant: 'secondary', size: 'small' },
+                    )}
                   >
                     Log the result
                   </PanelButton>
@@ -282,7 +303,7 @@ export function Interviews({ v }: { v: ApplicationView }) {
                     <PanelButton
                       panel={panelId}
                       focus="result"
-                      className="button secondary small"
+                      {...buttonProps({ variant: 'secondary', size: 'small' })}
                     >
                       {r.outcomeNotes || r.toImprove
                         ? 'Edit reflection'
@@ -293,7 +314,7 @@ export function Interviews({ v }: { v: ApplicationView }) {
                     <PanelButton
                       panel={panelId}
                       focus="reschedule"
-                      className="more-menu-item"
+                      className={MENU_ITEM}
                     >
                       Reschedule
                     </PanelButton>
@@ -312,7 +333,7 @@ export function Interviews({ v }: { v: ApplicationView }) {
                   <PanelButton
                     panel={panelId}
                     focus="edit"
-                    className="more-menu-item"
+                    className={MENU_ITEM}
                   >
                     Edit details
                   </PanelButton>
@@ -328,44 +349,44 @@ export function Interviews({ v }: { v: ApplicationView }) {
               </PanelButton>
             </div>
             <SidePanel id={panelId} title={r.title}>
-              <p className="muted">
+              <p className={MUTED}>
                 {typeText(r.type)} · {interviewTime(r, zone)}
               </p>
               {r.status !== 'CANCELLED' && (
-                <div className="panel-section">
+                <div className={PANEL_SECTION} data-ui="panel-section">
                   <h3 data-panel-focus="result" tabIndex={-1}>
                     {r.status === 'COMPLETED' ? 'Reflection' : 'Log the result'}
                   </h3>
                   <ResultForm round={r} stage={app.stage} />
                 </div>
               )}
-              <div className="panel-section">
+              <div className={PANEL_SECTION} data-ui="panel-section">
                 <h3 data-panel-focus="prep" tabIndex={-1}>
                   Add prep item
                 </h3>
                 <PrepForm roundId={r.id} kind="PREP" links={links} />
               </div>
-              <div className="panel-section">
+              <div className={PANEL_SECTION} data-ui="panel-section">
                 <h3 data-panel-focus="gap" tabIndex={-1}>
                   Add weak area
                 </h3>
                 <PrepForm roundId={r.id} kind="GAP" links={links} />
               </div>
               {r.status !== 'COMPLETED' && (
-                <div className="panel-section">
+                <div className={PANEL_SECTION} data-ui="panel-section">
                   <h3 data-panel-focus="reschedule" tabIndex={-1}>
                     Reschedule
                   </h3>
                   <RescheduleForm round={r} />
                 </div>
               )}
-              <div className="panel-section">
+              <div className={PANEL_SECTION} data-ui="panel-section">
                 <h3 data-panel-focus="edit" tabIndex={-1}>
                   Edit details
                 </h3>
                 <RoundDetailsForm round={r} />
               </div>
-              <div className="panel-danger">
+              <div className={PANEL_DANGER}>
                 <ConfirmDelete
                   action={deleteRoundAction}
                   id={r.id}

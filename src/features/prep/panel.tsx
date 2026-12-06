@@ -13,6 +13,18 @@ import {
 } from './actions';
 import { INVITE_MAX, type Invite, type InviteRound } from './invite';
 import { INVITE_SEARCHES, inviteQueries } from './domain';
+import { buttonProps } from '@/components/ui/button-class';
+import {
+  CHECK,
+  FORM_MESSAGE,
+  MUTED,
+  PANEL_SECTION,
+  PLAIN_LIST,
+  PREP_NOTE,
+  SENT_FIELDS,
+  ui,
+} from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 
 /**
  * "I have the invite" (WI-105): the pasted text goes to one call only when ticked, and is
@@ -38,7 +50,7 @@ function InviteSection({
     return (
       <button
         type="button"
-        className="link-button"
+        {...buttonProps({ variant: 'link' })}
         onClick={() => setOpen(true)}
       >
         I have the invite
@@ -46,7 +58,7 @@ function InviteSection({
     );
   if (!invite)
     return (
-      <div className="panel-section prep-invite">
+      <div className={ui(PANEL_SECTION, 'prep-invite')} data-ui="panel-section">
         <h3>The invite</h3>
         <label>
           Paste the invite email or message
@@ -57,7 +69,7 @@ function InviteSection({
             onChange={(e) => setText(e.target.value)}
           />
         </label>
-        <label className="check">
+        <label className={CHECK} data-ui="check">
           <input
             type="checkbox"
             checked={send}
@@ -67,13 +79,13 @@ function InviteSection({
           is not stored)
         </label>
         {error && (
-          <p className="form-message" role="alert">
+          <p className={FORM_MESSAGE} data-ui="form-message" role="alert">
             {error}
           </p>
         )}
         <button
           type="button"
-          className="button secondary small"
+          {...buttonProps({ variant: 'secondary', size: 'small' })}
           disabled={pending || !text.trim()}
           onClick={() =>
             start(async () => {
@@ -95,22 +107,22 @@ function InviteSection({
       ? `${weekdayDate(r.date)}${r.start ? ` · ${r.start}` : ''}${r.minutes ? ` · ${r.minutes} min` : ''}`
       : 'No date in the invite';
   return (
-    <div className="panel-section prep-invite">
+    <div className={ui(PANEL_SECTION, 'prep-invite')} data-ui="panel-section">
       <h3>From the invite</h3>
       {invite.rounds.length ? (
-        <ul className="plain-list prep-invite-rounds">
+        <ul className={ui(PLAIN_LIST, 'prep-invite-rounds')}>
           {invite.rounds.map((r, i) => (
             <li key={i}>
               <span>
                 <strong>{typeText(r.type)}</strong>{' '}
-                <span className="muted">{when(r)}</span>
+                <span className={MUTED}>{when(r)}</span>
               </span>
               {done[i] ? (
-                <span className="muted">{done[i]}</span>
+                <span className={MUTED}>{done[i]}</span>
               ) : r.date && r.start ? (
                 <button
                   type="button"
-                  className="button secondary small"
+                  {...buttonProps({ variant: 'secondary', size: 'small' })}
                   disabled={pending}
                   onClick={() =>
                     start(async () => {
@@ -126,15 +138,15 @@ function InviteSection({
           ))}
         </ul>
       ) : (
-        <p className="muted">The invite names no rounds.</p>
+        <p className={MUTED}>The invite names no rounds.</p>
       )}
       {invite.rounds.length > 0 &&
         (formats ? (
-          <p className="muted">{formats}</p>
+          <p className={MUTED}>{formats}</p>
         ) : (
           <button
             type="button"
-            className="link-button"
+            {...buttonProps({ variant: 'link' })}
             disabled={pending}
             onClick={() =>
               start(async () => {
@@ -150,13 +162,13 @@ function InviteSection({
           </button>
         ))}
       {invite.topics.length > 0 && (
-        <p className="prep-note">
+        <p className={PREP_NOTE}>
           Topics it mentions, searched first: {invite.topics.join(', ')}
         </p>
       )}
       <button
         type="button"
-        className="link-button"
+        {...buttonProps({ variant: 'link' })}
         onClick={() => {
           setInvite(null);
           setOpen(false);
@@ -194,13 +206,13 @@ export function PreparePanel({
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (
-    <div className="grid gap-4 [&_.button]:justify-self-start">
+    <div className="grid gap-4 [&_[data-ui~=button]]:justify-self-start">
       <InviteSection
         applicationId={applicationId}
         invite={invite}
         setInvite={setInvite}
       />
-      <div className="panel-section">
+      <div className={PANEL_SECTION} data-ui="panel-section">
         <h3>Searched on the web</h3>
         <ul className="m-0 grid list-disc gap-1 pl-[18px] text-[14px]">
           {/* The invite's searches go first (WI-105); the doc keeps eight at most. */}
@@ -215,7 +227,7 @@ export function PreparePanel({
               <li key={q}>{q}</li>
             ))}
         </ul>
-        <p className="prep-note">
+        <p className={PREP_NOTE}>
           Only these words reach the search engine (Exa): the company, the role
           and the round types
           {invite?.topics.length
@@ -224,9 +236,9 @@ export function PreparePanel({
           .
         </p>
       </div>
-      <div className="panel-section">
+      <div className={PANEL_SECTION} data-ui="panel-section">
         <h3>Sent to write the doc</h3>
-        <dl className="sent-fields">
+        <dl className={SENT_FIELDS}>
           <div>
             <dt>Research</dt>
             <dd>What the searches found, with their links</dd>
@@ -246,13 +258,13 @@ export function PreparePanel({
               {preview.problems} problem titles, to map topics to them
             </dd>
           </div>
-          <div className="is-muted">
+          <div data-muted>
             <dt>Your notes</dt>
             <dd>Never sent, nor contacts, compensation or reflections</dd>
           </div>
         </dl>
         {preview.hasJobDescription && (
-          <label className="check mt-3">
+          <label className={ui(CHECK, 'mt-3')} data-ui="check">
             <input
               type="checkbox"
               checked={jd}
@@ -262,17 +274,17 @@ export function PreparePanel({
           </label>
         )}
       </div>
-      <p className="prep-note">
+      <p className={PREP_NOTE}>
         About {dollars(preview.estimateMicros)} · takes about half a minute
       </p>
       {error && (
-        <p className="form-message" role="alert">
+        <p className={FORM_MESSAGE} data-ui="form-message" role="alert">
           {error}
         </p>
       )}
       <button
         type="button"
-        className="button"
+        {...buttonProps({})}
         disabled={pending}
         aria-busy={pending || undefined}
         onClick={() =>

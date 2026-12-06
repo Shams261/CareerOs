@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Check, Circle, CircleDot, Pause } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Resolution } from './row';
+import { PLAIN_LIST, ui } from '@/components/ui/classes';
 
 /** The glyph beside a row's status word. */
 function StatusIcon({ resolution }: { resolution: string }) {
@@ -49,7 +50,7 @@ const BODY_COMPACT =
   'flex flex-wrap items-baseline gap-x-2 gap-y-0.5 phone:block';
 // The icon's own colours are `:where()`, so a caller's utility on the row still wins.
 const TITLE =
-  'm-0 font-semibold [overflow-wrap:anywhere] [:where(&_.category-icon)]:mr-1.5 [:where(&_.category-icon)]:align-[-0.15em]';
+  'm-0 font-semibold [overflow-wrap:anywhere] [:where(&_[data-ui~=category-icon])]:mr-1.5 [:where(&_[data-ui~=category-icon])]:align-[-0.15em]';
 const META = 'text-meta [overflow-wrap:anywhere]';
 const META_COMPACT =
   "m-0 text-[13px] before:content-['·_'] phone:before:content-none";
@@ -90,12 +91,12 @@ const SPECK =
  */
 export const ROW_ACTIONS = cn(
   'flex flex-wrap items-center justify-end gap-x-3.5 gap-y-1 [grid-area:actions] empty:hidden max-[861px]:justify-start phone:relative',
-  '[:where(&_.actions)]:contents [:where(&_form)]:contents [:where(&_form>fieldset)]:contents',
-  '[:where(&_.link-button)]:min-h-7 [:where(&_.link-button)]:text-[15px] [:where(&_.link-button)]:font-medium [:where(&_.link-button)]:text-ink-2 [:where(&_.link-button)]:no-underline',
-  '[:where(&_.link-button:hover)]:text-primary [:where(&_.link-button:hover)]:underline',
-  '[:where(&_.button)]:min-h-[30px] [:where(&_.button)]:px-2.5 [:where(&_.button)]:py-[3px] [:where(&_.button)]:text-[13px]',
-  '[:where(&_.form-message)]:mx-0 [:where(&_.form-message)]:mt-0.5 [:where(&_.form-message)]:mb-0 [:where(&_.form-message)]:basis-full [:where(&_.form-message)]:text-right',
-  '[:where(&_.form-success)]:mx-0 [:where(&_.form-success)]:mt-0.5 [:where(&_.form-success)]:mb-0 [:where(&_.form-success)]:basis-full [:where(&_.form-success)]:text-right',
+  '[:where(&_[data-ui~=actions])]:contents [:where(&_form)]:contents [:where(&_form>fieldset)]:contents',
+  '[:where(&_[data-ui~=link-button])]:min-h-7 [:where(&_[data-ui~=link-button])]:text-[15px] [:where(&_[data-ui~=link-button])]:font-medium [:where(&_[data-ui~=link-button])]:text-ink-2 [:where(&_[data-ui~=link-button])]:no-underline',
+  '[:where(&_[data-ui~=link-button]:hover)]:text-primary [:where(&_[data-ui~=link-button]:hover)]:underline',
+  '[:where(&_[data-ui~=button])]:min-h-[30px] [:where(&_[data-ui~=button])]:px-2.5 [:where(&_[data-ui~=button])]:py-[3px] [:where(&_[data-ui~=button])]:text-[13px]',
+  '[:where(&_[data-ui~=form-message])]:mx-0 [:where(&_[data-ui~=form-message])]:mt-0.5 [:where(&_[data-ui~=form-message])]:mb-0 [:where(&_[data-ui~=form-message])]:basis-full [:where(&_[data-ui~=form-message])]:text-right',
+  '[:where(&_[data-ui~=form-success])]:mx-0 [:where(&_[data-ui~=form-success])]:mt-0.5 [:where(&_[data-ui~=form-success])]:mb-0 [:where(&_[data-ui~=form-success])]:basis-full [:where(&_[data-ui~=form-success])]:text-right',
 );
 /** The quiet chevron at a row's end that opens its details. */
 export const ROW_DETAILS =
@@ -127,7 +128,7 @@ export function BlockRows({
     <ol
       data-rows
       className={cn(
-        'plain-list relative m-0',
+        ui(PLAIN_LIST, 'relative m-0'),
         rail &&
           "before:absolute before:top-0 before:bottom-0 before:left-[124px] before:w-0.5 before:bg-border before:content-[''] max-[861px]:before:left-[70px]",
         className,
@@ -202,7 +203,7 @@ export function BlockRowShell({
         active && ROW_ACTIVE,
         justAdded &&
           'motion-safe:animate-[row-land_1.2s_var(--motion-easing)_both]',
-        quiet && 'text-meta [&_.category-icon]:text-meta',
+        quiet && 'text-meta [&_[data-ui~=category-icon]]:text-meta',
       )}
     >
       <span
@@ -228,8 +229,8 @@ export function BlockRowShell({
             TITLE,
             compact ? 'text-[16px]' : 'text-[19px]',
             active
-              ? '[:where(&_.category-icon)]:text-primary'
-              : '[:where(&_.category-icon)]:text-ink-2',
+              ? '[:where(&_[data-ui~=category-icon])]:text-primary'
+              : '[:where(&_[data-ui~=category-icon])]:text-ink-2',
             closed && 'text-ink-2',
             resolution === 'cancelled' && 'text-meta line-through',
             quiet && 'font-normal text-meta',

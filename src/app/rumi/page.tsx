@@ -15,6 +15,15 @@ import { readMetadata, readTools } from '@/features/agent/plan-domain';
 import { conversation, conversations } from '@/features/agent/service';
 import { RumiChat } from '@/features/agent/chat';
 import { cn } from '@/lib/utils';
+import { buttonProps } from '@/components/ui/button-class';
+import {
+  CARD,
+  FORM_MESSAGE,
+  MUTED,
+  PAGE_HEAD_BUTTONS,
+  PLAIN_LIST,
+  ui,
+} from '@/components/ui/classes';
 
 // The title with Rumi's head beside it.
 const TITLE = 'flex items-center gap-2';
@@ -32,11 +41,15 @@ function ConversationList({
 }) {
   return (
     <>
-      <Link className="button secondary small" href="/rumi" prefetch={false}>
+      <Link
+        {...buttonProps({ variant: 'secondary', size: 'small' })}
+        href="/rumi"
+        prefetch={false}
+      >
         <Plus size={16} aria-hidden="true" /> New conversation
       </Link>
       {list.length ? (
-        <ul className="plain-list m-0 grid gap-0.5">
+        <ul className={ui(PLAIN_LIST, 'm-0 grid gap-0.5')}>
           {list.map((c) => (
             <li key={c.id}>
               <Link
@@ -66,7 +79,7 @@ function ConversationList({
           ))}
         </ul>
       ) : (
-        <p className="muted">No conversations yet.</p>
+        <p className={MUTED}>No conversations yet.</p>
       )}
     </>
   );
@@ -87,13 +100,13 @@ export default async function Rumi({
   if (!state.configured)
     return (
       <>
-        <div className="page-head">
+        <div className={`page-head ${PAGE_HEAD_BUTTONS}`}>
           <h1 className={TITLE}>
             <RumiMark size={36} />
             Ask {AGENT_NAME}
           </h1>
         </div>
-        <section className="card" aria-labelledby="rumi-off">
+        <section className={CARD} aria-labelledby="rumi-off">
           <h2 id="rumi-off">{AGENT_NAME} is not set up on this server</h2>
           <p>
             {AGENT_NAME} needs the OpenRouter key on the server
@@ -120,7 +133,10 @@ export default async function Rumi({
           </div>
           <PanelButton
             panel="rumi-conversations"
-            className="button secondary small hidden max-[901px]:inline-flex"
+            {...buttonProps(
+              { variant: 'secondary', size: 'small' },
+              'hidden max-[901px]:inline-flex',
+            )}
           >
             Conversations
           </PanelButton>
@@ -132,13 +148,13 @@ export default async function Rumi({
         </p>
       </header>
       {c && !open && (
-        <p className="form-message" role="status">
+        <p className={FORM_MESSAGE} data-ui="form-message" role="status">
           This conversation no longer exists. Start a new one.
         </p>
       )}
       <div className="grid grid-cols-[240px_minmax(0,1fr)] items-start gap-5 max-[901px]:grid-cols-[minmax(0,1fr)]">
         <nav
-          className="sticky top-4 grid gap-3 max-[901px]:hidden [:where(&_.button)]:justify-self-start"
+          className="sticky top-4 grid gap-3 max-[901px]:hidden [:where(&_[data-ui~=button])]:justify-self-start"
           aria-label="Conversations"
         >
           <ConversationList

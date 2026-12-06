@@ -44,6 +44,14 @@ import {
 import { EarlierFold } from './earlier-fold';
 import { PanelButton, SidePanel } from './panels';
 import { DetailTabs } from './detail-tabs';
+import { buttonProps, linkProps } from '@/components/ui/button-class';
+import {
+  CATEGORY_ICON,
+  EMPTY,
+  MUTED,
+  PLAIN_LIST,
+  ui,
+} from '@/components/ui/classes';
 
 type Block = TimeBlock & { sessions: ActualSession[] };
 type Props = {
@@ -165,11 +173,11 @@ export function Agenda(props: Props) {
           </div>
         )}
         {!entries.length && !props.untimedCount && !isToday && (
-          <p className="empty mx-2 my-3">
+          <p className={ui(EMPTY, 'mx-2 my-3')}>
             {day < today
               ? 'Nothing was planned for this day.'
               : 'Nothing planned yet.'}{' '}
-            <Link className="link" href="/calendar" prefetch={false}>
+            <Link {...linkProps()} href="/calendar" prefetch={false}>
               {props.hasRoutines
                 ? 'Open the week on Goal'
                 : 'Set up routines on Goal'}{' '}
@@ -177,7 +185,7 @@ export function Agenda(props: Props) {
             </Link>
           </p>
         )}
-        <ol data-part="list" className="plain-list m-0">
+        <ol data-part="list" className={ui(PLAIN_LIST, 'm-0')}>
           {sections.map(([label, list]) =>
             list.length ? (
               <li key={label || 'all'} hidden={!shown(list)}>
@@ -233,7 +241,12 @@ function RoundRow({
       resolution="interview"
       time={hhmm(round.scheduledStart, zone)}
       icon={
-        <Briefcase size={16} aria-hidden="true" className="category-icon" />
+        <Briefcase
+          size={16}
+          aria-hidden="true"
+          className={CATEGORY_ICON}
+          data-ui="category-icon"
+        />
       }
       title={
         <>
@@ -252,7 +265,7 @@ function RoundRow({
       side={
         <div data-part="actions" className={ROW_ACTIONS}>
           <Link
-            className="link-button"
+            {...buttonProps({ variant: 'link' })}
             href={`/jobs/${round.applicationId}#round-${round.id}`}
             prefetch={false}
           >
@@ -342,7 +355,12 @@ function BlockRow({
       }
       icon={
         round ? (
-          <Briefcase size={16} aria-hidden="true" className="category-icon" />
+          <Briefcase
+            size={16}
+            aria-hidden="true"
+            className={CATEGORY_ICON}
+            data-ui="category-icon"
+          />
         ) : (
           <CategoryIcon category={block.category} size={16} />
         )
@@ -367,7 +385,7 @@ function BlockRow({
           <div data-part="actions" className={ROW_ACTIONS}>
             {round && (
               <Link
-                className="link-button"
+                {...buttonProps({ variant: 'link' })}
                 href={`/jobs/${round.applicationId}#round-${round.id}`}
                 prefetch={false}
               >
@@ -380,14 +398,22 @@ function BlockRow({
               <ActionForm
                 action={executionAction}
                 broadcast="blocks"
-                className="contents [&_.link-button]:min-h-7 [&_.link-button]:text-[15px] [&_.link-button]:font-medium [&_.link-button]:text-ink-2 [&_.link-button:hover]:text-primary [&_.link-button:hover]:underline"
+                className="contents [&_[data-ui~=link-button]]:min-h-7 [&_[data-ui~=link-button]]:text-[15px] [&_[data-ui~=link-button]]:font-medium [&_[data-ui~=link-button]]:text-ink-2 [&_[data-ui~=link-button]:hover]:text-primary [&_[data-ui~=link-button]:hover]:underline"
               >
                 <input type="hidden" name="id" value={block.id} />
                 <input type="hidden" name="reason" value="Let go" />
-                <button className="link-button" name="action" value="complete">
+                <button
+                  {...buttonProps({ variant: 'link' })}
+                  name="action"
+                  value="complete"
+                >
                   Done<span className="sr-only">: {title}</span>
                 </button>
-                <button className="link-button" name="action" value="skip">
+                <button
+                  {...buttonProps({ variant: 'link' })}
+                  name="action"
+                  value="skip"
+                >
                   Let go<span className="sr-only">: {title}</span>
                 </button>
               </ActionForm>
@@ -399,11 +425,11 @@ function BlockRow({
                 <ActionForm
                   action={executionAction}
                   broadcast="blocks"
-                  className="contents [&_.link-button]:min-h-7 [&_.link-button]:text-[15px] [&_.link-button]:font-medium [&_.link-button]:text-ink-2 [&_.link-button:hover]:text-primary [&_.link-button:hover]:underline"
+                  className="contents [&_[data-ui~=link-button]]:min-h-7 [&_[data-ui~=link-button]]:text-[15px] [&_[data-ui~=link-button]]:font-medium [&_[data-ui~=link-button]]:text-ink-2 [&_[data-ui~=link-button]:hover]:text-primary [&_[data-ui~=link-button]:hover]:underline"
                 >
                   <input type="hidden" name="id" value={block.id} />
                   <button
-                    className="button secondary small"
+                    {...buttonProps({ variant: 'secondary', size: 'small' })}
                     name="action"
                     value="complete"
                     aria-label={`Done: ${title}`}
@@ -414,7 +440,7 @@ function BlockRow({
                 <PanelButton
                   panel={panelId}
                   focus="edit"
-                  className="button secondary small"
+                  {...buttonProps({ variant: 'secondary', size: 'small' })}
                   aria-label={`Move: ${title}`}
                 >
                   Move
@@ -446,7 +472,7 @@ function BlockRow({
                   <PanelButton
                     panel={panelId}
                     focus="log"
-                    className="button secondary small"
+                    {...buttonProps({ variant: 'secondary', size: 'small' })}
                   >
                     Add time
                   </PanelButton>
@@ -466,20 +492,20 @@ function BlockRow({
       }
     >
       <SidePanel id={panelId} title={title} variant="modal">
-        <p className="muted">
+        <p className={MUTED}>
           {hhmm(block.plannedStart, zone)}–{hhmm(block.plannedEnd, zone)} ·{' '}
           {panelMeta}
         </p>
         {target && (
           <p>
-            <Link prefetch={false} className="link" href={target.href}>
+            <Link prefetch={false} {...linkProps()} href={target.href}>
               {target.label}: {target.title}
             </Link>
           </p>
         )}
         {block.description && <p>{block.description}</p>}
         {block.skipReason && (
-          <p className="muted">Skipped: {block.skipReason}</p>
+          <p className={MUTED}>Skipped: {block.skipReason}</p>
         )}
         {/* One record (WI-068): however many times the block was paused and resumed, its
             time reads as one total. It goes with the block, in one Delete (WI-070). */}
@@ -490,10 +516,12 @@ function BlockRow({
           >
             <p>
               <strong>Recorded {sessionLength(recorded, allEnded)}</strong>
-              {!allEnded && <span className="muted"> · running</span>}
+              {!allEnded && <span className={MUTED}> · running</span>}
             </p>
             {notes.length > 0 && (
-              <ul className="plain-list basis-full text-[14px] text-ink-2">
+              <ul
+                className={ui(PLAIN_LIST, 'basis-full text-[14px] text-ink-2')}
+              >
                 {notes.map((line) => (
                   <li key={line}>{line}</li>
                 ))}
@@ -545,7 +573,7 @@ function BlockRow({
                 label={`Delete ${title}`}
               >
                 <input type="hidden" name="id" value={block.id} />
-                <Button variant="destructive" className="small">
+                <Button variant="destructive" size="small">
                   Delete this goal
                 </Button>
               </ActionForm>

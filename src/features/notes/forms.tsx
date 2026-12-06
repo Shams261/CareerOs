@@ -4,6 +4,13 @@ import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
 import type { QuickNote } from '@/generated/prisma/client';
 import { addNoteAction, noteOpAction } from './actions';
+import { buttonProps } from '@/components/ui/button-class';
+import {
+  ACTIONS,
+  LEARNING_NOTES,
+  PLAIN_LIST,
+  ui,
+} from '@/components/ui/classes';
 
 /** One field in the shell: a thought you do not want to lose lands on Today. */
 export function CaptureForm() {
@@ -11,7 +18,7 @@ export function CaptureForm() {
     <ActionForm
       action={addNoteAction}
       label="Note to self"
-      className="capture"
+      className="capture look:[&_[data-ui~=form-message]]:mt-1 look:[&_[data-ui~=form-success]]:mt-1"
       resetOnSuccess
     >
       <input
@@ -22,7 +29,12 @@ export function CaptureForm() {
         aria-label="Note to self"
         autoComplete="off"
       />
-      <Button className="secondary">Save</Button>
+      <Button
+        variant="secondary"
+        className="look:min-h-9 look:justify-self-start look:px-3 look:py-1.5"
+      >
+        Save
+      </Button>
     </ActionForm>
   );
 }
@@ -44,13 +56,13 @@ export function NoteList({ notes }: { notes: QuickNote[] }) {
       return { notes, ids: next };
     });
   return (
-    <ul className="plain-list">
+    <ul className={PLAIN_LIST}>
       {notes.map((n) => (
         <li
           className={`note-row${gone.has(n.id) ? ' is-gone' : ''}`}
           key={n.id}
         >
-          <p className="learning-notes">{n.body}</p>
+          <p className={LEARNING_NOTES}>{n.body}</p>
           <ActionForm
             action={noteOpAction}
             broadcast="notes"
@@ -60,9 +72,12 @@ export function NoteList({ notes }: { notes: QuickNote[] }) {
             }}
           >
             <input type="hidden" name="id" value={n.id} />
-            <div className="actions">
+            <div className={ui(ACTIONS, 'look:mt-1.5')} data-ui="actions">
               <button
-                className="button secondary"
+                {...buttonProps(
+                  { variant: 'secondary' },
+                  'look:min-h-[34px] look:px-2.5 look:py-[5px]',
+                )}
                 name="op"
                 value="done"
                 aria-label={`Done: ${n.body.slice(0, 60)}`}
@@ -70,7 +85,10 @@ export function NoteList({ notes }: { notes: QuickNote[] }) {
                 Done
               </button>
               <button
-                className="button secondary"
+                {...buttonProps(
+                  { variant: 'secondary' },
+                  'look:min-h-[34px] look:px-2.5 look:py-[5px]',
+                )}
                 name="op"
                 value="remove"
                 aria-label={`Remove note: ${n.body.slice(0, 60)}`}

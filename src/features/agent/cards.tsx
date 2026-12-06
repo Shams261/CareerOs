@@ -37,6 +37,15 @@ import {
   PLAN_TIME,
   QUOTED,
 } from './classes';
+import { buttonProps, linkProps } from '@/components/ui/button-class';
+import {
+  EYEBROW,
+  FORM_MESSAGE,
+  MUTED,
+  PLAIN_LIST,
+  UNDO_LINK,
+  ui,
+} from '@/components/ui/classes';
 
 // A review card's field, its label above it.
 const REVIEW_LABEL = 'm-0 grid gap-1 text-[14px]';
@@ -91,7 +100,7 @@ export function ProposalCard({
       aria-label={`Plan for ${weekdayDate(proposal.day)}`}
     >
       <p className={CARD_HEAD}>
-        <span className="eyebrow">Plan</span>
+        <span className={EYEBROW}>Plan</span>
         <span>
           {proposal.day === today ? 'Today' : weekdayDate(proposal.day)}
         </span>
@@ -103,7 +112,7 @@ export function ProposalCard({
         </p>
       )}
       {kept.length > 0 && (
-        <ul className="plain-list">
+        <ul className={PLAIN_LIST}>
           {kept.map(({ b, i }) => (
             <li key={i} className={open ? PLAN_ROW_OPEN : PLAN_ROW}>
               <span className={PLAN_TIME}>
@@ -117,7 +126,10 @@ export function ProposalCard({
                 {open && (
                   <button
                     type="button"
-                    className="link-button mt-0.5 justify-self-start text-[13px] whitespace-nowrap"
+                    {...buttonProps(
+                      { variant: 'link' },
+                      'mt-0.5 justify-self-start text-[13px] whitespace-nowrap',
+                    )}
                     aria-expanded={editing === i}
                     onClick={() => setEditing(editing === i ? null : i)}
                   >
@@ -179,7 +191,7 @@ export function ProposalCard({
       {leftOut.length > 0 && (
         <div>
           <p className={CARD_REASON}>Left out · {leftOut.length}</p>
-          <ul className="plain-list mt-0.5 gap-0.5">
+          <ul className={ui(PLAIN_LIST, 'mt-0.5 gap-0.5')}>
             {leftOut.map(({ b, i }) => (
               <li key={i} className={CARD_REASON}>
                 {b.start}–{b.end} {b.title}: {b.conflict ?? 'you took it out'}
@@ -188,7 +200,7 @@ export function ProposalCard({
                     {' '}
                     <button
                       type="button"
-                      className="link-button"
+                      {...buttonProps({ variant: 'link' })}
                       onClick={() => setSkip((s) => s.filter((x) => x !== i))}
                     >
                       Put back
@@ -201,7 +213,7 @@ export function ProposalCard({
         </div>
       )}
       {extra.length > 0 && (
-        <ul className="plain-list">
+        <ul className={PLAIN_LIST}>
           {extra.map((x, j) => (
             <li key={`extra-${j}`} className={open ? PLAN_ROW_OPEN : PLAN_ROW}>
               <span className={PLAN_TIME}>
@@ -264,14 +276,21 @@ export function ProposalCard({
               End
               <input name="end" type="time" required />
             </label>
-            <Button className="secondary small col-[1/-1] justify-self-start">
+            <Button
+              variant="secondary"
+              size="small"
+              className="col-[1/-1] justify-self-start"
+            >
               Add to this card
             </Button>
           </form>
         ) : (
           <button
             type="button"
-            className="link-button mx-0 mt-1.5 mb-1 block justify-self-start text-left"
+            {...buttonProps(
+              { variant: 'link' },
+              'mx-0 mt-1.5 mb-1 block justify-self-start text-left',
+            )}
             onClick={() => setAdding(true)}
           >
             + Add a goal
@@ -281,7 +300,7 @@ export function ProposalCard({
       {status === 'applied' ? (
         <p className={CARD_DONE}>
           Added.{' '}
-          <Link href={where} prefetch={false} className="link">
+          <Link href={where} prefetch={false} {...linkProps()}>
             Open {proposal.day === today ? 'Today' : 'Goal'}
           </Link>
         </p>
@@ -311,7 +330,7 @@ export function ProposalCard({
                 )}
               />
               <input type="hidden" name="extra" value={JSON.stringify(extra)} />
-              <Button className="small">
+              <Button size="small">
                 {proposal.prepares ? 'Prepare the week and add ' : 'Add '}
                 {can === 1 ? 'block' : `${can} blocks`}
                 {proposal.prepares ? '' : ' to plan'}
@@ -324,7 +343,9 @@ export function ProposalCard({
             onSuccess={() => setStatus('dismissed')}
           >
             <Ids messageId={messageId} cardId={proposal.id} />
-            <Button className="secondary small">Dismiss</Button>
+            <Button variant="secondary" size="small">
+              Dismiss
+            </Button>
           </ActionForm>
         </div>
       )}
@@ -344,7 +365,7 @@ export function SuggestionCard({
   return (
     <div className={CARD} role="group" aria-label={`${AGENT_NAME} knows`}>
       <p className={CARD_HEAD}>
-        <span className="eyebrow">Keep in mind?</span>
+        <span className={EYEBROW}>Keep in mind?</span>
       </p>
       <p className="m-0 font-semibold">“{suggestion.text}”</p>
       <p className={CARD_REASON}>{suggestion.reason}</p>
@@ -359,7 +380,10 @@ export function SuggestionCard({
             >
               <Ids messageId={messageId} cardId={suggestion.id} />
               <input type="hidden" name="keep" value={keep} />
-              <Button className={keep === 'yes' ? 'small' : 'secondary small'}>
+              <Button
+                variant={keep === 'yes' ? 'primary' : 'secondary'}
+                size="small"
+              >
                 {keep === 'yes' ? `Keep in ${AGENT_NAME} knows` : 'Dismiss'}
               </Button>
             </ActionForm>
@@ -370,7 +394,7 @@ export function SuggestionCard({
           {status === 'kept' ? (
             <>
               Kept.{' '}
-              <Link href="/settings#rumi" prefetch={false} className="link">
+              <Link href="/settings#rumi" prefetch={false} {...linkProps()}>
                 {AGENT_NAME} knows
               </Link>
             </>
@@ -411,9 +435,9 @@ export function RequestCard({
   return (
     <div className={CARD} role="group" aria-label={`${words.eyebrow} card`}>
       <p className={CARD_HEAD}>
-        <span className="eyebrow">{words.eyebrow}</span>
+        <span className={EYEBROW}>{words.eyebrow}</span>
       </p>
-      <ul className="plain-list list-none pl-0">
+      <ul className={ui(PLAIN_LIST, 'list-none pl-0')}>
         {card.summary.map((line, i) => (
           <li key={i} className={i ? CARD_REASON : 'font-semibold'}>
             {line}
@@ -500,7 +524,10 @@ export function RequestCard({
                 </label>
               </>
             )}
-            <Button className={review ? 'small justify-self-start' : 'small'}>
+            <Button
+              size="small"
+              className={review ? 'justify-self-start' : undefined}
+            >
               {words.apply}
             </Button>
           </ActionForm>
@@ -510,7 +537,9 @@ export function RequestCard({
             onSuccess={() => setStatus('dismissed')}
           >
             <Ids messageId={messageId} cardId={card.id} />
-            <Button className="secondary small">Dismiss</Button>
+            <Button variant="secondary" size="small">
+              Dismiss
+            </Button>
           </ActionForm>
         </div>
       )}
@@ -531,7 +560,7 @@ export function ActionRows({
 }) {
   return (
     <ul
-      className="plain-list list-none pl-0"
+      className={ui(PLAIN_LIST, 'list-none pl-0')}
       aria-label={`Changes ${AGENT_NAME} made`}
     >
       {actions.map((a) => (
@@ -571,17 +600,17 @@ function ActionRow({
         )}
       </span>
       {status === 'undone' ? (
-        <span className="muted">Undone</span>
+        <span className={MUTED}>Undone</span>
       ) : (
         <>
           {where && (
-            <Link href={where} prefetch={false} className="link min-h-6">
+            <Link href={where} prefetch={false} {...linkProps('min-h-6')}>
               Today
             </Link>
           )}
           <button
             type="button"
-            className="undo-link min-h-6"
+            className={ui(UNDO_LINK, 'min-h-6')}
             disabled={busy}
             onClick={async () => {
               setBusy(true);
@@ -597,7 +626,7 @@ function ActionRow({
         </>
       )}
       {error && (
-        <span role="alert" className="form-message">
+        <span role="alert" className={FORM_MESSAGE} data-ui="form-message">
           {error}
         </span>
       )}
@@ -612,12 +641,12 @@ function ActionRow({
 export function KeptRows({ kept }: { kept: Kept[] }) {
   return (
     <ul
-      className="plain-list text-[14px]"
+      className={ui(PLAIN_LIST, 'text-[14px]')}
       aria-label={`Noted in ${AGENT_NAME} knows`}
     >
       {kept.map((k) => (
         <li key={k.id}>
-          <span className="muted">Noted in {AGENT_NAME} knows:</span>{' '}
+          <span className={MUTED}>Noted in {AGENT_NAME} knows:</span>{' '}
           <q className={QUOTED}>{k.text}</q>{' '}
           <UndoButton
             undo={{ kind: 'remove-memory', payload: { id: k.id } }}

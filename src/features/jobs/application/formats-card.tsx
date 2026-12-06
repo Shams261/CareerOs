@@ -5,29 +5,42 @@ import { aiPolicyLabel, typeLabel } from '@/features/jobs/formats';
 import { FormatsForm } from '@/features/jobs/forms';
 import { HAIRLINE_ROW } from '../classes';
 import type { ApplicationView } from '../page-data';
+import { buttonProps } from '@/components/ui/button-class';
+import { linkProps } from '@/components/ui/button-class';
+import {
+  CARD_FLAT,
+  EMPTY,
+  MUTED,
+  PLAIN_LIST,
+  SECTION_HEAD,
+  ui,
+} from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 
 // A format's link to its material, with room to press and to wrap.
-const FORMAT_LINK = 'link inline-block px-0 py-0.5 [overflow-wrap:anywhere]';
+const FORMAT_LINK = linkProps(
+  'inline-block px-0 py-0.5 [overflow-wrap:anywhere]',
+);
 
 /** Interview formats and the owner's own material for each (WI-047); open applications only. */
 export function FormatsCard({ v }: { v: ApplicationView }) {
   const { app, zone, loop } = v;
   return (
-    <section className="card flat" aria-labelledby="formats-heading">
-      <div className="section-head">
+    <section className={CARD_FLAT} aria-labelledby="formats-heading">
+      <div className={SECTION_HEAD} data-ui="section-head">
         <h2 id="formats-heading">Interview formats</h2>
-        <PanelButton panel="formats" className="link-button">
+        <PanelButton panel="formats" {...buttonProps({ variant: 'link' })}>
           {app.formats.length ? 'Edit formats' : 'Set formats'}
         </PanelButton>
       </div>
       {!loop.length && (
-        <p className="empty">
+        <p className={EMPTY}>
           No formats yet. Tick the rounds this company uses, or add an interview
           with its type.
         </p>
       )}
       {loop.length > 0 && (
-        <ul className="plain-list grid">
+        <ul className={ui(PLAIN_LIST, 'grid')}>
           {loop.map((f) => {
             const href = (i: NonNullable<typeof f.next>) =>
               i.dsaProblemId
@@ -56,7 +69,7 @@ export function FormatsCard({ v }: { v: ApplicationView }) {
                 <div className="flex min-w-0 flex-wrap justify-end gap-x-3.5 gap-y-1 text-[13px] phone:justify-start">
                   {f.guide && (
                     <Link
-                      className={FORMAT_LINK}
+                      {...FORMAT_LINK}
                       href={href(f.guide)}
                       prefetch={false}
                     >
@@ -64,16 +77,12 @@ export function FormatsCard({ v }: { v: ApplicationView }) {
                     </Link>
                   )}
                   {f.next && (
-                    <Link
-                      className={FORMAT_LINK}
-                      href={href(f.next)}
-                      prefetch={false}
-                    >
+                    <Link {...FORMAT_LINK} href={href(f.next)} prefetch={false}>
                       Next: {f.next.title}
                     </Link>
                   )}
                   {!f.guide && !f.next && (
-                    <span className="muted">
+                    <span className={MUTED}>
                       No roadmap material for this yet
                     </span>
                   )}

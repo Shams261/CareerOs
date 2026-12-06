@@ -13,6 +13,13 @@ import { voiceSettingsAction } from './actions';
 import { AGENT_NAME } from '@/features/agent/constants';
 import { useCanDictate, useCanSpeak, type VoiceState } from './voice';
 import { dictationError, SILENCE_MS, VOICE_LANGS } from './voice-domain';
+import {
+  ACTIONS,
+  CHECK,
+  MUTED,
+  PANEL_SECTION,
+  PLAIN_LIST,
+} from '@/components/ui/classes';
 
 // What this browser can do: the ability on the left, the answer on the right.
 const CHECK_ROW = 'flex justify-between gap-3 border-b border-b-divider py-1.5';
@@ -35,7 +42,7 @@ export function VoiceSettings({ state }: { state: VoiceState }) {
           Stop, and the answer is read aloud. Silsila keeps no audio and no
           transcript, only that a message came by voice.
         </p>
-        <label className="check">
+        <label className={CHECK} data-ui="check">
           <input
             type="checkbox"
             name="consent"
@@ -53,7 +60,7 @@ export function VoiceSettings({ state }: { state: VoiceState }) {
             ))}
           </select>
         </label>
-        <label className="check">
+        <label className={CHECK} data-ui="check">
           <input
             type="checkbox"
             name="speakReplies"
@@ -61,7 +68,7 @@ export function VoiceSettings({ state }: { state: VoiceState }) {
           />
           Read {AGENT_NAME}’s replies aloud with this device’s voice
         </label>
-        <Button className="small">Save</Button>
+        <Button size="small">Save</Button>
       </ActionForm>
       <DeviceCheck state={state} />
     </div>
@@ -87,27 +94,32 @@ function DeviceCheck({ state }: { state: VoiceState }) {
     onError,
   });
   return (
-    <section className="panel-section" aria-labelledby="voice-check">
+    <section
+      className={PANEL_SECTION}
+      data-ui="panel-section"
+      aria-labelledby="voice-check"
+    >
       <h3 id="voice-check">Check this device</h3>
-      <ul className="plain-list">
+      <ul className={PLAIN_LIST}>
         <li className={CHECK_ROW}>
           <span>Speech to text</span>
-          <span className="muted">
+          <span className={MUTED}>
             {canDictate ? 'Available in this browser' : 'Not in this browser'}
           </span>
         </li>
         <li className={CHECK_ROW}>
           <span>Reading aloud</span>
-          <span className="muted">
+          <span className={MUTED}>
             {canSpeak ? 'Available in this browser' : 'Not in this browser'}
           </span>
         </li>
       </ul>
-      <div className="actions">
+      <div className={ACTIONS} data-ui="actions">
         {canDictate && state.consented && (
           <Button
             type="button"
-            className="secondary small"
+            variant="secondary"
+            size="small"
             onClick={() => {
               setError('');
               setHeard('');
@@ -121,7 +133,8 @@ function DeviceCheck({ state }: { state: VoiceState }) {
         {canSpeak && (
           <Button
             type="button"
-            className="secondary small"
+            variant="secondary"
+            size="small"
             onClick={() =>
               speaker.speak([
                 `This is how ${AGENT_NAME} sounds on this device.`,
@@ -133,7 +146,7 @@ function DeviceCheck({ state }: { state: VoiceState }) {
         )}
       </div>
       {canDictate && !state.consented && (
-        <p className="muted">Save your consent above to try the microphone.</p>
+        <p className={MUTED}>Save your consent above to try the microphone.</p>
       )}
       {(heard || error || d.listening) && (
         <p aria-live="polite">

@@ -3,6 +3,8 @@ import { RumiPose } from './pose';
 import { useState, useTransition } from 'react';
 import { AGENT_NAME } from '@/features/agent/constants';
 import { keepSummaryAction, weekSummaryAction } from './actions';
+import { buttonProps } from '@/components/ui/button-class';
+import { ACTIONS, EYEBROW, FORM_MESSAGE } from '@/components/ui/classes';
 
 /**
  * Weekly review step one (WI-110): Rumi's two sentences on the week, on a press. The owner
@@ -21,7 +23,10 @@ export function WeekSummary({ monday }: { monday: string }) {
         <RumiPose pose="calendar" size={80} />
         <button
           type="button"
-          className="button secondary small justify-self-start"
+          {...buttonProps(
+            { variant: 'secondary', size: 'small' },
+            'justify-self-start',
+          )}
           disabled={pending}
           aria-busy={pending || undefined}
           onClick={() =>
@@ -38,7 +43,7 @@ export function WeekSummary({ monday }: { monday: string }) {
             : `Sum up the week with ${AGENT_NAME}`}
         </button>
         {message && (
-          <p className="form-message" role="alert">
+          <p className={FORM_MESSAGE} data-ui="form-message" role="alert">
             {message}
           </p>
         )}
@@ -51,7 +56,7 @@ export function WeekSummary({ monday }: { monday: string }) {
         size={64}
         className="absolute -top-2.5 right-0"
       />
-      <label htmlFor="week-summary-text" className="eyebrow">
+      <label htmlFor="week-summary-text" className={EYEBROW}>
         {AGENT_NAME} on this week
       </label>
       <textarea
@@ -63,14 +68,14 @@ export function WeekSummary({ monday }: { monday: string }) {
         onChange={(e) => setText(e.target.value)}
       />
       {message && (
-        <p className="form-message" role="status">
+        <p className={FORM_MESSAGE} data-ui="form-message" role="status">
           {message}
         </p>
       )}
-      <div className="actions">
+      <div className={ACTIONS} data-ui="actions">
         <button
           type="button"
-          className="button small justify-self-start"
+          {...buttonProps({ size: 'small' }, 'justify-self-start')}
           disabled={pending || !text.trim()}
           onClick={() =>
             start(async () => {
@@ -83,7 +88,10 @@ export function WeekSummary({ monday }: { monday: string }) {
         </button>
         <button
           type="button"
-          className="button secondary small justify-self-start"
+          {...buttonProps(
+            { variant: 'secondary', size: 'small' },
+            'justify-self-start',
+          )}
           onClick={() => setGone(true)}
         >
           Remove

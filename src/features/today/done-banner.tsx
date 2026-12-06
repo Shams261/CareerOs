@@ -1,6 +1,7 @@
 'use client';
 import { useSyncExternalStore } from 'react';
 import { Check, X } from 'lucide-react';
+import { buttonProps } from '@/components/ui/button-class';
 
 const KEY = 'silsila-goal-done-seen';
 const listeners = new Set<() => void>();
@@ -42,7 +43,10 @@ export function DoneBanner({
       </p>
       <button
         type="button"
-        className="link-button grid size-10 flex-none place-items-center"
+        {...buttonProps(
+          { variant: 'link' },
+          'grid size-10 flex-none place-items-center',
+        )}
         aria-label="Dismiss"
         onClick={() => {
           try {

@@ -2,6 +2,7 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { usePendingRegion } from '@/components/pending-region';
+import { ITEM_FILTERS } from '@/components/ui/classes';
 
 /** Search and Show for the outline (WI-084: the whole roadmap); state lives in the URL. */
 export function ItemFilters({ q, show }: { q: string; show: string }) {
@@ -32,7 +33,7 @@ export function ItemFilters({ q, show }: { q: string; show: string }) {
   }, [text]);
   return (
     <form
-      className="item-filters"
+      className={ITEM_FILTERS}
       role="search"
       onSubmit={(e) => {
         e.preventDefault();

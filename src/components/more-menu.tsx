@@ -8,7 +8,16 @@ import {
   type ReactNode,
 } from 'react';
 import { Ellipsis } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { opensUp } from './menu-room';
+import { buttonProps } from '@/components/ui/button-class';
+
+/** The list under the ⋯: a floating card of rows, against the button's right edge. */
+const LIST =
+  'look:absolute look:top-[calc(100%+6px)] look:right-0 look:z-[25] look:flex look:min-w-[220px] look:flex-col look:items-stretch look:rounded-[12px] look:border look:border-border look:bg-surface look:p-1.5 look:[box-shadow:var(--shadow-md)] look:data-[align=start]:right-auto look:data-[align=start]:left-0';
+/** A form in the list adds no box of its own; a button in it reads as a row, like an item. */
+const LIST_INSIDE =
+  'look:[&_form]:contents look:[&_[data-ui~=button]]:block look:[&_[data-ui~=button]]:min-h-10 look:[&_[data-ui~=button]]:w-full look:[&_[data-ui~=button]]:cursor-pointer look:[&_[data-ui~=button]]:rounded-[8px] look:[&_[data-ui~=button]]:[border:0] look:[&_[data-ui~=button]]:bg-transparent look:[&_[data-ui~=button]]:px-3 look:[&_[data-ui~=button]]:py-2 look:[&_[data-ui~=button]]:text-left look:[&_[data-ui~=button]]:text-[15px] look:[&_[data-ui~=button]]:font-medium look:[&_[data-ui~=button]]:text-ink look:[&_[data-ui~=button]]:[box-shadow:none] look:[&_[data-ui~=button]:hover]:bg-subtle look:[&_[data-ui~=button]:focus-visible]:[outline-offset:-2px] look:[&_[data-ui~=button]:focus-visible]:[outline:2px_solid_var(--focus-ring)]';
 
 /**
  * The "⋯" menu for a row's less-used actions (WI-063): a labelled button and a short list that
@@ -61,11 +70,14 @@ export function MoreMenu({
     };
   }, [open]);
   return (
-    <div ref={box} className={`more-menu${open ? ' is-open' : ''}`}>
+    <div ref={box} className="relative inline-flex" data-ui="more-menu">
       <button
         ref={button}
         type="button"
-        className="button secondary small more-menu-toggle"
+        {...buttonProps(
+          { variant: 'secondary', size: 'small', hook: 'more-menu-toggle' },
+          'min-w-9',
+        )}
         aria-label={label}
         aria-expanded={open}
         aria-controls={id}
@@ -76,7 +88,12 @@ export function MoreMenu({
       <div
         ref={list}
         id={id}
-        className="more-menu-items scroll-mb-4 data-[up]:top-auto data-[up]:bottom-[calc(100%+6px)] phone:scroll-mb-24"
+        className={cn(
+          LIST,
+          LIST_INSIDE,
+          'scroll-mb-4 data-[up]:top-auto data-[up]:bottom-[calc(100%+6px)] phone:scroll-mb-24',
+        )}
+        data-ui="more-menu-items"
         data-align={start ? 'start' : undefined}
         data-up={up ? '' : undefined}
         hidden={!open}

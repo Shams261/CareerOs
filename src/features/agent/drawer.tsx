@@ -18,6 +18,7 @@ import {
   RUMI_KEY_LABEL,
   isRumiKey,
 } from './events';
+import { buttonProps } from '@/components/ui/button-class';
 
 /**
  * Pages where the round button would repeat or interrupt: Rumi's own page, Focus (the one
@@ -207,7 +208,7 @@ export function RumiDrawer({
             </h2>
             <button
               type="button"
-              className="button secondary small"
+              {...buttonProps({ variant: 'secondary', size: 'small' })}
               onClick={() => {
                 setOpen(false);
                 button.current?.focus();

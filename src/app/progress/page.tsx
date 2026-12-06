@@ -22,6 +22,15 @@ import {
   SeasonGrid,
 } from '@/features/look-back/view';
 import { Disclosure } from '@/components/disclosure';
+import { buttonProps, linkProps } from '@/components/ui/button-class';
+import {
+  CARD,
+  CARD_FLAT,
+  PAGE_HEAD_BUTTONS,
+  SECTION_HEAD,
+  ui,
+} from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 
 export const metadata = { title: 'Progress' };
 
@@ -59,16 +68,20 @@ export default async function Progress() {
   ];
   return (
     <>
-      <div className="page-head">
+      <div className={`page-head ${PAGE_HEAD_BUTTONS}`}>
         <h1>Progress</h1>
         <div className="page-head-actions">
-          <Link className="link-button" href="/review" prefetch={false}>
+          <Link
+            {...buttonProps({ variant: 'link' })}
+            href="/review"
+            prefetch={false}
+          >
             Weekly review
           </Link>
         </div>
       </div>
       <section
-        className="card mb-5 flex flex-col gap-4 p-5"
+        className={ui(CARD, 'mb-5 flex flex-col gap-4 p-5')}
         aria-labelledby="streak-h"
       >
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -112,14 +125,14 @@ export default async function Progress() {
       </section>
       {/* This week's goals (WI-152): one goal counts once, however many days it is on. */}
       <section
-        className="card mb-5 flex flex-col gap-3 p-5"
+        className={ui(CARD, 'mb-5 flex flex-col gap-3 p-5')}
         aria-labelledby="goals-h"
       >
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h2 id="goals-h" className="m-0">
             This week’s goals{fact.total ? `: ${weekLine(fact)}` : ''}
           </h2>
-          <Link className="link" href="/calendar" prefetch={false}>
+          <Link {...linkProps()} href="/calendar" prefetch={false}>
             {fact.total ? 'Open Goal' : 'Choose this week’s goals'}
           </Link>
         </div>
@@ -170,7 +183,7 @@ export default async function Progress() {
         )}
       </section>
       <section
-        className="card mb-5 flex flex-col gap-3 p-5"
+        className={ui(CARD, 'mb-5 flex flex-col gap-3 p-5')}
         aria-labelledby="week-h"
       >
         <h2 id="week-h" className="m-0">
@@ -199,7 +212,7 @@ export default async function Progress() {
           <WeeklyTargetForm target={s.commitment.target} />
         </Disclosure>
       </section>
-      <section className="card mb-5 p-5" aria-labelledby="best-h">
+      <section className={ui(CARD, 'mb-5 p-5')} aria-labelledby="best-h">
         <h2 id="best-h" className="mt-0">
           Your bests
         </h2>
@@ -218,10 +231,10 @@ export default async function Progress() {
         </ul>
       </section>
       {season && (
-        <section className="card flat" aria-labelledby="season-h">
-          <div className="section-head">
+        <section className={CARD_FLAT} aria-labelledby="season-h">
+          <div className={SECTION_HEAD} data-ui="section-head">
             <h2 id="season-h">Your season · {season.grid.range}</h2>
-            <Link className="link" href="/review/look-back" prefetch={false}>
+            <Link {...linkProps()} href="/review/look-back" prefetch={false}>
               Look back
             </Link>
           </div>

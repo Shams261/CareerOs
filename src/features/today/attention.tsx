@@ -15,6 +15,8 @@ import { owner } from '@/server/db';
 import { todaysInterviews } from '@/features/jobs/service';
 import { PanelButton, SidePanel } from './panels';
 import { bellNotifications } from './reads';
+import { buttonProps } from '@/components/ui/button-class';
+import { FORM_MESSAGE } from '@/components/ui/classes';
 
 /**
  * The bell, on every page beside the brand (WI-152; two lists since 2026-12-04). Notifications: what was
@@ -110,7 +112,10 @@ export async function AttentionBell() {
     <>
       <PanelButton
         panel="attention"
-        className="button secondary small relative phone:min-w-10 phone:flex-none phone:px-0"
+        {...buttonProps(
+          { variant: 'secondary', size: 'small' },
+          'relative phone:min-w-10 phone:flex-none phone:px-0',
+        )}
         aria-label={
           count ? `Notifications: ${count} new` : 'Notifications: nothing new'
         }
@@ -128,7 +133,12 @@ export async function AttentionBell() {
       <SidePanel id="attention" title="Notifications">
         <FeedbackOutlet channel="attention" className="mb-2" />
         {failed.map((name) => (
-          <p className="form-message" role="status" key={name}>
+          <p
+            className={FORM_MESSAGE}
+            data-ui="form-message"
+            role="status"
+            key={name}
+          >
             {name} couldn’t load. Retry by reloading.
           </p>
         ))}
@@ -151,7 +161,10 @@ export async function AttentionBell() {
 export function AttentionSkeleton() {
   return (
     <span
-      className="button secondary small phone:min-w-10 phone:flex-none phone:px-0"
+      {...buttonProps(
+        { variant: 'secondary', size: 'small' },
+        'phone:min-w-10 phone:flex-none phone:px-0',
+      )}
       aria-hidden="true"
     >
       <Bell size={17} />

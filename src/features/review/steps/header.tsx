@@ -7,6 +7,8 @@ import { reviewSummaryLine } from '../domain';
 import { STEPS, shortWeekLabel, weekLabel } from '../labels';
 import type { ReviewView } from '../page-data';
 import { cn } from '@/lib/utils';
+import { buttonProps } from '@/components/ui/button-class';
+import { TODAY_UTIL } from '@/components/ui/classes';
 
 // The week beside the title. A phone hides it: the facts line under the title leads with it.
 const WEEK =
@@ -58,7 +60,10 @@ export function ReviewHeader({ v }: { v: ReviewView }) {
             </span>
             <nav className={WEEK_NAV} aria-label="Week navigation">
               <Link
-                className={`button secondary small ${WEEK_ARROW}`}
+                {...buttonProps(
+                  { variant: 'secondary', size: 'small' },
+                  WEEK_ARROW,
+                )}
                 href={href(step, shiftDay(monday, -7))}
                 aria-label="Earlier week"
                 prefetch={false}
@@ -68,7 +73,10 @@ export function ReviewHeader({ v }: { v: ReviewView }) {
               {/* Earlier / Later, so the stepper's Next week keeps its name to itself. */}
               {hasNext && (
                 <Link
-                  className={`button secondary small ${WEEK_ARROW}`}
+                  {...buttonProps(
+                    { variant: 'secondary', size: 'small' },
+                    WEEK_ARROW,
+                  )}
                   href={href(step, nextMonday)}
                   aria-label="Later week"
                   prefetch={false}
@@ -78,7 +86,10 @@ export function ReviewHeader({ v }: { v: ReviewView }) {
               )}
               {monday !== thisWeek && (
                 <Link
-                  className="button secondary small phone:hidden"
+                  {...buttonProps(
+                    { variant: 'secondary', size: 'small' },
+                    'phone:hidden',
+                  )}
                   href={href(step, thisWeek)}
                   prefetch={false}
                 >
@@ -89,7 +100,10 @@ export function ReviewHeader({ v }: { v: ReviewView }) {
           </div>
           <UtilityMenu>
             <Link
-              className="link-button today-util"
+              {...buttonProps(
+                { variant: 'link', hook: 'today-util' },
+                TODAY_UTIL,
+              )}
               href={href('details')}
               aria-current={step === 'details' ? 'page' : undefined}
               prefetch={false}
@@ -97,7 +111,10 @@ export function ReviewHeader({ v }: { v: ReviewView }) {
               Details
             </Link>
             <Link
-              className="link-button today-util"
+              {...buttonProps(
+                { variant: 'link', hook: 'today-util' },
+                TODAY_UTIL,
+              )}
               href="/review/look-back"
               prefetch={false}
             >

@@ -51,6 +51,24 @@ import { PHASE_LABEL, patternLabel } from '@/features/dsa/manifest';
 import { PRACTICE_PILL } from '@/features/dsa/classes';
 import { inPractice } from '@/lib/item-href';
 import { ScheduleTargetForm } from '@/features/schedule/target-form';
+import { buttonProps, linkProps } from '@/components/ui/button-class';
+import {
+  CARD,
+  CARD_FLAT,
+  EYEBROW,
+  ITEM_LINKS,
+  JOB_FACTS,
+  MENU_ITEM,
+  MENU_ITEM_DANGER,
+  MUTED,
+  PLAIN_LIST,
+  SECTION_HEAD,
+  STATUS_LINE,
+  pillClass,
+  ui,
+} from '@/components/ui/classes';
+import { PAGE_HEAD_BUTTONS } from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 /** The tab names the problem; an id that is not the owner's answers 404 (WI-090). */
 export async function generateMetadata({
   params,
@@ -68,7 +86,7 @@ const tone = { RED: 'danger', YELLOW: 'warning', GREEN: 'success' } as const;
 // An attempt: when, then what happened; on a phone the date sits over it.
 const ATTEMPT_ROW =
   'grid grid-cols-[160px_minmax(0,1fr)] gap-x-5 gap-y-0.5 border-t border-t-divider px-0 py-3 text-[14px] first:[border-top:0] phone:grid-cols-[1fr]';
-const ATTEMPT_NOTE = 'muted mt-0.5 block';
+const ATTEMPT_NOTE = ui(MUTED, 'mt-0.5 block');
 
 export default async function Problem({
   params,
@@ -110,7 +128,7 @@ export default async function Problem({
     ? `/dsa?phase=${p.phase.toLowerCase()}#p-${p.topicId}`
     : '/dsa';
   const attempt = (
-    <section className="card" aria-labelledby="attempt-heading">
+    <section className={CARD} aria-labelledby="attempt-heading">
       <h2 id="attempt-heading">How did it go?</h2>
       {/* One press saves the attempt (WI-149); the detailed form stays one link away. */}
       <QuickAttempt
@@ -126,8 +144,8 @@ export default async function Problem({
         />
       </Disclosure>
       {origin && from && back && (
-        <p className="status-line mt-4">
-          <Link prefetch={false} className="link" href={back!}>
+        <p className={ui(STATUS_LINE, 'mt-4')}>
+          <Link prefetch={false} {...linkProps()} href={back!}>
             <ArrowLeft size={14} aria-hidden="true" /> Back to {origin.title}
           </Link>
         </p>
@@ -137,30 +155,30 @@ export default async function Problem({
   return (
     <>
       {origin && from && back ? (
-        <Link prefetch={false} className="link" href={back}>
+        <Link prefetch={false} {...linkProps()} href={back}>
           <ArrowLeft size={14} aria-hidden="true" /> Back to {origin.title} on
           the roadmap
         </Link>
       ) : (
-        <Link prefetch={false} className="link" href={home}>
+        <Link prefetch={false} {...linkProps()} href={home}>
           <ArrowLeft size={14} aria-hidden="true" /> Practice
         </Link>
       )}
       {p.hiddenAt && (
-        <div className="status-line mt-4" role="status">
+        <div className={ui(STATUS_LINE, 'mt-4')} role="status">
           <span>Hidden from Practice and revisions.</span>
           <ActionForm
             action={unhideProblemAction}
             label="Show this problem again"
           >
             <input type="hidden" name="id" value={p.id} />
-            <Button variant="secondary" className="small">
+            <Button variant="secondary" size="small">
               Show again
             </Button>
           </ActionForm>
         </div>
       )}
-      <p className="eyebrow mt-4">
+      <p className={ui(EYEBROW, 'mt-4')} data-ui="eyebrow">
         {p.phase ? `${PHASE_LABEL[p.phase]} · ` : ''}
         {patternLabel(p.topic.name)} · {p.platform} ·{' '}
         {p.difficulty.toLowerCase()}
@@ -168,7 +186,7 @@ export default async function Problem({
         {!p.phase && note.list === 'core' && ' · core'}
         {!p.phase && note.list === 'more' && ' · more practice'}
       </p>
-      <div className="page-head is-problem">
+      <div className={`page-head is-problem ${PAGE_HEAD_BUTTONS}`}>
         <h1>{p.title}</h1>
         {/* The less-used actions in one ⋯ beside the link (WI-093): Edit problem, Change
             revision date, Hide or Delete, each in a modal. */}
@@ -178,7 +196,7 @@ export default async function Problem({
           )}
           {validUrl && (
             <a
-              className="button secondary"
+              {...buttonProps({ variant: 'secondary' })}
               href={p.problemUrl}
               target="_blank"
               rel="noopener noreferrer"
@@ -192,23 +210,20 @@ export default async function Problem({
           )}
           <MoreMenu label={`More for ${p.title}`}>
             {!p.hiddenAt && (
-              <PanelButton panel="problem-schedule" className="more-menu-item">
+              <PanelButton panel="problem-schedule" className={MENU_ITEM}>
                 Schedule
               </PanelButton>
             )}
-            <PanelButton panel="problem-edit" className="more-menu-item">
+            <PanelButton panel="problem-edit" className={MENU_ITEM}>
               Edit problem
             </PanelButton>
             {ladder.step && (
-              <PanelButton panel="problem-revision" className="more-menu-item">
+              <PanelButton panel="problem-revision" className={MENU_ITEM}>
                 Change revision date
               </PanelButton>
             )}
             {!p.hiddenAt && (
-              <PanelButton
-                panel="problem-remove"
-                className="more-menu-item danger"
-              >
+              <PanelButton panel="problem-remove" className={MENU_ITEM_DANGER}>
                 {imported ? 'Hide problem' : 'Delete problem'}
               </PanelButton>
             )}
@@ -258,19 +273,22 @@ export default async function Problem({
           />
         </SidePanel>
       )}
-      <dl data-facts className="job-facts mb-3 pb-1 [border-bottom:0]">
+      <dl data-facts className={ui(JOB_FACTS, 'mb-3 pb-1 [border-bottom:0]')}>
         <div>
-          <dt className="muted">Confidence</dt>
+          <dt className={MUTED}>Confidence</dt>
           <dd>
             <span
-              className={`pill ${p.attemptsCount ? tone[p.confidence] : ''} ${PRACTICE_PILL}`}
+              className={pillClass(
+                p.attemptsCount ? tone[p.confidence] : null,
+                PRACTICE_PILL,
+              )}
             >
               {p.attemptsCount ? confidenceWord(p.confidence) : 'Unattempted'}
             </span>
           </dd>
         </div>
         <div>
-          <dt className="muted">Revision</dt>
+          <dt className={MUTED}>Revision</dt>
           <dd
             className={
               ladder.state === 'due' ? 'font-semibold text-warning-text' : ''
@@ -281,11 +299,11 @@ export default async function Problem({
           </dd>
         </div>
         <div>
-          <dt className="muted">Attempts</dt>
+          <dt className={MUTED}>Attempts</dt>
           <dd>{p.attemptsCount}</dd>
         </div>
         <div>
-          <dt className="muted">Last attempt</dt>
+          <dt className={MUTED}>Last attempt</dt>
           <dd>{date(p.lastAttemptedAt)}</dd>
         </div>
       </dl>
@@ -295,19 +313,19 @@ export default async function Problem({
       {/* The attempts sit under their ladder (WI-141): the revision steps and what happened
           at each are read together; with none yet the form below says enough. */}
       {p.attemptsCount > 0 && (
-        <section className="card flat" aria-labelledby="history-heading">
-          <div className="section-head">
+        <section className={CARD_FLAT} aria-labelledby="history-heading">
+          <div className={SECTION_HEAD} data-ui="section-head">
             <h2 id="history-heading">
-              Attempts <span className="muted">· {p.attemptsCount}</span>
+              Attempts <span className={MUTED}>· {p.attemptsCount}</span>
             </h2>
           </div>
           {legacy > 0 && (
-            <p className="muted">
+            <p className={MUTED}>
               {legacy} earlier attempt{legacy === 1 ? '' : 's'} without details.
             </p>
           )}
-          {!p.attempts.length && <p className="muted">No attempts yet.</p>}
-          <ol className="plain-list">
+          {!p.attempts.length && <p className={MUTED}>No attempts yet.</p>}
+          <ol className={PLAIN_LIST}>
             {p.attempts.map((a) => (
               <li className={ATTEMPT_ROW} key={a.id}>
                 <span className="text-[13px] text-meta tabular-nums">
@@ -315,7 +333,10 @@ export default async function Problem({
                 </span>
                 <span>
                   <span
-                    className={`pill ${tone[a.confidenceAfter]} ${PRACTICE_PILL}`}
+                    className={pillClass(
+                      tone[a.confidenceAfter],
+                      PRACTICE_PILL,
+                    )}
                   >
                     {confidenceWord(a.confidenceAfter)}
                   </span>{' '}
@@ -332,13 +353,13 @@ export default async function Problem({
           </ol>
         </section>
       )}
-      {note.line && <p className="muted mb-5">{note.line}</p>}
+      {note.line && <p className={ui(MUTED, 'mb-5')}>{note.line}</p>}
       {p.resources.length > 0 && (
-        <p className="item-links mb-5">
+        <p className={ui(ITEM_LINKS, 'mb-5')}>
           {p.resources.map((r) => (
             <a
               key={r.id}
-              className="link"
+              {...linkProps()}
               href={r.url}
               target="_blank"
               rel="noopener noreferrer"
@@ -355,13 +376,16 @@ export default async function Problem({
       {origin && (
         <section
           // The roadmap's tool card keeps to a column's width here (WI-095).
-          className="card flat [&_.pane-tool.is-prompt]:mt-1 [&_.pane-tool.is-prompt]:max-w-[480px]"
+          className={ui(
+            CARD_FLAT,
+            '[&_[data-ui~=pane-tool][data-ui~=is-prompt]]:mt-1 [&_[data-ui~=pane-tool][data-ui~=is-prompt]]:max-w-[480px]',
+          )}
           aria-labelledby="study-heading"
         >
-          <div className="section-head">
+          <div className={SECTION_HEAD} data-ui="section-head">
             <h2 id="study-heading">Study</h2>
             {back && (
-              <Link prefetch={false} className="link" href={back}>
+              <Link prefetch={false} {...linkProps()} href={back}>
                 Open in the roadmap <ArrowRight size={14} aria-hidden="true" />
               </Link>
             )}

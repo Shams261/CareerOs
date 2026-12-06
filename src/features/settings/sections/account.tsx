@@ -8,6 +8,8 @@ import { deviceLabel } from '@/lib/user-agent';
 import { formatInTimeZone } from 'date-fns-tz';
 import { SETTINGS_GROUP, SettingRow } from '../rows';
 import type { SettingsView } from '../page-data';
+import { MUTED, pillClass, PLAIN_LIST, ui } from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 
 /** Account: the owner, the name Today greets (here since WI-141), sessions, and their panels. */
 export function AccountGroup({ v }: { v: SettingsView }) {
@@ -23,7 +25,7 @@ export function AccountGroup({ v }: { v: SettingsView }) {
           Account
         </h2>
       </div>
-      <ul className="plain-list attention-list">
+      <ul className={ui(PLAIN_LIST, 'attention-list look:m-0')}>
         <SettingRow
           source="job"
           icon={<UserRound size={22} />}
@@ -68,7 +70,7 @@ export function AccountGroup({ v }: { v: SettingsView }) {
         </ActionForm>
       </SidePanel>
       <SidePanel id="sessions" title="Sessions">
-        <ul className="plain-list grid">
+        <ul className={ui(PLAIN_LIST, 'grid')}>
           {sessions.map((s) => (
             <li
               key={s.id}
@@ -76,9 +78,11 @@ export function AccountGroup({ v }: { v: SettingsView }) {
             >
               <strong className="flex items-center gap-2">
                 {deviceLabel(s.userAgent)}
-                {s.current && <span className="pill success">This device</span>}
+                {s.current && (
+                  <span className={pillClass('success')}>This device</span>
+                )}
               </strong>
-              <span className="muted text-[13px]">
+              <span className={ui(MUTED, 'text-[13px]')}>
                 Last active{' '}
                 {formatInTimeZone(s.lastSeenAt, user.timezone, 'd MMM, HH:mm')}{' '}
                 · signed in{' '}
@@ -93,7 +97,7 @@ export function AccountGroup({ v }: { v: SettingsView }) {
             label="Sign out other devices"
             className="mt-4"
           >
-            <Button className="secondary">Sign out other devices</Button>
+            <Button variant="secondary">Sign out other devices</Button>
           </ActionForm>
         )}
       </SidePanel>

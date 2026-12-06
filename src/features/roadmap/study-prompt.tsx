@@ -3,6 +3,18 @@ import { useId, useState, useSyncExternalStore } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { renderPrompt, type PromptItem, type Scenario } from './domain';
 import { cn } from '@/lib/utils';
+import { buttonProps } from '@/components/ui/button-class';
+import { FORM_SUCCESS } from '@/components/ui/classes';
+
+/** The study prompt under its item: a hairline above, its text in the monospace face. */
+const STUDY_PROMPT =
+  'look:[border-top:1px_solid_var(--border-subtle)] look:pt-3 look:[&_textarea]:[font-family:var(--font-mono,ui-monospace,monospace)] look:[&_textarea]:text-[13px]';
+/** The prompt as a tool on a lesson: a teal-tinted tile with no padding of its own. */
+const PANE_PROMPT =
+  'look:grid look:min-h-[72px] look:cursor-default look:[align-content:start] look:gap-1 look:rounded-md look:border look:border-primary look:bg-primary-soft look:p-0 look:text-left look:text-ink look:hover:border-primary';
+/** The prompt's buttons on one wrapping line just under it. */
+const PROMPT_ACTIONS =
+  'look:[&_[data-ui~=actions]]:mx-0 look:[&_[data-ui~=actions]]:mt-2 look:[&_[data-ui~=actions]]:mb-0 look:[&_[data-ui~=actions]]:flex look:[&_[data-ui~=actions]]:flex-wrap look:[&_[data-ui~=actions]]:items-center look:[&_[data-ui~=actions]]:gap-x-3 look:[&_[data-ui~=actions]]:gap-y-2';
 
 // The scenario and the doubt on one line under the button.
 const STRIP = 'flex flex-wrap items-center gap-x-3 gap-y-1.5';
@@ -116,7 +128,7 @@ export function StudyPrompt({
       </label>
       <button
         type="button"
-        className="link-button"
+        {...buttonProps({ variant: 'link' })}
         aria-expanded={doubtOpen}
         aria-controls={`${id}-doubt`}
         onClick={() => setDoubtOpen((o) => !o)}
@@ -124,7 +136,7 @@ export function StudyPrompt({
         {extra ? 'Edit the doubt' : '+ Add a doubt'}
       </button>
       {state === 'copied' && (
-        <span className="form-success" role="status">
+        <span className={FORM_SUCCESS} data-ui="form-success" role="status">
           <Check size={14} aria-hidden="true" /> Copied. Paste it into Claude or
           ChatGPT.
         </span>
@@ -166,7 +178,7 @@ export function StudyPrompt({
   );
   if (card)
     return (
-      <div className="pane-tool is-prompt">
+      <div className={PANE_PROMPT} data-ui="pane-tool is-prompt">
         <button
           type="button"
           className={CARD_MAIN}
@@ -186,9 +198,13 @@ export function StudyPrompt({
       </div>
     );
   return (
-    <div className="study-prompt">
+    <div className={`${STUDY_PROMPT} ${PROMPT_ACTIONS}`} data-ui="study-prompt">
       <div className={STRIP}>
-        <button type="button" className="button secondary small" onClick={copy}>
+        <button
+          type="button"
+          {...buttonProps({ variant: 'secondary', size: 'small' })}
+          onClick={copy}
+        >
           <Copy size={14} aria-hidden="true" /> Copy prompt
         </button>
         {controls}

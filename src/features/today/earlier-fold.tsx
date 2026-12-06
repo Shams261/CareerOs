@@ -1,6 +1,11 @@
 'use client';
 import { useId, useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
+import {
+  DISCLOSURE_LINK,
+  DISCLOSURE_CHEVRON,
+  ui,
+} from '@/components/ui/classes';
 
 /**
  * Earlier, folded (WI-077): one line that opens the settled rows. The rows stay mounted while
@@ -19,7 +24,7 @@ export function EarlierFold({
     <div data-part="fold" className="mx-0 mt-1 mb-2">
       <button
         type="button"
-        className="disclosure-link text-[14px] text-ink-2"
+        className={ui(DISCLOSURE_LINK, 'text-[14px] text-ink-2')}
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}
@@ -28,7 +33,7 @@ export function EarlierFold({
         <ChevronDown
           size={14}
           aria-hidden="true"
-          className="disclosure-chevron ml-1"
+          className={ui(DISCLOSURE_CHEVRON, 'ml-1')}
         />
       </button>
       <div id={id} hidden={!open} className="mt-1">

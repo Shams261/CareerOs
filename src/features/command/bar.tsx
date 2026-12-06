@@ -23,6 +23,31 @@ import {
   rankCommands,
   type Command,
 } from './domain';
+import { EYEBROW, ui } from '@/components/ui/classes';
+
+/** The search button in the sidebar: a field-like button with its key; an icon alone on a phone. */
+const BUTTON =
+  'look:flex look:min-h-10 look:w-full look:cursor-pointer look:items-center look:gap-2 look:rounded-md look:border look:border-border look:bg-surface look:px-2.5 look:py-0 look:text-[14px] look:text-meta look:hover:text-ink look:[&_kbd]:ml-auto look:[&_kbd]:text-[12px] look:[&_kbd]:text-ink-2 look:phone:min-h-11 look:phone:w-11 look:phone:justify-center look:phone:p-0 look:phone:[&_kbd]:hidden';
+/** Its word stays its name for screen readers when a phone shows the icon alone. */
+const BUTTON_LABEL =
+  'look:phone:absolute look:phone:h-px look:phone:w-px look:phone:overflow-hidden look:phone:[clip-path:inset(50%)] look:phone:whitespace-nowrap';
+/** The layer over the page, the bar near its top. */
+const BACKDROP =
+  'look:fixed look:inset-0 look:z-40 look:flex look:items-start look:justify-center look:bg-[rgb(27_26_22/35%)] look:px-4 look:pt-[12vh] look:pb-4 look:phone:pt-[8vh]';
+/** The bar: its field, its results and a foot of keys; it rises in. */
+const DIALOG =
+  'look:flex look:max-h-[72vh] look:w-[min(600px,100%)] look:flex-col look:overflow-hidden look:rounded-lg look:border look:border-border look:bg-surface look:[box-shadow:var(--shadow-md)] look:motion-safe:animate-[silsila-rise_var(--motion-normal)_var(--motion-easing)_both]';
+const INPUT = 'look:bg-surface-2 look:text-[17px] look:text-ink';
+const LIST = 'look:overflow-y-auto look:px-2 look:pt-1.5 look:pb-2';
+const EMPTY_LINE = 'look:mx-2.5 look:my-3.5 look:text-meta';
+/** A result: tinted while chosen, its words teal. */
+const OPTION =
+  'look:flex look:min-h-11 look:cursor-pointer look:items-center look:gap-3 look:rounded-md look:px-2.5 look:py-2 look:aria-selected:bg-primary-soft look:aria-selected:[&_strong]:text-primary';
+const TEXT =
+  'look:min-w-0 look:flex-1 look:[overflow-wrap:anywhere] look:[&_strong]:font-semibold look:[&_span]:text-[13px] look:[&_span]:text-ink-2';
+/** The keys under the results; on a phone only a message, and nothing when there is none. */
+const FOOT =
+  'look:m-0 look:flex look:justify-between look:gap-4 look:[border-top:1px_solid_var(--border)] look:px-4 look:py-2.5 look:text-[12px] look:text-meta look:[&_[role=status]]:text-ink look:phone:[&>span[aria-hidden=true]]:hidden look:phone:has-[[role=status]:empty]:p-0 look:phone:has-[[role=status]:empty]:[border-top:0]';
 
 const OPEN_EVENT = 'silsila:command';
 const noop = () => () => undefined;
@@ -77,19 +102,19 @@ function afterNavigation(command: Command, target: URL) {
 }
 
 /** Opens the command bar from a button (the sidebar and the phone bar). */
-export function CommandButton({ className }: { className?: string }) {
+export function CommandButton() {
   const key = useOpenKey();
   return (
     <button
       type="button"
-      className={className}
+      className={BUTTON}
       aria-haspopup="dialog"
       aria-keyshortcuts="Meta+K Control+K"
       onClick={() => window.dispatchEvent(new Event(OPEN_EVENT))}
     >
       <Search size={16} aria-hidden="true" />
       {/* The name is this word, so it matches what shows (WI-052, WCAG 2.5.3). */}
-      <span className="command-button-label">Search or do</span>
+      <span className={BUTTON_LABEL}>Search or do</span>
       <kbd aria-hidden="true">{key}</kbd>
     </button>
   );
@@ -242,9 +267,9 @@ export function CommandBar() {
   if (!open) return null;
   const optionId = (i: number) => `${id}-option-${i}`;
   return createPortal(
-    <div className="command-backdrop" onClick={() => hide()}>
+    <div className={BACKDROP} onClick={() => hide()}>
       <div
-        className="command"
+        className={DIALOG}
         role="dialog"
         aria-modal="true"
         aria-label="Command bar"
@@ -252,7 +277,7 @@ export function CommandBar() {
       >
         <input
           ref={input}
-          className="command-input"
+          className={INPUT}
           role="combobox"
           aria-expanded="true"
           aria-controls={`${id}-list`}
@@ -283,9 +308,9 @@ export function CommandBar() {
             }
           }}
         />
-        <div className="command-list" id={`${id}-list`} role="listbox">
+        <div className={LIST} id={`${id}-list`} role="listbox">
           {results.length === 0 && (
-            <p className="command-empty">Nothing matches</p>
+            <p className={EMPTY_LINE}>Nothing matches</p>
           )}
           {[...new Set(results.map((r) => r.group))].map((group) => (
             <div
@@ -294,7 +319,11 @@ export function CommandBar() {
               aria-labelledby={`${id}-${group}`}
               className="command-group"
             >
-              <p className="eyebrow" id={`${id}-${group}`} role="presentation">
+              <p
+                className={ui(EYEBROW, 'look:mx-2.5 look:mt-3 look:mb-1')}
+                id={`${id}-${group}`}
+                role="presentation"
+              >
                 {group}
               </p>
               {results
@@ -307,11 +336,11 @@ export function CommandBar() {
                       id={optionId(i)}
                       role="option"
                       aria-selected={i === current}
-                      className="command-option"
+                      className={OPTION}
                       onMouseMove={() => i !== current && setActive(i)}
                       onClick={() => void run(r)}
                     >
-                      <span className="command-text">
+                      <span className={TEXT}>
                         <strong>
                           {r.verb}
                           {r.title ? ` · ${r.title}` : ''}
@@ -319,7 +348,7 @@ export function CommandBar() {
                         {r.meta && <span> {r.meta}</span>}
                       </span>
                       {i === current && (
-                        <kbd className="command-enter" aria-hidden="true">
+                        <kbd className="look:text-[12px]" aria-hidden="true">
                           ↵
                         </kbd>
                       )}
@@ -329,7 +358,7 @@ export function CommandBar() {
             </div>
           ))}
         </div>
-        <p className="command-foot">
+        <p className={FOOT}>
           <span aria-hidden="true">↑↓ move · ↵ run · Esc close</span>
           <span role="status">{status}</span>
           <span aria-hidden="true">{openKey} anywhere</span>

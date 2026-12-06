@@ -1,6 +1,20 @@
 'use client';
 import { useEffect, useSyncExternalStore } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
+import { buttonProps } from '@/components/ui/button-class';
+import { cn } from '@/lib/utils';
+
+/** The stack of toasts: centred at the foot of the screen, above the phone bar. */
+const HOST =
+  'look:pointer-events-none look:fixed look:bottom-6 look:left-1/2 look:z-[70] look:grid look:w-[min(480px,calc(100vw-32px))] look:[transform:translateX(-50%)] look:gap-2 look:phone:bottom-[calc(80px+env(safe-area-inset-bottom))]';
+/** One toast: a card with an amber edge, its icon, words and ×; it rises in. */
+const TOAST =
+  'look:pointer-events-auto look:grid look:grid-cols-[auto_minmax(0,1fr)_auto] look:items-start look:gap-2.5 look:rounded-[12px] look:border look:border-warning look:bg-surface look:py-3 look:pr-3 look:pl-3.5 look:text-[14px] look:leading-[1.5] look:text-ink look:[box-shadow:var(--shadow-md)] look:motion-safe:animate-[rise-in_240ms_var(--motion-easing)_both] look:[&>svg:first-child]:mt-[3px] look:[&>svg:first-child]:text-warning-text';
+/** A note rather than a refusal: no icon, a grey edge. */
+const INFO =
+  'look:grid-cols-[minmax(0,1fr)_auto_auto] look:items-center look:border-border-strong';
+const CLOSE =
+  'look:cursor-pointer look:rounded-[6px] look:border-0 look:bg-transparent look:p-0.5 look:text-meta look:hover:bg-subtle look:hover:text-ink';
 
 /**
  * Toasts (WI-080 fix): a refusal from a launcher or sidebar action shows as one floating card
@@ -60,11 +74,11 @@ export function ToastHost() {
   }, [list.length]);
   if (!list.length) return null;
   return (
-    <div className="toast-host" aria-label="Messages">
+    <div className={HOST} aria-label="Messages">
       {list.map((t) => (
         <div
           key={t.id}
-          className={`toast is-${t.tone}`}
+          className={cn(TOAST, t.tone === 'info' && INFO)}
           role={t.tone === 'info' ? 'status' : 'alert'}
         >
           {t.tone === 'warning' && (
@@ -74,7 +88,10 @@ export function ToastHost() {
           {t.action && (
             <button
               type="button"
-              className="link-button toast-action"
+              {...buttonProps(
+                { variant: 'link' },
+                'font-semibold whitespace-nowrap',
+              )}
               onClick={() => {
                 t.action!.run();
                 dismissToast(t.id);
@@ -85,7 +102,7 @@ export function ToastHost() {
           )}
           <button
             type="button"
-            className="toast-close"
+            className={CLOSE}
             aria-label="Dismiss"
             onClick={() => dismissToast(t.id)}
           >

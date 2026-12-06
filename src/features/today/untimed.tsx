@@ -11,6 +11,7 @@ import {
   MoveGoal,
   StartGoal,
 } from '@/features/quicklog/goal-controls';
+import { buttonProps, linkProps } from '@/components/ui/button-class';
 
 /**
  * Today's goals that have no time (WI-152): the same Start, Done and Move as a timed goal.
@@ -88,7 +89,7 @@ export function UntimedGoals({
                 )}
               >
                 {g.href ? (
-                  <Link className="link" href={g.href} prefetch={false}>
+                  <Link {...linkProps()} href={g.href} prefetch={false}>
                     {g.title}
                   </Link>
                 ) : (
@@ -114,7 +115,10 @@ export function UntimedGoals({
                   ) : (
                     g.href && (
                       <Link
-                        className="button secondary small"
+                        {...buttonProps({
+                          variant: 'secondary',
+                          size: 'small',
+                        })}
                         href={g.href}
                         prefetch={false}
                       >

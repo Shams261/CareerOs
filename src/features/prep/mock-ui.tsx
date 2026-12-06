@@ -12,6 +12,15 @@ import { useDictation } from '@/lib/speech';
 import { dictationError, SILENCE_MS } from '@/features/agent/voice-domain';
 import { mockFeedbackAction } from './actions';
 import { MOCK_ANSWER_MAX } from './mock-domain';
+import { buttonProps } from '@/components/ui/button-class';
+import {
+  ACTIONS,
+  CARD,
+  EYEBROW,
+  FORM_MESSAGE,
+  ui,
+} from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 
 /**
  * The mock interview (WI-108): five questions from the prep doc, one at a time, read aloud
@@ -48,14 +57,14 @@ export function MockInterview({
   const q = questions[index];
   if (!q)
     return (
-      <section className="card mock-done" aria-labelledby="mock-done">
+      <section className={ui(CARD, 'mock-done')} aria-labelledby="mock-done">
         <h2 id="mock-done">That was the last question</h2>
         <p>
           The questions and the feedback are a conversation in Ask {AGENT_NAME};
           delete it there whenever you like.
         </p>
         {conversationId && (
-          <Link className="button" href={`/rumi?c=${conversationId}`}>
+          <Link {...buttonProps({})} href={`/rumi?c=${conversationId}`}>
             Open the conversation
           </Link>
         )}
@@ -63,21 +72,21 @@ export function MockInterview({
     );
   return (
     <section
-      className="card grid max-w-[760px] gap-3"
+      className={ui(CARD, 'grid max-w-[760px] gap-3')}
       aria-labelledby="mock-question"
     >
-      <p className="eyebrow">
+      <p className={EYEBROW}>
         Question {index + 1} of {questions.length}
       </p>
       <h2 id="mock-question" className="m-0 text-[20px]">
         {q}
       </h2>
-      <div className="actions">
+      <div className={ACTIONS} data-ui="actions">
         <ListenLine text={q} lang={voice.lang} />
       </div>
       {feedback === null ? (
         <form
-          className="grid gap-2 [&_.button]:justify-self-start"
+          className="grid gap-2 [&_[data-ui~=button]]:justify-self-start"
           onSubmit={(e) => {
             e.preventDefault();
             if (dictation.listening) dictation.stop();
@@ -114,12 +123,12 @@ export function MockInterview({
             )}
           </div>
           {error && (
-            <p className="form-message" role="alert">
+            <p className={FORM_MESSAGE} data-ui="form-message" role="alert">
               {error}
             </p>
           )}
           <button
-            className="button"
+            {...buttonProps({})}
             disabled={pending || answer.trim().length < 10}
           >
             {pending ? `${AGENT_NAME} is reading your answer…` : 'Get feedback'}
@@ -131,13 +140,15 @@ export function MockInterview({
           aria-live="polite"
         >
           {/* The eyebrow in the secondary ink: meta ink is 4.4:1 on the tint. */}
-          <p className="eyebrow m-0 text-ink-2">{AGENT_NAME}’s feedback</p>
+          <p className={ui(EYEBROW, 'm-0 text-ink-2')}>
+            {AGENT_NAME}’s feedback
+          </p>
           <p className="m-0">{feedback}</p>
-          <div className="actions">
+          <div className={ACTIONS} data-ui="actions">
             <ListenLine text={feedback} lang={voice.lang} />
             <button
               type="button"
-              className="button"
+              {...buttonProps({})}
               onClick={() => {
                 setIndex(index + 1);
                 setAnswer('');
