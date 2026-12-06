@@ -2,6 +2,17 @@
 import { BIG_TIMER } from './timer-class';
 import { useSecondTick } from '@/lib/clock-tick';
 import { clock } from './ring';
+import {
+  LIVE_COUNTDOWN,
+  LIVE_COUNTDOWN_BAR,
+  LIVE_COUNTDOWN_OF,
+  LIVE_TIMER,
+  ui,
+} from '@/components/ui/classes';
+
+/** A breathing dot before a running clock. */
+const LIVE_DOT =
+  'look:mr-2 look:inline-block look:size-2.5 look:rounded-[50%] look:bg-current look:align-[2px] look:motion-safe:animate-[silsila-breathe_2.4s_ease-in-out_infinite]';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 /** Elapsed time since `startedAt`, ticking once a second while the page is visible. */
@@ -19,12 +30,13 @@ export function LiveTimer({
     s = total % 60;
   return (
     <time
-      className={`live-timer ${className}`}
+      className={ui(LIVE_TIMER, className)}
+      data-ui="live-timer"
       dateTime={`PT${h}H${m}M${s}S`}
       aria-live="off"
       suppressHydrationWarning
     >
-      <span className="live-dot" aria-hidden="true" />
+      <span className={LIVE_DOT} data-ui="live-dot" aria-hidden="true" />
       {h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`}
     </time>
   );
@@ -46,11 +58,12 @@ export function LiveLeft({
   const left = Math.max(0, +new Date(target) - now);
   return (
     <time
-      className={`live-timer ${className}`}
+      className={ui(LIVE_TIMER, className)}
+      data-ui="live-timer"
       aria-live="off"
       suppressHydrationWarning
     >
-      <span className="live-dot" aria-hidden="true" />
+      <span className={LIVE_DOT} data-ui="live-dot" aria-hidden="true" />
       {left < 500 ? 'Time is up' : `${clock(left)} left`}
     </time>
   );
@@ -74,20 +87,26 @@ export function LiveCountdown({
     left = Math.max(0, end - now),
     fraction = Math.min(1, Math.max(0, (now - start) / (end - start || 1)));
   return (
-    <div className="live-countdown" suppressHydrationWarning>
+    <div
+      className={LIVE_COUNTDOWN}
+      data-ui="live-countdown"
+      suppressHydrationWarning
+    >
       <time
-        className={`live-timer ${BIG_TIMER}`}
+        className={ui(LIVE_TIMER, BIG_TIMER)}
+        data-ui="live-timer"
         aria-live="off"
         suppressHydrationWarning
       >
-        <span className="live-dot" aria-hidden="true" />
+        <span className={LIVE_DOT} data-ui="live-dot" aria-hidden="true" />
         {left < 500 ? 'Time is up' : clock(left)}
       </time>
-      <span className="live-countdown-of">
+      <span className={LIVE_COUNTDOWN_OF}>
         {left < 500 ? `${total} min` : `left of ${total} min`}
       </span>
       <span
-        className="live-countdown-bar"
+        className={LIVE_COUNTDOWN_BAR}
+        data-ui="countdown-bar"
         role="progressbar"
         aria-label="Session time used"
         aria-valuemin={0}

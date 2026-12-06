@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { formatMinutes } from '../domain';
+import { JOB_FACTS, MUTED } from '@/components/ui/classes';
 
 /** A list of label and time pairs, each on one line with the time at the end; the caller sets the room above. */
 export const KINDS = 'mx-0 mb-0 grid gap-1';
@@ -35,9 +36,9 @@ export function Bar({
   const pct = (n: number) => `${max ? Math.round((n / max) * 100) : 0}%`;
   return (
     <div className="mx-0 my-[0.6rem]">
-      <div className="row flex-wrap gap-x-3 gap-y-1">
+      <div className="look:flex look:items-center look:justify-between flex-wrap gap-x-3 gap-y-1">
         <strong>{label}</strong>
-        <span className="muted">
+        <span className={MUTED}>
           Planned {formatMinutes(planned)} · Actual {formatMinutes(actual)}
         </span>
       </div>
@@ -50,7 +51,7 @@ export function Bar({
 }
 export const Fact = ({ label, value }: { label: string; value: ReactNode }) => (
   <div>
-    <dt className="muted">{label}</dt>
+    <dt className={MUTED}>{label}</dt>
     <dd>{value}</dd>
   </div>
 );
@@ -58,12 +59,12 @@ export const Fact = ({ label, value }: { label: string; value: ReactNode }) => (
 export const Facts = ({ items }: { items: [string, number][] }) => {
   const shown = items.filter(([, v]) => v > 0);
   return shown.length ? (
-    <dl className="job-facts">
+    <dl className={JOB_FACTS}>
       {shown.map(([k, v]) => (
         <Fact key={k} label={k} value={v} />
       ))}
     </dl>
   ) : (
-    <p className="muted">Nothing recorded.</p>
+    <p className={MUTED}>Nothing recorded.</p>
   );
 };

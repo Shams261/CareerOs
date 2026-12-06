@@ -34,6 +34,16 @@ import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { weekPageReads } from '@/features/roadmap/page-data';
 import { DSA_ROADMAP_KEY } from '@/lib/item-href';
 import { LegacyDsaRedirect } from '@/features/dsa/legacy-redirect';
+import { buttonProps, linkProps } from '@/components/ui/button-class';
+import {
+  CARD,
+  EMPTY,
+  PANEL_DANGER,
+  TODAY_UTIL,
+  WEEK_HEAD,
+  WEEK_HEAD_FACTS,
+  WEEK_REGION,
+} from '@/components/ui/classes';
 /** The tab names the week and the roadmap (WI-089), so open weeks can be told apart. */
 export async function generateMetadata({
   params,
@@ -215,7 +225,9 @@ export default async function RoadmapDetail({
           <div className="today-title">
             <Link
               prefetch={false}
-              className="link roadmap-back"
+              {...linkProps(
+                'look:inline-flex look:items-center look:gap-1 look:text-[14px]',
+              )}
               href="/roadmap"
             >
               <ArrowLeft size={14} aria-hidden="true" /> {roadmap.title}
@@ -227,21 +239,30 @@ export default async function RoadmapDetail({
             <UtilityMenu>
               <PanelButton
                 panel="add-items"
-                className="link-button today-util"
+                {...buttonProps(
+                  { variant: 'link', hook: 'today-util' },
+                  TODAY_UTIL,
+                )}
                 data-shortcut="add-items"
               >
                 Add items
               </PanelButton>
               <PanelButton
                 panel="roadmap-edit"
-                className="link-button today-util"
+                {...buttonProps(
+                  { variant: 'link', hook: 'today-util' },
+                  TODAY_UTIL,
+                )}
               >
                 Edit roadmap
               </PanelButton>
               {due > 0 && show !== 'revision' && (
                 <Link
                   prefetch={false}
-                  className="link-button today-util"
+                  {...buttonProps(
+                    { variant: 'link', hook: 'today-util' },
+                    TODAY_UTIL,
+                  )}
                   href={`/roadmap/${roadmap.id}?show=revision`}
                 >
                   {due} due for revision
@@ -250,7 +271,10 @@ export default async function RoadmapDetail({
               {roadmap.progress.asked > 0 && show !== 'asked' && (
                 <Link
                   prefetch={false}
-                  className="link-button today-util"
+                  {...buttonProps(
+                    { variant: 'link', hook: 'today-util' },
+                    TODAY_UTIL,
+                  )}
                   href={`/roadmap/${roadmap.id}?show=asked`}
                 >
                   {roadmap.progress.asked} asked in interviews
@@ -260,9 +284,9 @@ export default async function RoadmapDetail({
           </div>
         </div>
         {section && (
-          <div className="week-head">
+          <div className={WEEK_HEAD}>
             <h1>{section}</h1>
-            <p className="week-head-facts">
+            <p className={WEEK_HEAD_FACTS} data-ui="week-head-facts">
               <b>
                 {sectionDone} done · {items.length - sectionDone} left
               </b>
@@ -276,7 +300,7 @@ export default async function RoadmapDetail({
                       {', '}
                       <Link
                         prefetch={false}
-                        className="link"
+                        {...linkProps()}
                         href={`${weekHref(nextMatch)}${filterQuery}`}
                       >
                         {matchesElsewhere} more in other weeks{' '}
@@ -301,7 +325,7 @@ export default async function RoadmapDetail({
         <RoadmapForm roadmap={roadmap} goals={goals} />
         {/* The default curriculum is archived, never deleted (WI-064). */}
         {!roadmap.curriculum && (
-          <div className="panel-danger">
+          <div className={PANEL_DANGER}>
             <ConfirmDelete
               action={deleteRoadmapAction}
               id={roadmap.id}
@@ -312,15 +336,15 @@ export default async function RoadmapDetail({
         )}
       </SidePanel>
       {!roadmap.items.length || !section ? (
-        <section className="card">
+        <section className={CARD}>
           <h1 className="mx-0 mt-0 mb-2 text-[24px]">{roadmap.title}</h1>
-          <p className="empty">
+          <p className={EMPTY}>
             Nothing here yet. Add items from More: paste an outline, one line
             per item, and start a line with ? for a question.
           </p>
         </section>
       ) : (
-        <PendingRegion className="week-region">
+        <PendingRegion className={WEEK_REGION}>
           <LinkOptionsProvider links={links}>
             <WeekItems
               key={`${section}:${q}:${show}`}
@@ -346,7 +370,7 @@ export default async function RoadmapDetail({
             {prev ? (
               <Link
                 prefetch={false}
-                className="link inline-flex items-center gap-1"
+                {...linkProps('inline-flex items-center gap-1')}
                 href={weekHref(prev)}
               >
                 <ArrowLeft size={14} aria-hidden="true" /> {prev}
@@ -354,7 +378,7 @@ export default async function RoadmapDetail({
             ) : (
               <Link
                 prefetch={false}
-                className="link inline-flex items-center gap-1"
+                {...linkProps('inline-flex items-center gap-1')}
                 href="/roadmap"
               >
                 <ArrowLeft size={14} aria-hidden="true" /> {roadmap.title}
@@ -363,7 +387,9 @@ export default async function RoadmapDetail({
             {next && (
               <Link
                 prefetch={false}
-                className="link ml-auto inline-flex items-center gap-1 text-right"
+                {...linkProps(
+                  'ml-auto inline-flex items-center gap-1 text-right',
+                )}
                 href={weekHref(next)}
               >
                 {next} <ArrowRight size={14} aria-hidden="true" />

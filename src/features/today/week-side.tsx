@@ -6,6 +6,7 @@ import { targetLabel } from '@/features/roadmap/domain';
 import { WeekGoalList } from '@/features/quicklog/goal-list';
 import { PanelButton, SidePanel } from './panels';
 import type { TodayView } from './page-data';
+import { buttonProps, linkProps } from '@/components/ui/button-class';
 
 const LABEL =
   'm-0 text-[0.75rem] font-bold tracking-[0.1em] text-meta uppercase';
@@ -48,7 +49,10 @@ export function WeekSide({ v }: { v: TodayView }) {
             <>
               <PanelButton
                 panel="week-goals"
-                className="link-button text-left text-[1.15rem] font-semibold text-ink no-underline"
+                {...buttonProps(
+                  { variant: 'link' },
+                  'text-left text-[1.15rem] font-semibold text-ink no-underline',
+                )}
               >
                 {all.done} of {plural(all.total, 'goal')}
               </PanelButton>
@@ -74,7 +78,9 @@ export function WeekSide({ v }: { v: TodayView }) {
             <span className="text-[0.92rem] text-ink-2">None chosen yet</span>
           )}
           <Link
-            className="link inline-flex items-center gap-1 text-[0.9rem] font-semibold"
+            {...linkProps(
+              'inline-flex items-center gap-1 text-[0.9rem] font-semibold',
+            )}
             href="/calendar"
             prefetch={false}
           >
@@ -86,7 +92,10 @@ export function WeekSide({ v }: { v: TodayView }) {
           <p className={LABEL}>Target</p>
           <PanelButton
             panel="goal"
-            className="link-button text-left text-[1.15rem] font-semibold text-ink no-underline [overflow-wrap:anywhere]"
+            {...buttonProps(
+              { variant: 'link' },
+              'text-left text-[1.15rem] font-semibold text-ink no-underline [overflow-wrap:anywhere]',
+            )}
           >
             {nearestGoal ? nearestGoal.title : 'Set a target'}
           </PanelButton>
@@ -100,7 +109,10 @@ export function WeekSide({ v }: { v: TodayView }) {
           <p className={LABEL}>Notes</p>
           <PanelButton
             panel="notes"
-            className="link-button inline-flex items-center gap-1 text-left text-[0.95rem] font-semibold"
+            {...buttonProps(
+              { variant: 'link' },
+              'inline-flex items-center gap-1 text-left text-[0.95rem] font-semibold',
+            )}
           >
             {notes.length ? plural(notes.length, 'note') : 'Write a note'}
             <ChevronRight size={14} aria-hidden="true" />
@@ -121,7 +133,7 @@ export function WeekSide({ v }: { v: TodayView }) {
           </p>
         )}
         <p className="m-0 mt-2">
-          <Link className="link" href="/calendar" prefetch={false}>
+          <Link {...linkProps()} href="/calendar" prefetch={false}>
             {listed.length ? 'Open Goal' : 'Choose this week’s goals'}{' '}
             <ArrowRight size={14} aria-hidden="true" />
           </Link>

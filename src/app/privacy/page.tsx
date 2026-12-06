@@ -3,6 +3,16 @@ import type { Metadata } from 'next';
 import { BrandLogo } from '@/components/brand';
 import { privacyContact } from '@/lib/env';
 import { currentSession } from '@/server/session';
+import { linkProps } from '@/components/ui/button-class';
+import { CARD, EYEBROW, ui } from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
+
+/**
+ * The page as one readable column. Its paragraphs and list items share one size and spacing,
+ * the eyebrow's and the date's included, as they always have.
+ */
+const POLICY =
+  'look:mx-auto look:my-0 look:w-[min(760px,100%)] look:px-11 look:py-10 look:text-left look:leading-[1.6] look:phone:px-[18px] look:phone:py-6 look:[&_h1]:mx-0 look:[&_h1]:mt-1 look:[&_h1]:mb-0.5 look:[&_h2]:mx-0 look:[&_h2]:mt-7 look:[&_h2]:mb-2 look:[&_h2]:text-[19px] look:[&_p]:mx-0 look:[&_p]:mt-0 look:[&_p]:mb-3 look:[&_p]:text-[15px] look:[&_li]:mx-0 look:[&_li]:mt-0 look:[&_li]:mb-3 look:[&_li]:text-[15px] look:[&_ul]:mx-0 look:[&_ul]:mt-0 look:[&_ul]:mb-3 look:[&_ul]:pl-5 look:[&_code]:rounded-[4px] look:[&_code]:bg-subtle look:[&_code]:px-[5px] look:[&_code]:py-px look:[&_code]:text-[13px]';
 
 export const metadata: Metadata = {
   title: 'Privacy',
@@ -16,17 +26,17 @@ export default async function Privacy() {
   const signedIn = !!(await currentSession());
   const contact = privacyContact();
   return (
-    <article className="card policy" aria-labelledby="privacy-heading">
+    <article className={ui(CARD, POLICY)} aria-labelledby="privacy-heading">
       {!signedIn && (
-        <p className="policy-brand">
+        <p>
           <Link prefetch={false} href="/login" aria-label="Silsila sign-in">
             <BrandLogo />
           </Link>
         </p>
       )}
-      <p className="eyebrow">Silsila · usesilsila.me</p>
+      <p className={EYEBROW}>Silsila · usesilsila.me</p>
       <h1 id="privacy-heading">Privacy</h1>
-      <p className="policy-updated">Last updated 2 November 2026</p>
+      <p className="look:text-meta">Last updated 2 November 2026</p>
       <p>
         Silsila is a personal execution system run by one person for their own
         use: it turns routines into a dated plan, records what happened, tracks
@@ -65,7 +75,7 @@ export default async function Privacy() {
         Silsila&rsquo;s use of information received from Google APIs adheres to
         the{' '}
         <a
-          className="link"
+          {...linkProps()}
           href="https://developers.google.com/terms/api-services-user-data-policy"
           target="_blank"
           rel="noopener noreferrer"
@@ -226,18 +236,18 @@ export default async function Privacy() {
       <p>
         If this page changes, the date at the top changes with it. Questions
         about this policy or the data go to{' '}
-        <a className="link" href={`mailto:${contact}`}>
+        <a {...linkProps()} href={`mailto:${contact}`}>
           {contact}
         </a>
         .
       </p>
-      <p className="policy-foot">
+      <p>
         {signedIn ? (
-          <Link prefetch={false} className="link" href="/settings">
+          <Link prefetch={false} {...linkProps()} href="/settings">
             Back to Settings
           </Link>
         ) : (
-          <Link prefetch={false} className="link" href="/login">
+          <Link prefetch={false} {...linkProps()} href="/login">
             Sign in
           </Link>
         )}

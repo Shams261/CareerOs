@@ -22,7 +22,7 @@ export function PrepCheck({
   return (
     <ActionForm
       action={prepDoneAction}
-      className="min-w-0 flex-[1_0_auto] [&_.form-message]:mt-1 [&_.form-success]:mt-1 [&_fieldset]:m-0 [&_fieldset]:min-w-0 [&_fieldset]:border-0 [&_fieldset]:p-0"
+      className="min-w-0 flex-[1_0_auto] [&_[data-ui~=form-message]]:mt-1 [&_[data-ui~=form-success]]:mt-1 [&_fieldset]:m-0 [&_fieldset]:min-w-0 [&_fieldset]:border-0 [&_fieldset]:p-0"
       onSettled={(r) => {
         if (!r.ok && box.current) box.current.checked = completed;
       }}

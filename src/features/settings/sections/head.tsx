@@ -15,7 +15,7 @@ export function SettingsHead({ v }: { v: SettingsView }) {
         </div>
         <UtilityMenu>
           <form action={signOutAction}>
-            <Button className="secondary">Sign out</Button>
+            <Button variant="secondary">Sign out</Button>
           </form>
         </UtilityMenu>
       </div>

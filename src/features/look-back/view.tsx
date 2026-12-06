@@ -4,6 +4,8 @@ import { shortDate } from '@/lib/time';
 import type { Cell, Moment, monthFacts } from './domain';
 import { PRINT } from '@/features/day-print/domain';
 import { cn } from '@/lib/utils';
+import { buttonProps } from '@/components/ui/button-class';
+import { EYEBROW, MUTED, PLAIN_LIST, ui } from '@/components/ui/classes';
 
 // Widths: Tailwind's `max-[1101px]` means "below 1101px", the old rule's "up to 1100px".
 /** The season beside its moments; one column below 1101px. */
@@ -122,7 +124,7 @@ export function MomentCard({ moments }: { moments: Moment[] }) {
       className={`${SIDE_CARD} bg-ink text-surface`}
       aria-labelledby="moment-latest"
     >
-      <p className="eyebrow m-0 text-inherit opacity-70">
+      <p className={ui(EYEBROW, 'm-0 text-inherit opacity-70')}>
         Moment · {shortDate(latest.day)}
       </p>
       <h2 id="moment-latest" className="m-0">
@@ -132,21 +134,24 @@ export function MomentCard({ moments }: { moments: Moment[] }) {
       {moments.length > 1 && (
         <PanelButton
           panel="moments"
-          className="button secondary small justify-self-start"
+          {...buttonProps(
+            { variant: 'secondary', size: 'small' },
+            'justify-self-start',
+          )}
         >
           All moments · {moments.length}
         </PanelButton>
       )}
       <SidePanel id="moments" title={`Moments · ${moments.length}`}>
-        <ol className="plain-list">
+        <ol className={PLAIN_LIST}>
           {moments.map((m) => (
             <li
               key={m.key}
               className="grid gap-0.5 border-t border-t-divider px-0 py-2.5"
             >
-              <p className="eyebrow m-0">{shortDate(m.day)}</p>
+              <p className={ui(EYEBROW, 'm-0')}>{shortDate(m.day)}</p>
               <p className="m-0 font-semibold">{m.title}</p>
-              <p className="muted m-0">{m.line}</p>
+              <p className={ui(MUTED, 'm-0')}>{m.line}</p>
             </li>
           ))}
         </ol>
@@ -161,7 +166,7 @@ export function MonthCard({ month }: { month: ReturnType<typeof monthFacts> }) {
       className={`${SIDE_CARD} border border-border bg-surface [box-shadow:var(--shadow-sm)]`}
       aria-labelledby="month-heading"
     >
-      <p className="eyebrow m-0">{month.month} so far</p>
+      <p className={ui(EYEBROW, 'm-0')}>{month.month} so far</p>
       <h2 id="month-heading" className="m-0">
         {month.headline}
       </h2>

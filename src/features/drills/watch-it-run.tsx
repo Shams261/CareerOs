@@ -16,6 +16,13 @@ import {
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { MAX_INPUT, parseInput, trace, TRACES, type TraceKind } from './trace';
+import {
+  ACTIONS,
+  CARD_FLAT,
+  FORM_MESSAGE,
+  MUTED,
+  ui,
+} from '@/components/ui/classes';
 
 const PLAY_MS = 1400;
 // One number of the input: its value, its index, and the pointers standing on it.
@@ -46,7 +53,7 @@ export function WatchItRun({ kind }: { kind: TraceKind }) {
   const id = useId();
   const meta = TRACES[kind];
   return (
-    <section className="card flat" aria-labelledby={`${id}-heading`}>
+    <section className={CARD_FLAT} aria-labelledby={`${id}-heading`}>
       <h2 id={`${id}-heading`} className="m-0 text-[17px]">
         <button
           type="button"
@@ -124,7 +131,7 @@ function Trace({ kind }: { kind: TraceKind }) {
 
   return (
     <div className="grid gap-3 [&_p]:m-0">
-      <p className="muted">
+      <p className={MUTED}>
         Not this problem: {meta.question}
         {kind === 'binary-search' ? ` Target ${target}.` : ''}
       </p>
@@ -188,16 +195,19 @@ function Trace({ kind }: { kind: TraceKind }) {
         )}
         <p className={FACTS}>{step.facts.join(' · ')}</p>
         <p className="min-h-[3em]" aria-live="polite">
-          <span className="muted">
+          <span className={MUTED}>
             Step {at + 1} of {run.steps.length}.{' '}
           </span>
           {step.narration}
         </p>
       </div>
-      <div className="actions m-0 [&_.button]:gap-1.5">
+      <div
+        className={ui(ACTIONS, 'm-0 [&_[data-ui~=button]]:gap-1.5')}
+        data-ui="actions"
+      >
         <Button
           type="button"
-          className="secondary"
+          variant="secondary"
           disabled={at === 0}
           onClick={() => {
             setAt((n) => Math.max(n - 1, 0));
@@ -219,7 +229,7 @@ function Trace({ kind }: { kind: TraceKind }) {
         {!reduced && (
           <Button
             type="button"
-            className="secondary"
+            variant="secondary"
             onClick={() => {
               if (last) setAt(0);
               setPlaying(!live);
@@ -259,8 +269,8 @@ function Trace({ kind }: { kind: TraceKind }) {
             />
           </label>
         )}
-        <div className="actions m-0 items-center">
-          <Button type="submit" className="secondary small">
+        <div className={ui(ACTIONS, 'm-0 items-center')} data-ui="actions">
+          <Button type="submit" variant="secondary" size="small">
             Trace these
           </Button>
           <Button
@@ -280,7 +290,12 @@ function Trace({ kind }: { kind: TraceKind }) {
           </Button>
         </div>
         {error && (
-          <p id="trace-error" className="form-message" role="alert">
+          <p
+            id="trace-error"
+            className={FORM_MESSAGE}
+            data-ui="form-message"
+            role="alert"
+          >
             {error}
           </p>
         )}

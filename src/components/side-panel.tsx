@@ -10,6 +10,30 @@ import { createPortal } from 'react-dom';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { X } from 'lucide-react';
 import { DisclosureContext } from '@/components/disclosure';
+import { buttonProps } from '@/components/ui/button-class';
+
+/** The layer over the page: the panel at the right edge. */
+const ROOT = 'look:fixed look:inset-0 look:z-50 look:flex look:justify-end';
+/** A modal sits in the middle with room around it, clear of the phone bar. */
+const ROOT_MODAL =
+  'look:fixed look:inset-0 look:z-50 look:flex look:items-center look:justify-center look:px-4 look:py-3 look:phone:px-3 look:phone:pt-4 look:phone:pb-[calc(72px+env(safe-area-inset-bottom))]';
+const BACKDROP = 'look:absolute look:inset-0 look:bg-[rgb(27_26_22/35%)]';
+/** The panel: full height on the right (the whole width on a phone); it slides in. */
+const PANEL_BASE =
+  'look:relative look:flex look:flex-col look:bg-surface look:[box-shadow:var(--shadow-md)] look:motion-safe:animate-[silsila-slide-in_180ms_var(--motion-easing)_both]';
+const PANEL = `${PANEL_BASE} look:h-full look:w-[min(440px,100%)] look:[border-left:1px_solid_var(--border)] look:phone:w-full look:phone:[border-left:0]`;
+/** A modal panel: its own height up to the screen's, rounded all round. */
+const PANEL_MODAL = `${PANEL_BASE} look:h-auto look:max-h-[calc(100dvh-24px)] look:w-[min(520px,100%)] look:rounded-xl look:border look:border-border look:phone:max-h-[calc(100dvh-88px-env(safe-area-inset-bottom))]`;
+/** The title and Close on one line over a hairline. */
+const HEAD_BASE =
+  'look:flex look:items-center look:justify-between look:gap-3 look:[border-bottom:1px_solid_var(--border-subtle)] look:[&_h2]:m-0 look:[&_h2]:text-[20px] look:[&_h2]:[overflow-wrap:anywhere]';
+const HEAD = `${HEAD_BASE} look:px-[22px] look:pt-[18px] look:pb-3`;
+const HEAD_MODAL = `${HEAD_BASE} look:px-5 look:pt-3.5 look:pb-2.5`;
+/** The panel's content scrolls; a heading in it is 16px. */
+const BODY_BASE =
+  'look:flex-1 look:overflow-auto look:[&_h3]:mx-0 look:[&_h3]:mt-0 look:[&_h3]:mb-2 look:[&_h3]:text-[16px]';
+const BODY = `${BODY_BASE} look:px-[22px] look:pt-4 look:pb-7`;
+const BODY_MODAL = `${BODY_BASE} look:px-5 look:pt-3 look:pb-[18px]`;
 
 /**
  * One modal side panel at a time (WI-020), shared by Today, Plan and Jobs since WI-022. The store holds which panel is open and the
@@ -64,18 +88,21 @@ export function PanelButton({
   panel,
   focus,
   children,
-  className = 'button secondary',
   ...props
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
   panel: string;
   focus?: string;
   children: ReactNode;
+  'data-ui'?: string;
 }) {
   const current = usePanelState();
   return (
     <button
       type="button"
-      className={className}
+      // A secondary button unless the caller gives its own look.
+      {...(props.className === undefined
+        ? buttonProps({ variant: 'secondary' })
+        : {})}
       aria-haspopup="dialog"
       aria-expanded={current.open === panel}
       data-panel={panel}
@@ -194,31 +221,31 @@ export function SidePanel({
   }, [open, id]);
   if (!open) return null;
   return createPortal(
-    <div
-      className={`side-panel-root${variant === 'modal' ? ' is-modal' : ''}`}
-      ref={root}
-    >
-      <div className="side-panel-backdrop" onClick={closePanel} />
+    <div className={variant === 'modal' ? ROOT_MODAL : ROOT} ref={root}>
+      <div className={BACKDROP} onClick={closePanel} />
       <section
-        className="side-panel"
+        className={variant === 'modal' ? PANEL_MODAL : PANEL}
         role="dialog"
         aria-modal="true"
         aria-labelledby={headingId}
       >
-        <header className="side-panel-head">
+        <header className={variant === 'modal' ? HEAD_MODAL : HEAD}>
           <h2 id={headingId} tabIndex={-1} data-panel-heading>
             {title}
           </h2>
           <button
             type="button"
-            className="button secondary small side-panel-close"
+            {...buttonProps(
+              { variant: 'secondary', size: 'small' },
+              'side-panel-close',
+            )}
             onClick={closePanel}
             aria-label={`Close ${title}`}
           >
             <X size={16} aria-hidden="true" /> Close
           </button>
         </header>
-        <div className="side-panel-body">
+        <div className={variant === 'modal' ? BODY_MODAL : BODY}>
           <DisclosureContext.Provider value={{ close: closePanel }}>
             {children}
           </DisclosureContext.Provider>

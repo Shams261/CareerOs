@@ -3,6 +3,8 @@ import { ChevronRight } from 'lucide-react';
 import { applicationMove, label, nextRound, type AppLike } from './domain';
 import { dayKey, hhmm, weekdayDate } from '@/lib/time';
 import { HAIRLINE_ROW } from './classes';
+import { MUTED, ui } from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 
 // The whole row is the link: the two lines, the side note and the chevron; grey when pointed
 // at. A phone drops the side note.
@@ -44,7 +46,7 @@ export function ApplicationRow({
         <span className="grid min-w-0 gap-0.5">
           <span className="text-[15px] [overflow-wrap:anywhere]">
             <b>{app.company}</b>
-            <span className="muted"> · {app.role}</span>
+            <span className={MUTED}> · {app.role}</span>
           </span>
           <span className="text-[14px] text-ink-2">
             {/* A move that is due today or overdue reads in the danger ink. */}
@@ -53,10 +55,15 @@ export function ApplicationRow({
             >
               {move.title}
             </span>
-            {detail && <span className="muted"> · {detail}</span>}
+            {detail && <span className={MUTED}> · {detail}</span>}
           </span>
         </span>
-        <span className="muted text-right text-[13px] whitespace-nowrap phone:hidden">
+        <span
+          className={ui(
+            MUTED,
+            'text-right text-[13px] whitespace-nowrap phone:hidden',
+          )}
+        >
           {showStage ? label(app.stage) : when}
         </span>
         <ChevronRight size={18} aria-hidden="true" className="text-meta" />

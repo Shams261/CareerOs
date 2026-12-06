@@ -14,6 +14,13 @@ import { OPEN_ITEM_EVENT } from './events';
 import { ItemBody } from './item-body';
 import { cn } from '@/lib/utils';
 import { CHEVRON, CHEVRON_OPEN, statusBadgeClass } from './classes';
+import {
+  MUTED,
+  pillClass,
+  PLAIN_LIST,
+  ui,
+  ITEM_ICON,
+} from '@/components/ui/classes';
 
 // An item's row is a card; the open one is outlined. No overflow clip: the row's menu opens
 // below its foot (WI-089). (The old shadow named a token that does not exist: none was drawn.)
@@ -86,11 +93,11 @@ function StatusIcon({ status, pop }: { status: ItemStatus; pop: boolean }) {
     // In a row the icon is quiet until the item is started (teal) or done (green); it pops
     // once when the item turns done, where motion is allowed.
     className: cn(
-      'item-icon',
+      ITEM_ICON,
       status === 'DONE'
-        ? 'is-done text-success'
+        ? 'text-success'
         : status === 'IN_PROGRESS'
-          ? 'is-active text-primary'
+          ? 'text-primary'
           : 'text-border-strong',
       pop && 'motion-safe:animate-[silsila-pop_600ms_var(--motion-easing)]',
     ),
@@ -328,7 +335,11 @@ export function WeekItems({
             const target = id ?? open;
             if (id && id !== open) setOpen(id);
             setTimeout(
-              () => pressIn(target, '[data-copy-prompt], .study-prompt button'),
+              () =>
+                pressIn(
+                  target,
+                  '[data-copy-prompt], [data-ui~="study-prompt"] button',
+                ),
               50,
             );
           }}
@@ -355,11 +366,15 @@ export function WeekItems({
           is in view wherever the open row sits (WI-089). */}
       <FeedbackOutlet channel="roadmap-items" className={FLOAT} />
       {!shown.length && (
-        <p className="muted px-0 py-2">
+        <p className={ui(MUTED, 'px-0 py-2')}>
           {q ? `Nothing matches “${q}” in this week.` : 'Nothing matches here.'}
         </p>
       )}
-      <ol className="plain-list week-items" ref={listRef}>
+      <ol
+        className={ui(PLAIN_LIST, 'look:mt-1 look:grid look:gap-2')}
+        data-ui="week-items"
+        ref={listRef}
+      >
         {shown.map((r) => {
           const status = statusOf(r);
           const isOpen = open === r.item.id;
@@ -404,7 +419,12 @@ export function WeekItems({
                     <span className="sr-only">{statusText[status]}: </span>
                     {r.item.title}
                     {r.item.priority === 1 && (
-                      <span className="pill priority ml-2 px-1.5 py-px align-[2px] text-[10px]">
+                      <span
+                        className={pillClass(
+                          'priority',
+                          'ml-2 px-1.5 py-px align-[2px] text-[10px]',
+                        )}
+                      >
                         P0
                       </span>
                     )}

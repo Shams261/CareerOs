@@ -30,6 +30,15 @@ import {
   type BlockLike,
 } from '@/features/schedule/row';
 import { PanelButton } from './panels';
+import { buttonProps, linkProps } from '@/components/ui/button-class';
+import {
+  EYEBROW,
+  LIVE_COUNTDOWN_BAR,
+  LIVE_COUNTDOWN_OF,
+  LIVE_COUNTDOWN_PAUSED_FULL,
+  ui,
+  LIVE_TIMER,
+} from '@/components/ui/classes';
 
 /** The launcher's own states. The rest of Today's top is in `hero.tsx` (WI-152). */
 export type LiveState = Extract<
@@ -70,7 +79,7 @@ export function Launcher({
     timer: React.ReactNode = null;
   const prepLink = (round: RoundLike) => (
     <Link
-      className="link"
+      {...linkProps()}
       href={`/jobs/${round.applicationId}#round-${round.id}`}
       prefetch={false}
     >
@@ -201,7 +210,7 @@ export function Launcher({
           <PanelButton
             panel={`block:${block.id}`}
             focus="edit"
-            className="button secondary"
+            {...buttonProps({ variant: 'secondary' })}
           >
             Move
           </PanelButton>
@@ -213,17 +222,21 @@ export function Launcher({
       const total = +block.plannedEnd - +block.plannedStart;
       const fraction = total > 0 ? Math.min(1, 1 - left / total) : 1;
       timer = (
-        <div className="live-countdown is-paused">
-          <time className={`live-timer ${BIG_TIMER} text-ink-2`}>
+        <div className={LIVE_COUNTDOWN_PAUSED_FULL} data-ui="live-countdown">
+          <time
+            className={ui(LIVE_TIMER, BIG_TIMER, 'text-ink-2')}
+            data-ui="live-timer"
+          >
             {left > 0 ? clock(left) : 'Time is up'}
           </time>
-          <span className="live-countdown-of">
+          <span className={LIVE_COUNTDOWN_OF}>
             {left > 0
               ? `left of ${Math.round(total / 60_000)} min`
               : `${Math.round(total / 60_000)} min`}
           </span>
           <span
-            className="live-countdown-bar"
+            className={LIVE_COUNTDOWN_BAR}
+            data-ui="countdown-bar"
             role="progressbar"
             aria-label="Session time used"
             aria-valuemin={0}
@@ -247,7 +260,7 @@ export function Launcher({
       data-launcher
     >
       <div className="min-w-0">
-        <p className="eyebrow flex items-center gap-2 text-ink-2">
+        <p className={ui(EYEBROW, 'flex items-center gap-2 text-ink-2')}>
           <span
             className={cn(
               'size-[9px] rounded-full bg-primary',
@@ -260,17 +273,17 @@ export function Launcher({
         <h2 className="mt-1 mb-0.5 text-[2rem] tracking-[-0.01em] [overflow-wrap:anywhere] phone:text-[1.375rem]">
           {title}
         </h2>
-        <p className="m-0 text-[17px] text-ink-2 [&_.link]:text-[length:inherit] [&_.link]:font-medium [&_.link]:text-primary [&_.link]:no-underline [&_.link:hover]:underline">
+        <p className="m-0 text-[17px] text-ink-2 [&_[data-ui~=link]]:text-[length:inherit] [&_[data-ui~=link]]:font-medium [&_[data-ui~=link]]:text-primary [&_[data-ui~=link]]:no-underline [&_[data-ui~=link]:hover]:underline">
           {context}
         </p>
         <div className="mt-3.5 border-t border-divider pt-3 text-[16px] text-ink-2 empty:hidden">
           {next}
         </div>
       </div>
-      <div className="flex max-w-[320px] flex-col items-start gap-2 justify-self-start phone:items-stretch [&_.live-countdown]:justify-items-start">
+      <div className="flex max-w-[320px] flex-col items-start gap-2 justify-self-start phone:items-stretch [&_[data-ui~=live-countdown]]:justify-items-start">
         {timer}
         {/* A result wraps under its button instead of widening the side (WI-066). */}
-        <div className="flex items-center gap-2 [&_.actions]:m-0 [&_.actions]:justify-end phone:[&_.actions]:justify-start [&_.actions_.button:not(.secondary)]:min-h-12 [&_.actions_.button:not(.secondary)]:px-6 [&_.actions_.button:not(.secondary)]:py-0 [&_.actions_.button:not(.secondary)]:text-[17px] phone:[&_.actions_.button:not(.secondary)]:flex-auto [&_.form-success]:max-w-[320px] [&_.form-success]:text-right [&_.form-success]:whitespace-normal">
+        <div className="flex items-center gap-2 [&_[data-ui~=actions]]:m-0 [&_[data-ui~=actions]]:justify-end phone:[&_[data-ui~=actions]]:justify-start [&_[data-ui~=actions]_[data-ui~=button]:not([data-ui~=secondary])]:min-h-12 [&_[data-ui~=actions]_[data-ui~=button]:not([data-ui~=secondary])]:px-6 [&_[data-ui~=actions]_[data-ui~=button]:not([data-ui~=secondary])]:py-0 [&_[data-ui~=actions]_[data-ui~=button]:not([data-ui~=secondary])]:text-[17px] phone:[&_[data-ui~=actions]_[data-ui~=button]:not([data-ui~=secondary])]:flex-auto [&_[data-ui~=form-success]]:max-w-[320px] [&_[data-ui~=form-success]]:text-right [&_[data-ui~=form-success]]:whitespace-normal">
           {action}
         </div>
       </div>

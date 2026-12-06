@@ -16,6 +16,19 @@ import { weekday } from '../labels';
 import type { ReviewView } from '../page-data';
 import { cn } from '@/lib/utils';
 import { KINDS, KINDS_ROW, PATTERNS, STEP_FOOT } from './parts';
+import { buttonProps } from '@/components/ui/button-class';
+import {
+  ACTIONS,
+  CARD,
+  CATEGORY_ICON,
+  EYEBROW,
+  LEGEND,
+  MUTED,
+  PLAIN_LIST,
+  SETUP_CARD,
+  STATUS_LINE,
+  ui,
+} from '@/components/ui/classes';
 
 // The week at a glance: seven columns of two bars, 120px tall, standing on their day's name.
 const CHART =
@@ -49,21 +62,21 @@ export function WeekStep({ v }: { v: ReviewView }) {
     <>
       {weekEmpty && (
         // An empty week says what to do and what this step will show (WI-059).
-        <section className="card setup-card" aria-labelledby="week-heading">
+        <section className={SETUP_CARD} aria-labelledby="week-heading">
           <RumiPose pose="sitting" size={104} className="mb-3.5 block" />
-          <p className="eyebrow">Start here</p>
+          <p className={EYEBROW}>Start here</p>
           <h2 id="week-heading">Nothing planned this week</h2>
           <p>
             Once goals are planned, this shows planned against recorded time for
             each day, and what is left to decide.
           </p>
-          <div className="actions">
-            <Link className="button" href="/calendar" prefetch={false}>
+          <div className={ACTIONS} data-ui="actions">
+            <Link {...buttonProps({})} href="/calendar" prefetch={false}>
               Plan this week <ArrowRight size={14} aria-hidden="true" />
             </Link>
             <Link
               prefetch={false}
-              className="button secondary"
+              {...buttonProps({ variant: 'secondary' })}
               href={href('reflect')}
             >
               Reflect anyway
@@ -73,10 +86,15 @@ export function WeekStep({ v }: { v: ReviewView }) {
       )}
       {!weekEmpty && (
         <>
-          <section className="card" aria-labelledby="week-heading">
+          <section className={CARD} aria-labelledby="week-heading">
             <h2 id="week-heading">Planned versus done</h2>
             {/* One facts line instead of a third copy of the bar (WI-097). */}
-            <p className="status-line mx-0 mt-1 mb-0 text-[14px] text-ink-2">
+            <p
+              className={ui(
+                STATUS_LINE,
+                'mx-0 mt-1 mb-0 text-[14px] text-ink-2',
+              )}
+            >
               <strong className="text-ink">
                 {formatMinutes(s.focus.actual)} focused
               </strong>{' '}
@@ -129,11 +147,13 @@ export function WeekStep({ v }: { v: ReviewView }) {
                 );
               })}
             </div>
-            <p className="status-line">
-              <span className="legend before:border before:border-primary">
+            <p className={STATUS_LINE}>
+              <span
+                className={ui(LEGEND, 'before:border before:border-primary')}
+              >
                 Planned
               </span>
-              <span className="legend before:bg-primary">Recorded</span>
+              <span className={ui(LEGEND, 'before:bg-primary')}>Recorded</span>
             </p>
             {habitLine && <p className={PATTERNS}>{habitLine}</p>}
             {/* A summary, not the week again (WI-054): what is left to decide, then a
@@ -143,16 +163,16 @@ export function WeekStep({ v }: { v: ReviewView }) {
             <section className={SUMMARY} aria-labelledby="summary-heading">
               <h3 id="summary-heading" className="mx-0 mt-0 mb-1 text-[17px]">
                 The week in short{' '}
-                <span className="muted text-[14px] font-normal">
+                <span className={ui(MUTED, 'text-[14px] font-normal')}>
                   · {summary.line}
                 </span>
               </h3>
               {s.rows.length > 0 && (
-                <ul className={`plain-list ${KINDS} mt-2.5`}>
+                <ul className={ui(PLAIN_LIST, KINDS, 'mt-2.5')}>
                   {s.rows.map((r) => (
                     <li key={r.label} className={KINDS_ROW}>
                       <span>{r.label}</span>
-                      <span className="muted">
+                      <span className={MUTED}>
                         {formatMinutes(r.actual)} recorded of{' '}
                         {formatMinutes(r.planned)} planned
                       </span>
@@ -183,7 +203,8 @@ export function WeekStep({ v }: { v: ReviewView }) {
                               <Briefcase
                                 size={16}
                                 aria-hidden="true"
-                                className="category-icon"
+                                className={CATEGORY_ICON}
+                                data-ui="category-icon"
                               />
                             ) : (
                               <CategoryIcon category={b.category} size={16} />
@@ -201,20 +222,24 @@ export function WeekStep({ v }: { v: ReviewView }) {
                     })}
                   </BlockRows>
                   {summary.more > 0 && (
-                    <p className="muted">And {summary.more} more.</p>
+                    <p className={MUTED}>And {summary.more} more.</p>
                   )}
                 </>
               )}
             </section>
             <div className={STEP_FOOT}>
               <Link
-                className="button secondary"
+                {...buttonProps({ variant: 'secondary' })}
                 href={`/calendar?date=${monday}`}
                 prefetch={false}
               >
                 See every day on Goal
               </Link>
-              <Link prefetch={false} className="button" href={href('reflect')}>
+              <Link
+                prefetch={false}
+                {...buttonProps({})}
+                href={href('reflect')}
+              >
                 Next: Reflect <ArrowRight size={14} aria-hidden="true" />
               </Link>
             </div>

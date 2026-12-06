@@ -49,6 +49,13 @@ import {
 } from '@/features/week/domain';
 import { WeekSuggestions } from '@/features/week/add-form';
 import { LastWeek } from '@/features/week/carry';
+import { buttonProps } from '@/components/ui/button-class';
+import {
+  CATEGORY_ICON,
+  FORM_MESSAGE,
+  MUTED,
+  ui,
+} from '@/components/ui/classes';
 export const metadata = { title: 'Goal' };
 
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -153,7 +160,12 @@ export default async function Calendar({
         time={`${withDay ? `${dayName(day)} · ` : ''}${hhmm(b.plannedStart, user.timezone)}`}
         icon={
           round ? (
-            <Briefcase size={16} aria-hidden="true" className="category-icon" />
+            <Briefcase
+              size={16}
+              aria-hidden="true"
+              className={CATEGORY_ICON}
+              data-ui="category-icon"
+            />
           ) : (
             <CategoryIcon category={b.category} size={16} />
           )
@@ -211,7 +223,10 @@ export default async function Calendar({
         </h1>
         <nav className="flex items-center gap-1" aria-label="Week navigation">
           <Link
-            className="button secondary small inline-grid min-w-9 place-items-center px-0 phone:min-h-10 phone:min-w-10"
+            {...buttonProps(
+              { variant: 'secondary', size: 'small' },
+              'inline-grid min-w-9 place-items-center px-0 phone:min-h-10 phone:min-w-10',
+            )}
             href={`/calendar?date=${shiftDay(days[0], -7)}`}
             aria-label="Previous week"
             prefetch={false}
@@ -223,7 +238,10 @@ export default async function Calendar({
             {weekRange(days)}
           </span>
           <Link
-            className="button secondary small inline-grid min-w-9 place-items-center px-0 phone:min-h-10 phone:min-w-10"
+            {...buttonProps(
+              { variant: 'secondary', size: 'small' },
+              'inline-grid min-w-9 place-items-center px-0 phone:min-h-10 phone:min-w-10',
+            )}
             href={`/calendar?date=${shiftDay(days[0], 7)}`}
             aria-label="Next week"
             prefetch={false}
@@ -232,7 +250,7 @@ export default async function Calendar({
           </Link>
           {!thisWeekShown && (
             <Link
-              className="button secondary small"
+              {...buttonProps({ variant: 'secondary', size: 'small' })}
               href="/calendar"
               prefetch={false}
             >
@@ -242,7 +260,11 @@ export default async function Calendar({
         </nav>
       </header>
       {generationError && (
-        <p role="alert" className="form-message mb-5">
+        <p
+          role="alert"
+          className={ui(FORM_MESSAGE, 'mb-5')}
+          data-ui="form-message"
+        >
           This week could not be planned from your routines: {generationError}
         </p>
       )}
@@ -345,7 +367,10 @@ export default async function Calendar({
           )}
           <PanelButton
             panel="routines"
-            className="link-button text-[0.88rem] font-semibold"
+            {...buttonProps(
+              { variant: 'link' },
+              'text-[0.88rem] font-semibold',
+            )}
             data-shortcut="routines"
           >
             {routines.length ? 'Edit routines' : 'Add a routine'}
@@ -377,11 +402,11 @@ export default async function Calendar({
               key={r.id}
               // A routine's row: its words, Edit and Delete on one line; an open form takes the
               // whole width under them. The first row keeps a gap under "Add routine".
-              className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-4 gap-y-1 border-t border-border py-4 [&_.disclosure-panel]:col-span-full [&_.muted]:mt-0.5 [&>.disclosure]:contents [.disclosure+&]:mt-4 [.disclosure-panel+&]:mt-4"
+              className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-4 gap-y-1 border-t border-border py-4 [&_[data-ui~=disclosure-panel]]:col-span-full [&>[data-ui~=disclosure]]:contents [[data-ui~=disclosure]+&]:mt-4 [[data-ui~=disclosure-panel]+&]:mt-4"
             >
               <div>
                 <strong>{r.title}</strong>
-                <p className="muted">
+                <p className={ui(MUTED, 'mt-0.5')}>
                   {mondayFirst(r.weekdays)
                     .map((d) => WEEKDAY[d])
                     .join(' ')}{' '}

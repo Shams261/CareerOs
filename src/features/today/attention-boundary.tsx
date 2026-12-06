@@ -1,6 +1,7 @@
 'use client';
 import { Component, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
+import { FORM_MESSAGE, UNDO_LINK } from '@/components/ui/classes';
 
 /** When the whole attention list fails to load the agenda is unaffected; Retry re-renders. */
 export class AttentionBoundary extends Component<
@@ -26,11 +27,11 @@ export class AttentionBoundary extends Component<
 function AttentionRetry({ reset }: { reset: () => void }) {
   const router = useRouter();
   return (
-    <p className="form-message" role="alert">
+    <p className={FORM_MESSAGE} data-ui="form-message" role="alert">
       Couldn’t load attention items.{' '}
       <button
         type="button"
-        className="undo-link"
+        className={UNDO_LINK}
         onClick={() => {
           reset();
           router.refresh();

@@ -22,6 +22,17 @@ import { AGENT_NAME } from '@/features/agent/constants';
 import { shortWeekLabel } from '../labels';
 import { Fact, RAIL_HEADING, RAIL_LINE, WORKSPACE } from './parts';
 import type { ReviewView } from '../page-data';
+import { linkProps } from '@/components/ui/button-class';
+import {
+  CARD,
+  JOB_FACTS,
+  MUTED,
+  PLAIN_LIST,
+  PREP_NOTE,
+  STATUS_LINE,
+  ui,
+} from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 
 // Next week's interviews and follow-ups: the day in a column of its own, a rule between rows.
 const NEXT_ROWS = 'mx-0 mt-0 mb-3 grid gap-0';
@@ -29,8 +40,8 @@ const NEXT_ROW =
   'grid grid-cols-[150px_minmax(0,1fr)] gap-x-4 gap-y-0.5 border-t border-t-divider px-0 py-2.5 text-[15px] first:[border-top:0] phone:grid-cols-[minmax(0,1fr)]';
 const NEXT_WHEN = 'text-ink-2 tabular-nums';
 // The row's link takes the row's size and a taller target.
-const NEXT_LINK = 'link inline-block px-0 py-0.5 text-[length:inherit]';
-const NEXT_WHO = 'muted col-start-2 text-[13px] phone:col-start-1';
+const NEXT_LINK = linkProps('inline-block px-0 py-0.5 text-[length:inherit]');
+const NEXT_WHO = ui(MUTED, 'col-start-2 text-[13px] phone:col-start-1');
 
 /** Step 3, Next week: priorities, the next week card and closing the week (WI-097). */
 export function PlanStep({ v }: { v: ReviewView }) {
@@ -53,10 +64,10 @@ export function PlanStep({ v }: { v: ReviewView }) {
     // Priorities and next week on the left; closing the week in the rail (WI-097).
     <div className={`today-workspace is-today ${WORKSPACE}`}>
       <div className="jobs-main">
-        <section className="card" aria-labelledby="priorities-heading">
+        <section className={CARD} aria-labelledby="priorities-heading">
           <h2 id="priorities-heading">
             Priorities · {shortWeekLabel(nextMonday)}{' '}
-            <span className="muted">
+            <span className={MUTED}>
               · {priorities.length} of {MAX_PRIORITIES}
             </span>
           </h2>
@@ -67,14 +78,14 @@ export function PlanStep({ v }: { v: ReviewView }) {
             goals={goals}
           />
           {!planning && (
-            <p className="status-line mt-5">
+            <p className={ui(STATUS_LINE, 'mt-5')}>
               <span>
                 The week after this one is already planned. Prepare is for the
                 coming week.
               </span>
               <Link
                 prefetch={false}
-                className="link"
+                {...linkProps()}
                 href={href('plan', thisWeek)}
               >
                 Open this week&apos;s review{' '}
@@ -84,10 +95,10 @@ export function PlanStep({ v }: { v: ReviewView }) {
           )}
         </section>
         {next && (
-          <section className="card" aria-labelledby="next-heading">
+          <section className={CARD} aria-labelledby="next-heading">
             <h2 id="next-heading">Next week · {shortWeekLabel(nextMonday)}</h2>
             {next.jobs.interviews.length > 0 && (
-              <ul className={`plain-list ${NEXT_ROWS}`}>
+              <ul className={ui(PLAIN_LIST, NEXT_ROWS)}>
                 {next.jobs.interviews.map((i) => (
                   <li key={i.id} className={NEXT_ROW}>
                     <span className={NEXT_WHEN}>
@@ -95,7 +106,7 @@ export function PlanStep({ v }: { v: ReviewView }) {
                       {hhmm(i.start, zone)}
                     </span>
                     <Link
-                      className={NEXT_LINK}
+                      {...NEXT_LINK}
                       href={`/jobs/${i.applicationId}#round-${i.id}`}
                       prefetch={false}
                     >
@@ -112,7 +123,7 @@ export function PlanStep({ v }: { v: ReviewView }) {
               </ul>
             )}
             {next.jobs.followUps.length > 0 && (
-              <ul className={`plain-list ${NEXT_ROWS}`}>
+              <ul className={ui(PLAIN_LIST, NEXT_ROWS)}>
                 {next.jobs.followUps.map((a) => (
                   <li key={a.id} className={NEXT_ROW}>
                     <span className={NEXT_WHEN}>
@@ -121,7 +132,7 @@ export function PlanStep({ v }: { v: ReviewView }) {
                       )}
                     </span>
                     <Link
-                      className={NEXT_LINK}
+                      {...NEXT_LINK}
                       href={`/jobs/${a.id}`}
                       prefetch={false}
                     >
@@ -133,7 +144,7 @@ export function PlanStep({ v }: { v: ReviewView }) {
               </ul>
             )}
             {/* The facts that matter for planning; the reminders fold in (WI-097). */}
-            <dl className="job-facts mt-4">
+            <dl className={ui(JOB_FACTS, 'mt-4')}>
               <Fact label="Days planned" value={`${next.generatedDays} of 7`} />
               {next.dsa.topic && (
                 <Fact label="DSA topic" value={next.dsa.topic} />
@@ -159,7 +170,7 @@ export function PlanStep({ v }: { v: ReviewView }) {
                     ·{' '}
                     <Link
                       prefetch={false}
-                      className="link inline-block px-0 py-[3px]"
+                      {...linkProps('inline-block px-0 py-[3px]')}
                       href="/settings#notifications-heading"
                     >
                       Change
@@ -176,7 +187,7 @@ export function PlanStep({ v }: { v: ReviewView }) {
               (next.generatedDays === 7 ? (
                 <DraftWeekButton />
               ) : (
-                <p className="prep-note">
+                <p className={PREP_NOTE}>
                   Prepare next week first; then {AGENT_NAME} can draft the study
                   blocks around your routines.
                 </p>
@@ -186,7 +197,7 @@ export function PlanStep({ v }: { v: ReviewView }) {
       </div>
       <aside className="today-rail" aria-label="Closing the week">
         <section
-          className="card rail-card has-corner-pose"
+          className={ui(CARD, 'rail-card has-corner-pose')}
           aria-labelledby="close-heading"
         >
           <RumiPose
@@ -211,19 +222,22 @@ export function PlanStep({ v }: { v: ReviewView }) {
           />
         </section>
         {w.lastReview && (
-          <section className="card rail-card" aria-labelledby="last-heading">
+          <section
+            className={ui(CARD, 'rail-card')}
+            aria-labelledby="last-heading"
+          >
             <h2 id="last-heading" className={RAIL_HEADING}>
               Last week&apos;s review
             </h2>
             <p className={RAIL_LINE}>{lastReviewLine(w.lastReview)}</p>
             {lastQuote && (
-              <p className="muted mx-0 mt-0 mb-2.5 text-[14px]">
+              <p className={ui(MUTED, 'mx-0 mt-0 mb-2.5 text-[14px]')}>
                 “{lastQuote}”
               </p>
             )}
             <Link
               prefetch={false}
-              className="link"
+              {...linkProps()}
               href={href('reflect', shiftDay(monday, -7))}
             >
               Open last week

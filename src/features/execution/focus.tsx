@@ -29,6 +29,28 @@ import {
 } from './focus-domain';
 import { clock, Ring } from './ring';
 import { closeFocusPip, openFocusPip, pipSupported, usePipOpen } from './pip';
+import { buttonProps, linkProps } from '@/components/ui/button-class';
+import { CHECK, EYEBROW, ui } from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
+
+/** The session's card: the ring and its controls centred, white, rounded. */
+const CARD =
+  'look:grid look:justify-items-center look:gap-4 look:rounded-xl look:border look:border-border look:bg-surface look:px-[30px] look:py-7 look:text-center look:[box-shadow:var(--shadow-sm)] look:[&>*]:max-w-full look:phone:rounded-lg look:phone:px-4 look:phone:py-[22px]';
+/** Begin's and Finish's fields, left-aligned in the card. */
+const FORM =
+  'look:grid look:w-full look:max-w-[460px] look:gap-3.5 look:text-left';
+const FIELD =
+  'look:grid look:gap-1.5 look:text-[14px] look:font-semibold look:text-ink-2 look:[&_input]:font-normal';
+/** A small line under the ring; Esc means nothing on a touch screen. */
+const HINT =
+  'look:m-0 look:text-[13px] look:text-meta look:pointer-coarse:hidden';
+/** No sound or a sound, as one pill; the chosen one teal. */
+const SOUND =
+  'look:m-0 look:inline-flex look:flex-wrap look:justify-center look:justify-self-center look:rounded-[999px] look:border look:border-border look:bg-surface look:p-[3px] look:[&_label]:relative look:[&_label]:inline-flex look:[&_label]:min-h-11 look:[&_label]:cursor-pointer look:[&_label]:items-center look:[&_label]:rounded-[999px] look:[&_label]:px-4 look:[&_label]:py-0 look:[&_label]:text-[14px] look:[&_label]:font-semibold look:[&_label]:text-meta look:[&_label[data-on]]:bg-primary look:[&_label[data-on]]:text-on-brand look:[&_input]:absolute look:[&_input]:inset-0 look:[&_input]:size-full look:[&_input]:cursor-pointer look:[&_input]:opacity-0 look:[&_label:has(input:focus-visible)]:[outline:2px_solid_var(--primary)] look:[&_label:has(input:focus-visible)]:[outline-offset:2px]';
+
+/** The card's buttons side by side in the middle, tall and wide; on a phone they share the row. */
+const FOCUS_ACTIONS =
+  'look:flex look:justify-center look:gap-2.5 look:[&_[data-ui~=button]]:min-h-12 look:[&_[data-ui~=button]]:min-w-[132px] look:phone:[&_[data-ui~=button]]:min-w-0 look:phone:[&_[data-ui~=button]]:flex-1';
 
 export type FocusBlock = {
   id: string;
@@ -168,10 +190,10 @@ function SoundSwitch({
   onChoose: (value: 'off' | Sound) => void;
 }) {
   return (
-    <fieldset className="focus-sound">
+    <fieldset className={SOUND}>
       <legend className="sr-only">Sound</legend>
       {(['off', ...SOUNDS] as const).map((option) => (
-        <label key={option} className={value === option ? 'is-on' : ''}>
+        <label key={option} data-on={value === option || undefined}>
           <input
             type="radio"
             name="focus-sound"
@@ -225,11 +247,14 @@ export function FocusView({
     return () => document.removeEventListener('keydown', onKey);
   }, [router]);
   return (
-    <div className="focus-page" onPointerDown={unlockAudio}>
-      <Link className="link" href="/today" prefetch={false}>
+    <div
+      className="look:mx-auto look:max-w-[var(--reading-max)]"
+      onPointerDown={unlockAudio}
+    >
+      <Link {...linkProps()} href="/today" prefetch={false}>
         <ArrowLeft size={14} aria-hidden="true" /> Today
       </Link>
-      <p className="eyebrow mt-4">
+      <p className={ui(EYEBROW, 'mt-4')}>
         Focus
         {block?.minutes
           ? ` · ${block.minutes} min`
@@ -237,7 +262,9 @@ export function FocusView({
             ? ` · ${block.window}`
             : ''}
       </p>
-      <h1 className="focus-title">{title}</h1>
+      <h1 className="look:mx-0 look:mt-0.5 look:mb-[18px] look:[overflow-wrap:anywhere]">
+        {title}
+      </h1>
       {session ? (
         <Running
           block={block}
@@ -256,12 +283,16 @@ export function FocusView({
 function Begin({ block }: { block: FocusBlock }) {
   if (!block.canStart)
     return (
-      <section className="focus-card">
+      <section className={CARD} data-ui="focus-card">
         <p>
           Focus starts a session, and sessions start on the goal&apos;s own day
           while it is still planned.
         </p>
-        <Link className="button secondary" href="/today" prefetch={false}>
+        <Link
+          {...buttonProps({ variant: 'secondary' })}
+          href="/today"
+          prefetch={false}
+        >
           Back to Today
         </Link>
       </section>
@@ -276,22 +307,26 @@ function Begin({ block }: { block: FocusBlock }) {
     );
     const total = +new Date(block.plannedEnd) - +new Date(block.plannedStart);
     return (
-      <section className="focus-card" aria-label="Paused focus session">
+      <section
+        className={CARD}
+        data-ui="focus-card"
+        aria-label="Paused focus session"
+      >
         <Ring fraction={total > 0 ? 1 - left / total : null}>
           <strong>{clock(left)}</strong>
           <span>Paused · left of {Math.round(total / 60_000)} min</span>
         </Ring>
-        <p className="focus-paused-line">
+        <p className="look:m-0 look:text-ink-2">
           {Math.max(1, Math.round(done / 60_000))} min so far · Resume when you
           are ready.
         </p>
         <ActionForm
           action={executionAction}
           label={`Resume ${block.title}`}
-          className="focus-begin"
+          className={FORM}
         >
           <input type="hidden" name="id" value={block.id} />
-          <div className="focus-actions">
+          <div className={FOCUS_ACTIONS}>
             <Button name="action" value="start">
               Resume<span className="sr-only">: {block.title}</span>
             </Button>
@@ -301,14 +336,18 @@ function Begin({ block }: { block: FocusBlock }) {
     );
   }
   return (
-    <section className="focus-card" aria-label="Begin a focus session">
+    <section
+      className={CARD}
+      data-ui="focus-card"
+      aria-label="Begin a focus session"
+    >
       <ActionForm
         action={executionAction}
         label={`Begin ${block.title}`}
-        className="focus-begin"
+        className={FORM}
       >
         <input type="hidden" name="id" value={block.id} />
-        <label className="focus-field">
+        <label className={FIELD}>
           <span>Intention (optional)</span>
           <input
             name="intention"
@@ -318,7 +357,7 @@ function Begin({ block }: { block: FocusBlock }) {
             autoFocus
           />
         </label>
-        <div className="focus-actions">
+        <div className={FOCUS_ACTIONS}>
           <Button name="action" value="start">
             Begin<span className="sr-only">: {block.title}</span>
           </Button>
@@ -437,17 +476,20 @@ function Running({
     </>
   );
   return (
-    <section className="focus-card" aria-label="Focus session">
+    <section className={CARD} data-ui="focus-card" aria-label="Focus session">
       {intention && (
-        <p className="focus-intention">
-          <span className="eyebrow">Intention</span>
+        <p className="look:m-0 look:grid look:gap-0.5 look:text-[18px] look:text-ink look:[overflow-wrap:anywhere]">
+          <span className={EYEBROW}>Intention</span>
           {intention}
         </p>
       )}
       <Ring fraction={done || finishing ? 1 : fraction}>
         {finishing ? (
           <>
-            <strong className="focus-done-mark" aria-hidden="true">
+            <strong
+              className="look:text-primary look:motion-safe:animate-[silsila-pop_600ms_var(--motion-easing)_both]"
+              aria-hidden="true"
+            >
               ✓
             </strong>
             <span>Done</span>
@@ -460,7 +502,7 @@ function Running({
         {announced}
       </p>
       {pipFailed && (
-        <p className="focus-hint" role="status">
+        <p className={HINT} role="status">
           This browser could not open the pop-out window. Focus keeps running
           here.
         </p>
@@ -473,18 +515,19 @@ function Running({
           soundChoice.set(value);
         }}
       />
-      <div className="focus-tools">
+      <div className="look:flex look:flex-wrap look:items-center look:justify-center look:gap-x-[18px] look:gap-y-2.5 look:text-[14px]">
         {canPip && (
           <Button
             type="button"
-            className="secondary small"
+            variant="secondary"
+            size="small"
             onClick={() => (pip ? closeFocusPip() : void popOut())}
           >
             {pip ? 'Close pop-out' : 'Pop out'}
           </Button>
         )}
         {wakeSupported && (
-          <label className="check">
+          <label className={CHECK} data-ui="check">
             <input
               type="checkbox"
               checked={awake}
@@ -493,7 +536,7 @@ function Running({
             Keep screen on
           </label>
         )}
-        <label className="check">
+        <label className={CHECK} data-ui="check">
           <input
             type="checkbox"
             checked={chime}
@@ -509,7 +552,7 @@ function Running({
         <ActionForm
           action={executionAction}
           label={`Finish ${block.title}`}
-          className="focus-finish"
+          className={FORM}
           broadcast="blocks"
           onPending={(form) => {
             submitted.current = String(form.get('action') ?? '');
@@ -536,7 +579,7 @@ function Running({
         >
           <input type="hidden" name="id" value={block.id} />
           {learnedOpen ? (
-            <label className="focus-field">
+            <label className={FIELD}>
               <span>What did you learn? (optional)</span>
               <input
                 name="learned"
@@ -548,18 +591,18 @@ function Running({
           ) : (
             <button
               type="button"
-              className="link-button focus-learned-toggle"
+              {...buttonProps({ variant: 'link' }, 'look:justify-self-center')}
               onClick={() => setShowLearned(true)}
             >
               Add what you learned
             </button>
           )}
           {/* Complete comes first so Enter in the learned line completes; CSS shows it last. */}
-          <div className="focus-actions is-reversed">
+          <div className={`${FOCUS_ACTIONS} flex-row-reverse`}>
             <Button name="action" value="complete">
               Done<span className="sr-only">: {block.title}</span>
             </Button>
-            <Button className="secondary" name="action" value="stop">
+            <Button variant="secondary" name="action" value="stop">
               Pause<span className="sr-only">: {block.title}</span>
             </Button>
           </div>
@@ -568,20 +611,18 @@ function Running({
         <ActionForm
           action={stopUnlinkedAction}
           label="Stop the running session"
-          className="focus-finish"
+          className={FORM}
           onSettled={(result) => {
             if (result.ok) router.push('/today');
           }}
         >
           <input type="hidden" name="id" value={session.id} />
-          <div className="focus-actions">
+          <div className={FOCUS_ACTIONS}>
             <Button>Stop session</Button>
           </div>
         </ActionForm>
       )}
-      <p className="focus-hint">
-        Esc returns to Today · the timer keeps running
-      </p>
+      <p className={HINT}>Esc returns to Today · the timer keeps running</p>
     </section>
   );
 }

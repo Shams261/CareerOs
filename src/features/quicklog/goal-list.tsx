@@ -9,6 +9,7 @@ import { progressWords } from '@/features/week/domain';
 import type { WeekGoalView } from '@/features/week/page-data';
 import { weekGoalAction } from '@/features/week/actions';
 import { FinishGoal, MoveGoal, ScheduleGoal, StartGoal } from './goal-controls';
+import { buttonProps, linkProps } from '@/components/ui/button-class';
 
 /** Where a goal stands on the days of its week, in a few words. */
 function goalWhen(g: WeekGoalView, today: string, zone: string) {
@@ -86,7 +87,7 @@ export function WeekGoalList({
                 )}
               >
                 {g.href ? (
-                  <Link className="link" href={g.href} prefetch={false}>
+                  <Link {...linkProps()} href={g.href} prefetch={false}>
                     {g.title}
                   </Link>
                 ) : (
@@ -121,7 +122,10 @@ export function WeekGoalList({
                       ) : (
                         g.href && (
                           <Link
-                            className="button secondary small"
+                            {...buttonProps({
+                              variant: 'secondary',
+                              size: 'small',
+                            })}
                             href={g.href}
                             prefetch={false}
                           >

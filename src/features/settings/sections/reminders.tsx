@@ -17,6 +17,16 @@ import { nudgeContext } from '@/features/nudges/domain';
 import { readLineLanguage } from '@/features/nudges/domain';
 import { reminderContext } from '../domain';
 import type { SettingsView } from '../page-data';
+import {
+  CHECK,
+  DSA_FORM,
+  MUTED,
+  PANEL_SECTION,
+  PLAIN_LIST,
+  STATUS_LINE,
+  ui,
+} from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 
 /**
  * Reminders: this device, Rumi's reminders, Study nudges and the four reminders with a panel,
@@ -49,24 +59,24 @@ export function RemindersGroup({ v }: { v: SettingsView }) {
         <h2 id="notifications-heading" className="agenda-heading">
           Reminders
         </h2>
-        <span className="muted">
+        <span className={MUTED}>
           {devices
             ? `${devices} device${devices === 1 ? '' : 's'} enabled`
             : 'No device enabled yet'}
         </span>
       </div>
-      <div className="mx-0 mt-1 mb-3 text-[14px] [&_.actions]:mt-2">
+      <div className="mx-0 mt-1 mb-3 text-[14px] [&_[data-ui~=actions]]:mt-2">
         {push ? (
           <PushControls publicKey={push.publicKey} devices={devices} />
         ) : (
-          <p className="status-line">
+          <p className={STATUS_LINE}>
             <span>
               Push is not configured on this server; reminders stay on Today.
             </span>
           </p>
         )}
       </div>
-      <ul className="plain-list attention-list">
+      <ul className={ui(PLAIN_LIST, 'attention-list look:m-0')}>
         {/* WI-150: told before, and called out after. */}
         <SettingRow
           source="notification"
@@ -138,7 +148,7 @@ export function RemindersGroup({ v }: { v: SettingsView }) {
         ))}
       </ul>
       <SidePanel id="reminder-study" title="Study nudges">
-        <p className="status-line">
+        <p className={STATUS_LINE}>
           <span>
             Off by default · a morning line and an evening check-in, four hours
             apart, plus one start nudge a day · never during a focus session ·
@@ -158,16 +168,16 @@ export function RemindersGroup({ v }: { v: SettingsView }) {
               : null
           }
         />
-        <div className="panel-section">
+        <div className={PANEL_SECTION} data-ui="panel-section">
           <h3>This device</h3>
           {push ? (
             <PushControls publicKey={push.publicKey} devices={devices} />
           ) : (
-            <p className="muted">
+            <p className={MUTED}>
               Push is not configured on this server. Nudges appear on Today.
             </p>
           )}
-          <p className="status-line">
+          <p className={STATUS_LINE}>
             <span>
               Without notifications, nudges stay on Today · iPhone needs Silsila
               on the Home Screen (iOS 16.4+)
@@ -179,10 +189,10 @@ export function RemindersGroup({ v }: { v: SettingsView }) {
         <ActionForm
           action={reminderAction}
           label="Daily reminder"
-          className="dsa-form"
+          className={DSA_FORM}
           closeOnSuccess
         >
-          <label className="check">
+          <label className={CHECK} data-ui="check">
             <input
               type="checkbox"
               name="enabled"

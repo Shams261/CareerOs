@@ -2,6 +2,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useShortcutsEnabled } from './shortcuts-toggle';
+import { buttonProps } from '@/components/ui/button-class';
+import { EYEBROW, MUTED } from '@/components/ui/classes';
+
+/** The layer over the page, the list in its middle. */
+const BACKDROP =
+  'look:fixed look:inset-0 look:z-30 look:grid look:place-items-center look:bg-[rgb(27_26_22/35%)] look:p-6';
+/** The list: a small card of keys and what they do; it rises in. */
+const DIALOG =
+  'look:w-[min(360px,100%)] look:rounded-lg look:border look:border-border look:bg-surface look:px-[26px] look:py-[22px] look:[box-shadow:var(--shadow-md)] look:motion-safe:animate-[silsila-rise_var(--motion-normal)_var(--motion-easing)_both] look:[&_dl]:mx-0 look:[&_dl]:mt-3.5 look:[&_dl]:mb-0 look:[&_dl]:grid look:[&_dl]:gap-2.5 look:[&_dl>div]:grid look:[&_dl>div]:grid-cols-[64px_1fr] look:[&_dl>div]:items-center look:[&_dl>div]:gap-3 look:[&_dt]:m-0 look:[&_dd]:m-0 look:[&_dd]:text-[14px]';
 
 export type Shortcut = {
   key: string;
@@ -42,7 +51,7 @@ export function PageShortcuts({
       // An open ⋯ or More menu takes the key (Escape closes it), never the page (WI-089).
       if (
         document.querySelector(
-          '.more-menu-toggle[aria-expanded="true"], .today-utils-toggle[aria-expanded="true"]',
+          '[data-ui~="more-menu-toggle"][aria-expanded="true"], [data-ui~="today-utils-toggle"][aria-expanded="true"]',
         )
       )
         return;
@@ -111,9 +120,9 @@ export function PageShortcuts({
     ['Esc', 'Close'],
   ];
   return (
-    <div className="shortcuts-backdrop" onClick={() => setOpen(false)}>
+    <div className={BACKDROP} onClick={() => setOpen(false)}>
       <div
-        className="shortcuts"
+        className={DIALOG}
         role="dialog"
         aria-modal="true"
         aria-label="Keyboard shortcuts"
@@ -121,9 +130,9 @@ export function PageShortcuts({
         ref={dialog}
         onClick={(e) => e.stopPropagation()}
       >
-        <p className="eyebrow">Keyboard</p>
+        <p className={EYEBROW}>Keyboard</p>
         {!enabled && (
-          <p className="muted">
+          <p className={MUTED}>
             Single-key shortcuts are off on this device (Settings → Appearance).
           </p>
         )}
@@ -139,7 +148,7 @@ export function PageShortcuts({
         </dl>
         <button
           type="button"
-          className="button secondary small mt-3"
+          {...buttonProps({ variant: 'secondary', size: 'small' }, 'mt-3')}
           onClick={() => setOpen(false)}
         >
           Close

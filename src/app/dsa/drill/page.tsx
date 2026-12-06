@@ -5,6 +5,9 @@ import { dayKey } from '@/lib/time';
 import { dsaSnapshot } from '@/features/dsa/service';
 import { drillDeck } from '@/features/drills/deck';
 import { WhichPattern } from '@/features/drills/which-pattern';
+import { buttonProps, linkProps } from '@/components/ui/button-class';
+import { CARD, EYEBROW, PAGE_HEAD_BUTTONS, ui } from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 
 export const metadata = { title: 'Pattern quiz' };
 
@@ -35,22 +38,22 @@ export default async function Drill({
   const deck = mixed ?? drillDeck(problems, topics, day);
   return (
     <>
-      <Link className="link" href="/dsa" prefetch={false}>
+      <Link {...linkProps()} href="/dsa" prefetch={false}>
         <ArrowLeft size={14} aria-hidden="true" /> Practice
       </Link>
-      <p className="eyebrow mt-4">Practice</p>
-      <div className="page-head">
+      <p className={ui(EYEBROW, 'mt-4')}>Practice</p>
+      <div className={`page-head ${PAGE_HEAD_BUTTONS}`}>
         <h1>Pattern quiz</h1>
       </div>
       {deck ? (
         <WhichPattern deck={deck} />
       ) : (
-        <section className="card" aria-labelledby="drill-empty">
+        <section className={CARD} aria-labelledby="drill-empty">
           <h2 id="drill-empty">
             Add a few problems to Practice to drill patterns
           </h2>
           <p>The drill needs at least four problems and four topics.</p>
-          <Link className="button" href="/dsa" prefetch={false}>
+          <Link {...buttonProps({})} href="/dsa" prefetch={false}>
             Open Practice
           </Link>
         </section>

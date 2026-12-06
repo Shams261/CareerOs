@@ -1,4 +1,5 @@
 import { sentRows, type StudyPayload } from './domain';
+import { SENT_FIELDS } from '@/components/ui/classes';
 
 /**
  * What will be sent, as a readable list (WI-038) instead of raw JSON: exactly the fields in
@@ -13,7 +14,7 @@ export function SentFields({
   noteRow?: boolean;
 }) {
   return (
-    <dl className="sent-fields" aria-label="The fields sent">
+    <dl className={SENT_FIELDS} aria-label="The fields sent">
       {sentRows(payload).map(([label, value]) => (
         <div key={label}>
           <dt>{label}</dt>
@@ -21,7 +22,7 @@ export function SentFields({
         </div>
       ))}
       {noteRow && (
-        <div className="is-muted">
+        <div data-muted>
           <dt>Your note</dt>
           <dd>Never sent</dd>
         </div>

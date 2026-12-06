@@ -11,6 +11,13 @@ import {
 } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { hasDraft, subscribeDrafts } from './drafts';
+import { buttonProps } from '@/components/ui/button-class';
+import {
+  DISCLOSURE_LINK,
+  DISCLOSURE_CHEVRON,
+  DISCLOSURE_PANEL,
+  ui,
+} from '@/components/ui/classes';
 
 type Variant = 'primary' | 'secondary' | 'link';
 export const DisclosureContext = createContext<{ close: () => void } | null>(
@@ -66,15 +73,17 @@ export function Disclosure({
   }, [open, userOpened]);
   return (
     <div
-      className={`disclosure${open ? ' is-open' : ''}${variant === 'link' ? ' is-link' : ''} ${className}`}
+      className={className || undefined}
+      data-ui={variant === 'link' ? 'disclosure is-link' : 'disclosure'}
     >
       <button
         type="button"
-        className={
-          variant === 'link'
-            ? 'disclosure-link'
-            : `button disclosure-trigger${variant === 'secondary' ? ' secondary' : ''}`
-        }
+        {...(variant === 'link'
+          ? { className: DISCLOSURE_LINK }
+          : buttonProps(
+              { variant: variant === 'secondary' ? 'secondary' : 'primary' },
+              'look:gap-2',
+            ))}
         aria-expanded={open}
         aria-controls={id}
         aria-label={srLabel}
@@ -88,11 +97,17 @@ export function Disclosure({
         <ChevronDown
           size={16}
           aria-hidden="true"
-          className="disclosure-chevron"
+          className={DISCLOSURE_CHEVRON}
         />
       </button>
       {open && (
-        <div id={id} ref={panel} className="disclosure-panel">
+        <div
+          id={id}
+          ref={panel}
+          // Under a link it opens a little closer.
+          className={ui(DISCLOSURE_PANEL, variant === 'link' && 'look:mt-2')}
+          data-ui="disclosure-panel"
+        >
           <DisclosureContext.Provider value={{ close: () => setOpen(false) }}>
             {children}
           </DisclosureContext.Provider>

@@ -16,6 +16,15 @@ import type { Link as ItemLink, Source } from '@/features/prep/domain';
 import { PlanUntilButton } from '@/features/prep/plan-button';
 import { typeText } from '@/features/jobs/formats';
 import { linkedTargets } from '@/features/prep/page-data';
+import { buttonProps, linkProps } from '@/components/ui/button-class';
+import {
+  CARD,
+  EYEBROW,
+  PAGE_HEAD_BUTTONS,
+  PREP_NOTE,
+  ui,
+} from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 
 export const metadata = { title: 'Prep doc' };
 
@@ -95,11 +104,11 @@ export default async function PrepDocPage({
   const written = shortDate(dayKey(row.createdAt, user.timezone));
   return (
     <>
-      <Link className="link" href={`/jobs/${id}`} prefetch={false}>
+      <Link {...linkProps()} href={`/jobs/${id}`} prefetch={false}>
         <ArrowLeft size={14} aria-hidden="true" /> {row.company}
       </Link>
-      <p className="eyebrow mt-4">Prepared with {AGENT_NAME}</p>
-      <div className="page-head has-pose">
+      <p className={ui(EYEBROW, 'mt-4')}>Prepared with {AGENT_NAME}</p>
+      <div className={`page-head has-pose ${PAGE_HEAD_BUTTONS}`}>
         <RumiPose pose="interview-ready" size={64} className="mr-[-4px]" />
         <h1>
           {row.company} · {row.role}
@@ -107,7 +116,7 @@ export default async function PrepDocPage({
       </div>
       {/* WI-108: practise the doc's questions with Rumi's feedback. */}
       <Link
-        className="button secondary small mt-2"
+        {...buttonProps({ variant: 'secondary', size: 'small' }, 'mt-2')}
         href={`/jobs/${id}/prep/${row.id}/mock`}
         prefetch={false}
       >
@@ -120,7 +129,7 @@ export default async function PrepDocPage({
         {row.usedJobDescription ? ' · with the job description' : ''}
       </p>
       {doc.invite && (
-        <p className="prep-note">
+        <p className={PREP_NOTE}>
           From the invite:{' '}
           {doc.invite.rounds.map((r) => typeText(r.type)).join(', ') ||
             'no rounds named'}
@@ -131,7 +140,7 @@ export default async function PrepDocPage({
       )}
       <div className="grid max-w-[var(--reading-max,760px)] gap-0">
         {asks.length > 0 && (
-          <section className="card" aria-labelledby="prep-asks">
+          <section className={CARD} aria-labelledby="prep-asks">
             <h2 id="prep-asks">What this round asks</h2>
             <ul className={POINTS}>
               {asks.map((p, i) => (
@@ -143,7 +152,7 @@ export default async function PrepDocPage({
           </section>
         )}
         {order.length > 0 && (
-          <section className="card" aria-labelledby="prep-order">
+          <section className={CARD} aria-labelledby="prep-order">
             <h2 id="prep-order">What to study, in order</h2>
             <ol className={POINTS}>
               {order.map((t, i) => (
@@ -158,13 +167,13 @@ export default async function PrepDocPage({
           </section>
         )}
         {material.length > 0 && (
-          <section className="card" aria-labelledby="prep-material">
+          <section className={CARD} aria-labelledby="prep-material">
             <h2 id="prep-material">From your own material</h2>
             {Links({ links: material })}
           </section>
         )}
         {doc.process.length > 0 && (
-          <section className="card" aria-labelledby="prep-process">
+          <section className={CARD} aria-labelledby="prep-process">
             <h2 id="prep-process">Process</h2>
             <ul className={POINTS}>
               {doc.process.map((p, i) => (
@@ -176,7 +185,7 @@ export default async function PrepDocPage({
           </section>
         )}
         {doc.rounds.length > 0 && (
-          <section className="card" aria-labelledby="prep-rounds">
+          <section className={CARD} aria-labelledby="prep-rounds">
             <h2 id="prep-rounds">What each round tests</h2>
             <ul className={POINTS}>
               {doc.rounds.map((r, i) => (
@@ -194,7 +203,7 @@ export default async function PrepDocPage({
           </section>
         )}
         {doc.topics.length > 0 && (
-          <section className="card" aria-labelledby="prep-topics">
+          <section className={CARD} aria-labelledby="prep-topics">
             <h2 id="prep-topics">Topics, and where they are in your study</h2>
             <ul className={POINTS}>
               {doc.topics.map((t, i) => (
@@ -208,7 +217,7 @@ export default async function PrepDocPage({
           </section>
         )}
         {doc.plan.length > 0 && (
-          <section className="card" aria-labelledby="prep-plan">
+          <section className={CARD} aria-labelledby="prep-plan">
             <h2 id="prep-plan">Seven days</h2>
             <ol className="m-0 grid list-none gap-2.5 p-0">
               {doc.plan.map((p) => (
@@ -226,14 +235,14 @@ export default async function PrepDocPage({
             </ol>
             <AskRumiButton
               text={`Plan my next days from my ${row.company} prep doc.`}
-              className="button mt-4"
+              {...buttonProps({}, 'mt-4')}
             >
               Plan this with {AGENT_NAME}
             </AskRumiButton>
           </section>
         )}
         {doc.questions.length > 0 && (
-          <section className="card" aria-labelledby="prep-questions">
+          <section className={CARD} aria-labelledby="prep-questions">
             <h2 id="prep-questions">Questions to ask</h2>
             <ul className={POINTS}>
               {doc.questions.map((q, i) => (
@@ -242,7 +251,7 @@ export default async function PrepDocPage({
             </ul>
           </section>
         )}
-        <section className="card" aria-labelledby="prep-sources">
+        <section className={CARD} aria-labelledby="prep-sources">
           <h2 id="prep-sources">Sources</h2>
           <ol className="mx-0 mt-0 mb-3 grid list-none gap-2.5 p-0">
             {cited.map((s) => (
@@ -257,7 +266,7 @@ export default async function PrepDocPage({
                     href={s.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="link"
+                    {...linkProps()}
                   >
                     {s.title}
                   </a>
@@ -273,14 +282,16 @@ export default async function PrepDocPage({
               </li>
             ))}
           </ol>
-          <p className="prep-note">
+          <p className={PREP_NOTE}>
             Other sources are not checked by the company; weigh them as such.
           </p>
         </section>
         <Disclosure variant="link" label="Delete this doc">
           <ActionForm action={deletePrepDocAction} label="Delete this prep doc">
             <input type="hidden" name="id" value={row.id} />
-            <Button className="destructive small">Delete</Button>
+            <Button variant="destructive" size="small">
+              Delete
+            </Button>
           </ActionForm>
         </Disclosure>
       </div>

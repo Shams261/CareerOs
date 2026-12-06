@@ -39,7 +39,7 @@ export function StartGoal({
       {/* The name says which goal: a page can hold several Starts. */}
       <Button
         variant={variant}
-        className={cn(small && 'small')}
+        size={small ? 'small' : undefined}
         aria-label={`${label}: ${title}`}
       >
         <Play size={small ? 13 : 15} aria-hidden="true" /> {label}
@@ -94,7 +94,7 @@ export function FinishGoal({
       {left ? <input type="hidden" name="count" value="1" /> : null}
       <Button
         variant={variant}
-        className={cn(small && 'small')}
+        size={small ? 'small' : undefined}
         aria-label={`${left ? '+1 done' : label}: ${title}`}
       >
         {left ? '+1 done' : label}
@@ -139,7 +139,7 @@ export function MoveGoal({
               className="h-10 min-h-10 rounded-md px-2"
             />
           </label>
-          <Button variant="secondary" className={cn(small && 'small')}>
+          <Button variant="secondary" size={small ? 'small' : undefined}>
             Move
           </Button>
           <Button type="button" variant="link" onClick={() => setOpen(false)}>
@@ -150,7 +150,7 @@ export function MoveGoal({
         <Button
           type="button"
           variant="secondary"
-          className={cn(small && 'small')}
+          size={small ? 'small' : undefined}
           onClick={() => setOpen(true)}
           aria-expanded={false}
           aria-label={`Move: ${title}`}
@@ -215,7 +215,7 @@ export function ScheduleGoal({
               aria-label="Start time (optional)"
             />
           </label>
-          <Button variant="secondary" className="small">
+          <Button variant="secondary" size="small">
             Add
           </Button>
           <Button type="button" variant="link" onClick={() => setOpen(false)}>
@@ -226,7 +226,7 @@ export function ScheduleGoal({
         <Button
           type="button"
           variant="secondary"
-          className={cn(small && 'small')}
+          size={small ? 'small' : undefined}
           onClick={() => setOpen(true)}
           aria-expanded={false}
         >

@@ -2,6 +2,8 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { subscribeAction, testPushAction, unsubscribeAction } from './actions';
+import { ACTIONS, MUTED, ui } from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 
 type State = 'checking' | 'unsupported' | 'install' | 'denied' | 'off' | 'on';
 const toKey = (base64: string) => {
@@ -146,12 +148,12 @@ export function PushControls({
     <div>
       <p>
         <strong>This device:</strong> {status}{' '}
-        <span className="muted">
+        <span className={MUTED}>
           · {devices} device{devices === 1 ? '' : 's'} enabled in total;
           reminders always stay on Today.
         </span>
       </p>
-      <div className="actions">
+      <div className={ACTIONS} data-ui="actions">
         {state === 'off' && (
           <Button onClick={enable} disabled={busy}>
             Enable notifications
@@ -162,13 +164,13 @@ export function PushControls({
             <Button onClick={test} disabled={busy}>
               Send test notification
             </Button>
-            <Button className="secondary" onClick={disable} disabled={busy}>
+            <Button variant="secondary" onClick={disable} disabled={busy}>
               Disable this device
             </Button>
           </>
         )}
       </div>
-      <p className="muted mt-3" role="status">
+      <p className={ui(MUTED, 'mt-3')} role="status">
         {message}
       </p>
     </div>

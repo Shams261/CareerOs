@@ -6,6 +6,7 @@ import { formatInTimeZone } from 'date-fns-tz';
 import { FeedbackOutlet } from '@/components/feedback-outlet';
 import { shiftDay } from '@/lib/day';
 import { DatePick } from './date-pick';
+import { buttonProps } from '@/components/ui/button-class';
 
 /**
  * Today's header (WI-152, the owner's choice of 2026-12-04): one row with the day arrows, the
@@ -25,14 +26,16 @@ export function TodayHeader({
   bounds: { start: Date };
 }) {
   const isToday = day === today;
-  const step =
-    'button secondary small min-w-9 px-0 inline-grid place-items-center phone:min-h-10 phone:min-w-10';
+  const step = buttonProps(
+    { variant: 'secondary', size: 'small' },
+    'min-w-9 px-0 inline-grid place-items-center phone:min-h-10 phone:min-w-10',
+  );
   return (
     <header>
       <div className={cn(BAR_TITLE, 'gap-x-2')}>
         <nav className="flex items-center gap-1" aria-label="Day navigation">
           <Link
-            className={step}
+            {...step}
             href={`/today?date=${shiftDay(day, -1)}`}
             aria-label="Previous day"
             prefetch={false}
@@ -46,7 +49,7 @@ export function TodayHeader({
             short={formatInTimeZone(bounds.start, zone, 'EEE d MMM')}
           />
           <Link
-            className={step}
+            {...step}
             href={`/today?date=${shiftDay(day, 1)}`}
             aria-label="Next day"
             prefetch={false}
@@ -55,7 +58,7 @@ export function TodayHeader({
           </Link>
           {!isToday && (
             <Link
-              className="button secondary small"
+              {...buttonProps({ variant: 'secondary', size: 'small' })}
               href="/today"
               prefetch={false}
             >

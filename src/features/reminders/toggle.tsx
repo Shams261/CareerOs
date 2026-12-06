@@ -8,7 +8,7 @@ export function RumiRemindersToggle({ on }: { on: boolean }) {
   return (
     <ActionForm action={rumiRemindersAction} label="Rumi’s reminders" toast>
       <input type="hidden" name="on" value={on ? '0' : '1'} />
-      <Button variant="secondary" className="small" aria-pressed={on}>
+      <Button variant="secondary" size="small" aria-pressed={on}>
         {on ? 'Turn off' : 'Turn on'}
       </Button>
     </ActionForm>
@@ -32,7 +32,7 @@ export function TurnOffReminder({
       <input type="hidden" name="type" value={type} />
       <Button
         variant="secondary"
-        className="small"
+        size="small"
         aria-label={`Turn off: ${label}`}
       >
         Turn off

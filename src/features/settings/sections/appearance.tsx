@@ -9,6 +9,8 @@ import { ThemeSwitch } from '../theme-switch';
 import { TextSizeSwitch } from '../text-size-switch';
 import { textSizeLabel } from '@/lib/theme';
 import type { SettingsView } from '../page-data';
+import { CHECK, PLAIN_LIST, ui } from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 
 /** Appearance: theme, text size, shortcuts, name, the daily line and the day print. */
 export function AppearanceGroup({ v }: { v: SettingsView }) {
@@ -24,7 +26,7 @@ export function AppearanceGroup({ v }: { v: SettingsView }) {
           Appearance
         </h2>
       </div>
-      <ul className="plain-list attention-list">
+      <ul className={ui(PLAIN_LIST, 'attention-list look:m-0')}>
         <SettingRow
           source="practice"
           icon={<Sun size={22} />}
@@ -47,7 +49,7 @@ export function AppearanceGroup({ v }: { v: SettingsView }) {
           label="Keyboard shortcuts"
           title="Single-key shortcuts on this device"
           context="N, S, J, K, D, C; ? always lists them"
-          control={<ShortcutsToggle label="On" className="check" />}
+          control={<ShortcutsToggle label="On" className={CHECK} />}
         />
         <SettingRow
           source="practice"
@@ -55,7 +57,7 @@ export function AppearanceGroup({ v }: { v: SettingsView }) {
           label="Daily line"
           title="A greeting and a quotation on Today"
           context="Changes with the part of the day; kept for this browser"
-          control={<DailyLineToggle label="On" className="check" />}
+          control={<DailyLineToggle label="On" className={CHECK} />}
         />
         <SettingRow
           source="weekly"
@@ -72,7 +74,8 @@ export function AppearanceGroup({ v }: { v: SettingsView }) {
           control={
             <ActionForm action={dayPrintAction} label="Day print">
               <Button
-                className="secondary small"
+                variant="secondary"
+                size="small"
                 name="choice"
                 value={user.dayPrint === false ? 'on' : 'off'}
               >

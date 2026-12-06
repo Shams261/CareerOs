@@ -21,6 +21,7 @@ import {
   calendarDate,
 } from './domain';
 import { Button } from '@/components/ui/button';
+import { CHECK, DSA_FORM, FORM_GRID } from '@/components/ui/classes';
 /** `compact` is the first-run form: a name, saved as the active current focus. */
 export function SubjectForm({
   subject,
@@ -38,7 +39,7 @@ export function SubjectForm({
       <ActionForm
         action={subjectAction}
         label="Add subject"
-        className="dsa-form"
+        className={DSA_FORM}
       >
         <input type="hidden" name="id" value="" />
         <input type="hidden" name="description" value="" />
@@ -62,7 +63,7 @@ export function SubjectForm({
     <ActionForm
       action={subjectAction}
       label={subject ? 'Edit subject' : 'Add subject'}
-      className="dsa-form"
+      className={DSA_FORM}
       resetOnSuccess={!subject}
     >
       <input type="hidden" name="id" value={subject?.id ?? ''} />
@@ -116,7 +117,7 @@ export function SubjectForm({
           ))}
         </select>
       </label>
-      <label className="check">
+      <label className={CHECK} data-ui="check">
         <input
           type="checkbox"
           name="current"
@@ -141,7 +142,7 @@ export function LearningTopicForm({
     <ActionForm
       action={learningTopicAction}
       label={topic ? 'Edit topic' : 'Add topic'}
-      className="dsa-form"
+      className={DSA_FORM}
       resetOnSuccess={!topic}
     >
       <input type="hidden" name="id" value={topic?.id ?? ''} />
@@ -215,7 +216,7 @@ export function ActivityForm({ topicId }: { topicId: string }) {
     <ActionForm
       action={activityAction}
       label="Record activity"
-      className="dsa-form"
+      className={DSA_FORM}
       resetOnSuccess
     >
       <input type="hidden" name="topicId" value={topicId} />
@@ -237,7 +238,7 @@ export function ActivityForm({ topicId }: { topicId: string }) {
           ))}
         </select>
       </label>
-      <div className="form-grid">
+      <div className={FORM_GRID} data-ui="form-grid">
         {dimensions.map((d) => (
           <label key={d}>
             {d[0].toUpperCase() + d.slice(1)}
@@ -269,7 +270,7 @@ export function ReviewForm({ topic }: { topic: LearningTopic }) {
     <ActionForm
       action={reviewAction}
       label="Schedule review"
-      className="dsa-form"
+      className={DSA_FORM}
     >
       <input type="hidden" name="id" value={topic.id} />
       <label>
@@ -292,7 +293,7 @@ export function LearningResourceForm({ topicId }: { topicId: string }) {
     <ActionForm
       action={resourceAction}
       label="Add resource"
-      className="dsa-form"
+      className={DSA_FORM}
     >
       <input type="hidden" name="topicId" value={topicId} />
       <label>
@@ -337,10 +338,10 @@ export function LearningReminderForm({
     <ActionForm
       action={learningReminderAction}
       label="Learning reminder"
-      className="dsa-form"
+      className={DSA_FORM}
       closeOnSuccess
     >
-      <label className="check">
+      <label className={CHECK} data-ui="check">
         <input
           type="checkbox"
           name="enabled"
@@ -357,7 +358,7 @@ export function LearningReminderForm({
           defaultValue={pref?.preferredTime ?? '18:00'}
         />
       </label>
-      <Button className="secondary">Save</Button>
+      <Button variant="secondary">Save</Button>
     </ActionForm>
   );
 }

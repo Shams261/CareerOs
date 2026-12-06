@@ -16,10 +16,13 @@ import {
 } from '@/features/quicklog/goal-controls';
 import { PanelButton } from './panels';
 import { PlanWithRumi } from './plan-with-rumi';
+import { buttonProps } from '@/components/ui/button-class';
+import { EYEBROW, ui } from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 
 // The first, large row of the day's card (2026-12-04): tinted, edge to edge, no card of its own.
 const CARD =
-  'flex flex-col gap-5 border-y border-divider bg-primary-soft px-5 py-8 phone:gap-3 phone:px-4 phone:py-5 [&_.button]:min-h-12 [&_.button]:gap-1.5 [&_.button]:px-5 [&_.button]:text-[0.98rem] phone:[&_.button]:min-h-11';
+  'flex flex-col gap-5 border-y border-divider bg-primary-soft px-5 py-8 phone:gap-3 phone:px-4 phone:py-5 [&_[data-ui~=button]]:min-h-12 [&_[data-ui~=button]]:gap-1.5 [&_[data-ui~=button]]:px-5 [&_[data-ui~=button]]:text-[0.98rem] phone:[&_[data-ui~=button]]:min-h-11';
 const TITLE =
   'm-0 mt-1 text-[2rem] font-semibold leading-tight [overflow-wrap:anywhere] phone:text-[1.375rem]';
 const ROW = 'flex flex-wrap items-center gap-2';
@@ -48,7 +51,7 @@ export function PassedHero({
   return (
     <section className={CARD} aria-label="Planned time has passed">
       <div>
-        <p className="eyebrow m-0 text-ink-2">
+        <p className={ui(EYEBROW, 'm-0 text-ink-2')}>
           Planned time has passed · {hhmm(block.plannedStart, zone)}–
           {hhmm(block.plannedEnd, zone)}
         </p>
@@ -64,7 +67,7 @@ export function PassedHero({
       <div className={ROW}>
         {block.dsaProblemId ? (
           <Link
-            className="button"
+            {...buttonProps({})}
             href={`/dsa/${block.dsaProblemId}?block=${block.id}`}
             prefetch={false}
           >
@@ -93,7 +96,7 @@ export function PassedHero({
           </ActionForm>
         )}
         <Link
-          className="button secondary"
+          {...buttonProps({ variant: 'secondary' })}
           href={`/focus?block=${block.id}&minutes=15`}
           prefetch={false}
         >
@@ -102,7 +105,7 @@ export function PassedHero({
         <PanelButton
           panel={`block:${block.id}`}
           focus="edit"
-          className="button secondary"
+          {...buttonProps({ variant: 'secondary' })}
         >
           Move
         </PanelButton>
@@ -127,7 +130,7 @@ export function GoalHero({
   return (
     <section className={CARD} aria-label="Next goal">
       <div>
-        <p className="eyebrow m-0 text-ink-2">For today · any time</p>
+        <p className={ui(EYEBROW, 'm-0 text-ink-2')}>For today · any time</p>
         <h2 className={TITLE}>{goal.title}</h2>
         <p className="m-0 text-ink-2">{facts.join(' · ')}</p>
       </div>
@@ -145,7 +148,7 @@ export function GoalHero({
         ) : (
           goal.href && (
             <Link
-              className="button secondary"
+              {...buttonProps({ variant: 'secondary' })}
               href={goal.href}
               prefetch={false}
             >
@@ -194,20 +197,23 @@ export function EmptyHero({
   return (
     <section className={CARD} aria-label="Nothing planned today">
       <div>
-        <p className="eyebrow m-0 text-ink-2">Today</p>
+        <p className={ui(EYEBROW, 'm-0 text-ink-2')}>Today</p>
         <h2 className={TITLE}>Nothing planned for today.</h2>
         <p className="m-0 text-ink-2">One goal is enough to count.</p>
       </div>
       <div className={ROW}>
         <PanelButton
           panel="add-block"
-          className="button"
+          {...buttonProps({})}
           data-shortcut="add-block"
         >
           <Plus size={16} aria-hidden="true" /> Add a goal
         </PanelButton>
         {weekOpen > 0 && (
-          <PanelButton panel="week-goals" className="button secondary">
+          <PanelButton
+            panel="week-goals"
+            {...buttonProps({ variant: 'secondary' })}
+          >
             Choose from this week
           </PanelButton>
         )}
@@ -233,7 +239,7 @@ export function DoneHero({
   return (
     <section className={CARD} aria-label="Today so far">
       <div>
-        <p className="eyebrow m-0 text-ink-2">Today</p>
+        <p className={ui(EYEBROW, 'm-0 text-ink-2')}>Today</p>
         <h2 className={TITLE}>
           {done === planned
             ? `${planned === 1 ? 'Today’s goal is' : `All ${planned} goals are`} done.`
@@ -241,11 +247,17 @@ export function DoneHero({
         </h2>
       </div>
       <div className={ROW}>
-        <PanelButton panel="add-block" className="button secondary">
+        <PanelButton
+          panel="add-block"
+          {...buttonProps({ variant: 'secondary' })}
+        >
           <Plus size={16} aria-hidden="true" /> Add a goal
         </PanelButton>
         {weekOpen > 0 && (
-          <PanelButton panel="week-goals" className="button secondary">
+          <PanelButton
+            panel="week-goals"
+            {...buttonProps({ variant: 'secondary' })}
+          >
             Choose from this week
           </PanelButton>
         )}

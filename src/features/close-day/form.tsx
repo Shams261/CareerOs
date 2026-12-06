@@ -17,6 +17,9 @@ import {
   NOTE_MAX,
   type Interval,
 } from './domain';
+import { linkProps } from '@/components/ui/button-class';
+import { CHECK, FORM_MESSAGE, MUTED, ui } from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 
 type Round = {
   id: string;
@@ -36,7 +39,7 @@ const HAPPENED_ROW =
   'grid grid-cols-[48px_1fr_auto] items-baseline gap-2.5 border-t border-t-divider py-2 first:[border-top:0]';
 // What is left: one bordered choice a goal, its options as radios with a second line.
 const CHOICE = 'm-0 grid gap-1.5 rounded-md border border-border px-3 py-2.5';
-const OPTION = 'check m-0 items-start gap-2.5 text-[15px]';
+const OPTION = ui(CHECK, 'm-0 items-start gap-2.5 text-[15px]');
 const RADIO =
   'mx-0 mt-0.5 mb-0 inline-block size-[18px] flex-none p-0 accent-primary';
 
@@ -95,7 +98,7 @@ export function CloseDayForm({
         </h3>
         {live.length ? (
           <>
-            <p className="muted m-0">{summary}</p>
+            <p className={ui(MUTED, 'm-0')}>{summary}</p>
             <ul className="m-0 list-none p-0">
               {live.map((b) => (
                 <li key={b.id} className={HAPPENED_ROW}>
@@ -104,7 +107,7 @@ export function CloseDayForm({
                   </span>
                   <span className="grid min-w-0 [overflow-wrap:anywhere]">
                     {blockTitle(b, roundOf(b))}
-                    <span className="muted text-[14px]">
+                    <span className={ui(MUTED, 'text-[14px]')}>
                       {rowMeta(b, roundOf(b), now, zone)}
                     </span>
                   </span>
@@ -143,7 +146,7 @@ export function CloseDayForm({
               <fieldset className={CHOICE} key={b.id}>
                 <legend className="px-1 py-0 font-semibold">
                   {blockTitle(b, roundOf(b))}
-                  <span className="muted"> · {window(b)}</span>
+                  <span className={MUTED}> · {window(b)}</span>
                 </legend>
                 <input
                   type="hidden"
@@ -158,11 +161,11 @@ export function CloseDayForm({
                   />
                 )}
                 {b.interviewRoundId && kind === 'unrecorded' && (
-                  <p className="muted m-0 text-[14px]">
+                  <p className={ui(MUTED, 'm-0 text-[14px]')}>
                     An interview keeps its time.{' '}
                     {roundOf(b) && (
                       <Link
-                        className="link"
+                        {...linkProps()}
                         href={`/jobs/${roundOf(b)!.applicationId}#round-${b.interviewRoundId}`}
                         prefetch={false}
                       >
@@ -187,7 +190,7 @@ export function CloseDayForm({
                         : c === 'letgo'
                           ? 'Let go'
                           : 'Done'}
-                      <span className="muted text-[14px]">
+                      <span className={ui(MUTED, 'text-[14px]')}>
                         {c === 'tomorrow'
                           ? moveLabel(slot, b.plannedStart, target, zone)
                           : c === 'letgo'
@@ -205,7 +208,7 @@ export function CloseDayForm({
         )}
       </section>
       {running && (
-        <p className="form-message" role="status">
+        <p className={FORM_MESSAGE} data-ui="form-message" role="status">
           Pause the running session before closing the day.
         </p>
       )}

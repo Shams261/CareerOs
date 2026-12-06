@@ -1,5 +1,6 @@
 'use client';
 import { useSyncExternalStore } from 'react';
+import { CHECK, ui } from '@/components/ui/classes';
 
 /** Single-key shortcuts (N, S, J, K, D, C…) can be switched off per browser (WCAG 2.1.4). */
 const SHORTCUTS_KEY = 'silsila-shortcuts';
@@ -24,14 +25,14 @@ export const useShortcutsEnabled = () =>
 
 export function ShortcutsToggle({
   label = 'Single-key shortcuts on this device (N, S, J, K, D, C; ? always lists them)',
-  className = 'check mt-3',
+  className = ui(CHECK, 'mt-3'),
 }: {
   label?: string;
   className?: string;
 }) {
   const enabled = useShortcutsEnabled();
   return (
-    <label className={className}>
+    <label className={className} data-ui="check">
       <input
         type="checkbox"
         checked={enabled}

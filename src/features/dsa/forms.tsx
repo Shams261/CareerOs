@@ -6,6 +6,15 @@ import { topicAction, problemAction, revisionAction } from './actions';
 import type { DsaTopic, DsaProblem } from '@/generated/prisma/client';
 import type { ActionState } from '@/lib/action-state';
 import { Button } from '@/components/ui/button';
+import {
+  CHECK,
+  DSA_FORM,
+  FORM_GRID,
+  MUTED,
+  ui,
+  CHIPS,
+  CHIP_CHOICE,
+} from '@/components/ui/classes';
 /** `compact` is the first-run form: a name, saved as the current topic. */
 export function TopicForm({
   topic,
@@ -18,7 +27,7 @@ export function TopicForm({
 }) {
   if (compact)
     return (
-      <ActionForm action={topicAction} label="Add topic" className="dsa-form">
+      <ActionForm action={topicAction} label="Add topic" className={DSA_FORM}>
         <input type="hidden" name="id" value="" />
         <input type="hidden" name="description" value="" />
         <input type="hidden" name="status" value="LEARNING" />
@@ -35,7 +44,7 @@ export function TopicForm({
     <ActionForm
       action={topicAction}
       label={topic ? `Edit topic ${topic.name}` : 'Add topic'}
-      className="dsa-form"
+      className={DSA_FORM}
       resetOnSuccess={!topic}
     >
       <input type="hidden" name="id" value={topic?.id ?? ''} />
@@ -77,7 +86,7 @@ export function TopicForm({
           defaultValue={topic?.ordering ?? 0}
         />
       </label>
-      <label className="check">
+      <label className={CHECK} data-ui="check">
         <input
           name="current"
           type="checkbox"
@@ -117,12 +126,12 @@ export function ProblemForm({
     <ActionForm
       action={problemAction}
       label={problem ? 'Edit problem' : 'Add problem'}
-      className="dsa-form"
+      className={DSA_FORM}
       resetOnSuccess={!problem}
       onSuccess={inPanel ? closePanel : undefined}
     >
       <input type="hidden" name="id" value={problem?.id ?? ''} />
-      <div className="form-grid mt-0">
+      <div className={ui(FORM_GRID, 'mt-0')} data-ui="form-grid">
         <label>
           Title
           <input
@@ -151,10 +160,10 @@ export function ProblemForm({
           </select>
         </label>
       </div>
-      <fieldset className="choice-group is-chips mx-0 mt-0.5 mb-3.5">
+      <fieldset className={ui(CHIPS, 'mx-0 mt-0.5 mb-3.5')}>
         <legend>Difficulty</legend>
         {LEVELS.map(([value, label]) => (
-          <label key={value} className="choice">
+          <label key={value} className={CHIP_CHOICE}>
             <input
               type="radio"
               name="difficulty"
@@ -176,7 +185,7 @@ export function ProblemForm({
       </label>
       <FormMore defaultOpen={!!problem}>
         <label>
-          Platform <span className="muted">(optional)</span>
+          Platform <span className={MUTED}>(optional)</span>
           <input
             name="platform"
             maxLength={80}
@@ -185,7 +194,7 @@ export function ProblemForm({
           />
         </label>
         <label>
-          Problem URL <span className="muted">(optional)</span>
+          Problem URL <span className={MUTED}>(optional)</span>
           <input
             name="problemUrl"
             type="url"
@@ -204,7 +213,7 @@ export function ProblemForm({
       <Button disabled={!topics.length}>
         {problem ? 'Save problem' : 'Add problem'}
       </Button>
-      {!topics.length && <p className="muted">Add a topic first.</p>}
+      {!topics.length && <p className={MUTED}>Add a topic first.</p>}
     </ActionForm>
   );
 }
@@ -222,7 +231,7 @@ export function RevisionForm({
     <ActionForm
       action={revisionAction}
       label="Schedule revision"
-      className="dsa-form"
+      className={DSA_FORM}
       onSuccess={inPanel ? closePanel : undefined}
     >
       <input type="hidden" name="id" value={problem.id} />
@@ -260,7 +269,7 @@ export function RemoveProblemForm({
     <ActionForm
       action={action}
       label={label}
-      className="dsa-form"
+      className={DSA_FORM}
       onSuccess={closePanel}
     >
       <input type="hidden" name="id" value={id} />

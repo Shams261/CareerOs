@@ -5,6 +5,7 @@ import { shortDate } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import { markRevisedAction, startRevisionAction } from './actions';
 import { LADDER_DAYS, type LadderState } from './domain';
+import { MUTED, ui } from '@/components/ui/classes';
 
 type StepOutcome = LadderState['steps'][number]['outcome'];
 // A step: its number in a circle, its name, its day. Missed is edged in red, the open one
@@ -56,12 +57,12 @@ export function RevisionLadder({
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 [&_fieldset]:m-0 [&_fieldset]:p-0 [&_fieldset]:[border:0] [&_form]:m-0 [&_form]:p-0 [&_form]:[border:0]">
         <h2 id="ladder-heading" className="m-0 text-[15px]">
           Revision ladder{' '}
-          <span className="muted">· {LADDER_DAYS.join(' · ')} days</span>
+          <span className={MUTED}>· {LADDER_DAYS.join(' · ')} days</span>
         </h2>
         {ladder.state === 'none' && (
           <ActionForm action={startRevisionAction} label="Start revision">
             <input type="hidden" name="id" value={problemId} />
-            <Button variant="secondary" className="small">
+            <Button variant="secondary" size="small">
               Start revision
             </Button>
           </ActionForm>
@@ -75,7 +76,7 @@ export function RevisionLadder({
             <input type="hidden" name="step" value={ladder.step} />
             <Button
               variant={ladder.state === 'due' ? 'primary' : 'secondary'}
-              className="small"
+              size="small"
             >
               Mark revised
             </Button>
@@ -83,7 +84,7 @@ export function RevisionLadder({
         )}
       </div>
       {ladder.state === 'none' ? (
-        <p className="muted mx-0 mt-2 mb-0 text-[13px]">
+        <p className={ui(MUTED, 'mx-0 mt-2 mb-0 text-[13px]')}>
           Start the ladder and the three revisions land on their days from
           today.
         </p>

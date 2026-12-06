@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { FORM_MESSAGE } from '@/components/ui/classes';
 
 /**
  * Saves the print as a PNG drawn from its SVG on this device (no upload): shared through the
@@ -61,13 +62,14 @@ export function SavePrint({
     <>
       <Button
         type="button"
-        className={small ? 'secondary small' : 'secondary'}
+        variant="secondary"
+        size={small ? 'small' : undefined}
         onClick={save}
       >
         Save the print
       </Button>
       {error && (
-        <span className="form-message" role="alert">
+        <span className={FORM_MESSAGE} data-ui="form-message" role="alert">
           {error}
         </span>
       )}

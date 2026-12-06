@@ -6,6 +6,7 @@ import { referenceLines, type Reference } from './domain';
 import { itemAction } from './actions';
 import type { LinkOption } from './forms';
 import { Button } from '@/components/ui/button';
+import { DSA_FORM, FORM_GRID, MUTED } from '@/components/ui/classes';
 
 /**
  * The per-item edit form is a client component so a closed form costs the page only its
@@ -47,12 +48,12 @@ export function ItemForm({
     <ActionForm
       action={itemAction}
       label={`Edit ${item.title}`}
-      className="dsa-form"
+      className={DSA_FORM}
       onPending={onPending}
       onSettled={onSettled}
     >
       <input type="hidden" name="id" value={item.id} />
-      <div className="form-grid">
+      <div className={FORM_GRID} data-ui="form-grid">
         <label>
           Title
           <input
@@ -179,7 +180,7 @@ export function ItemForm({
         />
       </label>
       {item.sourceRef && (
-        <p className="muted">Imported from: {item.sourceRef}</p>
+        <p className={MUTED}>Imported from: {item.sourceRef}</p>
       )}
       <Button>Save item</Button>
     </ActionForm>

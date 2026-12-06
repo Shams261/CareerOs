@@ -32,6 +32,7 @@ import {
   type VoiceLang,
   fixRumiName,
 } from './voice-domain';
+import { buttonProps } from '@/components/ui/button-class';
 
 export type VoiceState = {
   consented: boolean;
@@ -333,17 +334,25 @@ export function TalkBar({
       </span>
       {talk.phase === 'confirming' && (
         <>
-          <button type="button" className="link-button" onClick={talk.edit}>
+          <button
+            type="button"
+            {...buttonProps({ variant: 'link' })}
+            onClick={talk.edit}
+          >
             Edit
           </button>
-          <button type="button" className="link-button" onClick={talk.sendNow}>
+          <button
+            type="button"
+            {...buttonProps({ variant: 'link' })}
+            onClick={talk.sendNow}
+          >
             Send now
           </button>
         </>
       )}
       <button
         type="button"
-        className="link-button inline-flex items-center gap-1"
+        {...buttonProps({ variant: 'link' }, 'inline-flex items-center gap-1')}
         onClick={talk.stop}
       >
         <Square size={12} aria-hidden="true" /> Stop
@@ -356,7 +365,7 @@ export function StopReading({ onClick }: { onClick: () => void }) {
   return (
     <button
       type="button"
-      className="link-button inline-flex items-center gap-1"
+      {...buttonProps({ variant: 'link' }, 'inline-flex items-center gap-1')}
       onClick={onClick}
     >
       <Square size={12} aria-hidden="true" /> Stop reading
@@ -376,13 +385,17 @@ export function ListenLine({
   const speaker = useSpeaker(lang);
   if (!can) return null;
   return speaker.speaking ? (
-    <button type="button" className="button secondary" onClick={speaker.stop}>
+    <button
+      type="button"
+      {...buttonProps({ variant: 'secondary' })}
+      onClick={speaker.stop}
+    >
       Stop
     </button>
   ) : (
     <button
       type="button"
-      className="button secondary"
+      {...buttonProps({ variant: 'secondary' })}
       onClick={() => speaker.speak([text])}
     >
       Listen

@@ -14,6 +14,18 @@ import { TitleClock } from './title-clock';
 import { categoryGroup } from '@/lib/categories';
 import { Button } from '@/components/ui/button';
 import { latestSession } from './page-data';
+import { linkProps } from '@/components/ui/button-class';
+import { EYEBROW, MUTED, ui } from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
+
+/** The card's label: teal while running, the secondary ink while paused; a phone's strip has none. */
+const RUNNING_EYEBROW =
+  'look:text-primary look:phone:col-[1/-1] look:phone:hidden';
+const PAUSED_EYEBROW =
+  'look:text-ink-2 look:phone:col-[1/-1] look:phone:hidden';
+/** The card's buttons: compact, at their own width; on a phone the strip keeps them on its line. */
+const RUN_BUTTONS =
+  'look:[&_[data-ui~=button]]:mt-1 look:[&_[data-ui~=button]]:min-h-8 look:[&_[data-ui~=button]]:justify-self-start look:[&_[data-ui~=button]]:px-2.5 look:[&_[data-ui~=button]]:py-1 look:[&_[data-ui~=button]]:text-[13px] look:phone:[&_[data-ui~=button]]:m-0 look:[&_[data-ui~=live-timer]]:text-[20px] look:[&_[data-ui~=live-timer]]:leading-[1.2]';
 
 /**
  * The running or paused session, shown in the shell on every page so it is never lost
@@ -48,14 +60,17 @@ export async function RunningNow() {
     return (
       <>
         <PipHost shown={shown} />
-        <section className="running-now is-paused" aria-label="Paused session">
-          <p className="eyebrow">Paused</p>
+        <section
+          className={`running-now is-paused ${RUN_BUTTONS}`}
+          aria-label="Paused session"
+        >
+          <p className={ui(EYEBROW, PAUSED_EYEBROW)}>Paused</p>
           <Link prefetch={false} className="running-title" href="/today">
             {paused.title}
           </Link>
           <p className="running-left">
             {left > 0 ? `${clock(left)} left` : 'Time is up'}
-            <span className="muted">
+            <span className={ui(MUTED, 'look:font-normal')}>
               {' '}
               · Until {hhmm(paused.plannedEnd, user.timezone)}
             </span>
@@ -72,7 +87,7 @@ export async function RunningNow() {
               <Button name="action" value="start">
                 Resume<span className="sr-only">: {paused.title}</span>
               </Button>
-              <Button className="secondary" name="action" value="complete">
+              <Button variant="secondary" name="action" value="complete">
                 Done<span className="sr-only">: {paused.title}</span>
               </Button>
             </div>
@@ -103,8 +118,11 @@ export async function RunningNow() {
     <>
       <PipHost shown={shown} />
       {ring && <TitleClock target={ring.target.toISOString()} />}
-      <section className="running-now" aria-label="Running session">
-        <p className="eyebrow">Running</p>
+      <section
+        className={`running-now ${RUN_BUTTONS}`}
+        aria-label="Running session"
+      >
+        <p className={ui(EYEBROW, RUNNING_EYEBROW)}>Running</p>
         <Link prefetch={false} className="running-title" href="/today">
           {shown.title}
         </Link>
@@ -113,7 +131,11 @@ export async function RunningNow() {
         ) : (
           <LiveTimer startedAt={session.startedAt.toISOString()} />
         )}
-        <Link className="link running-focus" href="/focus" prefetch={false}>
+        <Link
+          {...linkProps('look:justify-self-start look:text-[14px]')}
+          href="/focus"
+          prefetch={false}
+        >
           Focus
         </Link>
         {task ? (
@@ -124,7 +146,7 @@ export async function RunningNow() {
             toast
           >
             <input type="hidden" name="id" value={task.id} />
-            <Button className="secondary" name="action" value="stop">
+            <Button variant="secondary" name="action" value="stop">
               Pause<span className="sr-only">: {shown.title}</span>
             </Button>
           </ActionForm>
@@ -134,7 +156,7 @@ export async function RunningNow() {
             label="Stop the running session"
           >
             <input type="hidden" name="id" value={session.id} />
-            <Button className="secondary">Stop</Button>
+            <Button variant="secondary">Stop</Button>
           </ActionForm>
         )}
       </section>

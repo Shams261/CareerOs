@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
 import { disconnectAction } from './actions';
+import { CHECK, DSA_FORM } from '@/components/ui/classes';
 
 /**
  * Disconnect is plain; deleting the Google calendar is the destructive path and only
@@ -14,9 +15,9 @@ export function DisconnectForm({ calendarName }: { calendarName: string }) {
     <ActionForm
       action={disconnectAction}
       label="Disconnect Google Calendar"
-      className="dsa-form"
+      className={DSA_FORM}
     >
-      <label className="check">
+      <label className={CHECK} data-ui="check">
         <input
           type="checkbox"
           name="remove"

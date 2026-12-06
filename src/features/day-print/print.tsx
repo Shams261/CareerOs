@@ -4,6 +4,7 @@ import { dayPrintAction } from './actions';
 import { HEIGHT, PRINT, WIDTH, type DayPrintModel } from './domain';
 import { SavePrint } from './save';
 import { cn } from '@/lib/utils';
+import { ACTIONS, CARD as BASE_CARD, MUTED, ui } from '@/components/ui/classes';
 
 // A closed day's card: the picture, a headline, the colours, Save. Its headings and lines sit
 // close, with no margins of their own.
@@ -12,7 +13,7 @@ const CARD =
 // In the day's column it is a narrow card with a larger heading.
 const CARD_COLUMN = 'mb-4 max-w-[480px] gap-2.5 [&_h2]:text-[19px]';
 // In Today's rail it is the size of the other rail cards (WI-082).
-const CARD_RAIL = 'card mb-6 max-w-none gap-2';
+const CARD_RAIL = 'mb-6 max-w-none gap-2';
 /** A rail card's heading with its count at the end of the line. */
 export const CARD_HEAD = 'flex items-baseline justify-between gap-2';
 export const CARD_HEADING = 'text-[18px]';
@@ -94,7 +95,7 @@ export function DayPrintCard({
   const sessions = model.rings.length;
   return (
     <section
-      className={cn(CARD, rail ? CARD_RAIL : CARD_COLUMN)}
+      className={rail ? ui(BASE_CARD, CARD, CARD_RAIL) : cn(CARD, CARD_COLUMN)}
       aria-labelledby={`${id}-heading`}
     >
       {rail ? (
@@ -102,7 +103,7 @@ export function DayPrintCard({
           <h2 id={`${id}-heading`} className={CARD_HEADING}>
             Day print
           </h2>
-          <span className="muted">
+          <span className={MUTED}>
             {sessions} session{sessions === 1 ? '' : 's'}
           </span>
         </div>
@@ -119,7 +120,7 @@ export function DayPrintCard({
       >
         {model.headline}
       </p>
-      {!rail && <p className="muted">{model.detail}</p>}
+      {!rail && <p className={MUTED}>{model.detail}</p>}
       {model.legend.length > 0 && (
         <ul
           className={cn(LEGEND, rail ? 'text-[13px]' : 'text-[14px]')}
@@ -139,7 +140,7 @@ export function DayPrintCard({
       )}
       <div
         className={cn(
-          'actions mx-0 mb-0 items-center',
+          ui(ACTIONS, 'mx-0 mb-0 items-center'),
           rail ? 'mt-0.5' : 'mt-0',
         )}
       >
@@ -156,10 +157,10 @@ export function DayPrintCard({
           )}
         >
           <span>Keep a print like this after each closed day?</span>
-          <Button className="secondary small" name="choice" value="keep">
+          <Button variant="secondary" size="small" name="choice" value="keep">
             Keep
           </Button>
-          <Button className="secondary small" name="choice" value="remove">
+          <Button variant="secondary" size="small" name="choice" value="remove">
             Remove
           </Button>
         </ActionForm>

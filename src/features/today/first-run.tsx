@@ -17,6 +17,15 @@ import { DailyLine } from './daily-line-card';
 import { PanelButton, SidePanel } from './panels';
 import { hasLearningFocus } from './reads';
 import { cn } from '@/lib/utils';
+import { buttonProps } from '@/components/ui/button-class';
+import {
+  CARD,
+  EYEBROW,
+  MUTED,
+  pillClass,
+  PLAIN_LIST,
+  ui,
+} from '@/components/ui/classes';
 
 /**
  * Today for an empty account (WI-065, ADR-027): one welcoming action, three optional steps
@@ -55,10 +64,10 @@ export async function FirstRunToday({
     <>
       {/* The daily line greets here too (WI-073): the first-run header is Today's header. */}
       <header
-        className="mb-5 data-[band=on]:[&>.eyebrow]:hidden"
+        className="mb-5 data-[band=on]:[&>[data-ui~=eyebrow]]:hidden"
         data-band-host
       >
-        <p className="eyebrow">
+        <p className={EYEBROW} data-ui="eyebrow">
           {formatInTimeZone(bounds.start, user.timezone, 'EEEE · d MMMM yyyy')}
         </p>
         <h1 className="m-0 mt-1">Today</h1>
@@ -86,7 +95,7 @@ export async function FirstRunToday({
               className="absolute right-[22px] bottom-3.5 phone:right-3 phone:!w-[92px] phone:[--pose:92px]"
               priority
             />
-            <p className="eyebrow text-primary">A good place to start</p>
+            <p className={ui(EYEBROW, 'text-primary')}>A good place to start</p>
             <h2
               id="welcome-heading"
               className="mt-2 mb-2 text-[clamp(24px,2.6vw,30px)] tracking-[-0.02em]"
@@ -97,25 +106,31 @@ export async function FirstRunToday({
               Choose one thing that matters today. Silsila turns it into a clear
               next step, without filling your day for you.
             </p>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-3 [&_.button_svg]:align-[-0.15em]">
-              <PanelButton panel="add-block" className="button">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-3 [&_[data-ui~=button]_svg]:align-[-0.15em]">
+              <PanelButton panel="add-block" {...buttonProps({})}>
                 Add my first goal <ArrowRight size={16} aria-hidden="true" />
               </PanelButton>
             </div>
           </section>
-          <section className="card first-day" aria-labelledby="agenda-heading">
+          <section
+            className={ui(CARD, 'first-day')}
+            aria-labelledby="agenda-heading"
+          >
             <div className="agenda-head">
               <div>
                 <h2 id="agenda-heading" className="agenda-heading">
                   Your day
                 </h2>
-                <p className="muted m-0 mt-0.5 text-[14px]">
+                <p className={ui(MUTED, 'm-0 mt-0.5 text-[14px]')}>
                   A simple plan, only when you are ready
                 </p>
               </div>
               <PanelButton
                 panel="add-block"
-                className="link-button inline-flex items-center gap-1 text-[17px] whitespace-nowrap"
+                {...buttonProps(
+                  { variant: 'link' },
+                  'inline-flex items-center gap-1 text-[17px] whitespace-nowrap',
+                )}
                 data-part="add"
                 data-shortcut="add-block"
               >
@@ -134,7 +149,7 @@ export async function FirstRunToday({
                 <p className="m-0 mb-0.5 font-semibold">
                   Nothing scheduled yet
                 </p>
-                <p className="muted m-0">
+                <p className={ui(MUTED, 'm-0')}>
                   Add one goal, or leave today open. Your next step shows here
                   when you are ready.
                 </p>
@@ -147,16 +162,16 @@ export async function FirstRunToday({
         </div>
         {!hidden && (
           <section
-            className="card first-steps"
+            className={ui(CARD, 'first-steps')}
             aria-labelledby="first-steps-heading"
           >
             <div className="mb-3 flex items-center justify-between gap-2">
               <h2 id="first-steps-heading" className="m-0 text-[18px]">
                 Your first 3 steps
               </h2>
-              <span className="pill">{done} of 3</span>
+              <span className={pillClass()}>{done} of 3</span>
             </div>
-            <ol className="plain-list">
+            <ol className={PLAIN_LIST}>
               {steps.map((s) => (
                 <li
                   key={s.key}
@@ -180,12 +195,15 @@ export async function FirstRunToday({
                       </span>
                       {s.title}
                     </span>
-                    <span className="muted">{s.hint}</span>
+                    <span className={MUTED}>{s.hint}</span>
                   </span>
                   {!s.done &&
                     (s.key === 'focus' ? (
                       <Link
-                        className="button secondary small"
+                        {...buttonProps({
+                          variant: 'secondary',
+                          size: 'small',
+                        })}
                         href="/roadmap"
                         prefetch={false}
                         aria-label={`Pick: ${s.title}`}
@@ -195,7 +213,10 @@ export async function FirstRunToday({
                     ) : (
                       <PanelButton
                         panel={s.key === 'goal' ? 'first-goal' : 'first-times'}
-                        className="button secondary small"
+                        {...buttonProps({
+                          variant: 'secondary',
+                          size: 'small',
+                        })}
                         aria-label={`${s.key === 'goal' ? 'Set' : 'Add'}: ${s.title}`}
                       >
                         {s.key === 'goal' ? 'Set' : 'Add'}
@@ -205,7 +226,10 @@ export async function FirstRunToday({
               ))}
             </ol>
             <form action={hideFirstStepsAction}>
-              <button type="submit" className="link-button mt-2.5">
+              <button
+                type="submit"
+                {...buttonProps({ variant: 'link' }, 'mt-2.5')}
+              >
                 Skip for now
               </button>
             </form>

@@ -1,6 +1,9 @@
 'use client';
 import { useState, useTransition } from 'react';
 import type { ActionState } from '@/lib/action-state';
+import { buttonProps } from '@/components/ui/button-class';
+import { CHECK, MUTED, SEGMENTS, ui } from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 
 /** The style chips (WI-100): a radio row that saves on choice, like the theme switch. */
 export function StyleSwitch({
@@ -13,9 +16,9 @@ export function StyleSwitch({
   options: [string, string][];
 }) {
   return (
-    <form action={action} className="theme-switch" aria-label="Style">
+    <form action={action} className={SEGMENTS} aria-label="Style">
       {options.map(([value, word]) => (
-        <label key={value} className={style === value ? 'is-on' : ''}>
+        <label key={value} data-on={style === value || undefined}>
           <input
             type="radio"
             name="style"
@@ -27,7 +30,9 @@ export function StyleSwitch({
         </label>
       ))}
       <noscript>
-        <button className="button secondary small">Save</button>
+        <button {...buttonProps({ variant: 'secondary', size: 'small' })}>
+          Save
+        </button>
       </noscript>
     </form>
   );
@@ -45,7 +50,7 @@ export function MemoryToggle({
   const [message, setMessage] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (
-    <label className="check m-0">
+    <label className={ui(CHECK, 'm-0')} data-ui="check">
       <input
         type="checkbox"
         checked={on}
@@ -64,7 +69,7 @@ export function MemoryToggle({
       />
       {on ? 'On' : 'Off'}
       {message && (
-        <span className="muted text-[13px]" role="status">
+        <span className={ui(MUTED, 'text-[13px]')} role="status">
           {' '}
           · {message}
         </span>

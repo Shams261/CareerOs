@@ -28,6 +28,19 @@ import { categoryKey } from '@/lib/categories';
 import { categoryGroup } from '@/lib/categories';
 import { ArrowRight } from 'lucide-react';
 import { blockCategories, syncWindowBlocks } from './reads';
+import { linkProps } from '@/components/ui/button-class';
+import {
+  ACTIONS,
+  CHECK,
+  DSA_FORM,
+  FORM_MESSAGE,
+  FORM_SUCCESS,
+  LEARNING_HISTORY,
+  PLAIN_LIST,
+  STATUS_LINE,
+  ui,
+} from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 
 const statusText = {
   DISCONNECTED: 'Disconnected',
@@ -75,7 +88,7 @@ export async function GoogleCalendarPanel({
             Google Calendar
           </h2>
         </div>
-        <p className="status-line">
+        <p className={STATUS_LINE}>
           <span>Not configured on this server.</span>
         </p>
       </>
@@ -108,7 +121,8 @@ export async function GoogleCalendarPanel({
   const noticeNode = notice && (
     <p
       role="status"
-      className={flash?.google === 'error' ? 'form-message' : 'form-success'}
+      className={flash?.google === 'error' ? FORM_MESSAGE : FORM_SUCCESS}
+      data-ui={flash?.google === 'error' ? 'form-message' : 'form-success'}
     >
       {notice}
     </p>
@@ -121,11 +135,11 @@ export async function GoogleCalendarPanel({
             Google Calendar
           </h2>
           <form action={connectCalendarAction}>
-            <Button className="secondary">Connect Google Calendar</Button>
+            <Button variant="secondary">Connect Google Calendar</Button>
           </form>
         </div>
         {noticeNode}
-        <p className="status-line">
+        <p className={STATUS_LINE}>
           <span>
             Shows your planned goals in a separate{' '}
             <strong>{conn?.calendarName ?? 'Silsila'}</strong> calendar in your
@@ -158,13 +172,13 @@ export async function GoogleCalendarPanel({
       </div>
       {noticeNode}
       {conn.lastSyncError && (
-        <p role="alert" className="form-message">
+        <p role="alert" className={FORM_MESSAGE} data-ui="form-message">
           Sync failed:{' '}
           {errorMessages[conn.lastSyncError as CalendarErrorCode] ??
             errorMessages.unexpected}
         </p>
       )}
-      <ul className="plain-list attention-list">
+      <ul className={ui(PLAIN_LIST, 'attention-list look:m-0')}>
         <SettingRow
           source="roadmap"
           icon={<Calendar size={22} />}
@@ -197,11 +211,11 @@ export async function GoogleCalendarPanel({
         <ActionForm
           action={categoriesAction}
           label="Sync categories"
-          className="dsa-form"
+          className={DSA_FORM}
           closeOnSuccess
         >
           {categories.map((c) => (
-            <label className="check" key={c}>
+            <label className={CHECK} data-ui="check" key={c}>
               <input type="hidden" name="category" value={c} />
               <input
                 type="checkbox"
@@ -223,7 +237,7 @@ export async function GoogleCalendarPanel({
           <div className="mt-4" aria-label="Sync conflicts">
             <h3>Sync conflicts · {conflicts.length}</h3>
             {conflicts.map((c) => (
-              <article className="learning-history" key={c.id}>
+              <article className={LEARNING_HISTORY} key={c.id}>
                 <h4>{c.timeBlock.title}</h4>
                 <p>
                   <strong>Silsila:</strong>{' '}
@@ -233,7 +247,7 @@ export async function GoogleCalendarPanel({
                   <strong>Google:</strong>{' '}
                   {snapshotLabel(c.remoteSnapshot as Snapshot, user.timezone)}
                 </p>
-                <div className="actions">
+                <div className={ACTIONS} data-ui="actions">
                   {(['local', 'remote'] as const).map((choice) => (
                     <ActionForm
                       key={choice}
@@ -243,7 +257,7 @@ export async function GoogleCalendarPanel({
                       <input type="hidden" name="id" value={c.id} />
                       <input type="hidden" name="choice" value={choice} />
                       <Button
-                        className={choice === 'remote' ? 'secondary' : ''}
+                        variant={choice === 'remote' ? 'secondary' : 'primary'}
                       >
                         {choice === 'local'
                           ? 'Keep Silsila'
@@ -268,13 +282,17 @@ export async function CalendarAttention({ user }: { user: ScheduleUser }) {
   const needs = conn.status !== 'CONNECTED' || conflicts.length > 0;
   if (!needs) return null;
   return (
-    <p role="status" className="form-message mb-5">
+    <p
+      role="status"
+      className={ui(FORM_MESSAGE, 'mb-5')}
+      data-ui="form-message"
+    >
       Google Calendar needs attention
       {conflicts.length
         ? `: ${conflicts.length} sync conflict(s)`
         : `: ${statusText[conn.status].toLowerCase()}`}
       .{' '}
-      <a className="link" href="/settings#google-heading">
+      <a {...linkProps()} href="/settings#google-heading">
         Open Settings <ArrowRight size={14} aria-hidden="true" />
       </a>
     </p>

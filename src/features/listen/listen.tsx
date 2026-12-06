@@ -24,6 +24,8 @@ import { cn } from '@/lib/utils';
 import { listenAction } from './actions';
 import { sourcePlan, TIER_LABEL, type Passage } from './domain';
 import type { ListenScript } from './service';
+import { linkProps } from '@/components/ui/button-class';
+import { FORM_MESSAGE, MUTED, pillClass, ui } from '@/components/ui/classes';
 
 const noop = () => () => undefined;
 // A line of the script: its number in a narrow column, the text and its sources beside it.
@@ -142,22 +144,24 @@ export function Listen({
         <section aria-labelledby="listen-sent">
           <h3 id="listen-sent">What will be sent</h3>
           <SentFields payload={payload} />
-          <p className="muted m-0 text-[13px]">
+          <p className={ui(MUTED, 'm-0 text-[13px]')}>
             With passages from these sources, fetched when you press Listen.
           </p>
           <ul className="mx-0 my-2.5 grid list-none gap-2 p-0 text-[14px]">
             {plan.fetch.map((s) => (
               <li key={s.url}>
                 <span
-                  className={`pill ${s.tier === 'official' ? 'success' : ''}`}
+                  className={pillClass(
+                    s.tier === 'official' ? 'success' : null,
+                  )}
                 >
                   {TIER_LABEL[s.tier]}
                 </span>{' '}
-                {s.label} <span className="muted">· {s.host}</span>
+                {s.label} <span className={MUTED}>· {s.host}</span>
               </li>
             ))}
             {plan.skipped.map((s) => (
-              <li key={`${s.host}:${s.label}`} className="muted">
+              <li key={`${s.host}:${s.label}`} className={MUTED}>
                 {s.label} · not fetched: {s.reason}
               </li>
             ))}
@@ -171,7 +175,7 @@ export function Listen({
           {pending ? 'Fetching and checking…' : 'Fetch sources and write'}
         </Button>
         {error && (
-          <p className="form-message" role="alert">
+          <p className={FORM_MESSAGE} data-ui="form-message" role="alert">
             {error}
           </p>
         )}
@@ -228,7 +232,12 @@ export function Listen({
             </Button>
           )}
           {at !== null && (
-            <Button type="button" className="secondary min-w-24" onClick={stop}>
+            <Button
+              type="button"
+              variant="secondary"
+              className="min-w-24"
+              onClick={stop}
+            >
               Stop
             </Button>
           )}
@@ -271,7 +280,7 @@ export function Listen({
           </label>
         </div>
       ) : (
-        <p className="muted">
+        <p className={MUTED}>
           This browser has no voice to read with; the script is below to read.
         </p>
       )}
@@ -290,7 +299,7 @@ export function Listen({
         ))}
       </ol>
       {script.dropped && (
-        <p className="muted m-0 text-[13px]">{script.dropped}</p>
+        <p className={ui(MUTED, 'm-0 text-[13px]')}>{script.dropped}</p>
       )}
       <section aria-labelledby="listen-passages">
         <h4 id="listen-passages">Passages used</h4>
@@ -300,19 +309,21 @@ export function Listen({
               <p className="text-[13px] [overflow-wrap:anywhere]">
                 <strong>{p.id}</strong>{' '}
                 <span
-                  className={`pill ${p.tier === 'official' ? 'success' : ''}`}
+                  className={pillClass(
+                    p.tier === 'official' ? 'success' : null,
+                  )}
                 >
                   {TIER_LABEL[p.tier]}
                 </span>{' '}
                 <a
-                  className="link"
+                  {...linkProps()}
                   href={p.url}
                   target="_blank"
                   rel="noreferrer"
                 >
                   {p.label}
                 </a>{' '}
-                <span className="muted">
+                <span className={MUTED}>
                   · {p.host} · fetched {fetchedLabel(p.fetchedAt)}
                 </span>
               </p>
@@ -323,7 +334,7 @@ export function Listen({
           ))}
         </ul>
         {script.failed.length > 0 && (
-          <p className="muted m-0 text-[13px]">
+          <p className={ui(MUTED, 'm-0 text-[13px]')}>
             Couldn’t read: {script.failed.map((f) => f.label).join(', ')}.
           </p>
         )}

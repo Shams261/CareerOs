@@ -41,6 +41,8 @@ import { readingLine, readLine, renderText } from '@/features/agent/text';
 import { AGENT_NAME } from '@/features/agent/constants';
 import { RumiMark } from './mark';
 import { cn } from '@/lib/utils';
+import { buttonProps, linkProps } from '@/components/ui/button-class';
+import { FORM_MESSAGE, ui } from '@/components/ui/classes';
 
 // The chat as a card on Rumi's page; in the drawer it fills the sheet and its log scrolls.
 const CHAT_PAGE =
@@ -388,7 +390,7 @@ export function RumiChat({
       {current && (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           {drawer ? (
-            <a className="link" href={`/rumi?c=${current}`}>
+            <a {...linkProps()} href={`/rumi?c=${current}`}>
               Open full page
             </a>
           ) : (
@@ -409,10 +411,12 @@ export function RumiChat({
             >
               <input type="hidden" name="id" value={current} />
               <span>Delete this conversation?</span>
-              <Button className="destructive small">Delete</Button>
+              <Button variant="destructive" size="small">
+                Delete
+              </Button>
               <button
                 type="button"
-                className="link"
+                {...linkProps()}
                 onClick={() => setConfirmDelete(false)}
               >
                 Keep
@@ -421,7 +425,7 @@ export function RumiChat({
           ) : (
             <button
               type="button"
-              className="link"
+              {...linkProps()}
               onClick={() => setConfirmDelete(true)}
             >
               Delete
@@ -545,7 +549,11 @@ export function RumiChat({
           </p>
         )}
         {error && (
-          <p className="form-message m-0" role="alert">
+          <p
+            className={ui(FORM_MESSAGE, 'm-0')}
+            data-ui="form-message"
+            role="alert"
+          >
             {error}
           </p>
         )}
@@ -600,7 +608,7 @@ export function RumiChat({
         )}
         <button
           type="submit"
-          className="button h-11 w-11 p-0"
+          {...buttonProps({}, 'h-11 w-11 p-0')}
           disabled={pending || !text.trim()}
           aria-label="Send"
         >
@@ -612,7 +620,7 @@ export function RumiChat({
       {voice && !voice.consented && canDictate && (
         <p className="m-0 mt-2 text-[13px] text-meta">
           Speak instead of typing:{' '}
-          <Link href="/settings#rumi" prefetch={false} className="link">
+          <Link href="/settings#rumi" prefetch={false} {...linkProps()}>
             turn on Voice
           </Link>
           .

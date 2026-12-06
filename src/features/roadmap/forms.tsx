@@ -9,6 +9,7 @@ import {
 } from './domain';
 import { bulkItemsAction, goalAction, roadmapAction } from './actions';
 import { Button } from '@/components/ui/button';
+import { CHECK, DSA_FORM, FORM_GRID } from '@/components/ui/classes';
 
 export type LinkOption = { value: string; label: string };
 const GOAL_CATEGORIES = [
@@ -34,12 +35,12 @@ export function GoalForm({
     <ActionForm
       action={goalAction}
       label={goal ? `Edit target ${goal.title}` : 'Add target'}
-      className="dsa-form"
+      className={DSA_FORM}
       resetOnSuccess={!goal}
       draft={goal ? undefined : 'goal:new'}
     >
       <input type="hidden" name="id" value={goal?.id ?? ''} />
-      <div className="form-grid">
+      <div className={FORM_GRID} data-ui="form-grid">
         {/* The goal's own words take the full width (WI-066). */}
         <label className="col-span-full">
           Target
@@ -56,7 +57,7 @@ export function GoalForm({
       {/* The name and the date come first (2026-12-05): anyone can fill those two. What only
           a job search needs, and how the target is kept, sit behind More and still submit. */}
       <FormMore label="More: role, category, status, why">
-        <div className="form-grid">
+        <div className={FORM_GRID} data-ui="form-grid">
           <label>
             Target role (optional)
             <input
@@ -139,12 +140,12 @@ export function RoadmapForm({
     <ActionForm
       action={roadmapAction}
       label={roadmap ? `Edit roadmap ${roadmap.title}` : 'New roadmap'}
-      className="dsa-form"
+      className={DSA_FORM}
       resetOnSuccess={!roadmap}
       draft={roadmap ? undefined : 'roadmap:new'}
     >
       <input type="hidden" name="id" value={roadmap?.id ?? ''} />
-      <div className="form-grid">
+      <div className={FORM_GRID} data-ui="form-grid">
         <label>
           Title
           <input
@@ -208,7 +209,7 @@ export function RoadmapForm({
               placeholder="start | Start or continue | Teach this topic directly…"
             />
           </label>
-          <label className="check">
+          <label className={CHECK} data-ui="check">
             <input
               type="checkbox"
               name="studyAi"
@@ -216,7 +217,7 @@ export function RoadmapForm({
             />
             Study AI: allow Grill Me on this roadmap&rsquo;s items
           </label>
-          <label className="check">
+          <label className={CHECK} data-ui="check">
             <input
               type="checkbox"
               name="archived"
@@ -245,7 +246,7 @@ export function BulkItemsForm({
     <ActionForm
       action={bulkItemsAction}
       label="Add items"
-      className="dsa-form"
+      className={DSA_FORM}
       resetOnSuccess
       draft={`items:${roadmapId}`}
     >

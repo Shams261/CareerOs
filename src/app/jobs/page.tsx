@@ -31,6 +31,22 @@ import { Button } from '@/components/ui/button';
 import { plural } from '@/lib/copy';
 import { cn } from '@/lib/utils';
 import { RAIL_HEAD, RAIL_HEADING } from '@/features/jobs/classes';
+import { buttonProps, linkProps } from '@/components/ui/button-class';
+import {
+  ACTIONS,
+  CARD,
+  DSA_FILTERS,
+  EMPTY,
+  EYEBROW,
+  MUTED,
+  PLAIN_LIST,
+  PRACTICE_FACTS,
+  SECTION_HEAD,
+  SETUP_CARD,
+  TODAY_UTIL,
+  ui,
+} from '@/components/ui/classes';
+import { PAGE_HEAD_BUTTONS } from '@/components/ui/classes';
 
 // The list beside the rail; below 1100px one column, the list first and the rail after it.
 const WORKSPACE =
@@ -147,13 +163,16 @@ export default async function Jobs({
       {/* The head like Practice (WI-096): the title and the facts left, More and Add
           application at the right; on a phone the title and More share a row and Add
           application sits under them. */}
-      <div className="page-head is-practice">
+      <div className={`page-head is-practice ${PAGE_HEAD_BUTTONS}`}>
         <h1>Jobs</h1>
         {apps.length > 0 && (
           <div className="page-head-actions">
             <UtilityMenu>
               <Link
-                className="link-button today-util"
+                {...buttonProps(
+                  { variant: 'link', hook: 'today-util' },
+                  TODAY_UTIL,
+                )}
                 href="/settings#notifications-heading"
                 prefetch={false}
               >
@@ -162,7 +181,10 @@ export default async function Jobs({
             </UtilityMenu>
             <PanelButton
               panel="add-application"
-              className="button phone:col-[1/-1] phone:w-full phone:justify-center phone:text-left phone:whitespace-normal"
+              {...buttonProps(
+                {},
+                'phone:col-[1/-1] phone:w-full phone:justify-center phone:text-left phone:whitespace-normal',
+              )}
             >
               Add application
             </PanelButton>
@@ -171,12 +193,15 @@ export default async function Jobs({
       </div>
       {apps.length > 0 && (
         <>
-          <p className="status-line practice-facts m-0">
+          <p className={ui(PRACTICE_FACTS, 'm-0')} data-ui="practice-facts">
             {summary.split(' · ').map((part) => (
               <span key={part}>{part}</span>
             ))}
           </p>
-          <p className="status-line practice-facts mx-0 mt-1.5 mb-0">
+          <p
+            className={ui(PRACTICE_FACTS, 'mx-0 mt-1.5 mb-0')}
+            data-ui="practice-facts"
+          >
             <span>This week</span>
             {weekFacts.length ? (
               weekFacts.map((f) => <span key={f}>{f}</span>)
@@ -194,9 +219,9 @@ export default async function Jobs({
         </>
       )}
       {!apps.length ? (
-        <section className="card setup-card" aria-labelledby="setup-heading">
+        <section className={SETUP_CARD} aria-labelledby="setup-heading">
           <RumiPose pose="heading-out" size={104} className="mb-3.5 block" />
-          <p className="eyebrow">Start here</p>
+          <p className={EYEBROW}>Start here</p>
           <h2 id="setup-heading">Track your first application.</h2>
           <p>
             Company and role are enough. Stages, interviews and next actions
@@ -207,7 +232,7 @@ export default async function Jobs({
       ) : (
         <div className={WORKSPACE}>
           <section className="jobs-main" aria-labelledby="pipeline-heading">
-            <div className="section-head">
+            <div className={SECTION_HEAD} data-ui="section-head">
               <h2 id="pipeline-heading">Applications</h2>
             </div>
             <FeedbackOutlet channel="applications" className="mb-2" />
@@ -242,7 +267,7 @@ export default async function Jobs({
                 ))}
             </nav>
             {filtering && (
-              <form className="dsa-filters mb-4">
+              <form className={ui(DSA_FILTERS, 'mb-4')}>
                 {view !== 'active' && (
                   <input type="hidden" name="view" value={view} />
                 )}
@@ -277,9 +302,9 @@ export default async function Jobs({
                     </select>
                   </label>
                 )}
-                <div className="actions">
-                  <Button className="secondary">Filter</Button>
-                  <Link className="link" href="/jobs" prefetch={false}>
+                <div className={ACTIONS} data-ui="actions">
+                  <Button variant="secondary">Filter</Button>
+                  <Link {...linkProps()} href="/jobs" prefetch={false}>
                     Clear
                   </Link>
                 </div>
@@ -292,7 +317,7 @@ export default async function Jobs({
                     {label(g.stage)} · {g.items.length}
                   </p>
                 )}
-                <ul className="plain-list m-0">
+                <ul className={ui(PLAIN_LIST, 'm-0')}>
                   {g.items.map((a) => (
                     <ApplicationRow
                       key={a.id}
@@ -306,7 +331,7 @@ export default async function Jobs({
               </div>
             ))}
             {!visible.length && (
-              <p className="empty">
+              <p className={EMPTY}>
                 {view === 'active'
                   ? 'No active applications.'
                   : view === 'closed'
@@ -317,11 +342,11 @@ export default async function Jobs({
             {/* The funnel (WI-056): once a few applications are out, by the week they went. */}
             {funnel.sent >= 3 && (
               <section className="mt-7" aria-labelledby="funnel-heading">
-                <div className="section-head">
+                <div className={SECTION_HEAD} data-ui="section-head">
                   <h2 id="funnel-heading">Funnel</h2>
                   {funnelView.folded > 0 && (
                     <Link
-                      className="link"
+                      {...linkProps()}
                       href="/jobs?funnel=all"
                       prefetch={false}
                     >
@@ -329,7 +354,7 @@ export default async function Jobs({
                     </Link>
                   )}
                   {filter.funnel === 'all' && (
-                    <Link className="link" href="/jobs" prefetch={false}>
+                    <Link {...linkProps()} href="/jobs" prefetch={false}>
                       Fold the empty weeks
                     </Link>
                   )}
@@ -375,7 +400,7 @@ export default async function Jobs({
                           {w.counts.map((n, i) => (
                             <td
                               key={FUNNEL_STEPS[i]}
-                              className={cn(CELL, CELL_LINE, !n && 'muted')}
+                              className={ui(n ? '' : MUTED, CELL, CELL_LINE)}
                             >
                               {n}
                             </td>
@@ -408,7 +433,7 @@ export default async function Jobs({
           </section>
           <aside className="today-rail">
             <section
-              className="card rail-card has-corner-pose"
+              className={ui(CARD, 'rail-card has-corner-pose')}
               aria-labelledby="next-interviews-heading"
             >
               <RumiPose
@@ -425,7 +450,7 @@ export default async function Jobs({
                 <p className="attention-empty">No interview scheduled yet.</p>
               )}
               {interviews.length > 0 && (
-                <ul className="plain-list rail-list">
+                <ul className={ui(PLAIN_LIST, 'rail-list look:m-0')}>
                   {interviews.map((r) => (
                     <li key={r.id} className="rail-item">
                       <Link
@@ -436,7 +461,7 @@ export default async function Jobs({
                         <b className="font-semibold group-hover:text-primary">
                           {r.company} · {r.title}
                         </b>
-                        <span className="muted text-[13px]">
+                        <span className={ui(MUTED, 'text-[13px]')}>
                           {whenLabel(r.scheduledStart)}
                           {r.openPrep
                             ? ` · ${r.openPrep} prep item${r.openPrep === 1 ? '' : 's'} open`
@@ -453,7 +478,7 @@ export default async function Jobs({
             </section>
             {data.block && (
               <section
-                className="card rail-card"
+                className={ui(CARD, 'rail-card')}
                 aria-labelledby="block-heading"
               >
                 <div className={RAIL_HEAD}>
@@ -463,7 +488,7 @@ export default async function Jobs({
                 </div>
                 <p className="mx-0 mt-1 mb-0 text-[14px]">
                   <strong className="block">{data.block.title}</strong>
-                  <span className="muted">
+                  <span className={MUTED}>
                     {dayKey(data.block.plannedStart, zone) === today
                       ? 'Today'
                       : weekdayDate(dayKey(data.block.plannedStart, zone))}{' '}

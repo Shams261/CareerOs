@@ -30,6 +30,12 @@ import { budgetLine } from '@/features/ai/domain';
 import { isTestNamed } from '@/lib/test-data';
 import { dayKey, shortDate } from '@/lib/time';
 import { formatInTimeZone } from 'date-fns-tz';
+import { buttonProps, linkProps } from '@/components/ui/button-class';
+import {
+  WEEK_HEAD,
+  WEEK_HEAD_FACTS,
+  WEEK_REGION,
+} from '@/components/ui/classes';
 
 const dateLabel = (d: Date) =>
   formatInTimeZone(new Date(`${revisionDay(d)}T12:00:00Z`), 'UTC', 'd MMM');
@@ -145,14 +151,20 @@ export default async function Lesson({
       <header className="today-head roadmap-head">
         <div className="today-head-row">
           <div className="today-title">
-            <Link prefetch={false} className="link roadmap-back" href={home}>
+            <Link
+              prefetch={false}
+              {...linkProps(
+                'look:inline-flex look:items-center look:gap-1 look:text-[14px]',
+              )}
+              href={home}
+            >
               <ArrowLeft size={14} aria-hidden="true" /> Practice
             </Link>
           </div>
           <div className="today-head-actions">
             <PanelButton
               panel="lesson-schedule"
-              className="button secondary small"
+              {...buttonProps({ variant: 'secondary', size: 'small' })}
             >
               Schedule
             </PanelButton>
@@ -168,9 +180,9 @@ export default async function Lesson({
             )}
           </div>
         </div>
-        <div className="week-head">
+        <div className={WEEK_HEAD}>
           <h1>{topic ? patternLabel(topic.name) : 'Lesson'}</h1>
-          <p className="week-head-facts">
+          <p className={WEEK_HEAD_FACTS} data-ui="week-head-facts">
             <b>
               Learn · {done} done · {items.length - done} left
             </b>
@@ -188,7 +200,7 @@ export default async function Lesson({
           day={today}
         />
       </SidePanel>
-      <PendingRegion className="week-region">
+      <PendingRegion className={WEEK_REGION}>
         <LinkOptionsProvider links={links}>
           <WeekItems
             key={lesson.id}

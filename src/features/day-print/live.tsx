@@ -4,13 +4,20 @@ import { ArrowRight } from 'lucide-react';
 import { PanelButton } from '@/components/side-panel';
 import { HEIGHT, WIDTH, type DayPrintModel } from './domain';
 import { CARD_HEAD, CARD_HEADING } from './print';
+import { buttonProps } from '@/components/ui/button-class';
+import { CARD as BASE_CARD, MUTED, ui } from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 
 // The whole card is the target of the link in its corner (WI-080): the link's hover and focus
 // show on the card, and the link itself keeps a 24px target.
-const CARD =
-  'card relative has-[button:hover]:border-border-strong has-[button:focus-visible]:[outline:2px_solid_var(--focus-ring)] has-[button:focus-visible]:outline-offset-2';
-const CARD_LINK =
-  "link-button mt-2.5 flex min-h-6 items-center justify-end gap-1 text-[13px] after:absolute after:inset-0 after:content-[''] focus-visible:[outline:none]";
+const CARD = ui(
+  BASE_CARD,
+  'relative has-[button:hover]:border-border-strong has-[button:focus-visible]:[outline:2px_solid_var(--focus-ring)] has-[button:focus-visible]:outline-offset-2',
+);
+const CARD_LINK = buttonProps(
+  { variant: 'link' },
+  "mt-2.5 flex min-h-6 items-center justify-end gap-1 text-[13px] after:absolute after:inset-0 after:content-[''] focus-visible:[outline:none]",
+);
 // A ring this tab has not shown before draws itself in once, when motion is allowed.
 const RING_NEW =
   'motion-safe:animate-[ring-draw_900ms_var(--motion-easing)_var(--delay)_both] motion-safe:[stroke-dashoffset:var(--c)]';
@@ -51,7 +58,7 @@ export function LivePrint({
         <h2 id={`${id}-heading`} className={`m-0 ${CARD_HEADING}`}>
           Today so far
         </h2>
-        <span className="muted">
+        <span className={MUTED}>
           {model.rings.length} session{model.rings.length === 1 ? '' : 's'}
         </span>
       </div>
@@ -89,7 +96,7 @@ export function LivePrint({
       </svg>
       <p className="m-0 text-[14px] font-medium">{model.headline}</p>
       {/* The whole card opens Activity, the last fourteen days (WI-080). */}
-      <PanelButton panel="activity" className={CARD_LINK}>
+      <PanelButton panel="activity" {...CARD_LINK}>
         Activity <ArrowRight size={14} aria-hidden="true" />
       </PanelButton>
     </section>

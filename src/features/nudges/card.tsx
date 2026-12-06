@@ -18,6 +18,8 @@ import {
   nudgeFeedbackAction,
   restDayAction,
 } from './actions';
+import { buttonProps } from '@/components/ui/button-class';
+import { ACTIONS as ACTION_ROW, MUTED, ui } from '@/components/ui/classes';
 
 // One calm card (WI-028). Its paragraphs sit tight, a form's messages among them; the card
 // takes the focus when its link is followed, and shows a ring only for the keyboard.
@@ -30,12 +32,13 @@ const BLOCK =
   'flex flex-wrap justify-between gap-2.5 rounded-md bg-surface-2 px-3 py-[9px] text-[15px]';
 // The next steps wrap in a row; a phone sets them two to a line at a thumb's height.
 const ACTIONS =
-  'mt-1 flex flex-wrap gap-2 phone:grid phone:grid-cols-[1fr_1fr] phone:[&_.button]:min-h-11 phone:[&_.button]:justify-center';
+  'mt-1 flex flex-wrap gap-2 phone:grid phone:grid-cols-[1fr_1fr] phone:[&_[data-ui~=button]]:min-h-11 phone:[&_[data-ui~=button]]:justify-center';
 // What will change, then Confirm and Back.
-const CONFIRM = 'mt-1 grid gap-2 [&_.actions]:m-0 [&_p:not(.sr-only)]:mb-2.5';
+const CONFIRM =
+  'mt-1 grid gap-2 [&_[data-ui~=actions]]:m-0 [&_p:not(.sr-only)]:mb-2.5';
 // "Useful?" and its answers on one line, each answer a link in the line's own flow.
 const FEEDBACK =
-  'flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[14px] [&_.link-button]:inline-flex [&_.link-button]:items-center [&_fieldset]:contents';
+  'flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[14px] [&_[data-ui~=link-button]]:inline-flex [&_[data-ui~=link-button]]:items-center [&_fieldset]:contents';
 
 export type NudgeCardProps = {
   nudge: {
@@ -84,7 +87,7 @@ export function NudgeCard({ nudge, block, day }: NudgeCardProps) {
   return (
     <section
       id="study-nudge"
-      className={cn(CARD, rumi && 'relative')}
+      className={ui(CARD, rumi && 'relative')}
       aria-labelledby="study-nudge-heading"
       tabIndex={-1}
     >
@@ -111,7 +114,7 @@ export function NudgeCard({ nudge, block, day }: NudgeCardProps) {
           <span>
             <b>{block.window}</b> · {block.title}
           </span>
-          <span className="muted">
+          <span className={MUTED}>
             {evening
               ? 'Not recorded'
               : started
@@ -131,11 +134,11 @@ export function NudgeCard({ nudge, block, day }: NudgeCardProps) {
         >
           <input type="hidden" name="id" value={block.id} />
           <p>Moves to {block.tomorrow}.</p>
-          <div className="actions">
+          <div className={ACTION_ROW} data-ui="actions">
             <Button>Confirm move</Button>
             <Button
               type="button"
-              className="secondary"
+              variant="secondary"
               onClick={() => setConfirm(null)}
             >
               Back
@@ -151,11 +154,11 @@ export function NudgeCard({ nudge, block, day }: NudgeCardProps) {
         >
           <input type="hidden" name="id" value={block.id} />
           <p>Let go of {block.title} for today? It is marked skipped.</p>
-          <div className="actions">
+          <div className={ACTION_ROW} data-ui="actions">
             <Button>Let go</Button>
             <Button
               type="button"
-              className="secondary"
+              variant="secondary"
               onClick={() => setConfirm(null)}
             >
               Back
@@ -171,11 +174,11 @@ export function NudgeCard({ nudge, block, day }: NudgeCardProps) {
         >
           <input type="hidden" name="day" value={day} />
           <p>Mark today as a rest day? Evening check-ins stop for today.</p>
-          <div className="actions">
+          <div className={ACTION_ROW} data-ui="actions">
             <Button>Rest today</Button>
             <Button
               type="button"
-              className="secondary"
+              variant="secondary"
               onClick={() => setConfirm(null)}
             >
               Back
@@ -186,7 +189,7 @@ export function NudgeCard({ nudge, block, day }: NudgeCardProps) {
         <div className={ACTIONS}>
           {block && block.status === 'PLANNED' && (
             <Link
-              className="button"
+              {...buttonProps({})}
               href={`/focus?block=${block.id}&minutes=20`}
               prefetch={false}
             >
@@ -197,14 +200,14 @@ export function NudgeCard({ nudge, block, day }: NudgeCardProps) {
             <>
               <Button
                 type="button"
-                className="secondary"
+                variant="secondary"
                 onClick={() => setConfirm('move')}
               >
                 Move to tomorrow
               </Button>
               <Button
                 type="button"
-                className="secondary"
+                variant="secondary"
                 onClick={() => setConfirm('letgo')}
               >
                 Let go
@@ -214,7 +217,7 @@ export function NudgeCard({ nudge, block, day }: NudgeCardProps) {
             <>
               {block && (
                 <Link
-                  className="button secondary"
+                  {...buttonProps({ variant: 'secondary' })}
                   href={`#block-${block.id}`}
                   prefetch={false}
                 >
@@ -224,7 +227,7 @@ export function NudgeCard({ nudge, block, day }: NudgeCardProps) {
               {block && (
                 <Button
                   type="button"
-                  className="secondary"
+                  variant="secondary"
                   onClick={() => setConfirm('move')}
                 >
                   Move to tomorrow
@@ -232,7 +235,7 @@ export function NudgeCard({ nudge, block, day }: NudgeCardProps) {
               )}
               <Button
                 type="button"
-                className="secondary"
+                variant="secondary"
                 onClick={() => setConfirm('rest')}
               >
                 Rest today
@@ -240,7 +243,7 @@ export function NudgeCard({ nudge, block, day }: NudgeCardProps) {
             </>
           ) : (
             <Link
-              className="button secondary"
+              {...buttonProps({ variant: 'secondary' })}
               href="/calendar"
               prefetch={false}
             >
@@ -251,7 +254,7 @@ export function NudgeCard({ nudge, block, day }: NudgeCardProps) {
             // WI-117: Sunday evening, the week ahead is one press away.
             <Button
               type="button"
-              className="secondary"
+              variant="secondary"
               onClick={() =>
                 askRumi('Plan next week for me, starting Monday', go)
               }
@@ -263,7 +266,7 @@ export function NudgeCard({ nudge, block, day }: NudgeCardProps) {
             <>
               <Button
                 type="button"
-                className="secondary"
+                variant="secondary"
                 onClick={() =>
                   askRumi(
                     `About your ${PART_WORDS[nudge.kind as 'morning' | 'midday' | 'evening'].toLowerCase()} line: “${nudge.body}”`,
@@ -275,7 +278,7 @@ export function NudgeCard({ nudge, block, day }: NudgeCardProps) {
               </Button>
               <Button
                 type="button"
-                className="secondary"
+                variant="secondary"
                 onClick={() => prefillRumi(`Re “${nudge.body}”: `, go)}
               >
                 Reply
@@ -293,19 +296,31 @@ export function NudgeCard({ nudge, block, day }: NudgeCardProps) {
         className={FEEDBACK}
       >
         <input type="hidden" name="id" value={nudge.id} />
-        <span className="muted">Useful?</span>
+        <span className={MUTED}>Useful?</span>
         {/* WI-145: at least 24 px wide, WCAG 2.2's smallest target. */}
-        <button className="link-button min-w-6" name="value" value="HELPFUL">
+        <button
+          {...buttonProps({ variant: 'link' }, 'min-w-6')}
+          name="value"
+          value="HELPFUL"
+        >
           Yes
         </button>
-        <button className="link-button" name="value" value="NOT_TODAY">
+        <button
+          {...buttonProps({ variant: 'link' })}
+          name="value"
+          value="NOT_TODAY"
+        >
           Not today
         </button>
-        <button className="link-button" name="value" value="TOO_MANY">
+        <button
+          {...buttonProps({ variant: 'link' })}
+          name="value"
+          value="TOO_MANY"
+        >
           Too many
         </button>
         <Link
-          className="link-button"
+          {...buttonProps({ variant: 'link' })}
           href="/settings#reminders"
           prefetch={false}
         >

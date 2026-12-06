@@ -4,6 +4,14 @@ import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { clock, Ring } from './ring';
 import { onEverySecond } from '@/lib/clock-tick';
+import { cn } from '@/lib/utils';
+
+/** The pop-out window's page: the surface and the interface face. */
+const PIP_BODY =
+  'look:m-0 look:bg-surface look:text-ink look:[font-family:var(--font-ui,system-ui,sans-serif)]';
+/** The ring alone in the middle of the window, smaller; grey while paused. */
+const PIP =
+  'look:grid look:min-h-screen look:place-content-center look:justify-items-center look:gap-2 look:p-3 look:text-center look:[&_p]:m-0 look:[&_p]:text-[13px] look:[&_p]:text-ink-2 look:[&_[data-ui~=ring-text]_strong]:text-[30px] look:[&_[data-ui~=ring-text]_span]:text-[12px]';
 
 /**
  * The pop-out timer (WI-066): one Document Picture-in-Picture window for the whole app. Focus
@@ -89,7 +97,7 @@ export async function openFocusPip(session: PipSession) {
       }
     }
     w.document.documentElement.className = document.documentElement.className;
-    w.document.body.className = 'focus-pip-body';
+    w.document.body.className = PIP_BODY;
     w.document.title = session.title;
     w.addEventListener('pagehide', () => {
       if (state.win === w) set(empty);
@@ -172,7 +180,9 @@ export function PipHost({ shown }: { shown: PipSession | null }) {
       ? Math.max(1, Math.round((target - started) / 60000))
       : 0;
   return createPortal(
-    <div className={`focus-pip${paused ? ' is-paused' : ''}`}>
+    <div
+      className={cn(PIP, paused && 'look:[&_[data-ui~=ring-arc]]:stroke-meta')}
+    >
       <Ring fraction={fraction} size={190}>
         {paused ? (
           <>

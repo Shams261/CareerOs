@@ -11,6 +11,8 @@ import {
   CircleDot,
   ExternalLink,
 } from 'lucide-react';
+import { linkProps } from '@/components/ui/button-class';
+import { MUTED, pillClass, ui, ITEM_ICON } from '@/components/ui/classes';
 
 type GroupRow = {
   id: string;
@@ -112,7 +114,7 @@ const LINE = cn(
   'max-[1101px]:grid-cols-[minmax(0,1fr)] max-[1101px]:gap-0.5 max-[1101px]:py-[9px]',
 );
 const CELL_TITLE = 'flex min-w-0 items-baseline gap-2 max-[1101px]:flex-wrap';
-const TAG = 'muted text-[13px] whitespace-nowrap';
+const TAG = ui(MUTED, 'text-[13px] whitespace-nowrap');
 // The difficulty and the status are two columns on a desktop, one line on a phone (WI-093).
 const CELL_META =
   'contents max-[1101px]:flex max-[1101px]:flex-wrap max-[1101px]:items-center max-[1101px]:gap-x-1.5 max-[1101px]:gap-y-1 max-[1101px]:text-[13px]';
@@ -196,12 +198,12 @@ export function PatternGroups({
                     : `${g.learn?.length ?? 0} to learn`
                   : `${g.attempted} of ${g.rows.length} attempted`}
                 {g.due > 0 && (
-                  <span className={`pill warning ${PRACTICE_PILL}`}>
+                  <span className={pillClass('warning', PRACTICE_PILL)}>
                     {g.due} due
                   </span>
                 )}
                 {g.current && (
-                  <span className={`pill success ${PRACTICE_PILL}`}>
+                  <span className={pillClass('success', PRACTICE_PILL)}>
                     Current
                   </span>
                 )}
@@ -229,7 +231,7 @@ export function PatternGroups({
                       {g.prerequisites.map((p, i) => (
                         <span key={p.label}>
                           {i > 0 && ', '}
-                          <Link prefetch={false} className="link" href={p.href}>
+                          <Link prefetch={false} {...linkProps()} href={p.href}>
                             {p.label}
                           </Link>
                         </span>
@@ -256,19 +258,25 @@ export function PatternGroups({
                           <CircleCheck
                             size={18}
                             aria-hidden="true"
-                            className="item-icon is-done shrink-0"
+                            className={ui(
+                              ITEM_ICON,
+                              'look:text-success shrink-0',
+                            )}
                           />
                         ) : l.status === 'IN_PROGRESS' ? (
                           <CircleDot
                             size={18}
                             aria-hidden="true"
-                            className="item-icon is-active shrink-0"
+                            className={ui(
+                              ITEM_ICON,
+                              'look:text-primary shrink-0',
+                            )}
                           />
                         ) : (
                           <Circle
                             size={18}
                             aria-hidden="true"
-                            className="item-icon shrink-0"
+                            className={ui(ITEM_ICON, 'shrink-0')}
                           />
                         )}
                         <span className="min-w-0 flex-1">
@@ -290,7 +298,9 @@ export function PatternGroups({
                           </span>
                         </span>
                         {l.due && (
-                          <span className="pill warning">Revise today</span>
+                          <span className={pillClass('warning')}>
+                            Revise today
+                          </span>
                         )}
                       </li>
                     ))}
@@ -301,7 +311,7 @@ export function PatternGroups({
                 <p className="col-span-full m-0 border-b border-divider px-0 py-3 text-[0.9rem]">
                   <Link
                     prefetch={false}
-                    className="link"
+                    {...linkProps()}
                     href={g.fundamentals.href}
                   >
                     Fundamentals: {g.fundamentals.label}
@@ -348,7 +358,10 @@ export function PatternGroups({
                     <span className={CELL_LEVEL}>{level[p.difficulty]}</span>
                     <span className={CELL_STATUS}>
                       <span
-                        className={`pill ${p.attempted ? tone[p.confidence] : ''} ${PRACTICE_PILL}`}
+                        className={pillClass(
+                          p.attempted ? tone[p.confidence] : null,
+                          PRACTICE_PILL,
+                        )}
                       >
                         {p.attempted
                           ? confidenceWord(p.confidence)

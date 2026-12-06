@@ -1,6 +1,7 @@
 'use client';
 import { useId, useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
+import { DISCLOSURE_LINK, DISCLOSURE_CHEVRON } from '@/components/ui/classes';
 
 /**
  * The less-used fields of a form behind one "More" link (WI-018). The fields stay mounted
@@ -18,10 +19,10 @@ export function FormMore({
   const [open, setOpen] = useState(defaultOpen);
   const id = useId();
   return (
-    <div className={`form-more${open ? ' is-open' : ''}`}>
+    <div className="look:mt-3">
       <button
         type="button"
-        className="disclosure-link"
+        className={DISCLOSURE_LINK}
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}
@@ -30,10 +31,14 @@ export function FormMore({
         <ChevronDown
           size={14}
           aria-hidden="true"
-          className="disclosure-chevron"
+          className={DISCLOSURE_CHEVRON}
         />
       </button>
-      <div id={id} className="form-more-panel" hidden={!open}>
+      <div
+        id={id}
+        className="look:mt-2 look:[border-top:1px_solid_var(--border-subtle)] look:pt-2"
+        hidden={!open}
+      >
         {children}
       </div>
     </div>

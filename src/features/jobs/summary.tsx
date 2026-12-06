@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { interviewMentions } from './page-data';
+import { linkProps } from '@/components/ui/button-class';
+import { CARD, DSA_ITEM, MUTED, PLAIN_LIST } from '@/components/ui/classes';
 
 /** Read-only backlink from learning/DSA pages to interview prep and weak areas that reference them. */
 export async function InterviewMentions({
@@ -14,19 +16,19 @@ export async function InterviewMentions({
   const items = await interviewMentions(userId, learningTopicId, dsaProblemId);
   if (!items.length) return null;
   return (
-    <section className="card" aria-label="Interview mentions">
+    <section className={CARD} aria-label="Interview mentions">
       <h2>Interview mentions</h2>
-      <ul className="plain-list">
+      <ul className={PLAIN_LIST} data-ui="plain-list">
         {items.map((i) => (
-          <li className="dsa-item" key={i.id}>
+          <li className={DSA_ITEM} data-ui="dsa-item" key={i.id}>
             <Link
               prefetch={false}
-              className="link"
+              {...linkProps()}
               href={`/jobs/${i.round.applicationId}#round-${i.round.id}`}
             >
               {i.round.application.company} — {i.round.title}
             </Link>
-            <p className="muted">
+            <p className={MUTED}>
               {i.kind === 'GAP' ? 'Weak area' : 'Prep'}: {i.title} ·{' '}
               {i.completed ? 'done' : 'open'}
             </p>

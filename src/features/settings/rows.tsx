@@ -15,7 +15,7 @@ const ROW_LINK =
   'attention-link grid-cols-[48px_minmax(0,1fr)_auto] phone:grid-cols-[48px_minmax(0,1fr)]';
 // A row's own control, kept on one line; its tick box sits tight and reads at 14px.
 const ROW_CONTROL =
-  'inline-flex items-center gap-2 whitespace-nowrap phone:col-[2] phone:justify-self-start [&_.check]:m-0 [&_.check]:text-[14px]';
+  'inline-flex items-center gap-2 whitespace-nowrap phone:col-[2] phone:justify-self-start [&_[data-ui~=check]]:m-0 [&_[data-ui~=check]]:text-[14px]';
 
 /**
  * One setting as Today's row recipe (WI-025): a tile, the small label, the setting's name,

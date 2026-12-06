@@ -7,6 +7,9 @@ import { openPanelAfterNavigation } from '@/features/command/bar';
 import { AGENT_NAME } from '@/features/agent/constants';
 import { answerNoticedAction } from './actions';
 import type { NoticedCard } from './domain';
+import { buttonProps } from '@/components/ui/button-class';
+import { PLAIN_LIST, ui } from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 
 /**
  * "Rumi noticed" rows at the top of Needs attention (WI-043): a fact, one way on and Dismiss.
@@ -37,7 +40,10 @@ export function NoticedRows({ cards }: { cards: NoticedCard[] }) {
   };
   return (
     <ul
-      className="plain-list attention-list noticed-list"
+      className={ui(
+        PLAIN_LIST,
+        'attention-list noticed-list look:m-0 look:mb-2',
+      )}
       aria-label={`${AGENT_NAME} noticed`}
     >
       {shown.map((c) => (
@@ -59,7 +65,7 @@ export function NoticedRows({ cards }: { cards: NoticedCard[] }) {
           <span className="noticed-actions">
             <button
               type="button"
-              className="button secondary small"
+              {...buttonProps({ variant: 'secondary', size: 'small' })}
               onClick={() => answer(c, true)}
             >
               {c.action.label}
@@ -67,7 +73,7 @@ export function NoticedRows({ cards }: { cards: NoticedCard[] }) {
             {c.alt && (
               <button
                 type="button"
-                className="button secondary small"
+                {...buttonProps({ variant: 'secondary', size: 'small' })}
                 onClick={() => answer(c, true, c.alt)}
               >
                 {c.alt.label}
@@ -77,7 +83,10 @@ export function NoticedRows({ cards }: { cards: NoticedCard[] }) {
             {c.keepGoing ? (
               <button
                 type="button"
-                className="link-button noticed-dismiss"
+                {...buttonProps(
+                  { variant: 'link' },
+                  'look:inline-flex look:min-h-8 look:items-center look:gap-1 look:pointer-coarse:min-h-8',
+                )}
                 aria-label={`Keep going: ${c.title}`}
                 onClick={() => answer(c, true, null)}
               >
@@ -86,7 +95,10 @@ export function NoticedRows({ cards }: { cards: NoticedCard[] }) {
             ) : (
               <button
                 type="button"
-                className="link-button noticed-dismiss"
+                {...buttonProps(
+                  { variant: 'link' },
+                  'look:inline-flex look:min-h-8 look:items-center look:gap-1 look:pointer-coarse:min-h-8',
+                )}
                 aria-label={`Dismiss: ${c.title}`}
                 onClick={() => answer(c, false)}
               >

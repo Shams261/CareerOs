@@ -20,6 +20,8 @@ import {
   type MemoryRow,
 } from './memory-domain';
 import { MemoryToggle, StyleSwitch } from './memory-controls';
+import { MUTED, PANEL_DANGER, PLAIN_LIST, ui } from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 
 export { memoryContext } from './memory-domain';
 
@@ -54,11 +56,11 @@ export function MemorySettings({
   );
   const rumi = lines.filter((l) => l.source === 'RUMI').length;
   return (
-    <div className="grid gap-3.5 [:where(&_.button)]:justify-self-start">
+    <div className="grid gap-3.5 [:where(&_[data-ui~=button])]:justify-self-start">
       <div className={SETTING_ROW}>
         <span>
           <strong>Style</strong>
-          <span className="muted"> · how {AGENT_NAME} speaks</span>
+          <span className={MUTED}> · how {AGENT_NAME} speaks</span>
         </span>
         <StyleSwitch
           style={style}
@@ -69,7 +71,7 @@ export function MemorySettings({
       <div className={SETTING_ROW}>
         <span>
           <strong>Notes from conversations</strong>
-          <span className="muted">
+          <span className={MUTED}>
             {' '}
             · {AGENT_NAME} keeps what you state about yourself
           </span>
@@ -86,9 +88,9 @@ export function MemorySettings({
             <section key={kind} className="mt-3.5">
               <h3 className="tracking-[0.06em] text-ink-2 uppercase">
                 {KIND_LABELS[kind]}s
-                <span className="muted"> · {rows.length}</span>
+                <span className={MUTED}> · {rows.length}</span>
               </h3>
-              <ul className="plain-list m-0 grid gap-2">
+              <ul className={ui(PLAIN_LIST, 'm-0 grid gap-2')}>
                 {rows.map((l) => {
                   const facts = [
                     l.source === 'RUMI'
@@ -108,7 +110,7 @@ export function MemorySettings({
                     >
                       <span className="min-w-0">
                         {l.text}
-                        <span className="muted text-[13px]">
+                        <span className={ui(MUTED, 'text-[13px]')}>
                           {' '}
                           · {facts.join(' · ')}
                         </span>
@@ -120,7 +122,9 @@ export function MemorySettings({
                         className="shrink-0 [overflow-wrap:normal]"
                       >
                         <input type="hidden" name="id" value={l.id} />
-                        <Button className="secondary small">Remove</Button>
+                        <Button variant="secondary" size="small">
+                          Remove
+                        </Button>
                       </ActionForm>
                     </li>
                   );
@@ -162,11 +166,11 @@ export function MemorySettings({
               ))}
             </select>
           </label>
-          <Button className="small">Add</Button>
+          <Button size="small">Add</Button>
         </ActionForm>
       )}
       {rumi > 0 && (
-        <div className="panel-danger">
+        <div className={PANEL_DANGER}>
           <ConfirmDelete
             action={forgetRumiAction}
             id="rumi"

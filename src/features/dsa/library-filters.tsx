@@ -3,6 +3,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { STATUS_FILTERS } from './words';
 import { usePendingRegion } from '@/components/pending-region';
+import { ITEM_FILTERS } from '@/components/ui/classes';
 
 const LEVELS = {
   '': 'Any difficulty',
@@ -71,7 +72,7 @@ export function LibraryFilters({
   }, [text]);
   return (
     <form
-      className="item-filters"
+      className={ITEM_FILTERS}
       role="search"
       onSubmit={(e) => {
         e.preventDefault();

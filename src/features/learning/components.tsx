@@ -7,6 +7,8 @@ import {
 } from './domain';
 import { shortDate } from '@/lib/time';
 import { CornerDownRight } from 'lucide-react';
+import { linkProps } from '@/components/ui/button-class';
+import { DSA_ITEM, MUTED, PLAIN_LIST } from '@/components/ui/classes';
 export function TopicList({
   topics,
   day,
@@ -19,13 +21,13 @@ export function TopicList({
   day: string;
 }) {
   return topics.length ? (
-    <ul className="plain-list">
+    <ul className={PLAIN_LIST} data-ui="plain-list">
       {topics.map((t) => (
-        <li className="dsa-item" key={t.id}>
+        <li className={DSA_ITEM} data-ui="dsa-item" key={t.id}>
           <div>
             <Link
               prefetch={false}
-              className="link"
+              {...linkProps()}
               href={`/learn/topics/${t.id}`}
             >
               {t.parentId ? (
@@ -33,11 +35,11 @@ export function TopicList({
               ) : null}{' '}
               {t.title}
             </Link>
-            <p className="muted">
+            <p className={MUTED}>
               {t.subject.name} · {statusLabel(t.status)}
             </p>
           </div>
-          <span className="muted">
+          <span className={MUTED}>
             {t.nextReviewDate
               ? `${shortDate(calendarDate(t.nextReviewDate))} · ${dueState(t, day)}`
               : 'Not scheduled'}
@@ -46,6 +48,6 @@ export function TopicList({
       ))}
     </ul>
   ) : (
-    <p className="muted">No topics in this view.</p>
+    <p className={MUTED}>No topics in this view.</p>
   );
 }

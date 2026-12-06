@@ -17,6 +17,8 @@ import {
   RAIL_LINE,
   WORKSPACE,
 } from './parts';
+import { CARD, MUTED, PLAIN_LIST, ui } from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 
 /** Step 2, Reflect: the prompts, with the week's facts in a rail (WI-097). */
 export function ReflectStep({ v }: { v: ReviewView }) {
@@ -25,16 +27,16 @@ export function ReflectStep({ v }: { v: ReviewView }) {
     // The prompts in one column; the week's facts stay in view in a rail (WI-097).
     <div className={`today-workspace is-today ${WORKSPACE}`}>
       <div className="jobs-main">
-        <section className="card" aria-labelledby="reflect-heading">
+        <section className={CARD} aria-labelledby="reflect-heading">
           <h2 id="reflect-heading">
-            Reflection <span className="muted">· all five are optional</span>
+            Reflection <span className={MUTED}>· all five are optional</span>
           </h2>
           <ReviewForm key={monday} weekStart={monday} review={w.review} />
         </section>
       </div>
       <aside className="today-rail" aria-label="The week beside the reflection">
         <section
-          className="card rail-card has-corner-pose"
+          className={ui(CARD, 'rail-card has-corner-pose')}
           aria-labelledby="facts-heading"
         >
           <RumiPose
@@ -45,13 +47,13 @@ export function ReflectStep({ v }: { v: ReviewView }) {
           <h2 id="facts-heading" className={RAIL_HEADING}>
             The week in short
           </h2>
-          <p className={`muted ${RAIL_LINE}`}>{summary.line}</p>
+          <p className={ui(MUTED, RAIL_LINE)}>{summary.line}</p>
           {s.rows.length > 0 && (
-            <ul className={`plain-list ${KINDS} mt-1`}>
+            <ul className={ui(PLAIN_LIST, KINDS, 'mt-1')}>
               {s.rows.map((r) => (
                 <li key={r.label} className={KINDS_ROW}>
                   <span>{r.label}</span>
-                  <span className="muted">
+                  <span className={MUTED}>
                     {formatMinutes(r.actual)} of {formatMinutes(r.planned)}
                   </span>
                 </li>
@@ -59,11 +61,11 @@ export function ReflectStep({ v }: { v: ReviewView }) {
             </ul>
           )}
           {summary.open.length > 0 && (
-            <ul className="plain-list rail-list mt-2.5">
+            <ul className={ui(PLAIN_LIST, 'rail-list look:m-0 mt-2.5')}>
               {summary.open.map(({ day, item: b }) => (
                 <li key={b.id} className="rail-item text-[14px]">
                   <strong>{resolutionText[blockResolution(b, now)]}</strong>
-                  <span className="muted">
+                  <span className={MUTED}>
                     {' '}
                     · {blockTitle(b, null)}, {weekday(day)}{' '}
                     {hhmm(b.plannedStart, zone)}
@@ -75,7 +77,10 @@ export function ReflectStep({ v }: { v: ReviewView }) {
           {habitLine && <p className={PATTERNS}>{habitLine}</p>}
         </section>
         {w.commitments.length > 0 && (
-          <section className="card rail-card" aria-labelledby="commit-heading">
+          <section
+            className={ui(CARD, 'rail-card')}
+            aria-labelledby="commit-heading"
+          >
             <h2 id="commit-heading" className={RAIL_HEADING}>
               What you set out to do
             </h2>

@@ -23,6 +23,9 @@ import { AttentionBell, AttentionSkeleton } from '@/features/today/attention';
 import { AttentionBoundary } from '@/features/today/attention-boundary';
 import { streakFacts } from '@/features/streak/domain';
 import { streakFor } from '@/features/streak/service';
+import { linkProps } from '@/components/ui/button-class';
+import { MUTED, ui } from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 export const metadata: Metadata = {
   title: { default: 'Silsila', template: '%s · Silsila' },
   description:
@@ -89,12 +92,12 @@ export default async function RootLayout({
               <Link
                 prefetch={false}
                 href="/today"
-                className="brand-home"
+                className="look:inline-flex look:rounded-sm"
                 aria-label="Silsila — Today"
               >
                 <BrandLogo />
               </Link>
-              <CommandButton className="command-button" />
+              <CommandButton />
             </div>
             {/* Under the search box, so it is in view on every page at any height (WI-070). */}
             <Suspense fallback={null}>
@@ -103,9 +106,9 @@ export default async function RootLayout({
               </HideOnFocus>
             </Suspense>
             <Navigation />
-            <footer className="muted mt-auto">
+            <footer className={ui(MUTED, 'mt-auto')}>
               <form action={signOutAction} className="mt-2">
-                <button className="link">Sign out</button>
+                <button {...linkProps()}>Sign out</button>
               </form>
             </footer>
           </aside>

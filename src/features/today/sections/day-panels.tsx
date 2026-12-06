@@ -13,6 +13,7 @@ import {
   resolutionText,
 } from '@/features/schedule/row';
 import type { TodayView } from '../page-data';
+import { FORM_MESSAGE, MUTED } from '@/components/ui/classes';
 
 /**
  * Goals for the day that have no time and are not finished. Close the day decides the goals
@@ -179,7 +180,7 @@ export function DayPanels({ v }: { v: TodayView }) {
         >
           {/* Closing the day while a session runs would leave it open (WI-066). */}
           {running && (
-            <p className="form-message" role="status">
+            <p className={FORM_MESSAGE} data-ui="form-message" role="status">
               A session is still running. Pause or complete it before you close
               the day.
             </p>
@@ -205,9 +206,9 @@ export function DayPanels({ v }: { v: TodayView }) {
               {/* What its name promises, first (2026-12-04): what was done and what is
                   left. The rating and the note are optional, under them. */}
               <DayLists v={v} />
-              <p className="muted">{summaryLine(summary)}</p>
+              <p className={MUTED}>{summaryLine(summary)}</p>
               {reviewed && plan?.checkIn && (
-                <p className="muted">
+                <p className={MUTED}>
                   Reviewed
                   {plan.checkIn.completedAt
                     ? ` · ${hhmm(plan.checkIn.completedAt, user.timezone)}`
@@ -244,7 +245,7 @@ export function DayPanels({ v }: { v: TodayView }) {
           {notes.length ? (
             <NoteList notes={notes} />
           ) : (
-            <p className="muted">
+            <p className={MUTED}>
               Nothing waiting. ⌘K → Add a note works anywhere.
             </p>
           )}

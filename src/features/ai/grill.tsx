@@ -24,10 +24,21 @@ import {
   type StudyItem,
   type Ticks,
 } from './domain';
+import { buttonProps } from '@/components/ui/button-class';
+import {
+  ACTIONS,
+  CHECK,
+  DRILL_KEY,
+  EYEBROW,
+  FORM_MESSAGE,
+  MUTED,
+  pillClass,
+  ui,
+} from '@/components/ui/classes';
 
 type Mark = 'had' | 'partly' | 'missed';
 // A field's tick in "What will be sent".
-const TICK = 'check m-0 text-[15px]';
+const TICK = ui(CHECK, 'm-0 text-[15px]');
 const MARKS: [Mark, string][] = [
   ['had', 'Had it'],
   ['partly', 'Partly'],
@@ -131,7 +142,7 @@ export function GrillMe({
                   }
                 />
                 {label}
-                {!value?.trim() && <span className="muted"> · empty</span>}
+                {!value?.trim() && <span className={MUTED}> · empty</span>}
               </label>
             ))}
             <label className={TICK}>
@@ -143,11 +154,11 @@ export function GrillMe({
                   setTicks((t) => ({ ...t, references: e.target.checked }))
                 }
               />
-              Reference names <span className="muted">· without links</span>
+              Reference names <span className={MUTED}>· without links</span>
             </label>
             <label className={TICK}>
               <input type="checkbox" checked={false} disabled readOnly />
-              Your note <span className="muted">· never sent</span>
+              Your note <span className={MUTED}>· never sent</span>
             </label>
           </fieldset>
           <SentFields payload={payload} noteRow={false} />
@@ -156,7 +167,7 @@ export function GrillMe({
           </p>
         </section>
         {!hasSubstance(payload) ? (
-          <p className="form-message" role="status">
+          <p className={FORM_MESSAGE} data-ui="form-message" role="status">
             Add a scope or “done when” line for better questions.
           </p>
         ) : (
@@ -165,7 +176,7 @@ export function GrillMe({
           </Button>
         )}
         {error && (
-          <p className="form-message" role="alert">
+          <p className={FORM_MESSAGE} data-ui="form-message" role="alert">
             {error}
           </p>
         )}
@@ -187,12 +198,12 @@ export function GrillMe({
             ? ` · ${kept.size} kept as ${kept.size === 1 ? 'a card' : 'cards'}`
             : ''}
         </p>
-        <p className="muted">These marks are not saved.</p>
+        <p className={MUTED}>These marks are not saved.</p>
         {(status !== 'DONE' || revisionDue) && (
           <ActionForm action={itemOpAction} broadcast="roadmap-items">
             <input type="hidden" name="id" value={item.id} />
             <Button
-              className="small"
+              size="small"
               name="op"
               value={status === 'DONE' ? 'revised' : 'done'}
             >
@@ -203,7 +214,8 @@ export function GrillMe({
         )}
         <Button
           type="button"
-          className="secondary small"
+          variant="secondary"
+          size="small"
           onClick={() => setAt(0)}
         >
           Back to the first rung
@@ -216,14 +228,14 @@ export function GrillMe({
   const open = shown.has(at);
   return (
     <div className={GRILL}>
-      <p className="eyebrow">
+      <p className={EYEBROW}>
         Rung {at + 1} of {ladder.rungs.length} · {rung.change}
       </p>
       <h3 ref={heading} tabIndex={-1} className={QUESTION}>
         {rung.question}
       </h3>
       <label>
-        Think first <span className="muted">(stays on this device)</span>
+        Think first <span className={MUTED}>(stays on this device)</span>
         <textarea
           rows={3}
           value={scratch[at] ?? ''}
@@ -246,24 +258,24 @@ export function GrillMe({
               <button
                 key={m}
                 type="button"
-                className={cn(
-                  'button secondary small',
+                {...buttonProps(
+                  { variant: 'secondary', size: 'small' },
                   marks[at] === m && 'border-primary bg-primary-soft',
                 )}
                 aria-pressed={marks[at] === m}
                 onClick={() => setMarks((s) => ({ ...s, [at]: m }))}
               >
-                <span className="drill-key" aria-hidden="true">
+                <span className={DRILL_KEY} aria-hidden="true">
                   {i + 1}
                 </span>{' '}
                 {label}
               </button>
             ))}
           </div>
-          <div className="actions m-0 items-center">
+          <div className={ui(ACTIONS, 'm-0 items-center')} data-ui="actions">
             <span data-grill-keep>
               {kept.has(at) ? (
-                <span className="pill success">Kept as a card</span>
+                <span className={pillClass('success')}>Kept as a card</span>
               ) : (
                 <ActionForm
                   action={keepCardAction}
@@ -279,15 +291,13 @@ export function GrillMe({
                     name="points"
                     value={JSON.stringify(rung.points)}
                   />
-                  <Button className="secondary small">Keep as card</Button>
+                  <Button variant="secondary" size="small">
+                    Keep as card
+                  </Button>
                 </ActionForm>
               )}
             </span>
-            <Button
-              type="button"
-              className="small"
-              onClick={() => setAt(at + 1)}
-            >
+            <Button type="button" size="small" onClick={() => setAt(at + 1)}>
               {at + 1 < ladder.rungs.length ? 'Next rung' : 'Finish'}
             </Button>
           </div>

@@ -10,6 +10,14 @@ import { activeTargetAction } from '@/features/goals/actions';
 import { deleteGoalAction } from '@/features/deletes/actions';
 import { targetLabel } from './domain';
 import { GoalForm } from './forms';
+import { buttonProps } from '@/components/ui/button-class';
+import {
+  MUTED,
+  PANEL_DANGER,
+  PANEL_SECTION,
+  ui,
+} from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 
 const day = (g: { targetDate: Date | null }) =>
   g.targetDate?.toISOString().slice(0, 10) ?? null;
@@ -52,7 +60,10 @@ export function TargetLine({
       <PanelButton
         panel="goals"
         focus={lead ? `goal-${lead.id}` : undefined}
-        className="link-button ml-auto text-[0.9rem] font-semibold"
+        {...buttonProps(
+          { variant: 'link' },
+          'ml-auto text-[0.9rem] font-semibold',
+        )}
       >
         {lead ? 'Edit' : 'Set a target'}
       </PanelButton>
@@ -80,7 +91,7 @@ export function TargetsPanel({
       {/* One Target is the active one and has its form open; the others are one line each
           (2026-12-05: four full forms stood one under another). */}
       {lead && (
-        <div className="panel-section">
+        <div className={PANEL_SECTION} data-ui="panel-section">
           <h3 data-panel-focus={`goal-${lead.id}`} tabIndex={-1}>
             {lead.title}
           </h3>
@@ -96,7 +107,7 @@ export function TargetsPanel({
             </ActionForm>
           )}
           <GoalForm goal={lead} />
-          <div className="panel-danger">
+          <div className={PANEL_DANGER}>
             <ConfirmDelete
               action={deleteGoalAction}
               id={lead.id}
@@ -107,11 +118,11 @@ export function TargetsPanel({
         </div>
       )}
       {others.length > 0 && (
-        <div className="panel-section">
+        <div className={PANEL_SECTION} data-ui="panel-section">
           <h3>Your other targets</h3>
           {others.map((g) => (
             <div
-              className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-1 border-t border-divider py-2.5 first-of-type:border-t-0 [&>.disclosure]:contents [&_.disclosure-panel]:col-span-full"
+              className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-1 border-t border-divider py-2.5 first-of-type:border-t-0 [&>[data-ui~=disclosure]]:contents [&_[data-ui~=disclosure-panel]]:col-span-full"
               key={g.id}
             >
               <div className="min-w-0">
@@ -123,7 +134,7 @@ export function TargetsPanel({
                   {g.title}
                 </strong>
                 {g.targetDate && (
-                  <p className="muted m-0">
+                  <p className={ui(MUTED, 'm-0')}>
                     {shortDate(g.targetDate.toISOString().slice(0, 10))}
                   </p>
                 )}
@@ -143,7 +154,7 @@ export function TargetsPanel({
                 srLabel={`Edit target ${g.title}`}
               >
                 <GoalForm goal={g} />
-                <div className="panel-danger">
+                <div className={PANEL_DANGER}>
                   <ConfirmDelete
                     action={deleteGoalAction}
                     id={g.id}
@@ -156,7 +167,7 @@ export function TargetsPanel({
           ))}
         </div>
       )}
-      <div className="panel-section">
+      <div className={PANEL_SECTION} data-ui="panel-section">
         <Disclosure
           variant="link"
           label="Add target"
@@ -167,7 +178,7 @@ export function TargetsPanel({
         </Disclosure>
       </div>
       {rest.length > 0 && (
-        <div className="panel-section">
+        <div className={PANEL_SECTION} data-ui="panel-section">
           <h3>Other targets</h3>
           {rest.map((g) => (
             <div
@@ -176,7 +187,7 @@ export function TargetsPanel({
             >
               <div>
                 <strong>{g.title}</strong>
-                <p className="muted">
+                <p className={MUTED}>
                   {STATUS[g.status]} · {g.category}
                 </p>
               </div>

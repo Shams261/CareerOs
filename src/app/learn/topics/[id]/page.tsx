@@ -19,6 +19,16 @@ import {
 } from '@/features/learning/domain';
 import { ArrowLeft } from 'lucide-react';
 import { topicPage, topicSiblings } from '@/features/learning/page-data';
+import { linkProps } from '@/components/ui/button-class';
+import {
+  CARD,
+  EYEBROW,
+  LEARNING_HISTORY,
+  LEARNING_NOTES,
+  MUTED,
+  ui,
+} from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 export const metadata = { title: 'Learn' };
 export default async function Topic({
   params,
@@ -34,27 +44,27 @@ export default async function Topic({
     <>
       <Link
         prefetch={false}
-        className="link"
+        {...linkProps()}
         href={`/learn/subjects/${topic.subjectId}`}
       >
         <ArrowLeft size={14} aria-hidden="true" /> {topic.subject.name}
       </Link>
-      <p className="eyebrow mt-4">{statusLabel(topic.status)}</p>
+      <p className={ui(EYEBROW, 'mt-4')}>{statusLabel(topic.status)}</p>
       <h1>{topic.title}</h1>
-      {topic.description && <p className="muted">{topic.description}</p>}
+      {topic.description && <p className={MUTED}>{topic.description}</p>}
       {topic.parent && (
-        <p className="muted">
+        <p className={MUTED}>
           Part of{' '}
           <Link
             prefetch={false}
-            className="link"
+            {...linkProps()}
             href={`/learn/topics/${topic.parent.id}`}
           >
             {topic.parent.title}
           </Link>
         </p>
       )}
-      <section className="card mt-7" aria-labelledby="mastery-heading">
+      <section className={ui(CARD, 'mt-7')} aria-labelledby="mastery-heading">
         <h2 id="mastery-heading">Mastery</h2>
         <dl className="mx-0 my-4 grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-4">
           {dimensions.map((d) => (
@@ -68,7 +78,7 @@ export default async function Topic({
             </div>
           ))}
         </dl>
-        <p className="muted">
+        <p className={MUTED}>
           Next review:{' '}
           {topic.nextReviewDate
             ? calendarDate(topic.nextReviewDate)
@@ -82,17 +92,17 @@ export default async function Topic({
           <ReviewForm topic={topic} />
         </Disclosure>
       </section>
-      <section className="card" aria-labelledby="activity-heading">
+      <section className={CARD} aria-labelledby="activity-heading">
         <h2 id="activity-heading">Record activity</h2>
         <ActivityForm topicId={id} />
       </section>
-      <section className="card" aria-labelledby="notes-heading">
+      <section className={CARD} aria-labelledby="notes-heading">
         <h2 id="notes-heading">Notes and resources</h2>
-        <p className="learning-notes">{topic.notes || 'No notes yet.'}</p>
+        <p className={LEARNING_NOTES}>{topic.notes || 'No notes yet.'}</p>
         {topic.resources.map((r) => (
           <p key={r.id}>
             <ResourceLink url={r.url}>{r.title}</ResourceLink>
-            {r.notes && <span className="muted"> — {r.notes}</span>}
+            {r.notes && <span className={MUTED}> — {r.notes}</span>}
           </p>
         ))}
         <Disclosure variant="link" label="Add resource" className="mt-4">
@@ -101,32 +111,32 @@ export default async function Topic({
       </section>
       <InterviewMentions userId={user.id} learningTopicId={topic.id} />
       {topic.activities.length > 0 && (
-        <section className="card" aria-labelledby="history-heading">
+        <section className={CARD} aria-labelledby="history-heading">
           <h2 id="history-heading">History</h2>
           {topic.activities.map((a) => (
-            <article className="learning-history" key={a.id}>
+            <article className={LEARNING_HISTORY} key={a.id}>
               <h3>
                 {dayKey(a.performedAt, user.timezone)} ·{' '}
                 {statusLabel(a.activityType)}
               </h3>
-              <p className="muted">
+              <p className={MUTED}>
                 {dimensions
                   .filter((d) => a[d] !== null)
                   .map((d) => `${d}: ${scoreNames[a[d]!]}`)
                   .join(' · ') || 'No assessment changes'}
               </p>
-              <p className="muted">
+              <p className={MUTED}>
                 {statusLabel(a.statusBefore)} to {statusLabel(a.statusAfter)}
                 {a.durationMinutes ? ` · ${a.durationMinutes} min` : ''}
                 {a.actualSessionId ? ' · Linked to a recorded session' : ''}
               </p>
-              {a.notes && <p className="learning-notes">{a.notes}</p>}
+              {a.notes && <p className={LEARNING_NOTES}>{a.notes}</p>}
             </article>
           ))}
         </section>
       )}
       <Disclosure label="Edit topic">
-        <section className="card">
+        <section className={CARD}>
           <LearningTopicForm
             topic={topic}
             subjectId={topic.subjectId}

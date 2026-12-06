@@ -6,6 +6,8 @@ import { NextActionBox } from '@/features/jobs/next-action';
 import { MoreMenu } from '@/components/more-menu';
 import { randomUUID } from 'node:crypto';
 import type { ApplicationView } from '../page-data';
+import { MENU_ITEM, PANEL_SECTION } from '@/components/ui/classes';
+import { buttonProps } from '@/components/ui/button-class';
 
 // The next action as one strip, no card around it: the words, then what to press; a phone
 // stacks them. Teal when calm, amber when due today or overdue.
@@ -14,7 +16,7 @@ const STRIP =
 const CONTEXT = 'text-[14px] text-ink-2';
 // The buttons sit in the strip's own line, whatever forms wrap them.
 const ACTIONS =
-  'flex flex-wrap items-center justify-end gap-x-3.5 gap-y-1 phone:justify-start [&_.actions]:contents [&_fieldset]:contents [&_form]:contents';
+  'flex flex-wrap items-center justify-end gap-x-3.5 gap-y-1 phone:justify-start [&_[data-ui~=actions]]:contents [&_fieldset]:contents [&_form]:contents';
 
 /** The next action strip with its panel (WI-096). */
 export function NextMove({ v }: { v: ApplicationView }) {
@@ -54,14 +56,14 @@ export function NextMove({ v }: { v: ApplicationView }) {
                 <PanelButton
                   panel="next-action"
                   focus="done"
-                  className="more-menu-item"
+                  className={MENU_ITEM}
                 >
                   Done with a note
                 </PanelButton>
                 <PanelButton
                   panel="next-action"
                   focus="edit"
-                  className="more-menu-item"
+                  className={MENU_ITEM}
                 >
                   Edit next action
                 </PanelButton>
@@ -70,9 +72,9 @@ export function NextMove({ v }: { v: ApplicationView }) {
               <PanelButton
                 panel="next-action"
                 focus="edit"
-                className={
-                  primary === 'set-next-action' ? 'button' : 'link-button'
-                }
+                {...buttonProps(
+                  primary === 'set-next-action' ? {} : { variant: 'link' },
+                )}
               >
                 Set next action
               </PanelButton>
@@ -83,14 +85,14 @@ export function NextMove({ v }: { v: ApplicationView }) {
       <FeedbackOutlet channel="next-action" className="mt-3" />
       <SidePanel id="next-action" title="Next action">
         {hasAction && (
-          <div className="panel-section">
+          <div className={PANEL_SECTION} data-ui="panel-section">
             <h3 data-panel-focus="done" tabIndex={-1}>
               Done with a note
             </h3>
             <FollowUpDoneForm app={app} />
           </div>
         )}
-        <div className="panel-section">
+        <div className={PANEL_SECTION} data-ui="panel-section">
           <h3 data-panel-focus="edit" tabIndex={-1}>
             {hasAction ? 'Edit next action' : 'Set next action'}
           </h3>

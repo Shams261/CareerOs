@@ -35,6 +35,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { aiPolicyLabel, practiceFormats, typeLabel, typeText } from './formats';
 import { hhmm } from '@/lib/time';
+import { CHECK, DSA_FORM, FORM_GRID } from '@/components/ui/classes';
 
 const Options = ({
   values,
@@ -76,13 +77,13 @@ export function QuickAddForm({
     <ActionForm
       action={createApplicationAction}
       label="Add application"
-      className="dsa-form"
+      className={DSA_FORM}
       resetOnSuccess
       closePanelOnSuccess={inPanel}
       draft="application:new"
     >
       <input type="hidden" name="requestId" value={randomUUID()} />
-      <div className="form-grid">
+      <div className={FORM_GRID} data-ui="form-grid">
         <label>
           Company
           <input name="company" required maxLength={120} />
@@ -93,7 +94,7 @@ export function QuickAddForm({
         </label>
       </div>
       <Disclosure variant="link" label="More details" className="mt-3">
-        <div className="form-grid">
+        <div className={FORM_GRID} data-ui="form-grid">
           <label>
             Job URL (optional)
             <input name="jobUrl" type="url" placeholder="https://" />
@@ -142,7 +143,7 @@ export function DetailsForm({ app }: { app: JobApplication }) {
     <ActionForm
       action={detailsAction}
       label="Edit details"
-      className="dsa-form"
+      className={DSA_FORM}
       closeOnSuccess
     >
       <input type="hidden" name="id" value={app.id} />
@@ -153,7 +154,7 @@ export function DetailsForm({ app }: { app: JobApplication }) {
       >
         Basics
       </h3>
-      <div className="form-grid">
+      <div className={FORM_GRID} data-ui="form-grid">
         <label>
           Company
           <input name="company" required defaultValue={app.company} />
@@ -208,7 +209,7 @@ export function DetailsForm({ app }: { app: JobApplication }) {
       <h3 className={FORM_SECTION} data-panel-focus="contacts" tabIndex={-1}>
         Contacts
       </h3>
-      <div className="form-grid">
+      <div className={FORM_GRID} data-ui="form-grid">
         <label>
           Recruiter
           <input name="recruiterName" defaultValue={app.recruiterName ?? ''} />
@@ -250,14 +251,14 @@ export function DetailsForm({ app }: { app: JobApplication }) {
           defaultValue={app.jobDescription ?? ''}
         />
       </label>
-      <Button className="secondary">Save details</Button>
+      <Button variant="secondary">Save details</Button>
     </ActionForm>
   );
 }
 
 function FollowUpFields({ app }: { app?: JobApplication }) {
   return (
-    <div className="form-grid">
+    <div className={FORM_GRID} data-ui="form-grid">
       <label>
         Next action
         <input
@@ -293,7 +294,7 @@ export function FollowUpForm({ app }: { app: JobApplication }) {
     <ActionForm
       action={followUpAction}
       label="Edit next action"
-      className="dsa-form"
+      className={DSA_FORM}
       broadcast="next-action"
       closeOnSuccess
     >
@@ -308,7 +309,7 @@ export function FollowUpDoneForm({ app }: { app: JobApplication }) {
     <ActionForm
       action={followUpDoneAction}
       label="Complete next action"
-      className="dsa-form"
+      className={DSA_FORM}
       resetOnSuccess
       broadcast="next-action"
       closeOnSuccess
@@ -348,7 +349,7 @@ export const ZoneOptions = () => (
 function WhenFields({ zone, round }: { zone: string; round?: InterviewRound }) {
   const z = round?.timezone ?? zone;
   return (
-    <div className="form-grid">
+    <div className={FORM_GRID} data-ui="form-grid">
       <label>
         Date
         <input
@@ -395,7 +396,7 @@ export function RoundForm({
     <ActionForm
       action={roundAction}
       label="Add interview"
-      className="dsa-form"
+      className={DSA_FORM}
       resetOnSuccess
       draft={`round:${applicationId}`}
       broadcast="rounds"
@@ -403,7 +404,7 @@ export function RoundForm({
     >
       <input type="hidden" name="applicationId" value={applicationId} />
       <input type="hidden" name="requestId" value={randomUUID()} />
-      <div className="form-grid">
+      <div className={FORM_GRID} data-ui="form-grid">
         <label>
           Type
           <select name="type" defaultValue="CODING">
@@ -421,12 +422,12 @@ export function RoundForm({
         </label>
       </div>
       <WhenFields zone={zone} />
-      <label className="check">
+      <label className={CHECK} data-ui="check">
         <input type="checkbox" name="addToSchedule" defaultChecked /> Add to my
         schedule (Today and the calendar)
       </label>
       <Disclosure variant="link" label="More details" className="mt-3">
-        <div className="form-grid">
+        <div className={FORM_GRID} data-ui="form-grid">
           <label>
             Interviewers (optional)
             <input name="interviewers" maxLength={300} />
@@ -454,11 +455,11 @@ export function RoundDetailsForm({ round }: { round: InterviewRound }) {
     <ActionForm
       action={roundDetailsAction}
       label="Edit interview"
-      className="dsa-form"
+      className={DSA_FORM}
       closeOnSuccess
     >
       <input type="hidden" name="id" value={round.id} />
-      <div className="form-grid">
+      <div className={FORM_GRID} data-ui="form-grid">
         <label>
           Title
           <input name="title" required defaultValue={round.title} />
@@ -500,7 +501,7 @@ export function RescheduleForm({ round }: { round: InterviewRound }) {
     <ActionForm
       action={rescheduleAction}
       label="Reschedule interview"
-      className="dsa-form"
+      className={DSA_FORM}
       closeOnSuccess
     >
       <input type="hidden" name="id" value={round.id} />
@@ -530,7 +531,7 @@ export function ResultForm({
     <ActionForm
       action={resultAction}
       label="Log interview result"
-      className="dsa-form"
+      className={DSA_FORM}
       broadcast={`round-${round.id}`}
       closeOnSuccess
     >
@@ -557,7 +558,7 @@ export function ResultForm({
           defaultValue={round.outcomeNotes ?? ''}
         />
       </label>
-      <div className="form-grid">
+      <div className={FORM_GRID} data-ui="form-grid">
         <label>
           Topics asked
           <textarea
@@ -619,12 +620,12 @@ export function PrepForm({
     <ActionForm
       action={prepAction}
       label={kind === 'GAP' ? 'Add weak area' : 'Add prep item'}
-      className="dsa-form"
+      className={DSA_FORM}
       resetOnSuccess
     >
       <input type="hidden" name="roundId" value={roundId} />
       <input type="hidden" name="kind" value={kind} />
-      <div className="form-grid">
+      <div className={FORM_GRID} data-ui="form-grid">
         <label>
           {kind === 'GAP' ? 'Weak area' : 'Prep item'}
           <input
@@ -650,7 +651,7 @@ export function PrepForm({
           </select>
         </label>
       </div>
-      <Button className="secondary">
+      <Button variant="secondary">
         {kind === 'GAP' ? 'Add weak area' : 'Add prep item'}
       </Button>
     </ActionForm>
@@ -661,7 +662,7 @@ export function NoteForm({ id }: { id: string }) {
     <ActionForm
       action={jobNoteAction}
       label="Add timeline note"
-      className="dsa-form"
+      className={DSA_FORM}
       resetOnSuccess
       draft={`job-note:${id}`}
     >
@@ -671,7 +672,7 @@ export function NoteForm({ id }: { id: string }) {
         Timeline note
         <textarea name="note" rows={2} required maxLength={4000} />
       </label>
-      <Button className="secondary">Add note</Button>
+      <Button variant="secondary">Add note</Button>
     </ActionForm>
   );
 }
@@ -686,10 +687,10 @@ export function JobReminderForm({
     <ActionForm
       action={jobReminderAction}
       label="Job reminders"
-      className="dsa-form"
+      className={DSA_FORM}
       closeOnSuccess
     >
-      <label className="check">
+      <label className={CHECK} data-ui="check">
         <input
           type="checkbox"
           name="followUpEnabled"
@@ -706,7 +707,7 @@ export function JobReminderForm({
           defaultValue={followUp?.preferredTime ?? '09:00'}
         />
       </label>
-      <label className="check">
+      <label className={CHECK} data-ui="check">
         <input
           type="checkbox"
           name="interviewEnabled"
@@ -725,7 +726,7 @@ export function JobReminderForm({
           defaultValue={interview?.offsetMinutes ?? 60}
         />
       </label>
-      <Button className="secondary">Save</Button>
+      <Button variant="secondary">Save</Button>
     </ActionForm>
   );
 }
@@ -745,7 +746,7 @@ export function ScheduleInterviewForm({
       label={name ? `${text}: ${name}` : text}
     >
       <input type="hidden" name="id" value={roundId} />
-      <Button variant="secondary" className="small">
+      <Button variant="secondary" size="small">
         {text}
       </Button>
     </ActionForm>
@@ -764,7 +765,7 @@ export function FormatsForm({
     <ActionForm
       action={formatsAction}
       label="Interview formats"
-      className="dsa-form"
+      className={DSA_FORM}
       closeOnSuccess
     >
       <input type="hidden" name="id" value={id} />
@@ -773,7 +774,7 @@ export function FormatsForm({
           Rounds this company uses
         </legend>
         {practiceFormats.map((f) => (
-          <label className="check" key={f}>
+          <label className={CHECK} data-ui="check" key={f}>
             <input
               type="checkbox"
               name="formats"

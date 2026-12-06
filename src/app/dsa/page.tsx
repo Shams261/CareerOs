@@ -55,6 +55,21 @@ import {
   practiceLessons,
   solvedIndependently,
 } from '@/features/dsa/page-data';
+import { buttonProps } from '@/components/ui/button-class';
+import {
+  CARD,
+  CARD_FLAT,
+  EYEBROW,
+  MUTED,
+  PLAIN_LIST,
+  PRACTICE_FACTS,
+  SECTION_HEAD,
+  SETUP_CARD,
+  TODAY_UTIL,
+  pillClass,
+  ui,
+} from '@/components/ui/classes';
+import { PAGE_HEAD_BUTTONS } from '@/components/ui/classes';
 export const metadata = { title: 'Practice' };
 
 const tone = { RED: 'danger', YELLOW: 'warning', GREEN: 'success' } as const;
@@ -78,13 +93,13 @@ const DUE_ROW =
 const DUE_PILL = `${PRACTICE_PILL} phone:col-start-2 phone:row-start-2 phone:justify-self-end`;
 const DUE_DATE =
   'min-w-14 text-right text-[13px] whitespace-nowrap text-meta tabular-nums';
-const ROW_META = 'muted col-start-1 text-[13px]';
+const ROW_META = ui(MUTED, 'col-start-1 text-[13px]');
 // A row of the Topics panel: the name wraps, and its actions sit under it from the left; an
 // open Edit form takes the row's whole width.
 const TOPIC_ROW =
   'grid grid-cols-[minmax(0,1fr)] items-center gap-x-4 gap-y-0.5 border-t border-t-divider px-0 py-3 first:[border-top:0]';
 const TOPIC_ACTIONS =
-  'flex flex-wrap items-center justify-start gap-x-4 gap-y-2 [&_.disclosure-panel]:col-[1/-1] [&_.disclosure-panel]:basis-full [&>.disclosure]:contents';
+  'flex flex-wrap items-center justify-start gap-x-4 gap-y-2 [&_[data-ui~=disclosure-panel]]:col-[1/-1] [&_[data-ui~=disclosure-panel]]:basis-full [&>[data-ui~=disclosure]]:contents';
 const dayLabel = (day: string) =>
   formatInTimeZone(new Date(`${day}T12:00:00Z`), 'UTC', 'd MMM');
 
@@ -319,7 +334,7 @@ export default async function Dsa({
       .join(' · ');
   return (
     <>
-      <div className="page-head is-practice">
+      <div className={`page-head is-practice ${PAGE_HEAD_BUTTONS}`}>
         <h1>Practice</h1>
         {topics.length > 0 && (
           <div className="page-head-actions">
@@ -327,12 +342,21 @@ export default async function Dsa({
                 in More; on a phone Add a problem joins them and the primary takes its own
                 row under the title. */}
             <UtilityMenu>
-              <PanelButton panel="topics" className="link-button today-util">
+              <PanelButton
+                panel="topics"
+                {...buttonProps(
+                  { variant: 'link', hook: 'today-util' },
+                  TODAY_UTIL,
+                )}
+              >
                 Topics
               </PanelButton>
               {problems.length >= 4 && (
                 <Link
-                  className="link-button today-util"
+                  {...buttonProps(
+                    { variant: 'link', hook: 'today-util' },
+                    TODAY_UTIL,
+                  )}
                   href="/dsa/drill"
                   prefetch={false}
                 >
@@ -341,14 +365,18 @@ export default async function Dsa({
               )}
               <PanelButton
                 panel="add-problem"
-                className="link-button today-util hidden phone:flex"
+                {...buttonProps(
+                  { variant: 'link', hook: 'today-util' },
+                  TODAY_UTIL,
+                  'hidden phone:flex',
+                )}
               >
                 Add a problem
               </PanelButton>
             </UtilityMenu>
             <PanelButton
               panel="add-problem"
-              className="button secondary phone:hidden"
+              {...buttonProps({ variant: 'secondary' }, 'phone:hidden')}
             >
               Add a problem
             </PanelButton>
@@ -367,9 +395,9 @@ export default async function Dsa({
         </SidePanel>
       )}
       {!topics.length ? (
-        <section className="card setup-card" aria-labelledby="setup-heading">
+        <section className={SETUP_CARD} aria-labelledby="setup-heading">
           <RumiPose pose="thinking" size={104} className="mb-3.5 block" />
-          <p className="eyebrow">Start here</p>
+          <p className={EYEBROW}>Start here</p>
           <h2 id="setup-heading">Practice is organised by topic.</h2>
           <p>
             Add the topic you are working on now. Problems and revisions hang
@@ -384,12 +412,15 @@ export default async function Dsa({
               recall that is due, then the next lesson or problem. One Start, here. */}
           {rec && recHref && (
             <section
-              className="card mb-4 flex flex-wrap items-center gap-x-4 gap-y-3 p-4"
+              className={ui(
+                CARD,
+                'mb-4 flex flex-wrap items-center gap-x-4 gap-y-3 p-4',
+              )}
               aria-label="Next in Practice"
               id="due-today-heading"
             >
               <div className="min-w-0 flex-1 basis-64">
-                <p className="eyebrow m-0">{recEyebrow}</p>
+                <p className={ui(EYEBROW, 'm-0')}>{recEyebrow}</p>
                 <Link
                   className="mt-1 block text-[1.1rem] font-semibold text-ink no-underline hover:underline"
                   href={recHref}
@@ -400,7 +431,7 @@ export default async function Dsa({
               </div>
               {rec.reason === 'unfinished' && rec.blockId ? (
                 <Link
-                  className="button"
+                  {...buttonProps({})}
                   href={`/focus?block=${rec.blockId}`}
                   prefetch={false}
                 >
@@ -420,7 +451,7 @@ export default async function Dsa({
               is due; the week's counts live on Progress. The progress is counted over every
               active problem of the phase, whatever the filters (WI-147). */}
           <div className="mb-5 flex items-center justify-between gap-4">
-            <p className="status-line practice-facts m-0">
+            <p className={ui(PRACTICE_FACTS, 'm-0')} data-ui="practice-facts">
               {active ? (
                 <>
                   <span>
@@ -444,7 +475,10 @@ export default async function Dsa({
                 <span>
                   <PanelButton
                     panel="revision-queue"
-                    className="link-button text-[length:inherit] font-semibold"
+                    {...buttonProps(
+                      { variant: 'link' },
+                      'text-[length:inherit] font-semibold',
+                    )}
                   >
                     {dueCount} due for revision{' '}
                     <ArrowRight size={14} aria-hidden="true" />
@@ -462,7 +496,7 @@ export default async function Dsa({
             id="revision-queue"
             title={`Due for revision · ${dueCount}`}
           >
-            <ol className="plain-list">
+            <ol className={PLAIN_LIST}>
               {queue.map((p) => {
                 const ladder = ladderState(p, day);
                 return (
@@ -474,11 +508,11 @@ export default async function Dsa({
                     >
                       {p.title}
                     </Link>
-                    <span className={`pill ${tone[p.confidence]} ${DUE_PILL}`}>
+                    <span className={pillClass(tone[p.confidence], DUE_PILL)}>
                       {confidenceWord(p.confidence)}
                     </span>
                     <span className={DUE_DATE}>
-                      <span className={`pill warning ${DUE_PILL}`}>
+                      <span className={pillClass('warning', DUE_PILL)}>
                         {ladderLine(ladder, dayLabel) ?? 'Due today'}
                       </span>
                     </span>
@@ -499,7 +533,7 @@ export default async function Dsa({
                   >
                     {l.title}
                   </Link>
-                  <span className={`pill warning ${DUE_PILL}`}>
+                  <span className={pillClass('warning', DUE_PILL)}>
                     Revise today
                   </span>
                   <span className={ROW_META}>
@@ -511,15 +545,15 @@ export default async function Dsa({
           </SidePanel>
           <PendingRegion
             as="section"
-            className="card flat"
+            className={CARD_FLAT}
             id="library"
             aria-labelledby="library-heading"
           >
-            <div className="section-head">
+            <div className={SECTION_HEAD} data-ui="section-head">
               <h2 id="library-heading">
                 {phased ? VIEW_LABEL[view] : 'All problems'}
                 {filtering && (
-                  <span className="muted">
+                  <span className={MUTED}>
                     {' '}
                     · {ws.shown} of {ws.listed}
                     {ws.whole && view !== 'all' ? ' in all phases' : ''}
@@ -549,7 +583,7 @@ export default async function Dsa({
               </p>
             )}
             {!problems.length && !lessons.length && (
-              <p className="muted">
+              <p className={MUTED}>
                 No problems yet. Add the first one with the button above, or
                 import a roadmap.
               </p>
@@ -562,7 +596,7 @@ export default async function Dsa({
               />
             )}
             {!groups.length && problems.length > 0 && (
-              <p className="muted">
+              <p className={MUTED}>
                 {filtering
                   ? 'No matching problems.'
                   : 'Nothing in this phase yet.'}
@@ -573,7 +607,7 @@ export default async function Dsa({
             <Disclosure variant="link" label="Add a topic">
               <TopicForm />
             </Disclosure>
-            <ol className="plain-list">
+            <ol className={PLAIN_LIST}>
               {topics.map((t) => {
                 const mine = practiced.filter((p) => p.topicId === t.id);
                 const total = problems.filter((p) => p.topicId === t.id).length;
@@ -584,7 +618,7 @@ export default async function Dsa({
                       <span className={cn(PROBLEM_TITLE, 'whitespace-normal')}>
                         {t.name}
                         {isCurrent && (
-                          <span className="pill success">Current</span>
+                          <span className={pillClass('success')}>Current</span>
                         )}
                       </span>
                       <span className={ROW_META}>
@@ -599,7 +633,10 @@ export default async function Dsa({
                         <ActionForm action={makeCurrentAction}>
                           <input type="hidden" name="id" value={t.id} />
                           <button
-                            className="button secondary small"
+                            {...buttonProps({
+                              variant: 'secondary',
+                              size: 'small',
+                            })}
                             disabled={isCurrent}
                             aria-label={`Make current: ${t.name}`}
                           >

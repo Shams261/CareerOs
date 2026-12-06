@@ -2,6 +2,8 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
+import { linkProps } from '@/components/ui/button-class';
+import { CARD } from '@/components/ui/classes';
 
 /**
  * A bookmark of the DSA roadmap, now that the curriculum is shown in Practice (WI-147). The
@@ -16,10 +18,10 @@ export function LegacyDsaRedirect() {
     router.replace(id ? `/dsa/item/${id}` : '/dsa');
   }, [router]);
   return (
-    <section className="card">
+    <section className={CARD}>
       <p>
         The DSA curriculum is in Practice now.{' '}
-        <Link className="link" href="/dsa" prefetch={false}>
+        <Link {...linkProps()} href="/dsa" prefetch={false}>
           Open Practice
         </Link>
       </p>

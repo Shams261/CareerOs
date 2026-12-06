@@ -13,10 +13,11 @@ import type { BoardGroup } from '@/features/week/board';
 import type { WeekGoalView } from '@/features/week/page-data';
 import { FinishGoal, StartGoal } from './goal-controls';
 import { moveGoalAction, scheduleGoalAction, startGoalAction } from './actions';
+import { buttonProps, linkProps } from '@/components/ui/button-class';
+import { MENU_ITEM, MENU_ITEM_DANGER } from '@/components/ui/classes';
 
 const HEAD =
   'm-0 px-5 pt-4 pb-1 text-[0.72rem] font-bold tracking-[0.1em] text-meta uppercase phone:px-4';
-const ITEM = 'more-menu-item';
 
 /**
  * The Goal page's one list (2026-12-05): the week's goals grouped by day, each once. A row has
@@ -159,7 +160,7 @@ function GoalRow<B>({
           )}
         >
           {g.href ? (
-            <Link className="link" href={g.href} prefetch={false}>
+            <Link {...linkProps()} href={g.href} prefetch={false}>
               {g.title}
             </Link>
           ) : (
@@ -197,7 +198,7 @@ function GoalRow<B>({
           ) : (
             g.href && (
               <Link
-                className="button secondary small"
+                {...buttonProps({ variant: 'secondary', size: 'small' })}
                 href={g.href}
                 prefetch={false}
               >
@@ -220,7 +221,7 @@ function GoalRow<B>({
                 >
                   <input type="hidden" name="goalId" value={g.id} />
                   <input type="hidden" name="day" value={d.day} />
-                  <button className={ITEM}>{d.label}</button>
+                  <button className={MENU_ITEM}>{d.label}</button>
                 </ActionForm>
               ) : (
                 <ActionForm
@@ -230,7 +231,7 @@ function GoalRow<B>({
                 >
                   <input type="hidden" name="id" value={g.id} />
                   <input type="hidden" name="day" value={d.day} />
-                  <button className={ITEM} name="op" value="day">
+                  <button className={MENU_ITEM} name="op" value="day">
                     {d.label}
                   </button>
                 </ActionForm>
@@ -239,7 +240,7 @@ function GoalRow<B>({
             {!timed && group.day && (
               <ActionForm action={weekGoalAction} broadcast="week">
                 <input type="hidden" name="id" value={g.id} />
-                <button className={ITEM} name="op" value="anyday">
+                <button className={MENU_ITEM} name="op" value="anyday">
                   Any day
                 </button>
               </ActionForm>
@@ -293,7 +294,10 @@ function GoalRow<B>({
                   toast
                 >
                   <input type="hidden" name="goalId" value={g.id} />
-                  <button className={ITEM} aria-label={`Start now: ${g.title}`}>
+                  <button
+                    className={MENU_ITEM}
+                    aria-label={`Start now: ${g.title}`}
+                  >
                     Start
                   </button>
                 </ActionForm>
@@ -302,7 +306,7 @@ function GoalRow<B>({
             <ActionForm action={weekGoalAction} broadcast="week">
               <input type="hidden" name="id" value={g.id} />
               <button
-                className={`${ITEM} danger`}
+                className={MENU_ITEM_DANGER}
                 name="op"
                 value="remove"
                 aria-label={`Remove: ${g.title}`}
@@ -321,7 +325,7 @@ function GoalRow<B>({
               <ActionForm action={weekGoalAction} broadcast="week">
                 <input type="hidden" name="id" value={g.id} />
                 <button
-                  className={ITEM}
+                  className={MENU_ITEM}
                   name="op"
                   value="undo"
                   aria-label={`Not done: ${g.title}`}
@@ -333,7 +337,7 @@ function GoalRow<B>({
             <ActionForm action={weekGoalAction} broadcast="week">
               <input type="hidden" name="id" value={g.id} />
               <button
-                className={`${ITEM} danger`}
+                className={MENU_ITEM_DANGER}
                 name="op"
                 value="remove"
                 aria-label={`Remove: ${g.title}`}

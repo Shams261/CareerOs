@@ -1,30 +1,27 @@
 'use client';
 import { useFormStatus } from 'react-dom';
-import { cn } from '@/lib/utils';
+import { buttonClass, buttonHook, type ButtonLook } from './button-class';
 import type { ButtonHTMLAttributes } from 'react';
 
-type Variant = 'primary' | 'secondary' | 'destructive' | 'link';
-const classes: Record<Variant, string> = {
-  primary: 'button',
-  secondary: 'button secondary',
-  destructive: 'button destructive',
-  link: 'link-button',
-};
-
 /**
- * The one button. `variant` picks the look; `className` adds size or tone classes
- * (`small`, `danger`, `mt-3`). Inside an `ActionForm` the fieldset owns the pending state.
+ * The one button. `variant`, `size` and `tone` pick the look; `className` adds the caller's own
+ * utilities (`mt-3`). Inside an `ActionForm` the fieldset owns the pending state.
  */
 export function Button({
   className,
   disabled,
   variant = 'primary',
+  size,
+  tone,
+  hook,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & ButtonLook) {
   const { pending } = useFormStatus();
+  const look = { variant, size, tone, hook };
   return (
     <button
-      className={cn(classes[variant], className)}
+      className={buttonClass(look, className)}
+      data-ui={buttonHook(look)}
       disabled={disabled || pending}
       aria-busy={pending || undefined}
       {...props}

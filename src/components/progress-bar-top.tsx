@@ -1,6 +1,12 @@
 'use client';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { cn } from '@/lib/utils';
+
+/** A thin teal line across the top that grows while a page loads (it simply shows under reduced motion). */
+const BAR =
+  'look:fixed look:top-0 look:left-0 look:z-[60] look:h-0.5 look:w-0 look:bg-primary look:opacity-0 look:[transition:width_1.6s_cubic-bezier(0.1,0.6,0.3,1),opacity_200ms_ease] look:motion-reduce:[transition:none]';
+const BAR_ON = 'look:w-[82%] look:opacity-100 look:motion-reduce:w-full';
 
 /**
  * A 2 px bar at the top of the page while something is on its way (WI-017): a navigation,
@@ -67,7 +73,7 @@ export function NavigationProgress() {
   }, [url]);
   return (
     <div
-      className={`nav-progress${on ? ' is-on' : ''}`}
+      className={cn(BAR, on && BAR_ON)}
       role="progressbar"
       aria-label="Loading"
       aria-hidden={!on}
