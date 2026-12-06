@@ -10,15 +10,7 @@ import { BELL_COOKIE, addCleared } from './bell';
 import { syncSoon } from '@/features/calendar/background';
 import type { ActionState } from '@/lib/action-state';
 import { dateInput } from '@/features/schedule/domain';
-import { FIRST_STEPS_COOKIE } from './first-steps-cookie';
 import { letGoDay } from './let-go';
-
-/** "Skip for now" on the empty account's three steps (WI-065): hidden for 30 days. */
-export async function hideFirstStepsAction() {
-  await owner();
-  (await cookies()).set(FIRST_STEPS_COOKIE, '1', browserCookie(30));
-  revalidatePath('/today');
-}
 
 /** "Let go of yesterday's goals" under Today's top (WI-059, WI-152), with Undo. */
 export async function letGoDayAction(

@@ -36,6 +36,7 @@ export function PassedHero({
   block,
   goal,
   zone,
+  practice = true,
 }: {
   block: {
     id: string;
@@ -47,6 +48,8 @@ export function PassedHero({
   /** The week's goal this block is an occurrence of, when it is the owner's own. */
   goal: WeekGoalView | null;
   zone: string;
+  /** With Practice off (WI-153) a problem's goal is done here, not on its hidden page. */
+  practice?: boolean;
 }) {
   return (
     <section className={CARD} aria-label="Planned time has passed">
@@ -65,7 +68,7 @@ export function PassedHero({
         </p>
       </div>
       <div className={ROW}>
-        {block.dsaProblemId ? (
+        {block.dsaProblemId && practice ? (
           <Link
             {...buttonProps({})}
             href={`/dsa/${block.dsaProblemId}?block=${block.id}`}

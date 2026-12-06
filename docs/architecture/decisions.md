@@ -831,3 +831,24 @@ Persona, banned words, the never-read fields, the write classes and the model ar
 - Features are hidden, not deleted: the Rumi noticed rows, Today's live Day Print, the launcher's end-of-day states and the fixed-mix "This week" of the Roadmap page have no entry point. Their code stays until WI-153 decides.
 - Public sign-up, onboarding, the Practice and Jobs switches and the wider merge of reminder types are not part of this decision (WI-153 and later).
 - "Offline" in the brief was read as work done away from the app or its timer. The app still needs a connection to record it.
+
+## ADR-037 — Any person: four reminders, Practice and Jobs as areas, a first screen
+
+**Status:** Accepted (2026-12-06, the owner's four choices of that day; WI-153). Amends ADR-035 (Rumi's reminders as one switch) and ADR-036 (thirteen reminder kinds left as they were; the first run of an empty workspace).
+
+**Context.** ADR-036 gave the app one shape that anyone could follow, but three things still assumed the owner: reminders came in thirteen kinds, several without a switch; Practice and Jobs were always in the menu, the bell and Rumi; and a new workspace was fixed to Toronto, with DSA and job-seeker examples in every form. Sign-in stays the owner's alone.
+
+**Decision.**
+
+- **Four reminders, each with its own switch.** Plan (the day's plan an hour before the first goal), Goal (before a goal, and after a start that passed with nothing begun), Wrap (the evening recovery, `wrapDelivery` unchanged), and Revision due (Practice and roadmap revisions once a day, kept in the `TECHNICAL_REVIEW` and `DSA_REVISION` preference rows). `User.remindPlan`, `remindGoal` and `remindWrap` replace `rumiReminders`, which the migration copied into all three and nothing reads. Jobs' follow-up and interview reminders stay and follow the Jobs switch. Study nudges, the daily review, the missed check-in, the older before and after reminders and the weekly review reminder send nothing; their rows, enum values and models stay.
+- **Practice and Jobs are areas.** `User.practiceOn` and `jobsOn` (default on). Off hides the area from the menu, the phone bar (Roadmap takes Practice's place), the command bar, the bell, Home, Rumi's tools and prompt, Progress, the weekly review, the setup steps and the reminders. Its pages show one line with the way to turn it on; nothing is redirected, deleted or changed, the export stays complete and its actions still work. `src/features/areas/domain.ts` is the one rule every place reads. With both on, Rumi's prompt is byte for byte as before.
+- **A first screen for a new person.** Three steps on one card: the timezone (the browser's, changeable), an optional Target, and the first goal, with two ticks for Practice and Jobs. The timezone is also editable in Settings → Account. A change is validated as an IANA zone and moves the user and their notification preferences together under the owner lock.
+- **Plain examples and the owner's own kinds.** Forms suggest everyday examples. A goal's kind is suggested from the kinds the owner has used, then a short general list, then DSA and Job search only while their area is on. Focus time compares kinds by `categoryKey`, so "Work" and WORK are one kind.
+
+**Consequences.**
+
+- One migration, `20261206000000_any_person`, adds five columns and copies the old switch.
+- A page under a hidden area still runs its own queries when its address is typed; no link leads there.
+- A goal that is a problem keeps its link to Practice; with Practice off, Home's Done finishes it in place.
+- The Google calendar's own timezone does not follow a change; event times are exact instants either way.
+- Deleting what WI-152 hid waits for two weeks of use (`docs/WI-152-HANDOFF.md`, section 5).

@@ -37,6 +37,7 @@ import {
   ui,
 } from '@/components/ui/classes';
 import { cn } from '@/lib/utils';
+import { ALL_AREAS, type Areas } from '@/features/areas/domain';
 
 // Next week's interviews and follow-ups: the day in a column of its own, a rule between rows.
 const NEXT_ROWS = 'mx-0 mt-0 mb-3 grid gap-0';
@@ -48,7 +49,14 @@ const NEXT_LINK = linkProps('inline-block px-0 py-0.5 text-[length:inherit]');
 const NEXT_WHO = ui(MUTED, 'col-start-2 text-[13px] phone:col-start-1');
 
 /** Step 3, Next week: priorities, the next week card and closing the week (WI-097). */
-export function PlanStep({ v }: { v: ReviewView }) {
+export function PlanStep({
+  v,
+  areas = ALL_AREAS,
+}: {
+  v: ReviewView;
+  /** WI-153: an area that is off adds nothing to next week's facts. */
+  areas?: Areas;
+}) {
   const {
     zone,
     today,
@@ -101,7 +109,7 @@ export function PlanStep({ v }: { v: ReviewView }) {
         {next && (
           <section className={CARD} aria-labelledby="next-heading">
             <h2 id="next-heading">Next week · {shortWeekLabel(nextMonday)}</h2>
-            {next.jobs.interviews.length > 0 && (
+            {areas.jobs && next.jobs.interviews.length > 0 && (
               <ul className={ui(PLAIN_LIST, NEXT_ROWS)}>
                 {next.jobs.interviews.map((i) => (
                   <li key={i.id} className={NEXT_ROW}>
@@ -126,7 +134,7 @@ export function PlanStep({ v }: { v: ReviewView }) {
                 ))}
               </ul>
             )}
-            {next.jobs.followUps.length > 0 && (
+            {areas.jobs && next.jobs.followUps.length > 0 && (
               <ul className={ui(PLAIN_LIST, NEXT_ROWS)}>
                 {next.jobs.followUps.map((a) => (
                   <li key={a.id} className={NEXT_ROW}>
@@ -150,20 +158,24 @@ export function PlanStep({ v }: { v: ReviewView }) {
             {/* The facts that matter for planning; the reminders fold in (WI-097). */}
             <dl className={ui(JOB_FACTS, 'mt-4')}>
               <Fact label="Days planned" value={`${next.generatedDays} of 7`} />
-              {next.dsa.topic && (
+              {areas.practice && next.dsa.topic && (
                 <Fact label="DSA topic" value={next.dsa.topic} />
               )}
-              <Fact label="DSA revisions due" value={next.dsa.revisionsDue} />
+              {areas.practice && (
+                <Fact label="DSA revisions due" value={next.dsa.revisionsDue} />
+              )}
               {next.learning.reviewsDue > 0 && (
                 <Fact
                   label="Technical reviews due"
                   value={next.learning.reviewsDue}
                 />
               )}
-              <Fact
-                label="Applications needing action"
-                value={next.jobs.actionRequired}
-              />
+              {areas.jobs && (
+                <Fact
+                  label="Applications needing action"
+                  value={next.jobs.actionRequired}
+                />
+              )}
               <Fact
                 label="Reminders on"
                 value={

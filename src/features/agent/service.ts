@@ -80,6 +80,7 @@ import {
   type WriteAction,
 } from './write-domain';
 import { isWrite } from '@/features/agent/text';
+import { areasOf, type AreaFlags } from '@/features/areas/domain';
 import { newSuggestion, proposeBlocks } from './plans';
 import {
   planAhead,
@@ -185,7 +186,7 @@ export async function removeMemory(user: ScheduleUser, id: string) {
  * the names of the tools used, the rounds and the cost.
  */
 export async function sendMessage(
-  user: ScheduleUser,
+  user: ScheduleUser & AreaFlags,
   input: {
     conversationId?: string | null;
     text: unknown;
@@ -206,6 +207,8 @@ export async function sendMessage(
   const cfg = aiConfig();
   if (!cfg) throw new AiRefusal(UNAVAILABLE);
   const text = messageInput.parse(input.text);
+  // WI-153: Practice and Jobs can be off; Rumi then has neither their tools nor their lines.
+  const areas = areasOf(user);
   await ready(user, cfg, now, fetcher, { requireEnabled: false });
   const { conversationId, history } = await locked(user.id, async (tx) => {
     const hour = new Date(+now - 3600_000),
@@ -307,6 +310,7 @@ export async function sendMessage(
         ]
           .filter(Boolean)
           .join(' '),
+        areas,
         planUntil: planWindow(dayKey(now, user.timezone)).last,
         planAhead: planAhead(dayKey(now, user.timezone)).last,
         goal: goal
@@ -361,8 +365,8 @@ export async function sendMessage(
         user,
         cfg,
         feature: 'AGENT_CHAT',
-        body: chatBody(messages, final),
-        reserve: chatReservation(messages),
+        body: chatBody(messages, final, areas),
+        reserve: chatReservation(messages, areas),
         now,
         fetcher,
         words: WORDS,
@@ -391,7 +395,7 @@ export async function sendMessage(
           tool_calls: calls,
         });
         for (const call of calls.slice(0, 6)) {
-          const read = readToolCall(call);
+          const read = readToolCall(call, areas);
           let result: unknown;
           if (!read.ok) result = { error: read.error };
           else {
@@ -554,7 +558,7 @@ export type AskResult =
  * streaming route, which passes `onRead` to show each read as it starts.
  */
 export async function askRumi(
-  user: ScheduleUser,
+  user: ScheduleUser & AreaFlags,
   conversationId: string | null,
   text: string,
   onRead?: (tool: string) => void,

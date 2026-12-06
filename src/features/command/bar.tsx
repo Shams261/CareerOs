@@ -15,7 +15,9 @@ import { closePanel, openPanel } from '@/components/side-panel';
 import { addNoteAction } from '@/features/notes/actions';
 import { OPEN_ITEM_EVENT } from '@/features/roadmap/events';
 import { askRumi } from '@/features/agent/events';
+import type { Areas } from '@/features/areas/domain';
 import {
+  forAreas,
   noteCommand,
   askCommand,
   openKeyLabel,
@@ -126,7 +128,7 @@ export function CommandButton() {
  * Running a command only opens a page, a panel or a control the owner then uses, except
  * "Add a note", which saves the typed words as a note to self.
  */
-export function CommandBar() {
+export function CommandBar({ areas }: { areas: Areas }) {
   const router = useRouter();
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -219,13 +221,14 @@ export function CommandBar() {
       [
         ...today,
         ...(q && found.q === q ? found.commands : []),
-        ...PLACES,
+        // The places of the areas that are on (WI-153); the server filters the rest.
+        ...forAreas(PLACES, areas),
         ...(ask ? [ask] : []),
         ...(note ? [note] : []),
       ],
       q,
     );
-  }, [query, today, found]);
+  }, [query, today, found, areas]);
   const current = Math.min(active, Math.max(0, results.length - 1));
 
   const run = async (command: Command) => {

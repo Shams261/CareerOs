@@ -1,44 +1,9 @@
 'use server';
-import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { db, owner } from './db';
-import { localTime } from '@/lib/validation';
-import { failure, runAction } from './action';
+import { runAction } from './action';
 import type { ActionState } from '@/lib/action-state';
-/** Form-state wrapper so Settings can show "Preference saved." like every other form. */
-export async function reminderAction(
-  _state: ActionState,
-  form: FormData,
-): Promise<ActionState> {
-  try {
-    await saveReminder(form);
-    return { ok: true, message: 'Preference saved.' };
-  } catch (error) {
-    return {
-      message:
-        error instanceof z.ZodError
-          ? 'Enter the reminder time as HH:MM.'
-          : failure(error, 'reminders'),
-    };
-  }
-}
-async function saveReminder(form: FormData) {
-  const user = await owner();
-  const time = localTime.parse(form.get('preferredTime'));
-  await db().notificationPreference.upsert({
-    where: { userId_type: { userId: user.id, type: 'DAILY_PROGRESS' } },
-    create: {
-      userId: user.id,
-      type: 'DAILY_PROGRESS',
-      enabled: form.get('enabled') === 'on',
-      preferredTime: time,
-      timezone: user.timezone,
-    },
-    update: { enabled: form.get('enabled') === 'on', preferredTime: time },
-  });
-  revalidatePath('/settings');
-}
-/** The same, for `ActionForm`: several ids at once (a merged row), one confirmation. */
+/** Marks notifications read, for `ActionForm`: several ids at once (a merged row), one confirmation. */
 export async function readNotificationAction(
   _state: ActionState,
   form: FormData,

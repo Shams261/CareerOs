@@ -14,8 +14,10 @@ vi.mock('server-only', () => ({}));
 const { client } = vi.hoisted(() => ({ client: { value: null as unknown } }));
 vi.mock('@/server/db', () => ({ db: () => client.value }));
 import { processNotifications } from '../src/features/notifications/service';
+import { locked } from '../src/server/lock';
 import {
   closeNudges,
+  processStudyNudges,
   saveNudgeSetting,
   todaysNudge,
 } from '../src/features/nudges/service';
@@ -135,6 +137,15 @@ describe.skipIf(!url)('coach notifications (PostgreSQL)', () => {
       },
     });
   }
+  // WI-153: the reminder job no longer sends study nudges; the hidden sender is run directly,
+  // as the job did, until the later delete.
+  const nudgesAt = async (now: Date) => {
+    const u = await prisma.user.findUniqueOrThrow({
+      where: { id: user.id },
+      include: { studyNudges: true },
+    });
+    await locked(u.id, (tx) => processStudyNudges(tx, u, u.studyNudges, now));
+  };
   const rows = (
     type: 'STUDY_MORNING' | 'STUDY_MIDDAY' | 'STUDY_EVENING' | 'STUDY_BLOCK',
   ) =>
@@ -147,10 +158,10 @@ describe.skipIf(!url)('coach notifications (PostgreSQL)', () => {
     const dsa = await block('Two pointers practice', '18:00', '19:30');
     await block('Gym', '17:50', '19:00', day, 'GYM');
     await saveNudgeSetting(user, { ...off, blockStartEnabled: true });
-    await processNotifications(at('18:10'));
+    await nudgesAt(at('18:10'));
     expect(await rows('STUDY_BLOCK')).toHaveLength(0);
-    await processNotifications(at('18:16'));
-    await processNotifications(at('18:30'));
+    await nudgesAt(at('18:16'));
+    await nudgesAt(at('18:30'));
     const sent = await rows('STUDY_BLOCK');
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({
@@ -166,7 +177,7 @@ describe.skipIf(!url)('coach notifications (PostgreSQL)', () => {
     expect(JSON.parse(pushPayload(sent[0])).url).toBe('/today#study-nudge');
     // One a day: a later study block that also starts unbegun is left alone.
     await block('Graphs', '20:00', '21:00');
-    await processNotifications(at('20:20'));
+    await nudgesAt(at('20:20'));
     expect(await rows('STUDY_BLOCK')).toHaveLength(1);
     // Today shows it as the block card; closing the day's nudges answers it.
     expect(await todaysNudge(user, day)).toMatchObject({
@@ -188,14 +199,19 @@ describe.skipIf(!url)('coach notifications (PostgreSQL)', () => {
         startedAt: at('18:05'),
       },
     });
-    await processNotifications(at('18:20'));
+    await nudgesAt(at('18:20'));
     expect(await rows('STUDY_BLOCK')).toHaveLength(0);
   });
 
-  it('speaks for study blocks instead of the older upcoming and overdue reminders', async () => {
+  it('speaks for study blocks, and the older upcoming and overdue reminders are retired (WI-153)', async () => {
     const dsa = await block('Two pointers practice', '18:00', '19:30');
     const gym = await block('Gym', '18:00', '19:00', day, 'GYM');
     await saveNudgeSetting(user, { ...off, blockStartEnabled: true });
+    // Rumi's own Goal reminder is off here, so only the older rows could name a goal.
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { remindPlan: false, remindGoal: false, remindWrap: false },
+    });
     await prisma.notificationPreference.createMany({
       data: [
         {
@@ -212,21 +228,18 @@ describe.skipIf(!url)('coach notifications (PostgreSQL)', () => {
         },
       ],
     });
-    await processNotifications(at('17:55'));
-    await processNotifications(at('19:20'));
+    for (const t of [at('17:55'), at('19:20')]) {
+      await nudgesAt(t);
+      await processNotifications(t);
+    }
     const all = await prisma.notificationLog.findMany({
       where: { userId: user.id },
     });
     expect(
       all.filter((r) => r.dedupeKey.includes(dsa.id)).map((r) => r.type),
     ).toEqual(['STUDY_BLOCK']);
-    // Other blocks keep their reminders.
-    expect(
-      all
-        .filter((r) => r.dedupeKey.includes(gym.id))
-        .map((r) => r.type)
-        .sort(),
-    ).toEqual(['OVERDUE_TASK', 'UPCOMING_BLOCK']);
+    // Other goals no longer get the retired reminders, though their rows are switched on.
+    expect(all.filter((r) => r.dedupeKey.includes(gym.id))).toEqual([]);
   });
 
   it('fills the morning plan and the evening check-in with the day’s facts', async () => {
@@ -238,12 +251,12 @@ describe.skipIf(!url)('coach notifications (PostgreSQL)', () => {
       morningEnabled: true,
       eveningEnabled: true,
     });
-    await processNotifications(at('08:05'));
+    await nudgesAt(at('08:05'));
     const [morning] = await rows('STUDY_MORNING');
     expect(morning.body).toMatch(
       /^Today: 18:00–19:00 Two pointers practice\. Yesterday 18:00–21:00 Coding had no session recorded\. /,
     );
-    await processNotifications(at('19:45'));
+    await nudgesAt(at('19:45'));
     const [evening] = await rows('STUDY_EVENING');
     expect(evening.body).toMatch(
       /Left today: 18:00–19:00 Two pointers practice\. Tomorrow starts with 07:30–08:15 DSA warm-up\.$/,
@@ -280,7 +293,7 @@ describe.skipIf(!url)('coach notifications (PostgreSQL)', () => {
       await saveNudgeSetting(user, rumiOn);
       await subscribe();
       const t = at('08:05');
-      await processNotifications(t);
+      await nudgesAt(t);
       let [morning] = await rows('STUDY_MORNING');
       expect(morning.metadata).toMatchObject({ rumi: 'pending' });
       expect(morning.body).toMatch(
@@ -326,7 +339,7 @@ describe.skipIf(!url)('coach notifications (PostgreSQL)', () => {
         kind: 'morning',
         rumi: true,
       });
-      await processNotifications(at('08:30'));
+      await nudgesAt(at('08:30'));
       expect(await writeRumiLines(at('08:30'), r.fetcher)).toEqual({
         written: 0,
         fallback: 0,
@@ -347,7 +360,7 @@ describe.skipIf(!url)('coach notifications (PostgreSQL)', () => {
       await saveNudgeSetting(user, rumiOn);
       await subscribe();
       const t = at('08:05');
-      await processNotifications(t);
+      await nudgesAt(t);
       const r = lineRouter([
         new Error('ECONNREFUSED'),
         new Error('ECONNREFUSED'),
@@ -399,7 +412,7 @@ describe.skipIf(!url)('coach notifications (PostgreSQL)', () => {
       await block('Two pointers practice', '18:00', '19:00');
       await saveNudgeSetting(user, rumiOn);
       const t = at('08:05');
-      await processNotifications(t);
+      await nudgesAt(t);
       const r = lineRouter([
         'You have 7 blocks today, so begin now.',
         'Two pointers practice waits at 18:00. One problem is a fine start.',
@@ -434,7 +447,7 @@ describe.skipIf(!url)('coach notifications (PostgreSQL)', () => {
       await block('Two pointers practice', '18:00', '19:00');
       await block('DSA warm-up', '07:30', '08:15', '2026-10-28');
       await saveNudgeSetting(user, rumiOn);
-      await processNotifications(at('13:10'));
+      await nudgesAt(at('13:10'));
       const [midday] = await rows('STUDY_MIDDAY');
       expect(midday.body).toMatch(
         /Next: 18:00–19:00 Two pointers practice, in 4 h 50 min\.$/,
@@ -474,7 +487,7 @@ describe.skipIf(!url)('coach notifications (PostgreSQL)', () => {
           endedAt: at('18:40'),
         },
       });
-      await processNotifications(at('19:45'));
+      await nudgesAt(at('19:45'));
       const [evening] = await rows('STUDY_EVENING');
       expect(evening.title).toBe('This evening');
       expect(evening.body).toBe(
@@ -487,7 +500,7 @@ describe.skipIf(!url)('coach notifications (PostgreSQL)', () => {
       delete process.env.OPENROUTER_API_KEY;
       await block('Two pointers practice', '18:00', '19:00');
       await saveNudgeSetting(user, rumiOn);
-      await processNotifications(at('08:05'));
+      await nudgesAt(at('08:05'));
       const [morning] = await rows('STUDY_MORNING');
       expect(morning.metadata).not.toHaveProperty('rumi');
       expect(await writeRumiLines(at('08:05'))).toEqual({

@@ -7,6 +7,7 @@ import { LengthFields, QuickBlockFields } from './quick-fields';
 import { OverlapCheck } from './overlap-check';
 import { LOG_LENGTHS, logDefaults } from './log-time';
 import type { RoutineTemplate } from './templates';
+import { KIND_LIST } from './kinds';
 import {
   blockAction,
   routineAction,
@@ -47,20 +48,14 @@ export const BLOCK_FORM =
   'look:[&>[data-ui~=form-grid]]:mb-0.5 look:[&>label]:mb-0.5';
 export type GoalOption = { id: string; title: string };
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-export function CategoryOptions() {
+/**
+ * The page's one kind list (WI-153): the owner's own kinds first, then general ones
+ * (`kindSuggestions`). Every Kind and Category field on the page points to it.
+ */
+export function CategoryOptions({ kinds }: { kinds: string[] }) {
   return (
-    <datalist id="activity-categories">
-      {[
-        'DSA',
-        'SYSTEM_DESIGN',
-        'TECHNICAL',
-        'JOB_SEARCH',
-        'LINKEDIN',
-        'GYM',
-        'WORK',
-        'PERSONAL',
-        'OTHER',
-      ].map((c) => (
+    <datalist id={KIND_LIST}>
+      {kinds.map((c) => (
         <option key={c} value={c} />
       ))}
     </datalist>
@@ -71,6 +66,7 @@ export function BlockForm({
   zone,
   goals,
   block,
+  kinds,
   defaultStart = '09:00',
   defaultEnd = '10:00',
 }: {
@@ -78,6 +74,8 @@ export function BlockForm({
   zone: string;
   goals: GoalOption[];
   block?: TimeBlock;
+  /** The kinds offered as chips (WI-153), the owner's own first. */
+  kinds?: string[];
   /** A new block's times; Today passes the next free quarter hour (WI-066). */
   defaultStart?: string;
   defaultEnd?: string;
@@ -137,6 +135,7 @@ export function BlockForm({
       <QuickBlockFields
         defaultTitle={block?.title}
         defaultKind={block?.category}
+        kinds={kinds}
         defaultStart={block ? hhmm(block.plannedStart, zone) : defaultStart}
         defaultEnd={block ? hhmm(block.plannedEnd, zone) : defaultEnd}
         defaultNote={block?.description ?? ''}
@@ -233,7 +232,7 @@ export function RoutineForm({
           required
           maxLength={160}
           defaultValue={routine?.title}
-          placeholder="DSA practice"
+          placeholder="Morning study"
         />
       </label>
       <fieldset>
@@ -261,7 +260,7 @@ export function RoutineForm({
             required
             type="time"
             name="startLocal"
-            defaultValue={routine?.startLocal ?? '07:30'}
+            defaultValue={routine?.startLocal ?? '09:00'}
           />
         </label>
         <label>
@@ -270,7 +269,7 @@ export function RoutineForm({
             required
             type="time"
             name="endLocal"
-            defaultValue={routine?.endLocal ?? '09:00'}
+            defaultValue={routine?.endLocal ?? '10:00'}
           />
         </label>
       </div>
@@ -294,8 +293,8 @@ export function RoutineForm({
               name="category"
               required
               maxLength={80}
-              list="activity-categories"
-              defaultValue={routine?.category ?? 'DSA'}
+              list={KIND_LIST}
+              defaultValue={routine?.category ?? 'Other'}
             />
           </label>
           <label>

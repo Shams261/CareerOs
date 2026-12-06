@@ -17,6 +17,7 @@ import { PanelButton, SidePanel } from './panels';
 import { bellNotifications } from './reads';
 import { buttonProps } from '@/components/ui/button-class';
 import { FORM_MESSAGE } from '@/components/ui/classes';
+import { areasOf, hiddenNotificationTypes } from '@/features/areas/domain';
 
 /**
  * The bell, on every page beside the brand (WI-152; two lists since 2026-12-04). Notifications: what was
@@ -29,28 +30,30 @@ export async function AttentionBell() {
   const user = await owner();
   const now = new Date();
   const today = dayKey(now, user.timezone);
+  // Practice and Jobs can be off (WI-153): an area that is off is not read for the bell.
+  const areas = areasOf(user);
   // The day's interviews, for the prep rows; the bell is on every page, so it reads its own.
-  const interviews: RoundLike[] = (await todaysInterviews(user, today)).map(
-    (r) => ({
-      id: r.id,
-      title: r.title,
-      type: r.type,
-      applicationId: r.applicationId,
-      company: r.application.company,
-      scheduledStart: r.scheduledStart,
-      scheduledEnd: r.scheduledEnd,
-      openPrep: r.prepItems.filter((p) => p.kind === 'PREP' && !p.completed)
-        .length,
-      meetingUrl: r.meetingUrl,
-    }),
-  );
+  const interviews: RoundLike[] = (
+    areas.jobs ? await todaysInterviews(user, today) : []
+  ).map((r) => ({
+    id: r.id,
+    title: r.title,
+    type: r.type,
+    applicationId: r.applicationId,
+    company: r.application.company,
+    scheduledStart: r.scheduledStart,
+    scheduledEnd: r.scheduledEnd,
+    openPrep: r.prepItems.filter((p) => p.kind === 'PREP' && !p.completed)
+      .length,
+    meetingUrl: r.meetingUrl,
+  }));
   const [jobs, roadmap, practice, weekly, reminders] = await Promise.allSettled(
     [
-      jobTodaySummary(user, now),
+      areas.jobs ? jobTodaySummary(user, now) : null,
       revisionDue(user, now),
-      dsaSnapshot(user),
+      areas.practice ? dsaSnapshot(user) : null,
       weeklyReviewOpen(user, now),
-      bellNotifications(user, now),
+      bellNotifications(user, now, hiddenNotificationTypes(areas)),
     ],
   );
   const failed = [
@@ -81,7 +84,7 @@ export async function AttentionBell() {
         ? roadmap.value.map((i) => ({ ...i, cards: i._count.revisionCards }))
         : [],
     practice:
-      practice.status === 'fulfilled'
+      practice.status === 'fulfilled' && practice.value
         ? revisionQueue(
             practice.value.problems,
             dayKey(now, user.timezone),
@@ -101,6 +104,7 @@ export async function AttentionBell() {
     // Notifications have their own list; a to-do is never a reminder's row.
     notifications: [],
     weeklyDue: weekly.status === 'fulfilled' && weekly.value,
+    areas,
   });
   const view = bellView({
     notes: reminders.status === 'fulfilled' ? reminders.value : [],

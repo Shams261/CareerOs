@@ -3,6 +3,7 @@
  * found by typing. Pure: what a command is, how typed words match it, and how results are
  * ranked and grouped. Covered by tests/command.test.ts.
  */
+import { hrefShown, type Areas } from '@/features/areas/domain';
 
 const GROUPS = [
   'Today',
@@ -150,6 +151,18 @@ export const PLACES: Command[] = [
   href,
   keywords,
 }));
+
+/**
+ * Only the commands of the areas that are on (WI-153): no Practice or Jobs group, and no
+ * place, action or result that opens into an area that is off.
+ */
+export const forAreas = (commands: Command[], a: Areas) =>
+  commands.filter(
+    (c) =>
+      (a.practice || c.group !== 'Practice') &&
+      (a.jobs || c.group !== 'Jobs') &&
+      hrefShown(c.href, a),
+  );
 
 /** "Recruiter screen" from `RECRUITER_SCREEN`. */
 export const stageWords = (stage: string) => {

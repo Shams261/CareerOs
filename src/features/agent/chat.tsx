@@ -188,9 +188,12 @@ export function RumiChat({
   study = null,
   onStudyClose,
   brief = null,
+  sees = 'schedule, study, practice and jobs',
 }: {
   /** WI-150: the streak and the week as one line, shown before the first question. */
   brief?: string | null;
+  /** WI-153: what Rumi reads, naming only the areas that are on (`rumiReads`). */
+  sees?: string;
   conversationId: string | null;
   title: string | null;
   initial: Message[];
@@ -444,8 +447,8 @@ export function RumiChat({
           <div className="grid gap-3">
             <RumiPose pose="hello" size={124} className="block" />
             <p className="m-0 text-ink-2">
-              {AGENT_NAME} reads your schedule, study, practice and jobs, and
-              answers from them. It never sees your notes.
+              {AGENT_NAME} reads your {sees}, and answers from them. It never
+              sees your notes.
             </p>
             {brief && (
               <p

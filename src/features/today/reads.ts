@@ -2,6 +2,7 @@ import 'server-only';
 import { BELL_DAYS } from './bell';
 import { db } from '@/server/db';
 import type { ScheduleUser } from '@/server/lock';
+import type { NotificationType } from '@/generated/prisma/client';
 
 /**
  * The bell's notifications: what was sent in the last seven days and is not read yet, Rumi's
@@ -9,11 +10,17 @@ import type { ScheduleUser } from '@/server/lock';
  * the owner's ask: after Clear the panel is empty); the row itself stays in the database.
  * One statement.
  */
-export const bellNotifications = (user: ScheduleUser, now: Date) =>
+export const bellNotifications = (
+  user: ScheduleUser,
+  now: Date,
+  /** WI-153: the kinds of an area that is off (`hiddenNotificationTypes`). */
+  hidden: NotificationType[] = [],
+) =>
   db().notificationLog.findMany({
     where: {
       userId: user.id,
       readAt: null,
+      ...(hidden.length ? { type: { notIn: hidden } } : {}),
       scheduledFor: {
         lte: now,
         gte: new Date(+now - BELL_DAYS * 86_400_000),
@@ -29,16 +36,6 @@ export const bellNotifications = (user: ScheduleUser, now: Date) =>
       readAt: true,
     },
   });
-
-/** A learning focus for the first-run steps: any roadmap item or practice problem begun. */
-export const hasLearningFocus = (user: ScheduleUser) =>
-  Promise.all([
-    db().roadmapItem.count({
-      where: { userId: user.id, status: { not: 'NOT_STARTED' } },
-      take: 1,
-    }),
-    db().dsaAttempt.count({ where: { userId: user.id }, take: 1 }),
-  ]).then(([items, attempts]) => items + attempts > 0);
 
 /**
  * Whether this workspace has ever held a goal: any planned goal of any day, or any goal of any

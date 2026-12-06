@@ -6,11 +6,13 @@ import { dayBounds, dayKey, hhmm, weekdayDate } from '@/lib/time';
 import { shiftDay, weekOf } from '@/lib/day';
 import { generateThroughSunday } from '@/features/schedule/service';
 import { dateInput } from '@/features/schedule/domain';
-import { blockTargets } from '@/features/schedule/page-data';
+import { blockTargets, ownKinds } from '@/features/schedule/page-data';
+import { kindSuggestions } from '@/features/schedule/kinds';
 import { todaysInterviews, jobTodaySummary } from '@/features/jobs/service';
 import { openNotes } from '@/features/notes/service';
 import { revisionDue } from '@/features/roadmap/service';
 import { dsaSnapshot } from '@/features/dsa/service';
+import { areasOf } from '@/features/areas/domain';
 import { noticedFor } from '@/features/noticed/service';
 import { setupState } from '@/features/setup/service';
 import { isDeleted } from '@/features/deletes/domain';
@@ -58,15 +60,17 @@ export async function todayPage(
   const from = monday < yesterday ? monday : yesterday;
   // Start the snapshots the streamed parts read, so they load alongside the page instead of
   // after it (WI-061). They are memoized: the parts take the same promises.
+  // Practice and Jobs can be off (WI-153): an area that is off is not read.
+  const areas = areasOf(user);
   if (isToday)
     for (const preload of [
-      jobTodaySummary(user, now),
+      areas.jobs ? jobTodaySummary(user, now) : null,
       revisionDue(user, now),
-      dsaSnapshot(user),
+      areas.practice ? dsaSnapshot(user) : null,
       noticedFor(user, now),
       setupState(user),
     ])
-      preload.catch(() => undefined);
+      preload?.catch(() => undefined);
   const [
     plan,
     sessions,
@@ -80,6 +84,7 @@ export async function todayPage(
     pastBlocks,
     weekSessions,
     weekRows,
+    ownKindList,
   ] = await Promise.all([
     (isToday
       ? generateThroughSunday(user, today).catch((error) => {
@@ -112,7 +117,7 @@ export async function todayPage(
     // Full rows: the block form lists them; the active one is Today's Target (WI-152).
     ownerTargets(user, now),
     db().routineBlock.count({ where: { userId: user.id } }),
-    todaysInterviews(user, day),
+    areas.jobs ? todaysInterviews(user, day) : [],
     isToday ? openNotes(user.id) : Promise.resolve([]),
     isToday ? todaysNudge(user, day) : Promise.resolve(null),
     day <= today ? stopTime(user.id) : Promise.resolve(null),
@@ -148,6 +153,8 @@ export async function todayPage(
       : Promise.resolve([]),
     // The goals of the day's week (WI-152): the week's list and the day's goals without a time.
     weekGoals(user, weekOf(day), now),
+    // The kinds a goal is offered (WI-153): the owner's own first.
+    ownKinds(user),
   ]);
   // A deleted block stays only for the calendar sync and Undo (WI-060).
   const blocks = (plan?.blocks ?? []).filter((b) => !isDeleted(b));
@@ -354,6 +361,7 @@ export async function todayPage(
     // Until the first routine exists Today is a single card with one job.
     // Since WI-152 a goal with no time is no block: a day that has one is not a first run.
     firstRun,
+    kinds: kindSuggestions(ownKindList, areasOf(user)),
     reviewed,
     closing,
     preview,

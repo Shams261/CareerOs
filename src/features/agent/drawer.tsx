@@ -47,10 +47,13 @@ const DRAWER =
 export function RumiDrawer({
   button: initialButton,
   brief = null,
+  sees,
 }: {
   button: ButtonPref;
   /** WI-150: the streak and the week, read by the layout from the owner's records. */
   brief?: string | null;
+  /** WI-153: what Rumi reads, naming only the areas that are on. */
+  sees?: string;
 }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
@@ -225,6 +228,7 @@ export function RumiDrawer({
             today={localToday()}
             page={path}
             brief={brief}
+            sees={sees}
             drawer
             study={study}
             onStudyClose={() => setStudy(null)}

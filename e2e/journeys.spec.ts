@@ -47,16 +47,36 @@ async function fitsPhone(page: Page, path: string) {
 test('a new workspace starts with the welcome and its three steps', async ({
   page,
 }) => {
-  // An empty account (WI-065): one welcoming action and three optional steps, no form forced.
+  // An empty account (WI-153): the timezone with Practice and Jobs, an optional Target and
+  // the first goal, on one screen; the first goal is its one primary action.
   await page.goto('/today');
+  const welcome = page.getByRole('region', {
+    name: 'Start small. Build your rhythm.',
+  });
+  await expect(welcome).toBeVisible();
+  for (const step of ['Your timezone', 'Your Target', 'Your first goal'])
+    await expect(
+      welcome.getByRole('heading', { name: new RegExp(`^${step}`) }),
+    ).toBeVisible();
   await expect(
-    page.getByRole('heading', { name: 'Start small. Build your rhythm.' }),
+    welcome.getByRole('button', { name: 'Set a target' }),
   ).toBeVisible();
   await expect(
-    page.getByRole('button', { name: /Add my first goal/ }),
+    welcome.getByRole('button', { name: /Add my first goal/ }),
   ).toBeVisible();
-  const steps = page.getByRole('region', { name: 'Your first 3 steps' });
-  await expect(steps).toContainText('0 of 3');
+  // Step 1: the zone comes from the browser and can be changed; both areas start on. The
+  // journeys after this one read the owner's days in Toronto, so that zone is saved.
+  const zone = welcome.getByRole('form', { name: 'Your timezone' });
+  await expect(zone.getByLabel('Timezone')).not.toHaveValue('');
+  await expect(zone.getByLabel(/I practise coding problems/)).toBeChecked();
+  await expect(zone.getByLabel(/I'm looking for a job/)).toBeChecked();
+  await zone.getByLabel('Timezone').selectOption('America/Toronto');
+  await zone.getByRole('button', { name: 'Save' }).click();
+  await expect(zone).toContainText('Saved. Your days follow America/Toronto.');
+  await expect(
+    page.getByRole('link', { name: 'Practice' }).first(),
+  ).toBeVisible();
+  await expect(welcome).toBeVisible();
   await accessible(page);
   await fitsPhone(page, '/today');
 });
@@ -560,9 +580,12 @@ test('a move card is applied and undone', async ({ page }) => {
   await expect(card).toContainText('Moved.');
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByText('Goal back in its slot.')).toBeVisible();
-  // Undo's answer refreshes this page in place; a goto during it is cut short (WebKit, Firefox).
-  await page.waitForLoadState('networkidle');
-  await page.goto('/today');
+  // Undo's answer refreshes this page in place, and the router may still replace its address;
+  // a goto during that is cut short (WebKit, Firefox), so it is tried again until it lands.
+  await expect(async () => {
+    await page.goto('/today');
+    expect(new URL(page.url()).pathname).toBe('/today');
+  }).toPass({ timeout: 10_000 });
   await expect(
     page.locator('li[data-row]', { hasText: 'Heaps: top-k practice' }),
   ).toContainText('00:40');
@@ -814,55 +837,43 @@ test('the weekly review walks its three steps and closes the week', async ({
   await fitsPhone(page, '/review?step=plan');
 });
 
-test('Rumi writes the morning line and Reply prefills the drawer', async ({
+test('four reminders in Settings, and no retired study line from the scheduler', async ({
   page,
 }) => {
-  // The owner's clock (America/Toronto): the morning line goes out within three hours of
-  // its time, so the time is set a few minutes back, with no quiet hours and every day on.
-  const [h, m] = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'America/Toronto',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  })
-    .format(new Date())
-    .split(':')
-    .map(Number);
-  const minutes = Math.max(0, (h % 24) * 60 + m - 5);
-  const time = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+  // WI-153: Plan, Goal, Wrap and Revision, in that order, each with its own switch; the Study
+  // nudges panel is gone and the scheduler writes no study line.
   await page.goto('/settings');
-  const row = page.locator('button[data-panel="reminder-study"]');
-  await row.click();
-  const panel = page.getByRole('dialog', { name: 'Study nudges' });
-  await panel.getByLabel('Send a morning line on study days').check();
-  await panel.getByLabel('Time', { exact: true }).fill(time);
-  await panel.getByLabel(/^One line from today/).check();
-  await panel.getByLabel('Mornings only on days with a study goal').uncheck();
-  for (const d of ['Sat', 'Sun'])
-    await panel.getByLabel(d, { exact: true }).check();
-  await panel.getByLabel('Quiet from').fill('00:00');
-  await panel.getByLabel('until').fill('00:00');
+  const group = page.locator('#reminders');
+  const labels = await group
+    .locator('[data-setting-row]')
+    .evaluateAll((rows) =>
+      rows.map((r) => r.textContent ?? '').map((t) => t.trim()),
+    );
+  const order = ['Plan', 'Goal', 'Wrap', 'Revision'].map((l) =>
+    labels.findIndex((t) => t.startsWith(l)),
+  );
+  expect(order.every((i, n) => i === n)).toBe(true);
+  await expect(page.locator('button[data-panel="reminder-study"]')).toHaveCount(
+    0,
+  );
+  // Revision's time is behind its row and keeps the switch as it was.
+  const revision = group.locator('[data-setting-row]', { hasText: 'Revision' });
+  await expect(revision).toContainText('Off');
+  await revision.getByRole('button', { name: 'Revision time' }).click();
+  const panel = page.getByRole('dialog', { name: 'Revision time' });
+  await panel.getByLabel('Time', { exact: true }).fill('07:15');
   await panel.getByRole('button', { name: 'Save' }).click();
-  // The panel closes on success; the row's context shows the saved setting.
-  await expect(row).toContainText('Rumi writes');
-  // The scheduler's run queues the row and Rumi writes the line in the same request.
+  await expect(revision).toContainText('07:15 · Off');
+  await revision.getByRole('button', { name: /^Turn on/ }).click();
+  await expect(revision).toContainText('07:15 · On');
+  await accessible(page);
   const run = await page.request.post('/api/notifications/process', {
     headers: { Authorization: `Bearer ${appEnv.CRON_SECRET}` },
   });
   expect(run.ok()).toBe(true);
-  expect(await run.json()).toMatchObject({ lines: 1 });
+  expect(await run.json()).toMatchObject({ lines: 0 });
   await page.goto('/today');
-  const card = page.getByRole('region', { name: 'Rumi · Morning' });
-  await expect(card).toBeVisible();
-  await expect(card).toContainText('Your plan for today is set');
-  await accessible(page);
-  await card.getByRole('button', { name: 'Reply' }).click();
-  const drawer = page.getByRole('dialog', { name: 'Ask Rumi' });
-  await expect(drawer).toBeVisible();
-  await expect(drawer.getByRole('textbox', { name: 'Ask Rumi' })).toHaveValue(
-    /^Re “Your plan for today is set/,
-  );
-  await page.keyboard.press('Escape');
+  await expect(page.getByRole('region', { name: /^Rumi · / })).toHaveCount(0);
 });
 
 test('the Rumi button shows on every page and the key opens the drawer', async ({
@@ -1549,15 +1560,17 @@ test('Version 2: one streak on Today, the bell, Progress, the reminders switch a
   await accessible(page);
   await fitsPhone(page, '/progress');
 
-  // Rumi's reminders: one switch, off in a new workspace.
+  // The Plan reminder (WI-153): its own switch, on in a new workspace.
   await page.goto('/settings');
   const row = page.locator('[data-setting-row]', {
-    hasText: 'Rumi’s reminders',
+    hasText: 'The day’s plan, an hour before the first goal',
   });
-  await expect(row).toContainText('Off');
-  await row.getByRole('button', { name: 'Turn on' }).click();
-  await expect(row.getByRole('button', { name: 'Turn off' })).toBeVisible();
   await expect(row).toContainText('On');
+  await row.getByRole('button', { name: /^Turn off/ }).click();
+  await expect(row.getByRole('button', { name: /^Turn on/ })).toBeVisible();
+  await expect(row).toContainText('Off');
+  await row.getByRole('button', { name: /^Turn on/ }).click();
+  await expect(row.getByRole('button', { name: /^Turn off/ })).toBeVisible();
   await accessible(page);
 
   // Practice: one recommendation with Start, filters behind one link, tags only after an

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Flame } from 'lucide-react';
 import { owner } from '@/server/db';
 import { cn } from '@/lib/utils';
+import { areasOf } from '@/features/areas/domain';
 import { streakFor } from './service';
 
 /**
@@ -9,13 +10,15 @@ import { streakFor } from './service';
  * row, filled once today counts, and the week as seven dots. It links to Progress. Reads a memoized snapshot, so it adds no query to a warm page.
  */
 export async function StreakChip() {
-  const s = await streakFor(await owner());
+  const user = await owner();
+  const s = await streakFor(user);
   // The visible number is part of the name a screen reader hears ("Streak: day 6, today open").
   const after = s.todayCounts
     ? ', today counts'
     : s.current
       ? ', today still open'
-      : '. 25 minutes or one problem starts it';
+      : // WI-153: with Practice off a problem is not the way in; a goal is.
+        `. 25 minutes or one ${areasOf(user).practice ? 'problem' : 'goal'} starts it`;
   return (
     <Link
       href="/progress"

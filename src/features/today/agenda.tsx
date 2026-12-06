@@ -67,6 +67,8 @@ type Props = {
   zone: string;
   now: Date;
   goals: { id: string; title: string }[];
+  /** The kinds Edit offers as chips (WI-153): the owner's own first. */
+  kinds?: string[];
   /** The block the launcher already offers Start or Stop for. */
   launcherBlockId: string | null;
   /** Whether the owner has routines; the empty day then points at the plan, not at setup. */
@@ -547,7 +549,13 @@ function BlockRow({
               key: 'edit',
               label: 'Edit',
               content: (
-                <BlockForm block={block} day={day} zone={zone} goals={goals} />
+                <BlockForm
+                  block={block}
+                  day={day}
+                  zone={zone}
+                  goals={goals}
+                  kinds={props.kinds}
+                />
               ),
             },
           ]}

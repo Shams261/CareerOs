@@ -11,25 +11,23 @@ import { BANNED_WORDS } from '../src/lib/copy';
 const empty: SetupFacts = {
   goalDate: false,
   routines: 0,
-  studyKinds: false,
   calendar: null,
   devices: 0,
   applications: 0,
 };
 
 describe('Make Silsila yours (WI-050)', () => {
-  it('lists six steps, each ticked only by the records', () => {
+  it('lists five steps, each ticked only by the records (WI-153: no study-kinds step)', () => {
     const steps = setupSteps(empty);
     expect(steps.map((s) => s.key)).toEqual([
       'goal',
       'routines',
-      'kinds',
       'calendar',
       'push',
       'jobs',
     ]);
     expect(steps.every((s) => !s.done)).toBe(true);
-    expect(setupLine(steps)).toBe('0 of 6 done');
+    expect(setupLine(steps)).toBe('0 of 5 done');
     const half = setupSteps({
       ...empty,
       goalDate: true,
@@ -45,12 +43,11 @@ describe('Make Silsila yours (WI-050)', () => {
     const all = setupSteps({
       goalDate: true,
       routines: 1,
-      studyKinds: true,
       calendar: 'CONNECTED',
       devices: 1,
       applications: 1,
     });
-    expect(setupLine(all)).toBe('6 of 6 done');
+    expect(setupLine(all)).toBe('5 of 5 done');
     expect(setupComplete(all)).toBe(true);
   });
 
@@ -83,9 +80,10 @@ describe('Make Silsila yours (WI-050)', () => {
   it('stays on Today while three or more steps are left, then only in Settings (WI-141)', () => {
     const doneOf = (done: number) =>
       setupSteps(empty).map((s, i) => ({ ...s, done: i < done }));
+    // Five steps since WI-153: three left is two done.
     expect(setupOnToday(doneOf(0))).toBe(true);
-    expect(setupOnToday(doneOf(3))).toBe(true);
-    expect(setupOnToday(doneOf(4))).toBe(false);
-    expect(setupOnToday(doneOf(6))).toBe(false);
+    expect(setupOnToday(doneOf(2))).toBe(true);
+    expect(setupOnToday(doneOf(3))).toBe(false);
+    expect(setupOnToday(doneOf(5))).toBe(false);
   });
 });

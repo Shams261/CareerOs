@@ -171,15 +171,12 @@ export default async function Privacy() {
         study block, an application&rsquo;s stage, a practice attempt, a draft
         of a day&rsquo;s review the owner edits) come as cards that only the
         owner&rsquo;s press applies, after Silsila checks the record has not
-        changed since. When the owner turns on &ldquo;Rumi writes the
-        lines&rdquo; under Study nudges, the same endpoint writes one short line
-        for the morning, the afternoon and the evening from those same
-        summaries, once each; the line is shown on Today and in the inbox, the
-        lock screen only ever carries a general sentence and, on some devices, a
-        fixed picture of Rumi, and a line that fails Silsila&rsquo;s checks is
-        replaced by the fixed text. On a press in Weekly review, the same
-        endpoint writes two sentences on the week from its schedule and recorded
-        minutes; they are kept only if the owner presses Keep.
+        changed since. Reminders are fixed sentences filled from the
+        owner&rsquo;s records, never written by the model; the lock screen only
+        ever carries a general sentence and, on some devices, a fixed picture of
+        Rumi. On a press in Weekly review, the same endpoint writes two
+        sentences on the week from its schedule and recorded minutes; they are
+        kept only if the owner presses Keep.
       </p>
       <p>
         Voice (optional, off until the owner consents in Settings → Voice) uses

@@ -189,7 +189,7 @@ describe.skipIf(!url)('production hardening (PostgreSQL)', () => {
     await prisma.notificationLog.deleteMany({ where: { userId: user.id } });
   });
 
-  it('pushes the evening daily-progress reminder once when the app is closed', async () => {
+  it('pushes the evening wrap once when the app is closed, and never the retired daily reminder (WI-153)', async () => {
     const evening = localInstant('2026-09-24', '21:45', zone);
     await prisma.notificationPreference.create({
       data: {
@@ -197,6 +197,19 @@ describe.skipIf(!url)('production hardening (PostgreSQL)', () => {
         type: 'DAILY_PROGRESS',
         preferredTime: '21:30',
         timezone: zone,
+      },
+    });
+    // A goal planned today with nothing recorded: the wrap is a recovery, so it is pushed.
+    const plan = await prisma.dailyPlan.create({
+      data: { userId: user.id, date: new Date('2026-09-24') },
+    });
+    await prisma.timeBlock.create({
+      data: {
+        dailyPlanId: plan.id,
+        title: 'Two pointers practice',
+        category: 'DSA',
+        plannedStart: localInstant('2026-09-24', '18:00', zone),
+        plannedEnd: localInstant('2026-09-24', '19:00', zone),
       },
     });
     const s = await saveSubscription(user, sub(5));
@@ -209,14 +222,20 @@ describe.skipIf(!url)('production hardening (PostgreSQL)', () => {
     await deliverPending(evening, sender, cfg);
     await processNotifications(new Date(+evening + 60000));
     await deliverPending(new Date(+evening + 60000), sender, cfg);
-    // R2: the lock screen sees the general daily line, not the inbox text.
-    expect(sent).toEqual(['Ready to review your day?']);
+    const wrap = await prisma.notificationLog.findFirstOrThrow({
+      where: { userId: user.id, type: 'STUDY_EVENING' },
+    });
+    // R2: the lock screen sees the wrap's own line, never a goal's name.
+    expect(sent).toEqual([(wrap.metadata as { push: string }).push]);
+    expect(sent[0]).not.toContain('Two pointers');
     expect(
       await prisma.notificationLog.count({
         where: { userId: user.id, type: 'DAILY_PROGRESS' },
       }),
-    ).toBe(1);
+    ).toBe(0);
     await removeSubscription(user, s.endpoint);
+    await prisma.notificationLog.deleteMany({ where: { userId: user.id } });
+    await prisma.dailyPlan.delete({ where: { id: plan.id } });
   });
 
   it('exports domain data without credentials, push keys or sessions', async () => {

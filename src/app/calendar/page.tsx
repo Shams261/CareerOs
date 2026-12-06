@@ -48,6 +48,8 @@ import {
   weekFact,
 } from '@/features/week/domain';
 import { WeekSuggestions } from '@/features/week/add-form';
+import { areasOf } from '@/features/areas/domain';
+import { DSA_ROADMAP_KEY } from '@/lib/item-href';
 import { LastWeek } from '@/features/week/carry';
 import { buttonProps } from '@/components/ui/button-class';
 import {
@@ -88,15 +90,29 @@ export default async function Calendar({
     targets(user, now),
     thisWeekShown ? roadmapList(user, now) : Promise.resolve([]),
   ]);
-  const { routines, plans, goals, connection, generationError, rounds, study } =
-    page;
+  const {
+    routines,
+    plans,
+    goals,
+    connection,
+    generationError,
+    rounds,
+    study,
+    kinds,
+  } = page;
   const listed = weekRows.filter((g) => g.listed);
   const fact = weekFact(weekRows, days[0], today);
   const left = unsettled(lastRows);
   const lastLine = lastWeekLine(lastRows);
   const taken = new Set(weekRows.map((g) => g.target));
+  // WI-153: with Practice off, the curriculum shown in Practice offers nothing here.
+  const { practice } = areasOf(user);
   const suggestions = roadmaps
     .filter((r) => !r.archivedAt && r.next)
+    .filter(
+      (r) =>
+        practice || !(r.key === DSA_ROADMAP_KEY && r.surface === 'PRACTICE'),
+    )
     .map((r) => ({
       target: `lesson:${r.next!.id}`,
       title: r.next!.title,
@@ -208,7 +224,7 @@ export default async function Calendar({
   const leftCount = shown.total - shown.done;
   return (
     <>
-      <CategoryOptions />
+      <CategoryOptions kinds={kinds} />
       <PageShortcuts
         shortcuts={[
           { key: 'n', label: 'Add a goal', press: 'add-block' },
@@ -394,7 +410,7 @@ export default async function Calendar({
             <RoutineForm
               goals={goals}
               compact
-              templates={openTemplates(routines)}
+              templates={openTemplates(routines, areasOf(user))}
             />
           </Disclosure>
           {routines.map((r) => (

@@ -7,13 +7,13 @@ export type SetupFacts = {
   goalDate: boolean;
   /** Enabled routines. */
   routines: number;
-  /** The owner saved Study nudges, so the study kinds are theirs. */
-  studyKinds: boolean;
   calendar: 'CONNECTED' | 'REAUTH_REQUIRED' | 'ERROR' | 'DISCONNECTED' | null;
   /** Devices with push on (not revoked). */
   devices: number;
   /** Applications that are not test records. */
   applications: number;
+  /** WI-153: Jobs is on (the default); with it off there is no application step. */
+  jobs?: boolean;
 };
 
 export type SetupStep = {
@@ -39,19 +39,11 @@ export function setupSteps(f: SetupFacts): SetupStep[] {
     },
     {
       key: 'routines',
-      title: 'Add the times you really study',
+      title: 'Add the times you work every week',
       done: f.routines > 0,
       action: 'Add routine',
       href: '/calendar',
       panel: 'routines',
-    },
-    {
-      key: 'kinds',
-      title: 'Choose your study kinds',
-      done: f.studyKinds,
-      action: 'Choose',
-      href: '/settings#reminders',
-      panel: 'reminder-study',
     },
     {
       key: 'calendar',
@@ -79,10 +71,10 @@ export function setupSteps(f: SetupFacts): SetupStep[] {
       action: 'Add',
       href: '/jobs',
     },
-  ];
+  ].filter((s) => s.key !== 'jobs' || f.jobs !== false);
 }
 
-/** "3 of 6 done"; the card leaves once every step is done. */
+/** "3 of 5 done"; the card leaves once every step is done. WI-153: no study-kinds step (kinds come from use). */
 export const setupLine = (steps: SetupStep[]) =>
   `${steps.filter((s) => s.done).length} of ${steps.length} done`;
 export const setupComplete = (steps: SetupStep[]) => steps.every((s) => s.done);

@@ -7,7 +7,7 @@ import {
 import { completedLine } from '../src/features/schedule/row';
 import {
   openTemplates,
-  ROUTINE_TEMPLATES,
+  routineTemplates,
 } from '../src/features/schedule/templates';
 import { localInstant } from '../src/lib/time';
 
@@ -84,20 +84,60 @@ describe('Facts on Today (WI-059)', () => {
   });
 });
 
-describe('Routine templates (WI-059)', () => {
-  it('offers the weekly interview mix and hides what the owner already has', () => {
-    expect(ROUTINE_TEMPLATES.map((t) => t.title)).toEqual([
+describe('Routine templates (WI-059, WI-153)', () => {
+  const general = [
+    'Morning study',
+    'Deep work',
+    'Exercise',
+    'Reading',
+    'Weekly planning',
+  ];
+  it('offers general ones to anyone, then the coding and the job ones by area', () => {
+    const titles = (practice: boolean, jobs: boolean) =>
+      routineTemplates({ practice, jobs }).map((t) => t.title);
+    expect(titles(false, false)).toEqual(general);
+    expect(titles(true, false)).toEqual([
+      ...general,
+      'DSA practice',
+      'System design',
+      'Code review and bug squash',
+    ]);
+    expect(titles(false, true)).toEqual([
+      ...general,
+      'Behavioural stories',
+      'Job search',
+    ]);
+    expect(titles(true, true)).toEqual([
+      ...general,
       'DSA practice',
       'System design',
       'Code review and bug squash',
       'Behavioural stories',
       'Job search',
     ]);
+  });
+  it('hides what the owner already has', () => {
     expect(
-      openTemplates([
-        { title: 'DSA', category: 'DSA' },
-        { title: 'behavioural  stories', category: 'PERSONAL' },
-      ]).map((t) => t.key),
-    ).toEqual(['system-design', 'code-review', 'job-search']);
+      openTemplates(
+        [
+          { title: 'DSA', category: 'DSA' },
+          { title: 'behavioural  stories', category: 'PERSONAL' },
+          { title: 'reading', category: 'Books' },
+        ],
+        { practice: true, jobs: true },
+      ).map((t) => t.key),
+    ).toEqual([
+      'morning-study',
+      'deep-work',
+      'exercise',
+      'weekly-planning',
+      'system-design',
+      'code-review',
+      'job-search',
+    ]);
+    // An area that is off offers nothing of its own.
+    expect(
+      openTemplates([], { practice: false, jobs: false }).map((t) => t.key),
+    ).not.toContain('dsa');
   });
 });

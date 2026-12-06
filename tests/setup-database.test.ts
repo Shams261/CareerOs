@@ -73,7 +73,6 @@ describe.skipIf(!url)('Make Silsila yours from the records (WI-050)', () => {
       where: { userId: user.id },
       data: { enabled: true },
     });
-    await prisma.studyNudgeSetting.create({ data: { userId: user.id } });
     await prisma.calendarConnection.create({
       data: { userId: user.id, status: 'CONNECTED' },
     });
@@ -91,7 +90,6 @@ describe.skipIf(!url)('Make Silsila yours from the records (WI-050)', () => {
     expect(await done()).toEqual([
       'goal',
       'routines',
-      'kinds',
       'calendar',
       'push',
       'jobs',

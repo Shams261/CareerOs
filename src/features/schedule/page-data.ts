@@ -1,14 +1,39 @@
 import 'server-only';
 import { db } from '@/server/db';
+import { memo } from '@/server/memo';
 import type { ScheduleUser } from '@/server/lock';
 import { ownerWords } from '@/lib/action-error';
 import { getConnection } from '@/features/calendar/service';
 import { generateThroughSunday } from './service';
 import { HREF_SELECT, inPractice, itemHref } from '@/lib/item-href';
+import { areasOf, type AreaFlags } from '@/features/areas/domain';
+import { kindSuggestions } from './kinds';
+
+/**
+ * The kinds the owner has used (WI-153), most recent first: routines, planned goals and the
+ * week's goals, in one statement. A snapshot: every write drops it.
+ */
+export const ownKinds = (user: { id: string }) =>
+  memo(user.id, 'kinds', async () => {
+    const rows = await db().$queryRaw<{ category: string }[]>`
+      SELECT category FROM (
+        SELECT category, "updatedAt" AS at FROM "RoutineBlock"
+          WHERE "userId" = ${user.id}
+        UNION ALL
+        SELECT b.category, b."plannedStart" FROM "TimeBlock" b
+          JOIN "DailyPlan" p ON p.id = b."dailyPlanId"
+          WHERE p."userId" = ${user.id}
+        UNION ALL
+        SELECT category, "createdAt" FROM "WeeklyPriority"
+          WHERE "userId" = ${user.id} AND category IS NOT NULL
+      ) k
+      GROUP BY category ORDER BY max(at) DESC LIMIT 24`;
+    return rows.map((r) => r.category);
+  });
 
 /** What Plan reads for a week (WI-129, moved from the page). */
 export async function planPage(
-  user: ScheduleUser,
+  user: ScheduleUser & AreaFlags,
   today: string,
   days: string[],
 ) {
@@ -17,7 +42,7 @@ export async function planPage(
     () => '',
     (error) => ownerWords(error) ?? 'Unable to plan this week.',
   );
-  const [routines, plans, goals, connection, generationError, nudges] =
+  const [routines, plans, goals, connection, generationError, nudges, own] =
     await Promise.all([
       db().routineBlock.findMany({
         where: { userId: user.id },
@@ -52,6 +77,7 @@ export async function planPage(
         where: { userId: user.id },
         select: { studyCategories: true },
       }),
+      ownKinds(user),
     ]);
   // Linked interviews, so a block named "Company — Round" reads as the round here too.
   // Usually no linked block exists and this costs nothing.
@@ -76,6 +102,7 @@ export async function planPage(
     generationError,
     rounds,
     study: nudges?.studyCategories ?? [],
+    kinds: kindSuggestions(own, areasOf(user)),
   };
 }
 

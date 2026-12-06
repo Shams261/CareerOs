@@ -416,7 +416,7 @@ describe.skipIf(!url)('daily execution persistence', () => {
       ),
     ).rejects.toThrow('another tab');
   });
-  it('suppresses overdue reminders after manual progress and dedupes concurrent processing', async () => {
+  it('never queues the retired overdue reminder, under concurrent processing too (WI-153)', async () => {
     const b = await block();
     await prisma.notificationPreference.create({
       data: { userId: user.id, type: 'OVERDUE_TASK' },
@@ -426,9 +426,10 @@ describe.skipIf(!url)('daily execution persistence', () => {
       processNotifications(after),
       processNotifications(after),
     ]);
+    // Until WI-153 this was one overdue reminder; the row is switched on but retired.
     expect(
       await prisma.notificationLog.count({ where: { userId: user.id } }),
-    ).toBe(1);
+    ).toBe(0);
     await logSession(
       user,
       {

@@ -1,4 +1,9 @@
 import { inPractice } from '@/lib/item-href';
+import {
+  ALL_AREAS,
+  hiddenNotificationTypes,
+  type Areas,
+} from '@/features/areas/domain';
 /**
  * Pure view models for Today (WI-020): the day summary, the launcher state, agenda entries
  * with their linked-interview identity, and the "needs attention" queue. No I/O, no
@@ -289,6 +294,8 @@ export type AttentionInput = {
     dedupeKey: string;
   }[];
   weeklyDue: boolean;
+  /** WI-153: the areas that are on; an area that is off has no row (both on by default). */
+  areas?: Areas;
   /** Today's blocks, so a reminder keyed on one reads as that block, not as a sentence. */
   blocks?: {
     id: string;
@@ -307,9 +314,22 @@ export const notificationEntity = (dedupeKey: string) =>
  * The deduplicated attention queue in urgency order. Notes and goals are not attention.
  * A reminder merges into the row of the entity it was keyed on; unmatched reminders stay.
  */
-export function attentionItems(input: AttentionInput): AttentionItem[] {
-  const { now, zone } = input;
+export function attentionItems(given: AttentionInput): AttentionItem[] {
+  const { now, zone } = given;
   const today = dayKey(now, zone);
+  // An area that is off (WI-153) gives no row and takes no reminder into a row of its own.
+  const areas = given.areas ?? ALL_AREAS;
+  const hidden: string[] = hiddenNotificationTypes(areas);
+  const input: AttentionInput = {
+    ...given,
+    interviews: areas.jobs ? given.interviews : [],
+    jobs: areas.jobs ? given.jobs : [],
+    practice: areas.practice ? given.practice : [],
+    roadmap: areas.practice
+      ? given.roadmap
+      : given.roadmap.filter((i) => !inPractice(i)),
+    notifications: given.notifications.filter((n) => !hidden.includes(n.type)),
+  };
   const prep = interviewPrepRows(input.interviews, now, zone);
   const items: AttentionItem[] = [
     ...prep,

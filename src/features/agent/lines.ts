@@ -16,7 +16,8 @@ import {
   type Fetcher,
 } from '@/features/ai/service';
 import { underShare } from '@/features/ai/domain';
-import { PERSONA, readStyle, type ToolName } from './domain';
+import { PERSONA, readStyle, toolOn, type ToolName } from './domain';
+import { areasOf, type AreaFlags } from '@/features/areas/domain';
 import { AGENT_NAME } from '@/features/agent/constants';
 import {
   LINE_CAP_SHARE,
@@ -71,7 +72,17 @@ export async function writeRumiLines(
       metadata: { path: ['rumi'], equals: 'pending' },
     },
     orderBy: { scheduledFor: 'asc' },
-    include: { user: { select: { id: true, timezone: true, name: true } } },
+    include: {
+      user: {
+        select: {
+          id: true,
+          timezone: true,
+          name: true,
+          practiceOn: true,
+          jobsOn: true,
+        },
+      },
+    },
   });
   if (!row) return { written: 0, fallback: 0 };
   const part = partOf(row.type)!;
@@ -115,7 +126,7 @@ export async function writeRumiLines(
 
 /** One line for one owner and part, or null when AI is off, blocked or near the owner's limit. */
 async function writeLine(
-  user: ScheduleUser & { name: string | null },
+  user: ScheduleUser & { name: string | null } & AreaFlags,
   part: LinePart,
   now: Date,
   fetcher: Fetcher,
@@ -128,6 +139,8 @@ async function writeLine(
   const today = dayKey(now, user.timezone);
   const reads: Record<string, string> = {};
   for (const [name, args] of LINE_READS[part]) {
+    // WI-153: an area that is off is not read for a line either.
+    if (!toolOn(name as ToolName, areasOf(user))) continue;
     const filled =
       name === 'get_schedule'
         ? { from: shiftDay(today, 1), to: shiftDay(today, 1) }

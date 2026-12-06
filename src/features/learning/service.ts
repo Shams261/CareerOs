@@ -260,22 +260,22 @@ export async function addLearningResource(user: ScheduleUser, raw: unknown) {
     });
   });
 }
+/**
+ * The Revision reminder (WI-153): one switch and one time, written to both of its rows, roadmap
+ * items and topics (`TECHNICAL_REVIEW`) and Practice problems (`DSA_REVISION`).
+ */
 export async function saveLearningReminder(user: ScheduleUser, raw: unknown) {
   const input = z
     .object({ enabled: z.boolean(), preferredTime: localTime })
     .parse(raw);
-  return locked(user.id, (tx) =>
-    tx.notificationPreference.upsert({
-      where: { userId_type: { userId: user.id, type: 'TECHNICAL_REVIEW' } },
-      create: {
-        ...input,
-        userId: user.id,
-        type: 'TECHNICAL_REVIEW',
-        timezone: user.timezone,
-      },
-      update: { ...input, timezone: user.timezone },
-    }),
-  );
+  return locked(user.id, async (tx) => {
+    for (const type of ['TECHNICAL_REVIEW', 'DSA_REVISION'] as const)
+      await tx.notificationPreference.upsert({
+        where: { userId_type: { userId: user.id, type } },
+        create: { ...input, userId: user.id, type, timezone: user.timezone },
+        update: { ...input, timezone: user.timezone },
+      });
+  });
 }
 async function loadLearningSnapshot(user: ScheduleUser, now = new Date()) {
   const start = weekStart(now, user.timezone);

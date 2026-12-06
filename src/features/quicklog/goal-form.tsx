@@ -4,6 +4,7 @@ import { FormMore } from '@/components/form-more';
 import { Button } from '@/components/ui/button';
 import { addGoalAction } from './actions';
 import { ACTIONS, CHECK } from '@/components/ui/classes';
+import { KIND_LIST } from '@/features/schedule/kinds';
 
 const LENGTHS = [15, 25, 45, 60] as const;
 /** A chip that is a native radio: its look follows `:checked`, so a restored draft shows it. */
@@ -116,8 +117,8 @@ export function AddGoalForm({
           <input
             name="category"
             maxLength={60}
-            list="category-options"
-            placeholder="Maths, English, DSA…"
+            list={KIND_LIST}
+            placeholder="Study, reading, exercise…"
           />
         </label>
       </FormMore>

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { localInstant, minutes, wallTimeExists } from '../../lib/time';
 import { localTime } from '../../lib/validation';
 import { shiftDay } from '../../lib/day';
+import { categoryKey } from '../../lib/categories';
 export const dateInput = z.iso.date();
 export const blockInput = z.object({
   id: z.string().optional(),
@@ -117,9 +118,12 @@ export function executionLabel(
   if (block.plannedStart <= now) return 'Current';
   return 'Upcoming';
 }
-/** Focus time excludes Work, Gym and Personal; every other (custom) category counts. */
+/**
+ * Focus time excludes Work, Gym and Personal; every other (custom) category counts. "Work",
+ * "work" and WORK are one kind (WI-153: the suggestions now offer the word forms).
+ */
 export const isFocusCategory = (category: string) =>
-  !['WORK', 'GYM', 'PERSONAL'].includes(category);
+  !['WORK', 'GYM', 'PERSONAL'].includes(categoryKey(category));
 export function dayProgress(
   blocks: {
     status: string;
