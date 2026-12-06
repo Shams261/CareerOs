@@ -95,7 +95,7 @@ function DayLists({ v }: { v: TodayView }) {
       .filter(
         (g) =>
           !g.occurrences.some((o) => o.day === day) &&
-          (g.day === day || g.done),
+          (forDay(g, day) || g.done),
       )
       .map((g) => ({
         key: g.id,

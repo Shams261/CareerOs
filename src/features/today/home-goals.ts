@@ -18,9 +18,16 @@ const stillOpen = (status: string) =>
  * (Start from the week's list makes today's occurrence and leaves the goal's day unset).
  */
 export const forDay = (
-  g: { day: string | null; occurrences: { day: string }[] },
+  g: {
+    day: string | null;
+    occurrences: { day: string }[];
+    /** Carried into a later week, or dropped: its rest is no longer for any day of this one. */
+    settledAt?: Date | null;
+  },
   day: string,
-) => g.day === day || (!g.day && g.occurrences.some((o) => o.day === day));
+) =>
+  !g.settledAt &&
+  (g.day === day || (!g.day && g.occurrences.some((o) => o.day === day)));
 
 /**
  * The goals of a day that are not waiting at a time on it: those set for that day with no
@@ -79,6 +86,7 @@ export function homeHero(input: {
     done: boolean;
     day: string | null;
     occurrences: { day: string }[];
+    settledAt?: Date | null;
   }[];
   today: string;
   /** How many goals today has in all. */

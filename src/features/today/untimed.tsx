@@ -43,16 +43,23 @@ export function UntimedGoals({
       {goals.map((g) => {
         const here = forDay(g, day);
         // A counted goal keeps its +1 done on Home while units are left (2026-12-05).
-        const open = !g.done && day === today && (here || !!g.progress?.left);
+        // A goal carried into next week (Move past Sunday) keeps only what was done today.
+        const open =
+          !g.done &&
+          !g.settledAt &&
+          day === today &&
+          (here || !!g.progress?.left);
         const facts = [
           g.source === 'Your own' ? null : g.source,
           g.progress ? progressWords(g.progress, g.unit) : null,
           g.loggedToday > 0 && day === today
             ? `${g.loggedToday} done today`
             : null,
-          !g.done && !here && g.day
-            ? `the rest is on ${weekdayDate(g.day)}`
-            : null,
+          !g.done && g.settledAt
+            ? 'the rest is next week'
+            : !g.done && !here && g.day
+              ? `the rest is on ${weekdayDate(g.day)}`
+              : null,
           g.done ? 'done' : !open && here ? 'any time' : null,
         ].filter(Boolean);
         return (

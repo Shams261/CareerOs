@@ -258,7 +258,7 @@ export async function todayPage(
   const goalsToday = {
     planned:
       summary.planned +
-      untimed.filter((g) => !onList(g) && (g.day === day || g.done)).length,
+      untimed.filter((g) => !onList(g) && (forDay(g, day) || g.done)).length,
     done:
       Math.max(0, summary.completed - unfinished) +
       untimed.filter((g) => g.done && !onList(g)).length,
