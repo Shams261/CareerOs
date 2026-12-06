@@ -304,6 +304,7 @@ export default async function Calendar({
           zone={user.timezone}
           openDays={openDays}
           over={weekOver}
+          ahead={days[0] > today}
           renderBlock={(b) => blockRow(b)}
         />
         {board.earlier.length > 0 && (
