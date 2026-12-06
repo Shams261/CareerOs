@@ -57,35 +57,6 @@ export function weekProgress(input: { done: number; planned: number }) {
   return { done, planned, ratio, milestone, line };
 }
 
-/** The empty account's three steps (WI-065): each optional, each one panel or link away. */
-export function firstSteps(input: {
-  hasGoal: boolean;
-  hasRoutine: boolean;
-  hasFocus: boolean;
-}) {
-  const steps = [
-    {
-      key: 'goal' as const,
-      title: 'Choose your target',
-      hint: 'What you are aiming for, and by when',
-      done: input.hasGoal,
-    },
-    {
-      key: 'times' as const,
-      title: 'Set your study times',
-      hint: 'The days and hours you really study',
-      done: input.hasRoutine,
-    },
-    {
-      key: 'focus' as const,
-      title: 'Pick a learning focus',
-      hint: 'Open a roadmap or a practice topic',
-      done: input.hasFocus,
-    },
-  ];
-  return { steps, done: steps.filter((s) => s.done).length };
-}
-
 /** Every fixed line on Today's home, for the copy check. */
 
 export const HOME_COPY = [
@@ -99,9 +70,14 @@ export const HOME_COPY = [
   'One session in. That counts.',
   "Halfway through this week's plan.",
   "This week's plan is done. Well kept.",
+  // The first screen (WI-153).
+  'Welcome',
   'Start small. Build your rhythm.',
-  'Choose one thing that matters today. Silsila turns it into a clear next step, without filling your day for you.',
-  'Nothing scheduled yet',
-  'Add one goal, or leave today open. Your next step shows here when you are ready.',
-  'One next step, at your pace.',
+  'Your timezone',
+  'I practise coding problems',
+  "I'm looking for a job",
+  'Your Target',
+  'Set a target',
+  'Your first goal',
+  'Add my first goal',
 ];

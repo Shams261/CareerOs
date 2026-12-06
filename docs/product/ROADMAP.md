@@ -35,9 +35,9 @@ After the product audit of 2026-12-04 (the product rated 5 of 10, the engineerin
 
 | Item   | What                                                                                                                                                             | State                                 |
 | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| WI-152 | The shape itself: goals with Start, Done and Move, the Goal page, Home in four states, one Practice recommendation, fewer pushes, Progress with the week's goals | Built; waits for the owner's review   |
-| WI-153 | Reminders from thirteen kinds to about four; switches for Practice and Jobs; a first screen for a new person (their own kinds, their timezone)                   | Not started                           |
-| WI-153 | Delete what WI-152 hid, once two weeks of use show nothing is missed (list in `docs/WI-152-HANDOFF.md`)                                                          | Not started                           |
+| WI-152 | The shape itself: goals with Start, Done and Move, the Goal page, Home in four states, one Practice recommendation, fewer pushes, Progress with the week's goals | Live since 2026-12-04                 |
+| WI-153 | Reminders from thirteen kinds to about four; switches for Practice and Jobs; a first screen for a new person (their own kinds, their timezone)                   | Built 2026-12-06 (ADR-037)            |
+| WI-154 | Delete what WI-152 and WI-153 hid, once two weeks of use show nothing is missed (lists in their handoffs)                                                        | Not started                           |
 | Later  | Sign-up for other people (their own data, their own AI spend)                                                                                                    | Not planned yet; a project of its own |
 
 Questions WI-152 leaves for the owner are in its handoff ("Decisions for the owner").

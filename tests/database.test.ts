@@ -65,7 +65,12 @@ describe.skipIf(!url)('PostgreSQL persistence and idempotency', () => {
     });
     const now = new Date('2026-09-24T02:00:00Z');
     await Promise.all([processNotifications(now), processNotifications(now)]);
-    expect(await prisma.notificationLog.count({ where: { userId } })).toBe(1);
+    // WI-153: the daily review reminder is retired; the one row is Rumi's evening wrap.
+    expect(
+      (await prisma.notificationLog.findMany({ where: { userId } })).map(
+        (r) => r.type,
+      ),
+    ).toEqual(['STUDY_EVENING']);
     await prisma.dailyPlan.update({
       where: { userId_date: { userId, date: new Date('2026-09-23') } },
       data: { reviewedAt: now },

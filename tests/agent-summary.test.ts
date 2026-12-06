@@ -109,13 +109,20 @@ describe.skipIf(!url)('the review summary (WI-110, PostgreSQL)', () => {
     await prisma.user.delete({ where: { id: user.id } });
   });
 
-  it('is off until Rumi writes the lines', async () => {
-    expect(await summaryOn(user)).toBe(false);
-    const r = fakeRouter([]);
-    await expect(weekSummary(user, monday, now, r.fetcher)).rejects.toThrow(
-      /writes the lines/,
-    );
-    expect(r.bodies).toHaveLength(0);
+  it('is off without an AI provider (WI-153: no longer behind the retired study lines)', async () => {
+    const key = process.env.OPENROUTER_API_KEY;
+    delete process.env.OPENROUTER_API_KEY;
+    try {
+      expect(await summaryOn(user)).toBe(false);
+      const r = fakeRouter([]);
+      await expect(weekSummary(user, monday, now, r.fetcher)).rejects.toThrow(
+        /needs an AI provider/,
+      );
+      expect(r.bodies).toHaveLength(0);
+    } finally {
+      process.env.OPENROUTER_API_KEY = key;
+    }
+    expect(await summaryOn(user)).toBe(true);
   });
 
   it('writes two checked sentences from the week, stores nothing, and Keep adds them to What went well?', async () => {

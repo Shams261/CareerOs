@@ -6,6 +6,7 @@ import { settingsPage } from '@/features/settings/page-data';
 import { SettingsHead } from '@/features/settings/sections/head';
 import { SetupSteps } from '@/features/settings/sections/setup';
 import { RemindersGroup } from '@/features/settings/sections/reminders';
+import { AreasGroup } from '@/features/settings/sections/areas';
 import { AppearanceGroup } from '@/features/settings/sections/appearance';
 import { AccountGroup } from '@/features/settings/sections/account';
 import { DataGroup } from '@/features/settings/sections/data';
@@ -18,6 +19,8 @@ export const metadata = { title: 'Settings' };
 const groups = [
   { id: 'account', label: 'Account' },
   { id: 'reminders', label: 'Reminders' },
+  // WI-153: Practice and Jobs are optional.
+  { id: 'areas', label: 'Areas' },
   { id: 'rumi', label: `${AGENT_NAME} and AI` },
   { id: 'calendar', label: 'Calendar' },
   { id: 'appearance', label: 'Appearance' },
@@ -42,6 +45,7 @@ export default async function Settings({
           {v.remaining.length > 0 && <SetupSteps v={v} />}
           <AccountGroup v={v} />
           <RemindersGroup v={v} />
+          <AreasGroup v={v} />
           <RumiGroup v={v} />
           <section
             id="calendar"

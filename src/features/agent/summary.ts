@@ -38,14 +38,13 @@ const WORDS: CallWords = {
   log: '[agent] summary',
 };
 
-/** Whether the summary can show: AI configured and Rumi writes the lines. */
+/**
+ * Whether the summary can show: AI is configured. It asked for "Rumi writes the lines" under
+ * Study nudges until WI-153 retired them; a press is still the owner's own request.
+ */
 export async function summaryOn(user: ScheduleUser) {
-  if (!aiConfig()) return false;
-  const row = await db().studyNudgeSetting.findUnique({
-    where: { userId: user.id },
-    select: { rumiLines: true },
-  });
-  return !!row?.rumiLines;
+  void user;
+  return !!aiConfig();
 }
 
 /** Two sentences on the week of `monday`, from its schedule and recorded activity. */
@@ -58,7 +57,7 @@ export async function weekSummary(
   const cfg = aiConfig();
   if (!cfg || !(await summaryOn(user)))
     throw new AiRefusal(
-      `Turn on “${AGENT_NAME} writes the lines” in Settings → Study nudges first.`,
+      `${AGENT_NAME} needs an AI provider. Check it in Settings → ${AGENT_NAME} and AI.`,
     );
   await ready(user, cfg, now, fetcher, { requireEnabled: false });
   const sunday = shiftDay(monday, 6);

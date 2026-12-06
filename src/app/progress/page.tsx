@@ -33,6 +33,7 @@ import {
   ui,
 } from '@/components/ui/classes';
 import { cn } from '@/lib/utils';
+import { areasOf } from '@/features/areas/domain';
 
 export const metadata = { title: 'Progress' };
 
@@ -56,16 +57,22 @@ export default async function Progress() {
   const listed = goals.filter((g) => g.listed);
   const fact = weekFact(goals, week, today);
   const left = Math.max(0, s.commitment.target - s.commitment.done);
+  // WI-153: with Practice off its counts are not shown; the streak rule is unchanged.
+  const { practice } = areasOf(user);
   const facts: [string, string][] = [
-    [String(s.thisWeek.solved), 'solved on your own'],
-    [
-      String(s.thisWeek.attempts),
-      s.thisWeek.attempts === 1 ? 'attempt' : 'attempts',
-    ],
-    [
-      String(s.thisWeek.lessons),
-      s.thisWeek.lessons === 1 ? 'lesson done' : 'lessons done',
-    ],
+    ...(practice
+      ? ([
+          [String(s.thisWeek.solved), 'solved on your own'],
+          [
+            String(s.thisWeek.attempts),
+            s.thisWeek.attempts === 1 ? 'attempt' : 'attempts',
+          ],
+          [
+            String(s.thisWeek.lessons),
+            s.thisWeek.lessons === 1 ? 'lesson done' : 'lessons done',
+          ],
+        ] as [string, string][])
+      : []),
     [recordedText(s.thisWeek.minutes), 'recorded'],
   ];
   return (
@@ -103,7 +110,7 @@ export default async function Progress() {
         <p className="m-0 text-ink-2">
           {s.todayCounts
             ? 'Today counts.'
-            : `Today is open: ${Math.min(s.todayMinutes, DAY_MINUTES)} of ${DAY_MINUTES} min, or log one problem or lesson.`}{' '}
+            : `Today is open: ${Math.min(s.todayMinutes, DAY_MINUTES)} of ${DAY_MINUTES} min, or ${practice ? 'log one problem or lesson' : 'finish one goal'}.`}{' '}
           {plural(s.points, 'point')} of {MAX_POINTS} saved; one more for every{' '}
           {POINT_EVERY} days that count.
         </p>

@@ -1,67 +1,85 @@
 import { RumiPose } from '@/features/agent/pose';
-import Link from 'next/link';
-import { cookies } from 'next/headers';
-import { ArrowRight, CalendarClock, Check, Circle, Plus } from 'lucide-react';
-import { FeedbackOutlet } from '@/components/feedback-outlet';
+import { ArrowRight, Check } from 'lucide-react';
 import { formatInTimeZone } from 'date-fns-tz';
+import type { ReactNode } from 'react';
 import type { ScheduleUser } from '@/server/lock';
-import { RoutineForm } from '@/features/schedule/forms';
+import { ActionForm } from '@/components/action-form';
+import { Button } from '@/components/ui/button';
+import { ZoneField } from '@/components/zone-field';
 import { AddGoalForm } from '@/features/quicklog/goal-form';
-import { ROUTINE_TEMPLATES } from '@/features/schedule/templates';
 import { GoalForm } from '@/features/roadmap/forms';
-import { hideFirstStepsAction } from './actions';
-import { FIRST_STEPS_COOKIE } from './first-steps-cookie';
-import { firstSteps } from './home';
+import { areasOf, type AreaFlags } from '@/features/areas/domain';
+import { shortDate } from '@/lib/time';
+import { zoneChoices } from '@/lib/zones';
+import { firstScreenAction } from '@/features/account/actions';
 import { dayPart } from './daily-line';
 import { DailyLine } from './daily-line-card';
 import { PanelButton, SidePanel } from './panels';
-import { hasLearningFocus } from './reads';
-import { cn } from '@/lib/utils';
 import { buttonProps } from '@/components/ui/button-class';
-import {
-  AGENDA_HEAD,
-  AGENDA_HEADING,
-  CARD,
-  EYEBROW,
-  MUTED,
-  PLAIN_LIST,
-  pillClass,
-  ui,
-} from '@/components/ui/classes';
+import { CHECK, EYEBROW, SETUP_CARD, ui } from '@/components/ui/classes';
+
+/** A new workspace's zone (`ownerAccount`): until another is saved, the browser's is offered. */
+const NEW_ZONE = 'America/Toronto';
+
+/** A numbered step: its number, its heading and what it asks. */
+function Step({
+  n,
+  title,
+  optional = false,
+  children,
+}: {
+  n: number;
+  title: string;
+  optional?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <li className="grid grid-cols-[28px_minmax(0,1fr)] gap-x-3 border-t border-divider py-5 first:border-t-0 first:pt-1 last:pb-0">
+      <span
+        className="inline-grid size-7 place-items-center rounded-pill bg-primary-soft text-[14px] font-semibold text-primary"
+        aria-hidden="true"
+      >
+        {n}
+      </span>
+      <div className="min-w-0">
+        <h3 className="m-0 mb-3 text-[17px]">
+          {title}
+          {optional && (
+            <span className="font-normal text-meta"> (optional)</span>
+          )}
+        </h3>
+        {children}
+      </div>
+    </li>
+  );
+}
 
 /**
- * Today for an empty account (WI-065, ADR-027): one welcoming action, three optional steps
- * and a calm empty day. Nothing is required: Add my first goal opens the goal form (WI-152)
- * and the steps (goal, study times, a learning focus) open in panels. The 20-minute pick under
- * it left with the For today picks (WI-092).
+ * Home for a workspace that has never held a goal (WI-153; before it WI-065's three cards):
+ * three short steps on one screen. 1 the timezone (filled from the browser) and whether
+ * Practice and Jobs are on, saved by its own Save; 2 a Target, optional, in the Target form;
+ * 3 the first goal, the screen's one primary action, which ends this screen.
  */
-export async function FirstRunToday({
+export function FirstRunToday({
   user,
   day,
   bounds,
-  goals,
+  target,
   name = null,
 }: {
-  user: ScheduleUser;
+  user: ScheduleUser & AreaFlags;
   day: string;
   bounds: { start: Date };
-  goals: { id: string; title: string; status: string }[];
+  /** The active Target, once there is one. */
+  target: { title: string; targetDate: Date | null } | null;
   /** The owner's name, for the greeting (WI-073). */
   name?: string | null;
 }) {
-  const [hidden, focus] = await Promise.all([
-    cookies().then((c) => !!c.get(FIRST_STEPS_COOKIE)),
-    // A learning focus: any roadmap item or practice problem the owner has begun.
-    hasLearningFocus(user),
-  ]);
-  const { steps, done } = firstSteps({
-    hasGoal: goals.some((g) => g.status === 'ACTIVE'),
-    hasRoutine: false,
-    hasFocus: focus,
-  });
+  const areas = areasOf(user);
   const part = dayPart(
     Number(formatInTimeZone(new Date(), user.timezone, 'H')),
   );
+  const targetDay = target?.targetDate?.toISOString().slice(0, 10);
   return (
     <>
       {/* The daily line greets here too (WI-073): the first-run header is Today's header. */}
@@ -85,169 +103,103 @@ export async function FirstRunToday({
           )}
         />
       </header>
-      <div className="grid grid-cols-[minmax(0,1fr)_minmax(260px,340px)] items-start gap-6 max-[900px]:grid-cols-[minmax(0,1fr)]">
-        <div className="grid min-w-0 gap-5">
-          <section
-            className="relative rounded-[16px] border border-border bg-primary-soft py-7 pr-[164px] pl-[30px] phone:py-[22px] phone:pr-[112px] phone:pl-5"
-            aria-labelledby="welcome-heading"
-          >
-            <RumiPose
-              pose="checklist"
-              size={128}
-              className="absolute right-[22px] bottom-3.5 phone:right-3 phone:!w-[92px] phone:[--pose:92px]"
-              priority
-            />
-            <p className={ui(EYEBROW, 'text-primary')}>A good place to start</p>
-            <h2
-              id="welcome-heading"
-              className="mt-2 mb-2 text-[clamp(24px,2.6vw,30px)] tracking-[-0.02em]"
-            >
+      <section
+        className={ui(SETUP_CARD, 'max-w-[680px]')}
+        aria-labelledby="welcome-heading"
+      >
+        <div className="mb-2 flex items-start justify-between gap-4">
+          <div>
+            <p className={ui(EYEBROW, 'text-primary')}>Welcome</p>
+            <h2 id="welcome-heading" className="mt-1">
               Start small. Build your rhythm.
             </h2>
-            <p className="m-0 mb-5 max-w-[52ch] text-ink-2">
-              Choose one thing that matters today. Silsila turns it into a clear
-              next step, without filling your day for you.
-            </p>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-3 [&_[data-ui~=button]_svg]:align-[-0.15em]">
-              <PanelButton panel="add-block" {...buttonProps({})}>
-                Add my first goal <ArrowRight size={16} aria-hidden="true" />
-              </PanelButton>
-            </div>
-          </section>
-          <section
-            className={ui(CARD, 'first-day')}
-            aria-labelledby="agenda-heading"
-          >
-            <div className={AGENDA_HEAD} data-ui="agenda-head">
-              <div>
-                <h2 id="agenda-heading" className={AGENDA_HEADING}>
-                  Your day
-                </h2>
-                <p className={ui(MUTED, 'm-0 mt-0.5 text-[14px]')}>
-                  A simple plan, only when you are ready
-                </p>
-              </div>
-              <PanelButton
-                panel="add-block"
-                {...buttonProps(
-                  { variant: 'link' },
-                  'inline-flex items-center gap-1 text-[17px] whitespace-nowrap',
-                )}
-                data-part="add"
-                data-shortcut="add-block"
-              >
-                <Plus size={16} aria-hidden="true" /> Add a goal
-              </PanelButton>
-            </div>
-            <FeedbackOutlet channel="blocks" className="mb-3" />
-            <div className="flex items-start gap-3.5 rounded-md border border-dashed border-border p-[18px]">
-              <span
-                className="inline-grid size-9 flex-none place-items-center rounded-[50%] bg-primary-soft text-primary"
-                aria-hidden="true"
-              >
-                <CalendarClock size={20} />
-              </span>
-              <div>
-                <p className="m-0 mb-0.5 font-semibold">
-                  Nothing scheduled yet
-                </p>
-                <p className={ui(MUTED, 'm-0')}>
-                  Add one goal, or leave today open. Your next step shows here
-                  when you are ready.
-                </p>
-              </div>
-            </div>
-          </section>
-          <p className="m-0 text-[14px] text-meta">
-            One next step, at your pace.
-          </p>
+          </div>
+          <RumiPose
+            pose="checklist"
+            size={88}
+            className="flex-none phone:hidden"
+            priority
+          />
         </div>
-        {!hidden && (
-          <section
-            className={ui(CARD, 'first-steps')}
-            aria-labelledby="first-steps-heading"
-          >
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <h2 id="first-steps-heading" className="m-0 text-[18px]">
-                Your first 3 steps
-              </h2>
-              <span className={pillClass()}>{done} of 3</span>
-            </div>
-            <ol className={PLAIN_LIST}>
-              {steps.map((s) => (
-                <li
-                  key={s.key}
-                  className="grid grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-2.5 border-t border-t-divider px-0 py-3"
-                >
-                  <span
-                    className={s.done ? 'text-primary' : 'text-meta'}
-                    aria-hidden="true"
-                  >
-                    {s.done ? <Check size={16} /> : <Circle size={16} />}
-                  </span>
-                  <span className="grid gap-0.5 text-[14px]">
-                    <span
-                      className={cn(
-                        'text-[15px] font-semibold',
-                        s.done && 'text-meta',
-                      )}
-                    >
-                      <span className="sr-only">
-                        {s.done ? 'Done: ' : 'To do: '}
-                      </span>
-                      {s.title}
-                    </span>
-                    <span className={MUTED}>{s.hint}</span>
-                  </span>
-                  {!s.done &&
-                    (s.key === 'focus' ? (
-                      <Link
-                        {...buttonProps({
-                          variant: 'secondary',
-                          size: 'small',
-                        })}
-                        href="/roadmap"
-                        prefetch={false}
-                        aria-label={`Pick: ${s.title}`}
-                      >
-                        Pick
-                      </Link>
-                    ) : (
-                      <PanelButton
-                        panel={s.key === 'goal' ? 'first-goal' : 'first-times'}
-                        {...buttonProps({
-                          variant: 'secondary',
-                          size: 'small',
-                        })}
-                        aria-label={`${s.key === 'goal' ? 'Set' : 'Add'}: ${s.title}`}
-                      >
-                        {s.key === 'goal' ? 'Set' : 'Add'}
-                      </PanelButton>
-                    ))}
-                </li>
-              ))}
-            </ol>
-            <form action={hideFirstStepsAction}>
-              <button
-                type="submit"
-                {...buttonProps({ variant: 'link' }, 'mt-2.5')}
+        <ol className="m-0 list-none p-0">
+          <Step n={1} title="Your timezone">
+            <ActionForm
+              action={firstScreenAction}
+              label="Your timezone"
+              className="grid gap-3"
+            >
+              <ZoneField
+                zones={zoneChoices(user.timezone)}
+                value={user.timezone}
+                detect={user.timezone === NEW_ZONE}
+              />
+              <div className="grid gap-1">
+                <label className={CHECK} data-ui="check">
+                  <input
+                    type="checkbox"
+                    name="practiceOn"
+                    defaultChecked={areas.practice}
+                  />
+                  I practise coding problems
+                  <span className="text-meta">· Practice</span>
+                </label>
+                <label className={CHECK} data-ui="check">
+                  <input
+                    type="checkbox"
+                    name="jobsOn"
+                    defaultChecked={areas.jobs}
+                  />
+                  I&apos;m looking for a job
+                  <span className="text-meta">· Jobs</span>
+                </label>
+              </div>
+              <div>
+                <Button variant="secondary">Save</Button>
+              </div>
+            </ActionForm>
+          </Step>
+          <Step n={2} title="Your Target" optional>
+            {target ? (
+              <p className="m-0 flex items-center gap-2">
+                <Check
+                  size={16}
+                  className="flex-none text-primary"
+                  aria-hidden="true"
+                />
+                <span>
+                  <span className="sr-only">Done: </span>
+                  {target.title}
+                  {targetDay && (
+                    <span className="text-meta"> · {shortDate(targetDay)}</span>
+                  )}
+                </span>
+              </p>
+            ) : (
+              <PanelButton
+                panel="first-goal"
+                {...buttonProps({ variant: 'secondary', size: 'small' })}
               >
-                Skip for now
-              </button>
-            </form>
-          </section>
-        )}
-      </div>
+                Set a target
+              </PanelButton>
+            )}
+          </Step>
+          <Step n={3} title="Your first goal">
+            <PanelButton
+              panel="add-block"
+              {...buttonProps({}, 'inline-flex items-center gap-1.5')}
+            >
+              Add my first goal <ArrowRight size={16} aria-hidden="true" />
+            </PanelButton>
+          </Step>
+        </ol>
+      </section>
       {/* A centred modal with its own scroll (WI-069), the same form as Today's. */}
       {/* The first goal needs only a title (WI-152): no time, no kind and no target. */}
       <SidePanel id="add-block" title="Add a goal" variant="modal">
         <AddGoalForm day={day} today={day} room />
       </SidePanel>
-      <SidePanel id="first-goal" title="Choose your target" variant="modal">
+      <SidePanel id="first-goal" title="Your Target" variant="modal">
         <GoalForm compact />
-      </SidePanel>
-      <SidePanel id="first-times" title="Set your study times" variant="modal">
-        <RoutineForm goals={goals} compact templates={[...ROUTINE_TEMPLATES]} />
       </SidePanel>
     </>
   );

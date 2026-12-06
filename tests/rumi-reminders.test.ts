@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  anyMoment,
+  momentOn,
+  preferenceSends,
   remindersDue,
   reminderText,
   weekWords,
@@ -258,5 +261,71 @@ describe('Rumi’s reminders (WI-150): told before, called out after', () => {
     };
     expect(eventBody(b as never, 'America/Toronto').reminders).toEqual(popup);
     expect(eventPatch(b as never, 'America/Toronto').reminders).toEqual(popup);
+  });
+});
+
+describe('the four reminders, each with its own switch (WI-153)', () => {
+  const all = {
+    remindPlan: true,
+    remindGoal: true,
+    remindWrap: true,
+    practiceOn: true,
+    jobsOn: true,
+  };
+  const moments = ['plan', 'soon', 'late', 'wrap'] as const;
+  const onFor = (s: typeof all) => moments.filter((m) => momentOn(s, m));
+
+  it('turns each moment off by itself; soon and late are both the Goal reminder', () => {
+    expect(onFor(all)).toEqual(['plan', 'soon', 'late', 'wrap']);
+    expect(onFor({ ...all, remindPlan: false })).toEqual([
+      'soon',
+      'late',
+      'wrap',
+    ]);
+    expect(onFor({ ...all, remindGoal: false })).toEqual(['plan', 'wrap']);
+    expect(onFor({ ...all, remindWrap: false })).toEqual([
+      'plan',
+      'soon',
+      'late',
+    ]);
+    // The job reads the day for Rumi while any one is on, and not at all with none.
+    expect(anyMoment({ ...all, remindPlan: false, remindGoal: false })).toBe(
+      true,
+    );
+    expect(
+      anyMoment({
+        ...all,
+        remindPlan: false,
+        remindGoal: false,
+        remindWrap: false,
+      }),
+    ).toBe(false);
+  });
+
+  it('sends only roadmap and topic revisions while Practice is off', () => {
+    expect(preferenceSends('TECHNICAL_REVIEW', all)).toBe(true);
+    expect(preferenceSends('DSA_REVISION', all)).toBe(true);
+    const off = { ...all, practiceOn: false };
+    expect(preferenceSends('TECHNICAL_REVIEW', off)).toBe(true);
+    expect(preferenceSends('DSA_REVISION', off)).toBe(false);
+  });
+
+  it('sends no job reminder while Jobs is off', () => {
+    expect(preferenceSends('JOB_FOLLOW_UP', all)).toBe(true);
+    expect(preferenceSends('INTERVIEW', all)).toBe(true);
+    const off = { ...all, jobsOn: false };
+    expect(preferenceSends('JOB_FOLLOW_UP', off)).toBe(false);
+    expect(preferenceSends('INTERVIEW', off)).toBe(false);
+  });
+
+  it('never sends a retired kind, whatever is switched on', () => {
+    for (const type of [
+      'DAILY_PROGRESS',
+      'MISSED_CHECK_IN',
+      'UPCOMING_BLOCK',
+      'OVERDUE_TASK',
+      'WEEKLY_REVIEW',
+    ])
+      expect(preferenceSends(type, all)).toBe(false);
   });
 });

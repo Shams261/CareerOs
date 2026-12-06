@@ -17,14 +17,27 @@ import {
   ui,
 } from '@/components/ui/classes';
 import { cn } from '@/lib/utils';
+import { ALL_AREAS, type Areas } from '@/features/areas/domain';
 
 // The week's days side by side, as many columns as fit.
 const DAYS =
   'mx-0 my-2 grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-x-4 gap-y-3 [overflow-wrap:anywhere]';
 
 /** Details: every count, day by day, progress, what is still open, past reviews. */
-export function DetailsStep({ v }: { v: ReviewView }) {
-  const { zone, w, s, carry, next, trend, history, max } = v;
+export function DetailsStep({
+  v,
+  areas = ALL_AREAS,
+}: {
+  v: ReviewView;
+  /** WI-153: an area that is off has no section and nothing still open here. */
+  areas?: Areas;
+}) {
+  const { zone, w, s, next, trend, history, max } = v;
+  const carry = {
+    ...v.carry,
+    dsa: areas.practice ? v.carry.dsa : [],
+    jobs: areas.jobs ? v.carry.jobs : [],
+  };
   return (
     <>
       <section className={CARD} aria-labelledby="execution-heading">
@@ -118,29 +131,34 @@ export function DetailsStep({ v }: { v: ReviewView }) {
 
       <section className={CARD} aria-labelledby="progress-heading">
         <h2 id="progress-heading">Progress</h2>
-        <h3>DSA{w.dsa.topic ? ` · current topic ${w.dsa.topic}` : ''}</h3>
-        <Facts
-          items={[
-            ['Attempts', w.dsa.attempts],
-            ['Problems', w.dsa.uniqueProblems],
-            ['New', w.dsa.newProblems],
-            ['Revisions', w.dsa.revisionAttempts],
-            ['Shaky to Okay', w.dsa.redToYellow],
-            ['Okay to Solid', w.dsa.yellowToGreen],
-            ['Revisions missed', w.dsa.missed],
-          ]}
-        />
-        {w.dsa.attempts > 0 && (
-          <p className={MUTED}>
-            Practice now:{' '}
-            {(['RED', 'YELLOW', 'GREEN'] as const)
-              .map(
-                (k) => `${w.dsa.current[k]} ${confidenceWord(k).toLowerCase()}`,
-              )
-              .join(' · ')}
-          </p>
+        {areas.practice && (
+          <>
+            <h3>DSA{w.dsa.topic ? ` · current topic ${w.dsa.topic}` : ''}</h3>
+            <Facts
+              items={[
+                ['Attempts', w.dsa.attempts],
+                ['Problems', w.dsa.uniqueProblems],
+                ['New', w.dsa.newProblems],
+                ['Revisions', w.dsa.revisionAttempts],
+                ['Shaky to Okay', w.dsa.redToYellow],
+                ['Okay to Solid', w.dsa.yellowToGreen],
+                ['Revisions missed', w.dsa.missed],
+              ]}
+            />
+            {w.dsa.attempts > 0 && (
+              <p className={MUTED}>
+                Practice now:{' '}
+                {(['RED', 'YELLOW', 'GREEN'] as const)
+                  .map(
+                    (k) =>
+                      `${w.dsa.current[k]} ${confidenceWord(k).toLowerCase()}`,
+                  )
+                  .join(' · ')}
+              </p>
+            )}
+          </>
         )}
-        <h3 className="mt-4">
+        <h3 className={areas.practice ? 'mt-4' : undefined}>
           Technical learning
           {w.learning.subject ? ` · focus ${w.learning.subject}` : ''}
         </h3>
@@ -153,26 +171,30 @@ export function DetailsStep({ v }: { v: ReviewView }) {
             ['Back to needs review', w.learning.regressed],
           ]}
         />
-        <h3 className="mt-4">Job search</h3>
-        <Facts
-          items={[
-            ['Applications submitted', w.jobs.submitted],
-            ['Recruiter screens', w.jobs.recruiter],
-            ['Assessments', w.jobs.assessment],
-            ['Technical', w.jobs.technical],
-            ['System design', w.jobs.systemDesign],
-            ['Behavioral', w.jobs.behavioral],
-            ['Final rounds', w.jobs.final],
-            ['Interviews completed', w.jobs.completed],
-            ['Follow-ups done', w.jobs.followUpsDone],
-            ['Offers', w.jobs.offers],
-            ['Rejections', w.jobs.rejections],
-            ['Active now', w.jobs.active],
-            ['Waiting on company', w.jobs.waiting],
-            ['Action required', w.jobs.actionRequired],
-          ]}
-        />
-        {w.reflections.length > 0 && (
+        {areas.jobs && (
+          <>
+            <h3 className="mt-4">Job search</h3>
+            <Facts
+              items={[
+                ['Applications submitted', w.jobs.submitted],
+                ['Recruiter screens', w.jobs.recruiter],
+                ['Assessments', w.jobs.assessment],
+                ['Technical', w.jobs.technical],
+                ['System design', w.jobs.systemDesign],
+                ['Behavioral', w.jobs.behavioral],
+                ['Final rounds', w.jobs.final],
+                ['Interviews completed', w.jobs.completed],
+                ['Follow-ups done', w.jobs.followUpsDone],
+                ['Offers', w.jobs.offers],
+                ['Rejections', w.jobs.rejections],
+                ['Active now', w.jobs.active],
+                ['Waiting on company', w.jobs.waiting],
+                ['Action required', w.jobs.actionRequired],
+              ]}
+            />
+          </>
+        )}
+        {areas.jobs && w.reflections.length > 0 && (
           <>
             <h3 className="mt-4">Interview notes this week</h3>
             {w.reflections.map((r) => (
@@ -278,7 +300,7 @@ export function DetailsStep({ v }: { v: ReviewView }) {
               · {next.generatedDays} of 7 days planned
             </span>
           </h2>
-          {next.dsa.weak.length > 0 && (
+          {areas.practice && next.dsa.weak.length > 0 && (
             <p className={STATUS_LINE}>
               Shaky and okay problems:{' '}
               {next.dsa.weak

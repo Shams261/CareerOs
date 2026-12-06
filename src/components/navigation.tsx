@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { RumiMark } from '@/features/agent/mark';
+import { navPlaces, type Areas } from '@/features/areas/domain';
 import {
   House,
   Target,
@@ -36,9 +37,9 @@ const items = [
 /**
  * The phone bar: the places used daily. Since WI-152 they are Home, Goal, Practice and
  * Progress; Roadmap, Jobs, Rumi and Settings sit behind More. Weekly review is reached from
- * Progress.
+ * Progress. Since WI-153 Practice and Jobs can be off (`navPlaces`): an area that is off is not
+ * listed, and with Practice off Roadmap takes its slot in the bar.
  */
-const PHONE = ['/today', '/calendar', '/dsa', '/progress'] as const;
 /** The phone bar's shorter words. */
 const SHORT: Record<string, string> = { '/rumi': 'Rumi' };
 /** The sidebar's list; it gives way to the phone bar on a phone. Hook `nav`: Rumi's lids rest in it. */
@@ -58,10 +59,7 @@ const NAV_MORE =
   'hidden phone:fixed phone:inset-x-0 phone:bottom-[calc(66px+env(safe-area-inset-bottom))] phone:z-[19] phone:grid phone:gap-1 phone:border-t phone:border-t-border phone:bg-surface phone:p-3 phone:[box-shadow:var(--shadow-md)] phone:motion-safe:animate-[silsila-rise_var(--motion-normal)_var(--motion-easing)_both]';
 const NAV_MORE_LINK =
   'phone:flex phone:min-h-11 phone:items-center phone:gap-3 phone:rounded-sm phone:px-3.5 phone:py-2.5 phone:text-[14px] phone:font-medium phone:text-meta phone:aria-[current=page]:bg-primary-soft phone:aria-[current=page]:font-semibold phone:aria-[current=page]:text-primary';
-const bar = PHONE.map((href) => items.find((i) => i[0] === href)!);
-const rest = items.filter(
-  ([href]) => !(PHONE as readonly string[]).includes(href),
-);
+const place = (href: string) => items.find((i) => i[0] === href)!;
 
 /**
  * A menu link that loads its page when the owner points at it (WI-061): hover, focus or touch
@@ -95,8 +93,12 @@ function MenuLink({
   );
 }
 
-export function Navigation() {
+export function Navigation({ areas }: { areas: Areas }) {
   const path = usePathname();
+  const places = navPlaces(areas);
+  const menu = places.menu.map(place);
+  const bar = places.bar.map(place);
+  const rest = places.more.map(place);
   const [more, setMore] = useState(false);
   // The sheet closes on navigation (derived from the previous path) and on Escape.
   const [seenPath, setSeenPath] = useState(path);
@@ -116,7 +118,7 @@ export function Navigation() {
   return (
     <>
       <nav className={NAV} data-ui="nav" aria-label="Main navigation">
-        {items.map(([href, title, Icon]) => (
+        {menu.map(([href, title, Icon]) => (
           <MenuLink
             key={href}
             href={href}

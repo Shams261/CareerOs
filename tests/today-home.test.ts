@@ -3,7 +3,6 @@ import {
   HOME_COPY,
   PLAN_LINES,
   QUIET_LINES,
-  firstSteps,
   headerLine,
   planLine,
   weekProgress,
@@ -45,12 +44,6 @@ describe("Today's home (WI-065)", () => {
       ratio: 1,
       milestone: 'done',
     });
-  });
-
-  it('counts the three first steps', () => {
-    const r = firstSteps({ hasGoal: true, hasRoutine: false, hasFocus: true });
-    expect(r.done).toBe(2);
-    expect(r.steps.map((s) => s.key)).toEqual(['goal', 'times', 'focus']);
   });
 
   it('never uses a banned word: no streaks, no guilt', () => {

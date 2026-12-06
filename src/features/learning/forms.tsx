@@ -1,17 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { ActionForm } from '@/components/action-form';
-import type {
-  LearningSubject,
-  LearningTopic,
-  NotificationPreference,
-} from '@/generated/prisma/client';
+import type { LearningSubject, LearningTopic } from '@/generated/prisma/client';
 import {
   subjectAction,
   learningTopicAction,
   activityAction,
   reviewAction,
   resourceAction,
-  learningReminderAction,
 } from './actions';
 import {
   dimensions,
@@ -326,39 +321,6 @@ export function LearningResourceForm({ topicId }: { topicId: string }) {
         <textarea name="notes" maxLength={2000} />
       </label>
       <Button>Save resource</Button>
-    </ActionForm>
-  );
-}
-export function LearningReminderForm({
-  pref,
-}: {
-  pref: NotificationPreference | null;
-}) {
-  return (
-    <ActionForm
-      action={learningReminderAction}
-      label="Learning reminder"
-      className={DSA_FORM}
-      closeOnSuccess
-    >
-      <label className={CHECK} data-ui="check">
-        <input
-          type="checkbox"
-          name="enabled"
-          defaultChecked={pref?.enabled ?? false}
-        />
-        Remind me when roadmap items or topics are due for revision
-      </label>
-      <label>
-        Time
-        <input
-          name="preferredTime"
-          type="time"
-          required
-          defaultValue={pref?.preferredTime ?? '18:00'}
-        />
-      </label>
-      <Button variant="secondary">Save</Button>
     </ActionForm>
   );
 }

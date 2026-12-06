@@ -2,6 +2,7 @@
 import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
 import { logWorkAction } from './actions';
+import { KIND_LIST } from '@/features/schedule/kinds';
 
 const LENGTHS = [15, 25, 45, 60, 90, 120] as const;
 /** A chip that is a native radio: its look follows `:checked`, so a draft restores it. */
@@ -33,7 +34,7 @@ export function LogWorkForm() {
           required
           maxLength={160}
           autoFocus
-          placeholder="Two Sum, five maths questions, system design notes…"
+          placeholder="Five maths questions, a chapter of a book, a run…"
         />
       </label>
       <fieldset className="m-0 flex flex-wrap gap-2 border-0 p-0">
@@ -63,8 +64,8 @@ export function LogWorkForm() {
           <input
             name="category"
             maxLength={60}
-            list="category-options"
-            placeholder="Maths, English, DSA…"
+            list={KIND_LIST}
+            placeholder="Study, reading, exercise…"
           />
         </label>
       </div>

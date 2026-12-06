@@ -1,38 +1,34 @@
 import 'server-only';
 import { db } from '@/server/db';
-import { dayKey, hhmm, repeatedInstant } from '@/lib/time';
-import {
-  DAILY_REVIEW_TEXT,
-  overdueText,
-  reminderKey,
-  reviewReminderDue,
-} from './domain';
+import { dayKey, hhmm, repeatedInstant, weekdayDate } from '@/lib/time';
+import { reminderKey } from './domain';
 import { locked } from '@/server/lock';
-import { blockReminderDue } from './domain';
 import { followUpReminderDue, interviewWindow } from '@/features/jobs/domain';
-import { weeklyReminderDue } from '@/features/review/domain';
-import { weekOf } from '@/lib/day';
-import { weekdayDate } from '@/lib/time';
-import { processStudyNudges, nudgeKey } from '@/features/nudges/service';
-import { isStudyCategory } from '@/lib/categories';
 import { nudgeSetting } from '@/features/nudges/service';
 import { inQuietHours } from '@/features/nudges/domain';
 import { settleRevisionsIn } from '@/features/dsa/service';
 import { processRumiReminders } from '@/features/reminders/service';
+import { anyMoment, preferenceSends } from '@/features/reminders/domain';
 import { streakFor } from '@/features/streak/service';
+
+/**
+ * The reminder job (cron). Since WI-153 it sends four reminders, each with its own switch:
+ * Rumi's Plan, Goal and Wrap (`processRumiReminders`) and Revision (the `TECHNICAL_REVIEW` and
+ * `DSA_REVISION` rows, the second while Practice is on), plus Jobs' two while Jobs is on. The
+ * study nudges, the daily review, the check-in, the older before and after reminders and the
+ * weekly review are retired: nothing new is created for them (`preferenceSends`).
+ */
 export async function processNotifications(now = new Date()) {
   const users = await db().user.findMany({
     include: { preferences: { where: { enabled: true } }, studyNudges: true },
   });
   let candidates = 0;
   for (const user of users) {
-    // Rumi's reminders (WI-150) speak for the day's plan, the coming goal, a start that passed
-    // and the evening; while they are on, the older reminders for those moments stay quiet.
-    const rumi = user.rumiReminders;
-    const streak = rumi ? await streakFor(user, now) : null;
+    const streak = anyMoment(user) ? await streakFor(user, now) : null;
     await locked(user.id, async (tx) => {
-      const nudges = nudgeSetting(user.studyNudges);
-      if (streak)
+      if (streak) {
+        // The stored quiet hours (or the default 22:00 to 07:30) keep the wrap in the inbox.
+        const nudges = nudgeSetting(user.studyNudges);
         candidates += await processRumiReminders(
           tx,
           user,
@@ -44,34 +40,18 @@ export async function processNotifications(now = new Date()) {
             nudges.quietEnd,
           ),
         );
-      // Study Nudges first (WI-028): the daily reminder below stays in the inbox on an evening
-      // that already had a study check-in, so the owner is never pushed twice for one thing.
-      candidates += await processStudyNudges(
-        tx,
-        user,
-        rumi && user.studyNudges
-          ? {
-              ...user.studyNudges,
-              morningEnabled: false,
-              blockStartEnabled: false,
-              // One evening push at most (WI-152): Rumi's wrap is the evening's word.
-              eveningEnabled: false,
-            }
-          : user.studyNudges,
-        now,
-      );
+      }
       for (const pref of user.preferences) {
-        const day = dayKey(now, pref.timezone);
-        const plan = await tx.dailyPlan.findUnique({
-          where: { userId_date: { userId: user.id, date: new Date(day) } },
-          include: { checkIn: true },
-        });
+        // A Practice step whose day passed is missed, never counted as due (WI-094). Settled
+        // while the row is on, whether or not Practice is on; Practice settles on its own read.
+        if (pref.type === 'DSA_REVISION')
+          await settleRevisionsIn(tx, user.id, dayKey(now, user.timezone));
+        if (!preferenceSends(pref.type, user)) continue;
         const queue = async (
           entity: string,
           occurrence: string,
           title: string,
           scheduledFor: Date,
-          inAppOnly = false,
         ) => {
           await tx.notificationLog.upsert({
             where: {
@@ -85,90 +65,10 @@ export async function processNotifications(now = new Date()) {
               body: title,
               scheduledFor,
               dedupeKey: reminderKey(user.id, pref.type, entity, occurrence),
-              inAppOnly,
             },
           });
           candidates++;
         };
-        if (
-          pref.type === 'DAILY_PROGRESS' &&
-          reviewReminderDue({
-            now,
-            timezone: pref.timezone,
-            preferredTime: pref.preferredTime,
-            enabled: pref.enabled,
-            reviewedAt: plan?.reviewedAt ?? null,
-          })
-        )
-          await queue(
-            'day',
-            day,
-            DAILY_REVIEW_TEXT,
-            repeatedInstant(day, pref.preferredTime, pref.timezone),
-            !!(await tx.notificationLog.findUnique({
-              where: { dedupeKey: nudgeKey(user.id, 'STUDY_EVENING', day) },
-              select: { id: true },
-            })),
-          );
-        if (
-          pref.type === 'MISSED_CHECK_IN' &&
-          !plan?.checkIn &&
-          now >= repeatedInstant(day, pref.preferredTime, pref.timezone)
-        )
-          await queue(
-            'check-in',
-            day,
-            'Take a moment to complete your daily check-in.',
-            now,
-          );
-        if (pref.type === 'UPCOMING_BLOCK' || pref.type === 'OVERDUE_TASK') {
-          const blocks = await tx.timeBlock.findMany({
-            where: {
-              dailyPlan: { userId: user.id },
-              plannedStart: {
-                lt: new Date(+now + (pref.offsetMinutes + 1) * 60000),
-              },
-              plannedEnd: { gte: new Date(+now - 86400000) },
-              status: 'PLANNED',
-              sessions: { none: {} },
-            },
-          });
-          for (const b of blocks) {
-            const study = isStudyCategory(b.category, nudges.studyCategories);
-            // The evening study check-in speaks for study blocks while it is on (WI-028).
-            if (pref.type === 'OVERDUE_TASK' && nudges.eveningEnabled && study)
-              continue;
-            // The block-start nudge speaks for study blocks while it is on (WI-039), so the
-            // owner is never told twice about one block.
-            if (nudges.blockStartEnabled && study) continue;
-            const due = new Date(+b.plannedStart - pref.offsetMinutes * 60000);
-            if (
-              pref.type === 'UPCOMING_BLOCK' &&
-              !rumi &&
-              blockReminderDue(b, now, pref.offsetMinutes, 'upcoming')
-            )
-              await queue(
-                b.id,
-                b.plannedStart.toISOString(),
-                `${b.title} starts in ${Math.max(1, Math.ceil((+b.plannedStart - +now) / 60000))} minutes.`,
-                due,
-              );
-            if (
-              pref.type === 'OVERDUE_TASK' &&
-              blockReminderDue(b, now, pref.offsetMinutes, 'overdue')
-            )
-              await queue(
-                b.id,
-                b.plannedEnd.toISOString(),
-                overdueText(
-                  b.title,
-                  hhmm(b.plannedStart, user.timezone),
-                  hhmm(b.plannedEnd, user.timezone),
-                ),
-                b.plannedEnd,
-              );
-          }
-        }
         if (pref.type === 'JOB_FOLLOW_UP') {
           const jobs = await tx.jobApplication.findMany({
             where: {
@@ -229,39 +129,20 @@ export async function processNotifications(now = new Date()) {
             );
           }
         }
-        if (pref.type === 'WEEKLY_REVIEW') {
-          const week = weekOf(dayKey(now, user.timezone));
-          const review = await tx.weeklyReview.findUnique({
-            where: {
-              userId_weekStart: { userId: user.id, weekStart: new Date(week) },
-            },
-            select: { completedAt: true },
-          });
-          // Sunday at/after the preferred time, once per owner-week, never after completion.
-          const due = weeklyReminderDue(
-            now,
-            user.timezone,
-            pref.preferredTime,
-            !!review?.completedAt,
-          );
-          if (due)
-            await queue(
-              'week',
-              due,
-              'Your weekly Silsila review is ready.',
-              now,
-            );
-        }
         if (pref.type === 'TECHNICAL_REVIEW') {
           const reviewDay = dayKey(now, user.timezone);
-          // Roadmap items (WI-012) and Learn topics share one revision reminder.
+          // Roadmap items (WI-012) and Learn topics share one revision reminder. While
+          // Practice is off (WI-153), the lessons it shows are left out with it.
           const [items, topics] = await Promise.all([
             tx.roadmapItem.count({
               where: {
                 userId: user.id,
                 status: 'DONE',
                 nextRevisionAt: { lte: new Date(reviewDay) },
-                roadmap: { archivedAt: null },
+                roadmap: {
+                  archivedAt: null,
+                  ...(user.practiceOn ? {} : { surface: 'ROADMAP' as const }),
+                },
               },
             }),
             tx.learningTopic.count({
@@ -290,8 +171,6 @@ export async function processNotifications(now = new Date()) {
         if (pref.type === 'DSA_REVISION') {
           // Revision dates and daily deduplication use the owner's calendar zone.
           const revisionDay = dayKey(now, user.timezone);
-          // A step whose day passed is missed, never counted as due (WI-094).
-          await settleRevisionsIn(tx, user.id, revisionDay);
           const due = await tx.dsaProblem.count({
             where: {
               userId: user.id,

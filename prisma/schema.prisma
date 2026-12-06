@@ -181,6 +181,17 @@ model User {
   /// WI-150: Rumi's reminders (the day's plan, before each block, and after a missed start).
   /// Off for a new workspace; the migration turned them on for the owner who asked for them.
   rumiReminders      Boolean                  @default(false)
+  /// WI-153: the four reminders, each with its own switch (Revision is its NotificationPreference
+  /// rows). Plan: the day's plan an hour before the first goal; Goal: before a goal and after a
+  /// start that passed; Wrap: the evening recovery. The migration copied `rumiReminders` into all
+  /// three; `rumiReminders` is no longer read.
+  remindPlan         Boolean                  @default(true)
+  remindGoal         Boolean                  @default(true)
+  remindWrap         Boolean                  @default(true)
+  /// WI-153: Practice (`/dsa`) and Jobs (`/jobs`) are optional. Off hides them everywhere; no
+  /// record is deleted or changed.
+  practiceOn         Boolean                  @default(true)
+  jobsOn             Boolean                  @default(true)
   createdAt          DateTime                 @default(now()) @db.Timestamptz(3)
   updatedAt          DateTime                 @updatedAt @db.Timestamptz(3)
   goals              Goal[]                   @relation("GoalOwner")

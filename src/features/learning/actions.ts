@@ -8,7 +8,6 @@ import {
   recordActivity,
   scheduleReview,
   addLearningResource,
-  saveLearningReminder,
 } from './service';
 const perform = (work: () => Promise<unknown>, message: string) =>
   runAction(
@@ -59,15 +58,5 @@ export async function resourceAction(_s: ActionState, f: FormData) {
   return perform(
     async () => addLearningResource(await owner(), Object.fromEntries(f)),
     'Resource saved.',
-  );
-}
-export async function learningReminderAction(_s: ActionState, f: FormData) {
-  return perform(
-    async () =>
-      saveLearningReminder(await owner(), {
-        ...Object.fromEntries(f),
-        enabled: f.get('enabled') === 'on',
-      }),
-    'Learning reminder saved.',
   );
 }

@@ -7,15 +7,11 @@ import {
   TEMPLATE_CHIP,
   TEMPLATE_CHIPS,
 } from '@/components/ui/classes';
+import { categoryKey, categoryLabel } from '@/lib/categories';
+import { GENERAL_KINDS } from './kinds';
 
-/** The kinds a block offers as chips; another stored kind shows as its own chip (WI-066). */
-const KINDS = [
-  { value: 'DSA', label: 'DSA' },
-  { value: 'SYSTEM_DESIGN', label: 'System design' },
-  { value: 'TECHNICAL', label: 'Technical' },
-  { value: 'JOB_SEARCH', label: 'Job search' },
-  { value: 'OTHER', label: 'Other' },
-] as const;
+/** How many suggested kinds a goal offers as chips, before its own. */
+const CHIPS = 8;
 /** Lengths a block is planned in (WI-068): half an hour to an hour and a half. */
 const BLOCK_LENGTHS = [30, 45, 60, 90] as const;
 
@@ -33,9 +29,9 @@ export const lengthLabel = (minutes: number) =>
     : minutes % 60
       ? `${minutes / 60} hours`
       : `${minutes / 60} hour${minutes === 60 ? '' : 's'}`;
+/** A stored key (SYSTEM_DESIGN) reads as words; the owner's own words stay as written. */
 const kindLabel = (value: string) =>
-  KINDS.find((k) => k.value === value)?.label ??
-  value.charAt(0) + value.slice(1).toLowerCase().replace(/_/g, ' ');
+  value && value === categoryKey(value) ? categoryLabel(value) : value;
 
 /**
  * A block in three lines (WI-071): what, which kind, and when for how long. A length chip
@@ -44,21 +40,27 @@ const kindLabel = (value: string) =>
  */
 export function QuickBlockFields({
   defaultTitle = '',
-  defaultKind = 'DSA',
+  defaultKind = 'Other',
   defaultStart,
   defaultEnd,
   defaultNote = '',
+  kinds: offered = GENERAL_KINDS,
 }: {
   defaultTitle?: string;
   defaultKind?: string;
   defaultStart: string;
   defaultEnd: string;
   defaultNote?: string;
+  /** The kinds offered (WI-153): the owner's own first, then general ones. */
+  kinds?: readonly string[];
 }) {
   const [kind, setKind] = useState<string>(defaultKind);
-  const kinds = KINDS.some((k) => k.value === defaultKind)
-    ? KINDS.map((k) => k.value as string)
-    : [...KINDS.map((k) => k.value as string), defaultKind];
+  // The goal's own kind is always a chip, in place of the suggestion that is the same kind.
+  const base = offered.slice(0, CHIPS);
+  const same = (k: string) => categoryKey(k) === categoryKey(defaultKind);
+  const kinds = base.some(same)
+    ? base.map((k) => (same(k) ? defaultKind : k))
+    : [...base, defaultKind];
   const [start, setStart] = useState(defaultStart);
   const [end, setEnd] = useState(defaultEnd);
   const initial = toMinutes(defaultEnd) - toMinutes(defaultStart);

@@ -26,6 +26,7 @@ import { streakFor } from '@/features/streak/service';
 import { linkProps } from '@/components/ui/button-class';
 import { MUTED, ui } from '@/components/ui/classes';
 import { cn } from '@/lib/utils';
+import { areasOf, rumiReads } from '@/features/areas/domain';
 export const metadata: Metadata = {
   title: { default: 'Silsila', template: '%s · Silsila' },
   description:
@@ -84,7 +85,8 @@ export default async function RootLayout({
     savedRumiButton(),
   ]);
   // Signed-out pages (sign-in) render without navigation.
-  if (!(await currentSession()))
+  const session = await currentSession();
+  if (!session)
     return (
       <html
         lang="en"
@@ -101,6 +103,8 @@ export default async function RootLayout({
         </body>
       </html>
     );
+  // Practice and Jobs can be off (WI-153); the owner row comes with the session, no extra read.
+  const areas = areasOf(session.user);
   return (
     <html
       lang="en"
@@ -136,7 +140,7 @@ export default async function RootLayout({
                 <RunningNow />
               </HideOnFocus>
             </Suspense>
-            <Navigation />
+            <Navigation areas={areas} />
             <footer
               className={ui(
                 MUTED,
@@ -169,7 +173,7 @@ export default async function RootLayout({
             {children}
           </main>
           <PresenceBeat />
-          <CommandBar />
+          <CommandBar areas={areas} />
           <ToastHost />
           {/* Rumi from any page (WI-060), only where the server has AI. */}
           {aiConfig() && (
@@ -191,5 +195,11 @@ async function RumiWithBrief({
 }) {
   const session = await currentSession();
   const brief = session ? streakFacts(await streakFor(session.user)) : null;
-  return <RumiDrawer button={button} brief={brief} />;
+  return (
+    <RumiDrawer
+      button={button}
+      brief={brief}
+      sees={session ? rumiReads(areasOf(session.user)) : undefined}
+    />
+  );
 }

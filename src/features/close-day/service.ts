@@ -18,13 +18,15 @@ import {
 } from './domain';
 import type { BlockLike } from '@/features/schedule/row';
 
-/** The owner's stop time: the daily reminder's time when one is saved. */
+/**
+ * The owner's stop time. Until WI-153 it was the daily reminder's time; that reminder is
+ * retired and Settings no longer shows its time, so the day is closed from one fixed time, the
+ * evening wrap's hour. Async and per owner so a stored choice can return without its callers
+ * changing.
+ */
 export async function stopTime(userId: string) {
-  const pref = await db().notificationPreference.findFirst({
-    where: { userId, type: 'DAILY_PROGRESS' },
-    select: { preferredTime: true },
-  });
-  return pref?.preferredTime ?? STOP_DEFAULT;
+  void userId;
+  return STOP_DEFAULT;
 }
 
 async function takenOn(

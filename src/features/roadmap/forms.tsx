@@ -12,15 +12,19 @@ import { Button } from '@/components/ui/button';
 import { CHECK, DSA_FORM, FORM_GRID } from '@/components/ui/classes';
 
 export type LinkOption = { value: string; label: string };
+/** General first (WI-153), then the coding and job ones; free text all the same. */
 const GOAL_CATEGORIES = [
+  'Personal',
+  'Study',
+  'Fitness',
   'Career',
+  'Other',
   'DSA',
   'System design',
   'Technical',
-  'Fitness',
-  'Personal',
-  'Other',
 ];
+/** A Target's category when none is chosen. */
+const GOAL_CATEGORY = 'Personal';
 
 /** `compact` is the first-run form: a title and a target date. */
 export function GoalForm({
@@ -49,7 +53,7 @@ export function GoalForm({
             required
             maxLength={160}
             defaultValue={goal?.title}
-            placeholder="Finish Arrays & Hashing"
+            placeholder="Run a half marathon, pass the final exam…"
           />
         </label>
         <TargetDateField defaultValue={target} />
@@ -64,15 +68,15 @@ export function GoalForm({
               name="targetRole"
               maxLength={120}
               defaultValue={goal?.targetRole ?? ''}
-              placeholder="Backend engineer, product company"
+              placeholder="Nurse, designer, engineer…"
             />
           </label>
-          {/* A quick target skips the category (WI-064); it keeps its own or "Career". */}
+          {/* A quick target skips the category (WI-064); it keeps its own or "Personal". */}
           {compact ? (
             <input
               type="hidden"
               name="category"
-              value={goal?.category ?? 'Career'}
+              value={goal?.category ?? GOAL_CATEGORY}
             />
           ) : (
             <label>
@@ -82,7 +86,7 @@ export function GoalForm({
                 required
                 maxLength={80}
                 list="goal-categories"
-                defaultValue={goal?.category ?? 'Career'}
+                defaultValue={goal?.category ?? GOAL_CATEGORY}
               />
             </label>
           )}

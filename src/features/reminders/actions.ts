@@ -1,38 +1,42 @@
 'use server';
+import { z } from 'zod';
 import { runAction } from '@/server/action';
 import { db, owner } from '@/server/db';
 import type { ActionState } from '@/lib/action-state';
-import { UserError } from '@/lib/action-error';
-import { isOtherReminder, OTHER_REMINDERS } from './domain';
+import { localTime } from '@/lib/validation';
+import { saveLearningReminder } from '@/features/learning/service';
+import { MOMENT_FIELD, MOMENT_LABEL } from './domain';
 
-/** Rumi's reminders on or off (WI-150). */
-export async function rumiRemindersAction(_s: ActionState, form: FormData) {
+/** Plan, Goal or Wrap on or off (WI-153): each of Rumi's moments has its own switch. */
+export async function reminderSwitchAction(_s: ActionState, form: FormData) {
   return runAction(
     async () => {
       const user = await owner();
+      const which = z.enum(['plan', 'goal', 'wrap']).parse(form.get('which'));
       const on = form.get('on') === '1';
       await db().user.update({
         where: { id: user.id },
-        data: { rumiReminders: on },
+        data: { [MOMENT_FIELD[which]]: on },
       });
-      return on ? 'Rumi’s reminders are on.' : 'Rumi’s reminders are off.';
+      return `${MOMENT_LABEL[which]} reminder is ${on ? 'on' : 'off'}.`;
     },
     { area: 'reminders' },
   );
 }
 
-/** Turn off a reminder that has no panel of its own (WI-152). It only ever turns one off. */
-export async function turnOffReminderAction(_s: ActionState, form: FormData) {
+/**
+ * The Revision reminder (WI-153): one switch and one time for its two rows, roadmap items and
+ * topics, and Practice problems. The toggle sends the saved time; the panel sends the state.
+ */
+export async function revisionReminderAction(_s: ActionState, form: FormData) {
   return runAction(
     async () => {
-      const user = await owner();
-      const type = String(form.get('type') ?? '');
-      if (!isOtherReminder(type)) throw new UserError('Unknown reminder.');
-      await db().notificationPreference.updateMany({
-        where: { userId: user.id, type },
-        data: { enabled: false },
-      });
-      return `${OTHER_REMINDERS[type].label} reminder is off.`;
+      const enabled = form.get('on') === '1';
+      const preferredTime = localTime.parse(form.get('preferredTime'));
+      await saveLearningReminder(await owner(), { enabled, preferredTime });
+      return form.has('toggle')
+        ? `Revision reminder is ${enabled ? 'on' : 'off'}.`
+        : `Revision reminder at ${preferredTime}.`;
     },
     { area: 'reminders' },
   );

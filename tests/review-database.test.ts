@@ -420,7 +420,7 @@ describe.skipIf(!url)('weekly review loop (PostgreSQL)', () => {
     ).toBe(0);
   });
 
-  it('sends one weekly reminder on Sunday and none once the review is complete', async () => {
+  it('never sends the retired weekly reminder, even switched on (WI-153)', async () => {
     const u = { id: `wk-${randomUUID()}`, timezone: zone };
     await prisma.user.create({
       data: { ...u, name: 'R', email: `${u.id}@example.com` },
@@ -433,30 +433,13 @@ describe.skipIf(!url)('weekly review loop (PostgreSQL)', () => {
         });
       await processNotifications(at('2026-09-26', '19:00')); // Saturday
       await processNotifications(at('2026-09-27', '17:00')); // Sunday, before time
-      expect(await count()).toBe(0);
+      // Until WI-153 one reminder came from here on, Sunday at its time.
       await Promise.all([
         processNotifications(at('2026-09-27', '19:00')),
         processNotifications(at('2026-09-27', '19:00')),
       ]);
       await processNotifications(at('2026-09-27', '21:00'));
-      expect(await count()).toBe(1);
-      expect(
-        (
-          await prisma.notificationLog.findFirstOrThrow({
-            where: { userId: u.id },
-          })
-        ).title,
-      ).toBe('Your weekly Silsila review is ready.');
-      await saveReview(
-        u,
-        { weekStart: '2026-09-28', intent: 'complete' },
-        at('2026-10-04', '10:00'),
-      );
-      await processNotifications(at('2026-10-04', '19:00'));
-      expect(await count()).toBe(1);
-      await saveWeeklyReminder(u, { enabled: false, preferredTime: '18:00' });
-      await processNotifications(at('2026-10-11', '19:00'));
-      expect(await count()).toBe(1);
+      expect(await count()).toBe(0);
     } finally {
       await prisma.user.delete({ where: { id: u.id } });
     }

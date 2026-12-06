@@ -9,6 +9,7 @@ import { aiState } from '@/features/ai/service';
 import { agentSetting } from '@/features/agent/memory-service';
 import { readVoiceLang } from '@/features/agent/voice-domain';
 import { budgetLine, nearLimit } from '@/features/ai/domain';
+import { areasOf, rumiReads } from '@/features/areas/domain';
 import { AGENT_NAME } from '@/features/agent/constants';
 import { RumiMark } from '@/features/agent/mark';
 import { readMetadata, readTools } from '@/features/agent/plan-domain';
@@ -149,7 +150,7 @@ export default async function Rumi({
         <p className={TODAY_SUMMARY} data-ui="today-summary">
           {state.blocked
             ? `${AGENT_NAME} is off: ${state.blocked}. Check the provider again in Settings.`
-            : 'Reads your schedule, study, practice and jobs · never your notes'}
+            : `Reads your ${rumiReads(areasOf(user))} · never your notes`}
         </p>
       </header>
       {c && !open && (
@@ -183,6 +184,7 @@ export default async function Rumi({
           nearCap={nearLimit(state.spent, state.limit)}
           today={dayKey(new Date(), user.timezone)}
           brief={streakFacts(await streakFor(user))}
+          sees={rumiReads(areasOf(user))}
           voice={{
             consented: !!setting.voiceConsentAt,
             lang: readVoiceLang(setting.voiceLang),

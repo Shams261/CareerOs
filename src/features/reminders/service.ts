@@ -9,12 +9,14 @@ import { isDeleted } from '@/features/deletes/domain';
 import { weekFact } from '@/features/week/domain';
 import { inWeek } from '@/features/week/service';
 import {
+  momentOn,
   remindersDue,
   reminderText,
   wrapDelivery,
   wrapText,
   WRAP_HOUR,
   type ReminderStreak,
+  type ReminderSwitches,
 } from './domain';
 
 /** The inbox's key shape (`reminderKey` in notifications), kept here so the two never import each other. */
@@ -35,11 +37,12 @@ const TYPE = {
  * Queues Rumi's reminders for one owner inside the reminder job's owner lock (WI-150). Each
  * is one inbox row per day (the plan) or per goal and start time (soon, late), so a retry
  * never repeats one and a moved goal is reminded again at its new time. `quiet` is the owner's
- * quiet hours at this moment: the evening wrap then stays in the inbox (WI-152).
+ * quiet hours at this moment: the evening wrap then stays in the inbox (WI-152). Each moment
+ * has its own switch (WI-153): Plan, Goal (soon and late) and Wrap.
  */
 export async function processRumiReminders(
   tx: Prisma.TransactionClient,
-  user: { id: string; timezone: string },
+  user: { id: string; timezone: string } & ReminderSwitches,
   streak: ReminderStreak & {
     todayMinutes: number;
     commitment: { done: number; target: number };
@@ -85,7 +88,7 @@ export async function processRumiReminders(
     now,
     running: !!running,
     off: !!plan?.restAt || !!plan?.reviewedAt,
-  });
+  }).filter((d) => momentOn(user, d.kind));
   const quote = dailyQuote(
     day,
     dayPart(Number(formatInTimeZone(now, zone, 'H'))),
@@ -134,6 +137,7 @@ export async function processRumiReminders(
     quiet,
   });
   if (
+    momentOn(user, 'wrap') &&
     Number(formatInTimeZone(now, zone, 'H')) >= WRAP_HOUR &&
     (delivery === 'push' || delivery === 'inbox')
   ) {

@@ -14,6 +14,7 @@ vi.mock('server-only', () => ({}));
 const { client } = vi.hoisted(() => ({ client: { value: null as unknown } }));
 vi.mock('@/server/db', () => ({ db: () => client.value }));
 import { processNotifications } from '../src/features/notifications/service';
+import { locked } from '../src/server/lock';
 import {
   deliverPending,
   saveSubscription,
@@ -25,6 +26,7 @@ import {
   nudgeFeedback,
   nudgeKey,
   pauseNudges,
+  processStudyNudges,
   saveNudgeSetting,
   setRestDay,
   todaysNudge,
@@ -84,6 +86,15 @@ describe.skipIf(!url)('study nudges (PostgreSQL)', () => {
       },
     });
   }
+  // WI-153: the reminder job no longer sends study nudges; the hidden sender is run directly,
+  // as the job did, until the later delete.
+  const nudgesAt = async (now: Date) => {
+    const u = await prisma.user.findUniqueOrThrow({
+      where: { id: user.id },
+      include: { studyNudges: true },
+    });
+    await locked(u.id, (tx) => processStudyNudges(tx, u, u.studyNudges, now));
+  };
   const nudges = () =>
     prisma.notificationLog.findMany({
       where: {
@@ -95,18 +106,18 @@ describe.skipIf(!url)('study nudges (PostgreSQL)', () => {
 
   it('stays silent until the owner turns it on', async () => {
     await studyBlock();
-    await processNotifications(at('08:05'));
-    await processNotifications(at('19:45'));
+    await nudgesAt(at('08:05'));
+    await nudgesAt(at('19:45'));
     expect(await nudges()).toHaveLength(0);
   });
 
   it('sends one morning line and one evening check-in, each once, with a general lock-screen line', async () => {
     const b = await studyBlock();
     await saveNudgeSetting(user, settings);
-    await processNotifications(at('08:05'));
-    await processNotifications(at('08:06'));
-    await processNotifications(at('19:45'));
-    await processNotifications(at('19:50'));
+    await nudgesAt(at('08:05'));
+    await nudgesAt(at('08:06'));
+    await nudgesAt(at('19:45'));
+    await nudgesAt(at('19:50'));
     const rows = await nudges();
     expect(rows.map((r) => r.type)).toEqual(['STUDY_MORNING', 'STUDY_EVENING']);
     expect(rows[1].metadata).toEqual({ blockId: b.id });
@@ -129,7 +140,7 @@ describe.skipIf(!url)('study nudges (PostgreSQL)', () => {
     await studyBlock();
     await saveNudgeSetting(user, settings);
     await markPresent(user.id, new Date(+at('08:05') - 60_000));
-    await processNotifications(at('08:05'));
+    await nudgesAt(at('08:05'));
     const [row] = await nudges();
     expect(row.inAppOnly).toBe(true);
     await saveSubscription(user, {
@@ -155,12 +166,12 @@ describe.skipIf(!url)('study nudges (PostgreSQL)', () => {
         endedAt: at('18:40'),
       },
     });
-    await processNotifications(at('19:45'));
+    await nudgesAt(at('19:45'));
     expect(await nudges()).toHaveLength(0);
     await prisma.actualSession.deleteMany({ where: { userId: user.id } });
     // A rest day.
     await setRestDay(user, day, true, at('19:00'));
-    await processNotifications(at('19:46'));
+    await nudgesAt(at('19:46'));
     expect(await nudges()).toHaveLength(0);
     // Undo the rest day: an ordinary day again, and the check-in can come.
     await restore(user, 'clear-rest-day', { day });
@@ -169,7 +180,7 @@ describe.skipIf(!url)('study nudges (PostgreSQL)', () => {
       where: { userId_date: { userId: user.id, date: new Date(day) } },
       data: { reviewedAt: at('19:40') },
     });
-    await processNotifications(at('19:47'));
+    await nudgesAt(at('19:47'));
     expect(await nudges()).toHaveLength(0);
     await prisma.dailyPlan.update({
       where: { userId_date: { userId: user.id, date: new Date(day) } },
@@ -180,21 +191,21 @@ describe.skipIf(!url)('study nudges (PostgreSQL)', () => {
       where: { id: b.id },
       data: { title: 'TEST block' },
     });
-    await processNotifications(at('19:48'));
+    await nudgesAt(at('19:48'));
     expect(await nudges()).toHaveLength(0);
     await prisma.timeBlock.update({
       where: { id: b.id },
       data: { title: 'Two pointers practice' },
     });
-    await processNotifications(at('19:49'));
+    await nudgesAt(at('19:49'));
     expect((await nudges()).map((r) => r.type)).toEqual(['STUDY_EVENING']);
   });
 
-  it('pauses, and keeps the daily reminder and overdue reminders from doubling up', async () => {
+  it('pauses, and the retired daily and overdue reminders never double up (WI-153)', async () => {
     const b = await studyBlock();
     await saveNudgeSetting(user, { ...settings, morningEnabled: false });
     await pauseNudges(user, '2026-11-01');
-    await processNotifications(at('19:45'));
+    await nudgesAt(at('19:45'));
     expect(await nudges()).toHaveLength(0);
     await pauseNudges(user, null);
     await prisma.notificationPreference.createMany({
@@ -213,13 +224,14 @@ describe.skipIf(!url)('study nudges (PostgreSQL)', () => {
         },
       ],
     });
+    await nudgesAt(at('19:45'));
+    // The reminder job sends neither retired kind, even with both rows switched on (WI-153).
     await processNotifications(at('19:45'));
     const all = await prisma.notificationLog.findMany({
       where: { userId: user.id },
     });
     expect(all.find((r) => r.type === 'STUDY_EVENING')).toBeTruthy();
-    expect(all.find((r) => r.type === 'DAILY_PROGRESS')?.inAppOnly).toBe(true);
-    // The study block has no separate overdue reminder while the check-in is on.
+    expect(all.filter((r) => r.type === 'DAILY_PROGRESS')).toHaveLength(0);
     expect(
       all.filter(
         (r) => r.type === 'OVERDUE_TASK' && r.dedupeKey.includes(b.id),
@@ -230,7 +242,7 @@ describe.skipIf(!url)('study nudges (PostgreSQL)', () => {
   it('records feedback once and closes the card; only the owner can answer', async () => {
     await studyBlock();
     await saveNudgeSetting(user, settings);
-    await processNotifications(at('08:05'));
+    await nudgesAt(at('08:05'));
     const [row] = await nudges();
     const other = await prisma.user.create({
       data: {
@@ -254,11 +266,11 @@ describe.skipIf(!url)('study nudges (PostgreSQL)', () => {
   it('closes the check-in once its block is moved, without inventing feedback or sending it again', async () => {
     await studyBlock();
     await saveNudgeSetting(user, { ...settings, morningEnabled: false });
-    await processNotifications(at('19:45'));
+    await nudgesAt(at('19:45'));
     expect(await todaysNudge(user, day)).toMatchObject({ kind: 'evening' });
     await closeNudges(prisma, user.id, day, at('19:50'));
     expect(await todaysNudge(user, day)).toBeNull();
-    await processNotifications(at('19:55'));
+    await nudgesAt(at('19:55'));
     const rows = await nudges();
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ readAt: at('19:50'), feedback: null });

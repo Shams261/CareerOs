@@ -3,6 +3,7 @@ import {
   interval,
   dayProgress,
   executionLabel,
+  isFocusCategory,
   overlaps,
   routineOccurrence,
   routineOverlaps,
@@ -219,5 +220,16 @@ describe('truthful execution', () => {
         'overdue',
       ),
     ).toBe(false);
+  });
+});
+
+describe('focus time by kind (WI-153)', () => {
+  it('leaves out Work, Gym and Personal however they are written', () => {
+    for (const c of ['WORK', 'Work', 'work', ' Gym ', 'PERSONAL', 'Personal'])
+      expect(isFocusCategory(c)).toBe(false);
+  });
+  it('counts every other kind', () => {
+    for (const c of ['DSA', 'Study', 'Reading', 'Job search', 'Workout'])
+      expect(isFocusCategory(c)).toBe(true);
   });
 });

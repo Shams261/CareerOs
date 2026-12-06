@@ -1,8 +1,11 @@
-import { Laptop, UserRound } from 'lucide-react';
+import { Globe, Laptop, UserRound } from 'lucide-react';
 import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
 import { SidePanel } from '@/components/side-panel';
 import { nameAction } from '../name-action';
+import { timezoneAction } from '@/features/account/actions';
+import { ZoneField } from '@/components/zone-field';
+import { zoneChoices, zoneLabel } from '@/lib/zones';
 import { signOutOthersAction } from '@/features/auth/actions';
 import { deviceLabel } from '@/lib/user-agent';
 import { formatInTimeZone } from 'date-fns-tz';
@@ -16,9 +19,11 @@ import {
   pillClass,
   ui,
 } from '@/components/ui/classes';
-import { cn } from '@/lib/utils';
 
-/** Account: the owner, the name Today greets (here since WI-141), sessions, and their panels. */
+/**
+ * Account: the owner, the name Today greets (here since WI-141), the timezone (editable since
+ * WI-153), sessions, and their panels.
+ */
 export function AccountGroup({ v }: { v: SettingsView }) {
   const { user, sessions } = v;
   return (
@@ -38,7 +43,7 @@ export function AccountGroup({ v }: { v: SettingsView }) {
           icon={<UserRound size={22} />}
           label="Owner"
           title={user.email}
-          context={`${user.timezone} · signed in with Google`}
+          context="Signed in with Google"
         />
         <SettingRow
           source="job"
@@ -47,6 +52,14 @@ export function AccountGroup({ v }: { v: SettingsView }) {
           title={user.name}
           context="What Silsila calls you on Today"
           panel="name"
+        />
+        <SettingRow
+          source="job"
+          icon={<Globe size={22} />}
+          label="Timezone"
+          title={zoneLabel(user.timezone)}
+          context="Sets your days and the times of your reminders"
+          panel="timezone"
         />
         <SettingRow
           source="job"
@@ -73,6 +86,16 @@ export function AccountGroup({ v }: { v: SettingsView }) {
               autoComplete="given-name"
             />
           </label>
+          <Button className="mt-3">Save</Button>
+        </ActionForm>
+      </SidePanel>
+      <SidePanel id="timezone" title="Your timezone" variant="modal">
+        <ActionForm
+          action={timezoneAction}
+          label="Your timezone"
+          closeOnSuccess
+        >
+          <ZoneField zones={zoneChoices(user.timezone)} value={user.timezone} />
           <Button className="mt-3">Save</Button>
         </ActionForm>
       </SidePanel>

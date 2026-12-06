@@ -110,6 +110,8 @@ const studyOf = (
 /**
  * Queues today's Study Nudges for one owner, inside the reminder job's owner lock. Every rule
  * reads the latest plan, so a moved, skipped or rested block changes the outcome at once.
+ * Retired by WI-153: the reminder job no longer calls it and Settings no longer offers it; it is
+ * kept, with its tests, until the later delete.
  */
 export async function processStudyNudges(
   tx: Prisma.TransactionClient,

@@ -1,5 +1,4 @@
 import 'server-only';
-import { isOtherReminder } from '@/features/reminders/domain';
 import { formatDistance } from 'date-fns';
 import { db, type owner } from '@/server/db';
 import { savedRumiButton, savedTextSize, savedTheme } from '@/server/theme';
@@ -10,11 +9,9 @@ import { dayKey } from '@/lib/time';
 import { setupState } from '@/features/setup/service';
 import { curriculumSummary } from '@/features/curriculum/service';
 import { activeDevices } from '@/features/push/service';
-import { nudgeSetting } from '@/features/nudges/service';
 import { aiState } from '@/features/ai/service';
 import { memories } from '@/features/agent/service';
 import { agentSetting, rumiStyle } from '@/features/agent/memory-service';
-import { lineStats } from '@/features/agent/lines';
 import { lastSentText } from './domain';
 
 export type SettingsOwner = Awaited<ReturnType<typeof owner>>;
@@ -46,8 +43,6 @@ export async function settingsPage(
     calendar,
     jobs,
     setup,
-    nudgeRow,
-    routineCategories,
     ai,
     memoryLines,
     agent,
@@ -55,22 +50,14 @@ export async function settingsPage(
     sessions,
     sentRows,
     curriculum,
-    lines,
   ] = await Promise.all([
-    // Every preference (WI-152): the four with a panel, and any other that is switched on,
-    // so nothing that can still fire is without a way to turn it off.
+    // Revision's two rows and Jobs' two (WI-153); the retired kinds are not shown.
     db().notificationPreference.findMany({ where: { userId: user.id } }),
     activeDevices(user.id),
     healthCheck(),
     db().calendarConnection.findUnique({ where: { userId: user.id } }),
     db().jobRun.findMany(),
     setupState(user),
-    db().studyNudgeSetting.findUnique({ where: { userId: user.id } }),
-    db().routineBlock.findMany({
-      where: { userId: user.id },
-      select: { category: true },
-      distinct: ['category'],
-    }),
     aiState(user, now),
     memories(user),
     agentSetting(user),
@@ -84,9 +71,7 @@ export async function settingsPage(
       _max: { scheduledFor: true },
     }),
     curriculumSummary(),
-    lineStats(user, now),
   ]);
-  const nudges = nudgeSetting(nudgeRow);
   const today = dayKey(now, user.timezone);
   const prefOf = (type: string) => prefs.find((p) => p.type === type) ?? null;
   const job = (name: string) => jobs.find((j) => j.name === name);
@@ -101,23 +86,16 @@ export async function settingsPage(
     push,
     devices,
     calendar,
-    routineCategories,
     ai,
     memoryLines,
     agent,
     style,
     sessions,
     curriculum,
-    lines,
-    nudges,
-    nudgesPaused: !!nudges.pausedUntil && nudges.pausedUntil >= today,
-    pref: prefOf('DAILY_PROGRESS'),
     revisionPref: prefOf('TECHNICAL_REVIEW'),
+    dsaRevisionPref: prefOf('DSA_REVISION'),
     followUpPref: prefOf('JOB_FOLLOW_UP'),
     interviewPref: prefOf('INTERVIEW'),
-    otherReminders: prefs
-      .filter((p) => p.enabled && isOtherReminder(p.type))
-      .map((p) => p.type),
     steps: setup,
     // Home no longer carries the setup steps (2026-12-04): Settings is their one place.
     remaining: setup.filter((s) => !s.done),

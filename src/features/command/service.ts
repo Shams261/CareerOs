@@ -8,7 +8,8 @@ import { closeDayOpen } from '@/features/close-day/domain';
 import { stopTime } from '@/features/close-day/service';
 import { aiState } from '@/features/ai/service';
 import { sourcePlan } from '@/features/listen/domain';
-import { searchTerms, stageWords, type Command } from './domain';
+import { areasOf, type AreaFlags } from '@/features/areas/domain';
+import { forAreas, searchTerms, stageWords, type Command } from './domain';
 
 const TAKE = 12;
 
@@ -18,10 +19,12 @@ const TAKE = 12;
  * small reads; nothing is cached or written.
  */
 export async function todayCommands(
-  user: ScheduleUser,
+  user: ScheduleUser & AreaFlags,
   now = new Date(),
 ): Promise<Command[]> {
   const today = dayKey(now, user.timezone);
+  // Practice and Jobs can be off (WI-153): nothing of theirs is read or offered then.
+  const areas = areasOf(user);
   const [running, plan, stop] = await Promise.all([
     db().actualSession.findFirst({
       where: { userId: user.id, endedAt: null },
@@ -48,15 +51,17 @@ export async function todayCommands(
     stopTime(user.id),
   ]);
   // One practice problem to record (WI-059): the oldest revision due, if any.
-  const due = await db().dsaProblem.findFirst({
-    where: {
-      userId: user.id,
-      hiddenAt: null,
-      nextRevisionAt: { lte: new Date(today) },
-    },
-    orderBy: { nextRevisionAt: 'asc' },
-    select: { id: true, title: true },
-  });
+  const due = areas.practice
+    ? await db().dsaProblem.findFirst({
+        where: {
+          userId: user.id,
+          hiddenAt: null,
+          nextRevisionAt: { lte: new Date(today) },
+        },
+        orderBy: { nextRevisionAt: 'asc' },
+        select: { id: true, title: true },
+      })
+    : null;
   const out: Command[] = [];
   if (running)
     out.push({
@@ -170,7 +175,7 @@ export async function todayCommands(
         ]
       : []),
   );
-  return out;
+  return forAreas(out, areas);
 }
 
 const contains = (field: string, terms: string[]) =>
@@ -184,12 +189,13 @@ const contains = (field: string, terms: string[]) =>
  * me when the server has AI on and that roadmap allows it (never for test-named records).
  */
 export async function searchCommands(
-  user: ScheduleUser,
+  user: ScheduleUser & AreaFlags,
   query: string,
   now = new Date(),
 ): Promise<Command[]> {
   const terms = searchTerms(query);
   if (!terms.length) return [];
+  const areas = areasOf(user);
   const [items, problems, applications] = await Promise.all([
     db().roadmapItem.findMany({
       where: { userId: user.id, OR: contains('title', terms) },
@@ -215,30 +221,34 @@ export async function searchCommands(
         },
       },
     }),
-    db().dsaProblem.findMany({
-      where: {
-        userId: user.id,
-        hiddenAt: null,
-        OR: contains('title', terms),
-      },
-      orderBy: { title: 'asc' },
-      take: TAKE,
-      select: {
-        id: true,
-        title: true,
-        difficulty: true,
-        topic: { select: { name: true } },
-      },
-    }),
-    db().jobApplication.findMany({
-      where: {
-        userId: user.id,
-        OR: [...contains('company', terms), ...contains('role', terms)],
-      },
-      orderBy: { updatedAt: 'desc' },
-      take: TAKE,
-      select: { id: true, company: true, role: true, stage: true },
-    }),
+    areas.practice
+      ? db().dsaProblem.findMany({
+          where: {
+            userId: user.id,
+            hiddenAt: null,
+            OR: contains('title', terms),
+          },
+          orderBy: { title: 'asc' },
+          take: TAKE,
+          select: {
+            id: true,
+            title: true,
+            difficulty: true,
+            topic: { select: { name: true } },
+          },
+        })
+      : [],
+    areas.jobs
+      ? db().jobApplication.findMany({
+          where: {
+            userId: user.id,
+            OR: [...contains('company', terms), ...contains('role', terms)],
+          },
+          orderBy: { updatedAt: 'desc' },
+          take: TAKE,
+          select: { id: true, company: true, role: true, stage: true },
+        })
+      : [],
   ]);
   const ai = items.some((i) => i.roadmap.studyAi)
     ? await aiState(user, now)
@@ -308,5 +318,6 @@ export async function searchCommands(
       meta: `${a.role} · ${stageWords(a.stage)}`,
       href: `/jobs/${a.id}`,
     });
-  return out;
+  // A lesson shown in Practice opens there: with Practice off it is not offered either.
+  return forAreas(out, areas);
 }

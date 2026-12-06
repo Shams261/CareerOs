@@ -213,32 +213,57 @@ export function reminderText(
 }
 
 /**
- * Reminders that have no panel of their own in Settings (WI-152). Nothing in the app turns
- * them on, but a workspace can still hold one switched on from an earlier release; while it is
- * on it can fire, so Settings lists it with a way to turn it off.
+ * The four reminders (WI-153), each with its own switch: Plan (the day's plan an hour before
+ * the first goal), Goal (before a goal and after a start that passed), Wrap (the evening
+ * recovery), and Revision (the `TECHNICAL_REVIEW` and `DSA_REVISION` preference rows). Jobs'
+ * two reminders follow the Jobs switch. Pure.
  */
-export const OTHER_REMINDERS = {
-  UPCOMING_BLOCK: {
-    label: 'Before a goal',
-    title: 'Shortly before a planned goal starts',
-  },
-  OVERDUE_TASK: {
-    label: 'After a start',
-    title: 'When a planned goal has no session yet',
-  },
-  MISSED_CHECK_IN: {
-    label: 'Check-in',
-    title: 'When the daily check-in is still open',
-  },
-  DSA_REVISION: {
-    label: 'Practice revision',
-    title: 'Problems due for revision',
-  },
-  WEEKLY_REVIEW: {
-    label: 'Weekly review',
-    title: 'On Sunday, while the review is open',
-  },
+export type ReminderSwitches = {
+  remindPlan: boolean;
+  remindGoal: boolean;
+  remindWrap: boolean;
+  practiceOn: boolean;
+  jobsOn: boolean;
+};
+export type Moment = Due['kind'] | 'wrap';
+/** Whether one of Rumi's moments is switched on: soon and late are both the Goal reminder. */
+export const momentOn = (s: ReminderSwitches, kind: Moment) =>
+  kind === 'plan'
+    ? s.remindPlan
+    : kind === 'wrap'
+      ? s.remindWrap
+      : s.remindGoal;
+/** The three switches on the owner's row, by the Settings row that turns each. */
+export const MOMENT_FIELD = {
+  plan: 'remindPlan',
+  goal: 'remindGoal',
+  wrap: 'remindWrap',
 } as const;
-export type OtherReminder = keyof typeof OTHER_REMINDERS;
-export const isOtherReminder = (type: string): type is OtherReminder =>
-  Object.hasOwn(OTHER_REMINDERS, type);
+export const MOMENT_LABEL = {
+  plan: 'Plan',
+  goal: 'Goal',
+  wrap: 'Wrap',
+} as const;
+/** Rumi's reminder job runs for an owner while any of its three moments is on. */
+export const anyMoment = (s: ReminderSwitches) =>
+  s.remindPlan || s.remindGoal || s.remindWrap;
+
+/**
+ * Whether a switched-on preference row still sends (WI-153). Revision's roadmap and topic
+ * part always does; its Practice part only while Practice is on; Jobs' two only while Jobs is
+ * on. The retired kinds (the daily review, the check-in, the older before and after reminders
+ * and the weekly review) never do: their rows stay, nothing new is created for them.
+ */
+export function preferenceSends(type: string, s: ReminderSwitches) {
+  switch (type) {
+    case 'TECHNICAL_REVIEW':
+      return true;
+    case 'DSA_REVISION':
+      return s.practiceOn;
+    case 'JOB_FOLLOW_UP':
+    case 'INTERVIEW':
+      return s.jobsOn;
+    default:
+      return false;
+  }
+}

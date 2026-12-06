@@ -128,7 +128,6 @@ describe('module boundaries (WI-123)', () => {
       'jobs ↔ prep',
       'jobs ↔ roadmap',
       'notifications ↔ nudges',
-      'notifications ↔ review',
     ];
     const feature = (f: string) => {
       const parts = rel(f).split('/');
@@ -182,8 +181,6 @@ describe('module boundaries (WI-123)', () => {
         'a redirect to Google',
       'features/agent/actions.ts voiceStateAction':
         'a read for the composer; its caller falls back to no microphone',
-      'features/today/actions.ts hideFirstStepsAction':
-        'a cookie for this browser',
       'features/theme-actions.ts saveTheme': 'a cookie for this browser',
       'features/theme-actions.ts saveTextSize': 'a cookie for this browser',
     };

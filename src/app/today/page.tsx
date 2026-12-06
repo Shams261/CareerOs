@@ -109,6 +109,7 @@ export default async function Today({
         null
       }
       zone={user.timezone}
+      practice={user.practiceOn}
     />
   ) : hero?.kind === 'goal' && heroGoal ? (
     <GoalHero goal={heroGoal} tomorrow={shiftDay(today, 1)} />
@@ -134,7 +135,7 @@ export default async function Today({
         prev={`/today?date=${shiftDay(day, -1)}`}
         next={`/today?date=${shiftDay(day, 1)}`}
       />
-      <CategoryOptions />
+      <CategoryOptions kinds={v.kinds} />
       {/* WI-149: work can be logged from the first day, before any routine exists. */}
       {v.firstRun && (
         <>
@@ -153,7 +154,7 @@ export default async function Today({
           user={user}
           day={day}
           bounds={v.bounds}
-          goals={v.goals}
+          target={v.nearestGoal}
           name={user.name}
         />
       ) : (
@@ -212,6 +213,7 @@ export default async function Today({
               zone={user.timezone}
               now={now}
               goals={v.goals}
+              kinds={v.kinds}
               launcherBlockId={v.launcherBlockId}
               counted={Object.fromEntries(
                 v.blocks.flatMap((b) => {

@@ -26,7 +26,7 @@ describe.skipIf(!url)('Rumi’s reminders in the reminder job (WI-150)', () => {
   let blockA: string;
 
   beforeAll(async () => {
-    for (const [id, rumiReminders] of [
+    for (const [id, on] of [
       [userId, true],
       [offId, false],
     ] as const) {
@@ -36,7 +36,10 @@ describe.skipIf(!url)('Rumi’s reminders in the reminder job (WI-150)', () => {
           email: `${id}@example.com`,
           name: 'Test',
           timezone: zone,
-          rumiReminders,
+          // WI-153: the three moments, each its own switch.
+          remindPlan: on,
+          remindGoal: on,
+          remindWrap: on,
           preferences: {
             create: {
               type: 'UPCOMING_BLOCK',
@@ -76,7 +79,7 @@ describe.skipIf(!url)('Rumi’s reminders in the reminder job (WI-150)', () => {
     await prisma.$disconnect();
   });
 
-  it('a new workspace has them off; the older block reminder still speaks there', async () => {
+  it('a new workspace has the three on; with them off, the retired block reminder stays quiet (WI-153)', async () => {
     const fresh = await prisma.user.create({
       data: {
         id: `rr-${randomUUID()}`,
@@ -84,12 +87,15 @@ describe.skipIf(!url)('Rumi’s reminders in the reminder job (WI-150)', () => {
         name: 'New',
       },
     });
-    expect(fresh.rumiReminders).toBe(false);
+    expect(fresh).toMatchObject({
+      remindPlan: true,
+      remindGoal: true,
+      remindWrap: true,
+    });
     await prisma.user.delete({ where: { id: fresh.id } });
     await processNotifications(at('08:50'));
-    expect((await rows(offId)).map((r) => r.title)).toEqual([
-      'DSA practice starts in 10 minutes.',
-    ]);
+    // The older "starts in N minutes" row is switched on there, but it is retired.
+    expect(await rows(offId)).toEqual([]);
   });
 
   it('queues the plan, then the coming block, once each, and no older duplicate', async () => {
@@ -243,5 +249,216 @@ describe.skipIf(!url)('Rumi’s reminders in the reminder job (WI-150)', () => {
     });
     await processNotifications(at('15:40'));
     expect((await rows()).at(-1)!.title).toBe('20 minute mein: System design');
+  });
+
+  it('sends each moment only while its own switch is on (WI-153)', async () => {
+    await prisma.notificationLog.deleteMany({ where: { userId } });
+    await prisma.actualSession.deleteMany({ where: { userId } });
+    const reset = () =>
+      prisma.notificationLog.deleteMany({ where: { userId } });
+    const types = async () => (await rows()).map((r) => r.type);
+    // Plan off: the morning plan is not sent; the coming goal still is.
+    await prisma.user.update({
+      where: { id: userId },
+      data: { remindPlan: false },
+    });
+    await processNotifications(at('08:35'));
+    expect(await types()).toEqual(['UPCOMING_BLOCK']);
+    await reset();
+    // Goal off: neither "soon" nor "late"; the plan still is.
+    await prisma.user.update({
+      where: { id: userId },
+      data: { remindPlan: true, remindGoal: false },
+    });
+    await processNotifications(at('08:35'));
+    await processNotifications(at('09:15'));
+    expect(await types()).toEqual(['STUDY_MORNING']);
+    await reset();
+    // Wrap off: no evening wrap, though the day is open.
+    await prisma.user.update({
+      where: { id: userId },
+      data: { remindGoal: true, remindWrap: false },
+    });
+    await processNotifications(at('21:30'));
+    expect(await types()).toEqual([]);
+    await prisma.user.update({
+      where: { id: userId },
+      data: { remindWrap: true },
+    });
+    await processNotifications(at('21:31'));
+    expect(await types()).toEqual(['STUDY_EVENING']);
+  });
+
+  it('never creates a retired kind, whatever the old rows say (WI-153)', async () => {
+    await prisma.notificationLog.deleteMany({ where: { userId } });
+    for (const type of [
+      'DAILY_PROGRESS',
+      'MISSED_CHECK_IN',
+      'UPCOMING_BLOCK',
+      'OVERDUE_TASK',
+      'WEEKLY_REVIEW',
+    ] as const)
+      await prisma.notificationPreference.upsert({
+        where: { userId_type: { userId, type } },
+        create: {
+          userId,
+          type,
+          preferredTime: '07:00',
+          offsetMinutes: 15,
+          timezone: zone,
+        },
+        update: { enabled: true, preferredTime: '07:00' },
+      });
+    // Every study nudge switched on, too.
+    await prisma.studyNudgeSetting.upsert({
+      where: { userId },
+      create: {
+        userId,
+        morningEnabled: true,
+        morningTime: '07:00',
+        eveningEnabled: true,
+        eveningTime: '19:30',
+        days: 127,
+        onlyStudyDays: false,
+        blockStartEnabled: true,
+        rumiLines: true,
+        middayEnabled: true,
+        quietStart: '00:00',
+        quietEnd: '00:00',
+      },
+      update: {},
+    });
+    // The three moments off, so only the retired kinds could speak.
+    await prisma.user.update({
+      where: { id: userId },
+      data: { remindPlan: false, remindGoal: false, remindWrap: false },
+    });
+    for (const t of [
+      '07:30',
+      '08:50',
+      '09:20',
+      '13:30',
+      '16:30',
+      '19:45',
+      '22:00',
+    ])
+      await processNotifications(at(t));
+    // A Sunday evening for the weekly review.
+    await processNotifications(localInstant('2026-12-06', '20:00', zone));
+    expect(await rows()).toEqual([]);
+    await prisma.user.update({
+      where: { id: userId },
+      data: { remindPlan: true, remindGoal: true, remindWrap: true },
+    });
+  });
+
+  it('with Practice off sends only roadmap revisions, and with Jobs off no job reminder (WI-153)', async () => {
+    const id = `rr-${randomUUID()}`;
+    const today = '2026-12-03';
+    await prisma.user.create({
+      data: {
+        id,
+        email: `${id}@example.com`,
+        name: 'Areas',
+        timezone: zone,
+        remindPlan: false,
+        remindGoal: false,
+        remindWrap: false,
+        practiceOn: false,
+        jobsOn: false,
+        preferences: {
+          create: [
+            {
+              type: 'TECHNICAL_REVIEW',
+              preferredTime: '07:00',
+              timezone: zone,
+            },
+            { type: 'DSA_REVISION', preferredTime: '07:00', timezone: zone },
+            { type: 'JOB_FOLLOW_UP', preferredTime: '07:00', timezone: zone },
+            { type: 'INTERVIEW', offsetMinutes: 60, timezone: zone },
+          ],
+        },
+      },
+    });
+    try {
+      const topic = await prisma.dsaTopic.upsert({
+        where: { name: 'WI-153 reminders topic' },
+        create: { name: 'WI-153 reminders topic' },
+        update: {},
+      });
+      // A practised Practice problem whose revision is due today.
+      await prisma.dsaProblem.create({
+        data: {
+          userId: id,
+          title: 'Two sum',
+          platform: 'LeetCode',
+          problemUrl: 'https://leetcode.com/problems/two-sum/',
+          difficulty: 'EASY',
+          topicId: topic.id,
+          attemptsCount: 1,
+          nextRevisionAt: new Date(today),
+        },
+      });
+      // One done item due on the Roadmap page, and one lesson due in Practice.
+      for (const surface of ['ROADMAP', 'PRACTICE'] as const) {
+        const roadmap = await prisma.roadmap.create({
+          data: { userId: id, title: `Due on ${surface}`, surface },
+        });
+        await prisma.roadmapItem.create({
+          data: {
+            userId: id,
+            roadmapId: roadmap.id,
+            section: 'One',
+            title: `Item on ${surface}`,
+            status: 'DONE',
+            nextRevisionAt: new Date(today),
+          },
+        });
+      }
+      const app = await prisma.jobApplication.create({
+        data: {
+          userId: id,
+          company: 'Acme',
+          role: 'Engineer',
+          stage: 'APPLIED',
+          nextActionDate: new Date(today),
+        },
+      });
+      await prisma.interviewRound.create({
+        data: {
+          userId: id,
+          applicationId: app.id,
+          title: 'Phone screen',
+          scheduledStart: at('09:30'),
+          timezone: zone,
+        },
+      });
+      await processNotifications(at('09:00'));
+      const sent = await rows(id);
+      // Only the roadmap's own item: no Practice lesson or problem, no job reminder.
+      expect(sent.map((r) => [r.type, r.title])).toEqual([
+        ['TECHNICAL_REVIEW', '1 item due for revision today.'],
+      ]);
+      // Practice and Jobs on again: the problem, the lesson and both job reminders come.
+      await prisma.user.update({
+        where: { id },
+        data: { practiceOn: true, jobsOn: true },
+      });
+      await prisma.notificationLog.deleteMany({ where: { userId: id } });
+      await processNotifications(at('09:01'));
+      expect((await rows(id)).map((r) => [r.type, r.title]).sort()).toEqual(
+        [
+          ['DSA_REVISION', '1 DSA problem due for revision today.'],
+          ['INTERVIEW', 'Interview in 29 minutes: Acme — Phone screen.'],
+          [
+            'JOB_FOLLOW_UP',
+            `You planned to follow up with Acme today, Thu 3 Dec: follow up.`,
+          ],
+          ['TECHNICAL_REVIEW', '2 items due for revision today.'],
+        ].sort(),
+      );
+    } finally {
+      await prisma.user.delete({ where: { id } });
+    }
   });
 });
