@@ -10,7 +10,13 @@ import { readVoiceLang } from '@/features/agent/voice-domain';
 import { mockFor } from '@/features/prep/mock';
 import { MockInterview } from '@/features/prep/mock-ui';
 import { linkProps } from '@/components/ui/button-class';
-import { EYEBROW, PAGE_HEAD_BUTTONS, ui } from '@/components/ui/classes';
+import {
+  EYEBROW,
+  PAGE_HEAD_BUTTONS,
+  PAGE_HEAD_POSE,
+  TODAY_SUMMARY,
+  ui,
+} from '@/components/ui/classes';
 import { cn } from '@/lib/utils';
 
 export const metadata = { title: 'Mock interview' };
@@ -38,11 +44,14 @@ export default async function MockPage({
         <ArrowLeft size={14} aria-hidden="true" /> {mock.company} prep doc
       </Link>
       <p className={ui(EYEBROW, 'mt-4')}>With {AGENT_NAME}</p>
-      <div className={`page-head has-pose ${PAGE_HEAD_BUTTONS}`}>
+      <div
+        className={ui(PAGE_HEAD_POSE, PAGE_HEAD_BUTTONS)}
+        data-ui="page-head"
+      >
         <RumiPose pose="mock-interview" size={64} className="mr-[-4px]" />
         <h1>Mock interview · {mock.company}</h1>
       </div>
-      <p className="today-summary">
+      <p className={TODAY_SUMMARY} data-ui="today-summary">
         {mock.questions.length} questions from the prep doc · one paragraph of
         feedback each · no scores
       </p>

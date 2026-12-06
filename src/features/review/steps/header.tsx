@@ -8,7 +8,13 @@ import { STEPS, shortWeekLabel, weekLabel } from '../labels';
 import type { ReviewView } from '../page-data';
 import { cn } from '@/lib/utils';
 import { buttonProps } from '@/components/ui/button-class';
-import { TODAY_UTIL } from '@/components/ui/classes';
+import {
+  TODAY_HEAD,
+  TODAY_HEAD_ROW,
+  TODAY_SUMMARY,
+  TODAY_TITLE,
+  TODAY_UTIL,
+} from '@/components/ui/classes';
 
 // The week beside the title. A phone hides it: the facts line under the title leads with it.
 const WEEK =
@@ -51,9 +57,9 @@ export function ReviewHeader({ v }: { v: ReviewView }) {
         prev={href(step, shiftDay(monday, -7))}
         next={hasNext ? href(step, nextMonday) : undefined}
       />
-      <header className="today-head">
-        <div className="today-head-row">
-          <div className="today-title">
+      <header className={TODAY_HEAD} data-ui="today-head">
+        <div className={TODAY_HEAD_ROW}>
+          <div className={TODAY_TITLE}>
             <h1>Weekly review</h1>
             <span className={WEEK} aria-label={weekLabel(monday)}>
               {shortWeekLabel(monday)}
@@ -122,7 +128,7 @@ export function ReviewHeader({ v }: { v: ReviewView }) {
             </Link>
           </UtilityMenu>
         </div>
-        <p className="today-summary">
+        <p className={TODAY_SUMMARY} data-ui="today-summary">
           {/* One span: the summary is a flex row and would wrap at every text node. */}
           <span>
             <span className="hidden phone:inline">

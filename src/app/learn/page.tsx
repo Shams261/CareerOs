@@ -17,6 +17,7 @@ import {
   FORM_GRID,
   LEARNING_NOTES,
   MUTED,
+  PAGE_HEAD,
   PAGE_HEAD_BUTTONS,
   SECTION_HEAD,
   SETUP_CARD,
@@ -40,7 +41,7 @@ export default async function Learn() {
   return (
     <>
       <p className={EYEBROW}>Technical learning</p>
-      <div className={`page-head ${PAGE_HEAD_BUTTONS}`}>
+      <div className={ui(PAGE_HEAD, PAGE_HEAD_BUTTONS)} data-ui="page-head">
         <h1>Learning</h1>
         {data.subjects.length > 0 && (
           <Disclosure label="Add subject" variant="primary">

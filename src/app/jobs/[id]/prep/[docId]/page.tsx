@@ -21,7 +21,9 @@ import {
   CARD,
   EYEBROW,
   PAGE_HEAD_BUTTONS,
+  PAGE_HEAD_POSE,
   PREP_NOTE,
+  TODAY_SUMMARY,
   ui,
 } from '@/components/ui/classes';
 import { cn } from '@/lib/utils';
@@ -108,7 +110,10 @@ export default async function PrepDocPage({
         <ArrowLeft size={14} aria-hidden="true" /> {row.company}
       </Link>
       <p className={ui(EYEBROW, 'mt-4')}>Prepared with {AGENT_NAME}</p>
-      <div className={`page-head has-pose ${PAGE_HEAD_BUTTONS}`}>
+      <div
+        className={ui(PAGE_HEAD_POSE, PAGE_HEAD_BUTTONS)}
+        data-ui="page-head"
+      >
         <RumiPose pose="interview-ready" size={64} className="mr-[-4px]" />
         <h1>
           {row.company} · {row.role}
@@ -122,7 +127,7 @@ export default async function PrepDocPage({
       >
         Mock interview
       </Link>
-      <p className="today-summary">
+      <p className={TODAY_SUMMARY} data-ui="today-summary">
         Written {written} from {cited.length} web{' '}
         {cited.length === 1 ? 'source' : 'sources'} ·{' '}
         {cited.filter((s) => s.official).length} official

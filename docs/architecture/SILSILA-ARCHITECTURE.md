@@ -28,7 +28,7 @@ It is not a strict hexagonal or clean architecture: services call Prisma directl
 | Framework    | Next.js 16.4.3 App Router, React 19, Server Components by default, Server Actions for forms, webpack build               |
 | Language     | TypeScript, strict; Zod 4 for every input                                                                                |
 | Data         | PostgreSQL 17 through Prisma 7 and `@prisma/adapter-pg`; 43 models, 29 enums, 35 versioned SQL migrations                |
-| Styling      | Tailwind 4 on Silsila's tokens for new UI, hand-written `app.css` in the components layer, three CSS Modules             |
+| Styling      | Tailwind 4 on Silsila's tokens for every page (shared looks under `look:`), two CSS Modules                              |
 | Time         | date-fns and date-fns-tz; owner's IANA zone (America/Toronto)                                                            |
 | Tests        | Vitest (161 files, about 900 tests, database suites on a disposable PostgreSQL), Playwright with axe (21 journeys)       |
 | Hosting      | Render (app), Supabase (database), cron-job.org and GitHub Actions (schedulers), Better Stack (monitor)                  |

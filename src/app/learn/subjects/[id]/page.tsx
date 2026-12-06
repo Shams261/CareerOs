@@ -17,6 +17,7 @@ import {
   DSA_FILTERS,
   EYEBROW,
   MUTED,
+  PAGE_HEAD,
   PAGE_HEAD_BUTTONS,
   SECTION_HEAD,
   ui,
@@ -58,7 +59,7 @@ export default async function Subject({
         {statusLabel(subject.status)}
         {subject.id === data.currentSubjectId ? ' · Current focus' : ''}
       </p>
-      <div className={`page-head ${PAGE_HEAD_BUTTONS}`}>
+      <div className={ui(PAGE_HEAD, PAGE_HEAD_BUTTONS)} data-ui="page-head">
         <h1>{subject.name}</h1>
         <Disclosure label="Add topic" variant="primary">
           <LearningTopicForm subjectId={id} topics={topics} />

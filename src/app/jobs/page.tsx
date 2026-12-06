@@ -35,22 +35,30 @@ import { buttonProps, linkProps } from '@/components/ui/button-class';
 import {
   ACTIONS,
   CARD,
+  CORNER_POSE_CARD,
   DSA_FILTERS,
   EMPTY,
   EYEBROW,
   MUTED,
+  PAGE_HEAD_ACTIONS_PRACTICE,
+  PAGE_HEAD_PRACTICE,
   PLAIN_LIST,
   PRACTICE_FACTS,
+  RAIL_EMPTY,
+  RAIL_ITEM,
+  RAIL_MAIN,
   SECTION_HEAD,
   SETUP_CARD,
+  TODAY_RAIL,
   TODAY_UTIL,
+  TODAY_WORKSPACE_RAIL,
   ui,
 } from '@/components/ui/classes';
 import { PAGE_HEAD_BUTTONS } from '@/components/ui/classes';
 
 // The list beside the rail; below 1100px one column, the list first and the rail after it.
-const WORKSPACE =
-  "today-workspace is-today grid-cols-[minmax(0,1fr)_340px] grid-rows-none [grid-template-areas:'main_rail'] max-[1100px]:grid-cols-[minmax(0,1fr)] max-[1100px]:[grid-template-areas:'main'_'rail']";
+const WORKSPACE_PLACES =
+  "grid-cols-[minmax(0,1fr)_340px] grid-rows-none [grid-template-areas:'main_rail'] max-[1100px]:grid-cols-[minmax(0,1fr)] max-[1100px]:[grid-template-areas:'main'_'rail']";
 // A view as a pill: teal words, grey when pointed at; the one that is open stays grey in ink.
 const VIEW =
   'inline-flex min-h-8 items-center rounded-[999px] px-3 py-1 font-semibold no-underline';
@@ -163,10 +171,13 @@ export default async function Jobs({
       {/* The head like Practice (WI-096): the title and the facts left, More and Add
           application at the right; on a phone the title and More share a row and Add
           application sits under them. */}
-      <div className={`page-head is-practice ${PAGE_HEAD_BUTTONS}`}>
+      <div
+        className={ui(PAGE_HEAD_PRACTICE, PAGE_HEAD_BUTTONS)}
+        data-ui="page-head practice-head"
+      >
         <h1>Jobs</h1>
         {apps.length > 0 && (
-          <div className="page-head-actions">
+          <div className={PAGE_HEAD_ACTIONS_PRACTICE}>
             <UtilityMenu>
               <Link
                 {...buttonProps(
@@ -230,8 +241,8 @@ export default async function Jobs({
           <QuickAddForm today={today} />
         </section>
       ) : (
-        <div className={WORKSPACE}>
-          <section className="jobs-main" aria-labelledby="pipeline-heading">
+        <div className={ui(TODAY_WORKSPACE_RAIL, WORKSPACE_PLACES)}>
+          <section className={RAIL_MAIN} aria-labelledby="pipeline-heading">
             <div className={SECTION_HEAD} data-ui="section-head">
               <h2 id="pipeline-heading">Applications</h2>
             </div>
@@ -431,15 +442,15 @@ export default async function Jobs({
               </section>
             )}
           </section>
-          <aside className="today-rail">
+          <aside className={TODAY_RAIL}>
             <section
-              className={ui(CARD, 'rail-card has-corner-pose')}
+              className={ui(CARD, CORNER_POSE_CARD)}
               aria-labelledby="next-interviews-heading"
             >
               <RumiPose
                 pose="interview-ready"
                 size={64}
-                className="corner-pose absolute top-3 right-3"
+                className="absolute top-3 right-3"
               />
               <div className={`${RAIL_HEAD} pr-[76px]`}>
                 <h2 id="next-interviews-heading" className={RAIL_HEADING}>
@@ -447,12 +458,12 @@ export default async function Jobs({
                 </h2>
               </div>
               {!interviews.length && (
-                <p className="attention-empty">No interview scheduled yet.</p>
+                <p className={RAIL_EMPTY}>No interview scheduled yet.</p>
               )}
               {interviews.length > 0 && (
-                <ul className={ui(PLAIN_LIST, 'rail-list look:m-0')}>
+                <ul className={ui(PLAIN_LIST, 'look:m-0')}>
                   {interviews.map((r) => (
-                    <li key={r.id} className="rail-item">
+                    <li key={r.id} className={RAIL_ITEM}>
                       <Link
                         className="group grid gap-0.5 px-0 py-2 text-[14px] text-inherit no-underline"
                         href={`/jobs/${r.applicationId}#round-${r.id}`}
@@ -477,10 +488,7 @@ export default async function Jobs({
               )}
             </section>
             {data.block && (
-              <section
-                className={ui(CARD, 'rail-card')}
-                aria-labelledby="block-heading"
-              >
+              <section className={CARD} aria-labelledby="block-heading">
                 <div className={RAIL_HEAD}>
                   <h2 id="block-heading" className={RAIL_HEADING}>
                     Next job search goal

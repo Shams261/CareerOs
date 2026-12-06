@@ -8,7 +8,14 @@ import { deviceLabel } from '@/lib/user-agent';
 import { formatInTimeZone } from 'date-fns-tz';
 import { SETTINGS_GROUP, SettingRow } from '../rows';
 import type { SettingsView } from '../page-data';
-import { MUTED, pillClass, PLAIN_LIST, ui } from '@/components/ui/classes';
+import {
+  AGENDA_HEAD,
+  AGENDA_HEADING,
+  MUTED,
+  PLAIN_LIST,
+  pillClass,
+  ui,
+} from '@/components/ui/classes';
 import { cn } from '@/lib/utils';
 
 /** Account: the owner, the name Today greets (here since WI-141), sessions, and their panels. */
@@ -20,12 +27,12 @@ export function AccountGroup({ v }: { v: SettingsView }) {
       className={SETTINGS_GROUP}
       aria-labelledby="account-heading"
     >
-      <div className="agenda-head">
-        <h2 id="account-heading" className="agenda-heading">
+      <div className={AGENDA_HEAD} data-ui="agenda-head">
+        <h2 id="account-heading" className={AGENDA_HEADING}>
           Account
         </h2>
       </div>
-      <ul className={ui(PLAIN_LIST, 'attention-list look:m-0')}>
+      <ul className={ui(PLAIN_LIST, 'look:m-0')}>
         <SettingRow
           source="job"
           icon={<UserRound size={22} />}

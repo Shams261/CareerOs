@@ -28,6 +28,21 @@ const RUN_BUTTONS =
   'look:[&_[data-ui~=button]]:mt-1 look:[&_[data-ui~=button]]:min-h-8 look:[&_[data-ui~=button]]:justify-self-start look:[&_[data-ui~=button]]:px-2.5 look:[&_[data-ui~=button]]:py-1 look:[&_[data-ui~=button]]:text-[13px] look:phone:[&_[data-ui~=button]]:m-0 look:[&_[data-ui~=live-timer]]:text-[20px] look:[&_[data-ui~=live-timer]]:leading-[1.2]';
 
 /**
+ * The card under the search box (WI-070): compact, a teal edge and tint while running, plain
+ * while paused (WI-068). On a phone it is a one-line strip (WI-016) that steps aside on Focus and
+ * on Home's launcher, where the page holds the session (WI-058).
+ */
+const RUNNING =
+  'look:mx-0 look:-mt-3.5 look:-mb-2.5 look:grid look:gap-0.5 look:rounded-md look:border look:border-primary look:bg-primary-soft look:px-3 look:py-2.5 look:phone:mt-1 look:phone:flex look:phone:grid-cols-[1fr_auto] look:phone:items-center look:phone:gap-2.5 look:phone:px-3 look:phone:py-1.5 look:phone:[&_form]:ml-auto look:phone:[[data-ui~=shell]:has([data-ui~=focus-card],[data-launcher])_&]:hidden';
+const PAUSED = ui(RUNNING, 'look:border-border-strong look:bg-surface');
+/** The block's title, a link to Home. */
+const RUNNING_TITLE =
+  'look:text-[14px] look:font-semibold look:[overflow-wrap:anywhere]';
+/** A paused block's time left: the biggest thing in the card. */
+const RUNNING_LEFT =
+  'look:m-0 look:text-[20px] look:leading-[1.2] look:font-semibold look:tabular-nums';
+
+/**
  * The running or paused session, shown in the shell on every page so it is never lost
  * (WI-068: on Today and Focus too, and a paused block keeps its card with Resume). One
  * statement: the owner's running session, else the one that ended last, with its block and
@@ -61,14 +76,14 @@ export async function RunningNow() {
       <>
         <PipHost shown={shown} />
         <section
-          className={`running-now is-paused ${RUN_BUTTONS}`}
+          className={ui(PAUSED, RUN_BUTTONS)}
           aria-label="Paused session"
         >
           <p className={ui(EYEBROW, PAUSED_EYEBROW)}>Paused</p>
-          <Link prefetch={false} className="running-title" href="/today">
+          <Link prefetch={false} className={RUNNING_TITLE} href="/today">
             {paused.title}
           </Link>
-          <p className="running-left">
+          <p className={RUNNING_LEFT}>
             {left > 0 ? `${clock(left)} left` : 'Time is up'}
             <span className={ui(MUTED, 'look:font-normal')}>
               {' '}
@@ -82,7 +97,7 @@ export async function RunningNow() {
             toast
           >
             <input type="hidden" name="id" value={paused.id} />
-            <div className="running-actions">
+            <div className="look:flex look:flex-wrap look:gap-1.5">
               {/* In place (WI-073): the card turns Running; Focus stays a link away. */}
               <Button name="action" value="start">
                 Resume<span className="sr-only">: {paused.title}</span>
@@ -119,11 +134,11 @@ export async function RunningNow() {
       <PipHost shown={shown} />
       {ring && <TitleClock target={ring.target.toISOString()} />}
       <section
-        className={`running-now ${RUN_BUTTONS}`}
+        className={ui(RUNNING, RUN_BUTTONS)}
         aria-label="Running session"
       >
         <p className={ui(EYEBROW, RUNNING_EYEBROW)}>Running</p>
-        <Link prefetch={false} className="running-title" href="/today">
+        <Link prefetch={false} className={RUNNING_TITLE} href="/today">
           {shown.title}
         </Link>
         {ring ? (

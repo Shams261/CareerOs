@@ -19,11 +19,13 @@ import { hasLearningFocus } from './reads';
 import { cn } from '@/lib/utils';
 import { buttonProps } from '@/components/ui/button-class';
 import {
+  AGENDA_HEAD,
+  AGENDA_HEADING,
   CARD,
   EYEBROW,
   MUTED,
-  pillClass,
   PLAIN_LIST,
+  pillClass,
   ui,
 } from '@/components/ui/classes';
 
@@ -116,9 +118,9 @@ export async function FirstRunToday({
             className={ui(CARD, 'first-day')}
             aria-labelledby="agenda-heading"
           >
-            <div className="agenda-head">
+            <div className={AGENDA_HEAD} data-ui="agenda-head">
               <div>
-                <h2 id="agenda-heading" className="agenda-heading">
+                <h2 id="agenda-heading" className={AGENDA_HEADING}>
                   Your day
                 </h2>
                 <p className={ui(MUTED, 'm-0 mt-0.5 text-[14px]')}>

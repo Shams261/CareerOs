@@ -17,7 +17,12 @@ import { VoiceSettings } from '@/features/agent/voice-settings';
 import { readVoiceLang, VOICE_LANGS } from '@/features/agent/voice-domain';
 import { AGENT_NAME } from '@/features/agent/constants';
 import type { SettingsView } from '../page-data';
-import { PLAIN_LIST, ui } from '@/components/ui/classes';
+import {
+  AGENDA_HEAD,
+  AGENDA_HEADING,
+  PLAIN_LIST,
+  ui,
+} from '@/components/ui/classes';
 import { cn } from '@/lib/utils';
 
 const voiceLangName = (code: string) =>
@@ -35,12 +40,12 @@ export function RumiGroup({ v }: { v: SettingsView }) {
       className={SETTINGS_GROUP}
       aria-labelledby="rumi-heading"
     >
-      <div className="agenda-head">
-        <h2 id="rumi-heading" className="agenda-heading">
+      <div className={AGENDA_HEAD} data-ui="agenda-head">
+        <h2 id="rumi-heading" className={AGENDA_HEADING}>
           {AGENT_NAME} and AI
         </h2>
       </div>
-      <ul className={ui(PLAIN_LIST, 'attention-list look:m-0')}>
+      <ul className={ui(PLAIN_LIST, 'look:m-0')}>
         <SettingRow
           source="roadmap"
           icon={<MessagesSquare size={22} />}

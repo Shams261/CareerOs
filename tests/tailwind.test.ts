@@ -4,23 +4,25 @@ import { compile } from 'tailwindcss';
 import { describe, expect, it } from 'vitest';
 
 /**
- * Tailwind is the way new UI is styled (WI-137). The hand-written styles sit in Tailwind's
- * components layer, so a utility on an element wins over them. These guards keep that true:
- * - the layer order;
- * - no hand-written class that Tailwind would also make a utility (since the utility would now
- *   win, a `.w-40` or `.block` rule would silently change);
+ * Tailwind is the way the UI is styled (WI-137; app.css, the hand-written layer, is gone since
+ * 2026-12-06). These guards keep that true:
+ * - the entry imports Tailwind and the tokens, and no hand-written stylesheet;
+ * - no class in the stylesheets that remain that Tailwind would also make a utility (a `.w-40`
+ *   or `.block` rule there would silently change the utility);
  * - the theme: Silsila's colours only.
  */
 const ROOT = process.cwd();
 const APP = join(ROOT, 'src/app');
 const TW = join(ROOT, 'node_modules/tailwindcss');
 const globals = readFileSync(join(APP, 'globals.css'), 'utf8');
+// The stylesheets besides the CSS Modules (whose classes are renamed): the entry and the tokens.
+const sheets = ['globals.css', 'design-tokens.css'].map((f) =>
+  readFileSync(join(APP, f), 'utf8'),
+);
 
 async function tailwind() {
-  // The real entry without the hand-written files: Tailwind, the variants and the theme.
-  const css = globals
-    .replace("@import './app.css' layer(components);", '')
-    .replace("@import './design-tokens.css';", '');
+  // The real entry without the tokens: Tailwind, the variants and the theme.
+  const css = globals.replace("@import './design-tokens.css';", '');
   return compile(css, {
     base: APP,
     loadStylesheet: async (id, base) => {
@@ -40,17 +42,17 @@ const utilities = (css: string) =>
     : '';
 
 describe('Tailwind (WI-137)', () => {
-  it('puts the hand-written styles below the utilities', () => {
+  it('imports Tailwind and the tokens, and no hand-written stylesheet', () => {
     const lines = globals.split('\n').filter((l) => l.startsWith('@import'));
     expect(lines).toEqual([
       "@import 'tailwindcss';",
       "@import './design-tokens.css';",
-      "@import './app.css' layer(components);",
     ]);
   });
 
-  it('shares no class name between app.css and the utilities', async () => {
-    const css = readFileSync(join(APP, 'app.css'), 'utf8')
+  it('shares no class name between the stylesheets and the utilities', async () => {
+    const css = sheets
+      .join('\n')
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/url\([^)]*\)/g, '');
     const classes = [
@@ -84,7 +86,7 @@ describe('Tailwind (WI-137)', () => {
     expect(built).not.toContain('.text-gray-600');
   });
 
-  it('has the phone breakpoint of app.css', async () => {
+  it('has the phone breakpoint (700px)', async () => {
     expect(utilities((await tailwind()).build(['phone:hidden']))).toContain(
       '@media (max-width: 700px)',
     );

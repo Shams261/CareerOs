@@ -560,6 +560,8 @@ test('a move card is applied and undone', async ({ page }) => {
   await expect(card).toContainText('Moved.');
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByText('Goal back in its slot.')).toBeVisible();
+  // Undo's answer refreshes this page in place; a goto during it is cut short (WebKit, Firefox).
+  await page.waitForLoadState('networkidle');
   await page.goto('/today');
   await expect(
     page.locator('li[data-row]', { hasText: 'Heaps: top-k practice' }),
@@ -764,7 +766,7 @@ test('the weekly review walks its three steps and closes the week', async ({
   await page.getByLabel('What went well?').fill('Four mornings in a row');
   await page.getByRole('button', { name: 'Save and continue' }).click();
   await expect(page).toHaveURL(/step=plan/);
-  await expect(page.locator('.today-summary')).toContainText('Draft');
+  await expect(page.locator('[data-ui~=today-summary]')).toContainText('Draft');
   await accessible(page);
   // A priority with Undo, then the week closes from the rail. On a Sunday the week after it
   // already holds the goal an earlier journey carried there, so the count is read first.
@@ -792,7 +794,9 @@ test('the weekly review walks its three steps and closes the week', async ({
     page.locator('section[aria-labelledby="close-heading"]'),
   ).toContainText(`Reflection saved as a draft · ${before + 1} priorit`);
   await page.getByRole('button', { name: 'Complete review' }).click();
-  await expect(page.locator('.today-summary')).toContainText('Completed');
+  await expect(page.locator('[data-ui~=today-summary]')).toContainText(
+    'Completed',
+  );
   await expect(
     page.locator('section[aria-labelledby="close-heading"]'),
   ).toContainText('Review completed');

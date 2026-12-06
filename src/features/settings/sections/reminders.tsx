@@ -18,6 +18,8 @@ import { readLineLanguage } from '@/features/nudges/domain';
 import { reminderContext } from '../domain';
 import type { SettingsView } from '../page-data';
 import {
+  AGENDA_HEAD,
+  AGENDA_HEADING,
   CHECK,
   DSA_FORM,
   MUTED,
@@ -55,8 +57,8 @@ export function RemindersGroup({ v }: { v: SettingsView }) {
       className={SETTINGS_GROUP}
       aria-labelledby="notifications-heading"
     >
-      <div className="agenda-head">
-        <h2 id="notifications-heading" className="agenda-heading">
+      <div className={AGENDA_HEAD} data-ui="agenda-head">
+        <h2 id="notifications-heading" className={AGENDA_HEADING}>
           Reminders
         </h2>
         <span className={MUTED}>
@@ -76,7 +78,7 @@ export function RemindersGroup({ v }: { v: SettingsView }) {
           </p>
         )}
       </div>
-      <ul className={ui(PLAIN_LIST, 'attention-list look:m-0')}>
+      <ul className={ui(PLAIN_LIST, 'look:m-0')}>
         {/* WI-150: told before, and called out after. */}
         <SettingRow
           source="notification"

@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import type { RoutineTemplate } from './templates';
+import { TEMPLATE_CHIP, TEMPLATE_CHIPS } from '@/components/ui/classes';
 
 /**
  * Template chips above the routine form (WI-059). A chip fills the form's title, days, times
@@ -32,7 +33,8 @@ export function TemplateChips({ templates }: { templates: RoutineTemplate[] }) {
   };
   return (
     <div
-      className="template-chips"
+      className={TEMPLATE_CHIPS}
+      data-ui="template-chips"
       role="group"
       aria-label="Start from a template"
     >
@@ -40,7 +42,7 @@ export function TemplateChips({ templates }: { templates: RoutineTemplate[] }) {
         <button
           key={t.key}
           type="button"
-          className={`template-chip${picked === t.key ? ' is-on' : ''}`}
+          className={TEMPLATE_CHIP}
           aria-pressed={picked === t.key}
           onClick={(e) => fill(e.currentTarget, t)}
         >

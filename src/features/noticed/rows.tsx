@@ -8,7 +8,17 @@ import { AGENT_NAME } from '@/features/agent/constants';
 import { answerNoticedAction } from './actions';
 import type { NoticedCard } from './domain';
 import { buttonProps } from '@/components/ui/button-class';
-import { PLAIN_LIST, ui } from '@/components/ui/classes';
+import {
+  ATTENTION_CONTEXT,
+  ATTENTION_ICON,
+  ATTENTION_LABEL,
+  ATTENTION_LINK,
+  ATTENTION_MAIN,
+  ATTENTION_ROW,
+  ATTENTION_TITLE,
+  PLAIN_LIST,
+  ui,
+} from '@/components/ui/classes';
 import { cn } from '@/lib/utils';
 
 /**
@@ -40,29 +50,28 @@ export function NoticedRows({ cards }: { cards: NoticedCard[] }) {
   };
   return (
     <ul
-      className={ui(
-        PLAIN_LIST,
-        'attention-list noticed-list look:m-0 look:mb-2',
-      )}
+      className={ui(PLAIN_LIST, 'look:m-0 look:mb-2')}
       aria-label={`${AGENT_NAME} noticed`}
     >
       {shown.map((c) => (
         <li
           key={c.key}
-          className="attention-row noticed-row"
+          className={ui(ATTENTION_ROW, 'look:grid')}
           data-source="rumi"
         >
-          <span className="attention-link is-static">
-            <span className="attention-icon" aria-hidden="true">
+          <span className={ATTENTION_LINK}>
+            <span className={ATTENTION_ICON} aria-hidden="true">
               <MessageCircle size={22} />
             </span>
-            <span className="attention-main">
-              <span className="attention-label">{AGENT_NAME} noticed</span>
-              <span className="attention-title">{c.title}</span>
-              <span className="attention-context">{c.context}</span>
+            <span className={ATTENTION_MAIN}>
+              <span className={ATTENTION_LABEL}>{AGENT_NAME} noticed</span>
+              <span className={ATTENTION_TITLE} data-ui="attention-title">
+                {c.title}
+              </span>
+              <span className={ATTENTION_CONTEXT}>{c.context}</span>
             </span>
           </span>
-          <span className="noticed-actions">
+          <span className="look:flex look:flex-wrap look:items-center look:gap-x-2 look:gap-y-1 look:pt-0 look:pr-3 look:pb-3 look:pl-16">
             <button
               type="button"
               {...buttonProps({ variant: 'secondary', size: 'small' })}

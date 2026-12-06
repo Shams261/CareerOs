@@ -25,11 +25,15 @@ import type { ReviewView } from '../page-data';
 import { linkProps } from '@/components/ui/button-class';
 import {
   CARD,
+  CORNER_POSE_CARD,
   JOB_FACTS,
   MUTED,
   PLAIN_LIST,
   PREP_NOTE,
+  RAIL_MAIN,
   STATUS_LINE,
+  TODAY_RAIL,
+  TODAY_WORKSPACE_RAIL,
   ui,
 } from '@/components/ui/classes';
 import { cn } from '@/lib/utils';
@@ -62,8 +66,8 @@ export function PlanStep({ v }: { v: ReviewView }) {
   } = v;
   return (
     // Priorities and next week on the left; closing the week in the rail (WI-097).
-    <div className={`today-workspace is-today ${WORKSPACE}`}>
-      <div className="jobs-main">
+    <div className={ui(TODAY_WORKSPACE_RAIL, WORKSPACE)}>
+      <div className={RAIL_MAIN}>
         <section className={CARD} aria-labelledby="priorities-heading">
           <h2 id="priorities-heading">
             Priorities · {shortWeekLabel(nextMonday)}{' '}
@@ -195,15 +199,15 @@ export function PlanStep({ v }: { v: ReviewView }) {
           </section>
         )}
       </div>
-      <aside className="today-rail" aria-label="Closing the week">
+      <aside className={TODAY_RAIL} aria-label="Closing the week">
         <section
-          className={ui(CARD, 'rail-card has-corner-pose')}
+          className={ui(CARD, CORNER_POSE_CARD)}
           aria-labelledby="close-heading"
         >
           <RumiPose
             pose="high-five"
             size={64}
-            className="corner-pose absolute top-3 right-3"
+            className="absolute top-3 right-3"
           />
           <h2 id="close-heading" className={RAIL_HEADING}>
             Close the week
@@ -222,10 +226,7 @@ export function PlanStep({ v }: { v: ReviewView }) {
           />
         </section>
         {w.lastReview && (
-          <section
-            className={ui(CARD, 'rail-card')}
-            aria-labelledby="last-heading"
-          >
+          <section className={CARD} aria-labelledby="last-heading">
             <h2 id="last-heading" className={RAIL_HEADING}>
               Last week&apos;s review
             </h2>

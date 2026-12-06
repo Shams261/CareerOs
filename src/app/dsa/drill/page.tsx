@@ -6,7 +6,13 @@ import { dsaSnapshot } from '@/features/dsa/service';
 import { drillDeck } from '@/features/drills/deck';
 import { WhichPattern } from '@/features/drills/which-pattern';
 import { buttonProps, linkProps } from '@/components/ui/button-class';
-import { CARD, EYEBROW, PAGE_HEAD_BUTTONS, ui } from '@/components/ui/classes';
+import {
+  CARD,
+  EYEBROW,
+  PAGE_HEAD,
+  PAGE_HEAD_BUTTONS,
+  ui,
+} from '@/components/ui/classes';
 import { cn } from '@/lib/utils';
 
 export const metadata = { title: 'Pattern quiz' };
@@ -42,7 +48,7 @@ export default async function Drill({
         <ArrowLeft size={14} aria-hidden="true" /> Practice
       </Link>
       <p className={ui(EYEBROW, 'mt-4')}>Practice</p>
-      <div className={`page-head ${PAGE_HEAD_BUTTONS}`}>
+      <div className={ui(PAGE_HEAD, PAGE_HEAD_BUTTONS)} data-ui="page-head">
         <h1>Pattern quiz</h1>
       </div>
       {deck ? (

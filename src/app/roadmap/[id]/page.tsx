@@ -39,10 +39,15 @@ import {
   CARD,
   EMPTY,
   PANEL_DANGER,
+  ROADMAP_HEAD,
+  TODAY_HEAD_ACTIONS,
+  TODAY_HEAD_ROW,
+  TODAY_TITLE,
   TODAY_UTIL,
   WEEK_HEAD,
   WEEK_HEAD_FACTS,
   WEEK_REGION,
+  ui,
 } from '@/components/ui/classes';
 /** The tab names the week and the roadmap (WI-089), so open weeks can be told apart. */
 export async function generateMetadata({
@@ -220,9 +225,9 @@ export default async function RoadmapDetail({
           { key: 'Escape', label: 'Close the open item', press: 'row-close' },
         ]}
       />
-      <header className="today-head roadmap-head">
-        <div className="today-head-row">
-          <div className="today-title">
+      <header className={ROADMAP_HEAD} data-ui="today-head roadmap-head">
+        <div className={ui(TODAY_HEAD_ROW, 'look:phone:flex-wrap')}>
+          <div className={ui(TODAY_TITLE, 'look:phone:mr-0')}>
             <Link
               prefetch={false}
               {...linkProps(
@@ -234,7 +239,7 @@ export default async function RoadmapDetail({
               {roadmap.archivedAt ? ' · Archived' : ''}
             </Link>
           </div>
-          <div className="today-head-actions">
+          <div className={ui(TODAY_HEAD_ACTIONS, 'look:phone:contents')}>
             {items.length > 8 && <ItemFilters q={query.q ?? ''} show={show} />}
             <UtilityMenu>
               <PanelButton

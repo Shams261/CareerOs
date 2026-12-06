@@ -13,6 +13,8 @@ import { buttonProps, linkProps } from '@/components/ui/button-class';
 import {
   MENU_ITEM,
   MENU_ITEM_DANGER,
+  PAGE_HEAD_ACTIONS,
+  PAGE_HEAD_PROBLEM,
   PRACTICE_FACTS,
   ui,
 } from '@/components/ui/classes';
@@ -29,7 +31,12 @@ export function ApplicationHead({ v }: { v: ApplicationView }) {
         <ArrowLeft size={14} aria-hidden="true" /> Jobs
       </Link>
       <div
-        className={`page-head is-problem mb-1 phone:grid phone:grid-cols-[minmax(0,1fr)] phone:gap-2 ${PAGE_HEAD_BUTTONS}`}
+        className={ui(
+          PAGE_HEAD_PROBLEM,
+          PAGE_HEAD_BUTTONS,
+          'mb-1 phone:grid phone:grid-cols-[minmax(0,1fr)] phone:gap-2',
+        )}
+        data-ui="page-head"
       >
         <div>
           <p className="mx-0 mt-0 mb-0.5 text-[15px] text-ink-2">
@@ -42,7 +49,7 @@ export function ApplicationHead({ v }: { v: ApplicationView }) {
           <h1 className="m-0">{app.role}</h1>
         </div>
         {/* The posting as the head's secondary and the less-used actions in one ⋯ (WI-096). */}
-        <div className="page-head-actions">
+        <div className={PAGE_HEAD_ACTIONS}>
           {app.jobUrl && (
             <a
               {...buttonProps({ variant: 'secondary' })}

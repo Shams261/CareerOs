@@ -75,6 +75,10 @@
   --rumi-tile-top: #f8f2e6;
   --rumi-tile-bottom: #eee4d1;
   --rumi-floor: rgb(84 64 36 / 30%);
+  /* Home's tint behind the goal that is on, and Practice's tile on an attention row. */
+  --today-row-tint: #edf3ef;
+  --practice-tile-bg: #eee6f7;
+  --practice-tile-fg: #5b3e8e;
   color-scheme: light;
 }
 .dark {
@@ -111,5 +115,8 @@
   --rumi-tile-top: #3a362e;
   --rumi-tile-bottom: #2b2822;
   --rumi-floor: rgb(0 0 0 / 45%);
+  --today-row-tint: #1b2e29;
+  --practice-tile-bg: #2b2338;
+  --practice-tile-fg: #b9a3dc;
   color-scheme: dark;
 }

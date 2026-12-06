@@ -1,18 +1,34 @@
 import type { ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { PanelButton } from '@/components/side-panel';
+import {
+  ATTENTION_CHEVRON,
+  ATTENTION_CONTEXT,
+  ATTENTION_ICON,
+  ATTENTION_LABEL,
+  ATTENTION_LINK,
+  ATTENTION_MAIN,
+  ATTENTION_ROW,
+  ATTENTION_TITLE,
+  ui,
+} from '@/components/ui/classes';
 
 /**
  * One group of Settings: it stops under the header when its link is followed (under the pill
  * row below 1101px), stands apart from the group before it and keeps its heading close.
  */
 export const SETTINGS_GROUP =
-  'scroll-mt-6 max-[1101px]:scroll-mt-16 [&+&]:mt-8 [&>.agenda-head]:mb-1';
+  'scroll-mt-6 max-[1101px]:scroll-mt-16 [&+&]:mt-8 [&>[data-ui~=agenda-head]]:mb-1';
 // A setting's tile is teal whatever its source: settings are not sources (WI-058).
-const ROW = 'attention-row [--tile-bg:var(--tint)] [--tile-fg:var(--primary)]';
+const ROW = ui(
+  ATTENTION_ROW,
+  '[--tile-bg:var(--tint)] [--tile-fg:var(--primary)]',
+);
 // The tile, the words and what is at the right; a phone puts the right part under the words.
-const ROW_LINK =
-  'attention-link grid-cols-[48px_minmax(0,1fr)_auto] phone:grid-cols-[48px_minmax(0,1fr)]';
+const ROW_LINK = ui(
+  ATTENTION_LINK,
+  'grid-cols-[48px_minmax(0,1fr)_auto] phone:grid-cols-[48px_minmax(0,1fr)]',
+);
 // A row's own control, kept on one line; its tick box sits tight and reads at 14px.
 const ROW_CONTROL =
   'inline-flex items-center gap-2 whitespace-nowrap phone:col-[2] phone:justify-self-start [&_[data-ui~=check]]:m-0 [&_[data-ui~=check]]:text-[14px]';
@@ -50,13 +66,15 @@ export function SettingRow({
 }) {
   const body = (
     <>
-      <span className="attention-icon" aria-hidden="true">
+      <span className={ATTENTION_ICON} aria-hidden="true">
         {icon}
       </span>
-      <span className="attention-main">
-        <span className="attention-label">{label}</span>
-        <span className="attention-title">{title}</span>
-        <span className="attention-context">{context}</span>
+      <span className={ATTENTION_MAIN}>
+        <span className={ATTENTION_LABEL}>{label}</span>
+        <span className={ATTENTION_TITLE} data-ui="attention-title">
+          {title}
+        </span>
+        <span className={ATTENTION_CONTEXT}>{context}</span>
       </span>
     </>
   );
@@ -68,7 +86,7 @@ export function SettingRow({
           <ChevronRight
             size={18}
             aria-hidden="true"
-            className="attention-chevron phone:hidden"
+            className={ui(ATTENTION_CHEVRON, 'phone:hidden')}
           />
         </PanelButton>
       ) : href ? (
@@ -77,7 +95,7 @@ export function SettingRow({
           <ChevronRight
             size={18}
             aria-hidden="true"
-            className="attention-chevron phone:hidden"
+            className={ui(ATTENTION_CHEVRON, 'phone:hidden')}
           />
         </a>
       ) : (

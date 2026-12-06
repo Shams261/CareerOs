@@ -5,7 +5,13 @@ import { revisionDeck } from '@/features/ai/service';
 import { RevisionDeck } from '@/features/ai/deck';
 import { FeedbackOutlet } from '@/components/feedback-outlet';
 import { buttonProps, linkProps } from '@/components/ui/button-class';
-import { CARD, EYEBROW, PAGE_HEAD_BUTTONS, ui } from '@/components/ui/classes';
+import {
+  CARD,
+  EYEBROW,
+  PAGE_HEAD,
+  PAGE_HEAD_BUTTONS,
+  ui,
+} from '@/components/ui/classes';
 import { cn } from '@/lib/utils';
 
 export const metadata = { title: 'Revision deck' };
@@ -23,7 +29,7 @@ export default async function Deck() {
         <ArrowLeft size={14} aria-hidden="true" /> Roadmap
       </Link>
       <p className={ui(EYEBROW, 'mt-4')}>Roadmap</p>
-      <div className={`page-head ${PAGE_HEAD_BUTTONS}`}>
+      <div className={ui(PAGE_HEAD, PAGE_HEAD_BUTTONS)} data-ui="page-head">
         <h1>Revision deck</h1>
       </div>
       {/* Outside the deck: Mark revised can empty it, and the answer must stay. */}

@@ -61,6 +61,8 @@ import {
   MENU_ITEM,
   MENU_ITEM_DANGER,
   MUTED,
+  PAGE_HEAD_ACTIONS,
+  PAGE_HEAD_PROBLEM,
   PLAIN_LIST,
   SECTION_HEAD,
   STATUS_LINE,
@@ -186,11 +188,14 @@ export default async function Problem({
         {!p.phase && note.list === 'core' && ' · core'}
         {!p.phase && note.list === 'more' && ' · more practice'}
       </p>
-      <div className={`page-head is-problem ${PAGE_HEAD_BUTTONS}`}>
+      <div
+        className={ui(PAGE_HEAD_PROBLEM, PAGE_HEAD_BUTTONS)}
+        data-ui="page-head"
+      >
         <h1>{p.title}</h1>
         {/* The less-used actions in one ⋯ beside the link (WI-093): Edit problem, Change
             revision date, Hide or Delete, each in a modal. */}
-        <div className="page-head-actions">
+        <div className={PAGE_HEAD_ACTIONS}>
           {!p.hiddenAt && !running && (
             <StartTarget target={`problem:${p.id}`} title={p.title} />
           )}

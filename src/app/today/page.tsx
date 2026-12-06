@@ -34,7 +34,12 @@ import { WeekSide } from '@/features/today/week-side';
 import { AddGoalForm } from '@/features/quicklog/goal-form';
 import { MAX_WEEK_GOALS } from '@/features/week/domain';
 import { buttonProps } from '@/components/ui/button-class';
-import { FORM_MESSAGE, ui } from '@/components/ui/classes';
+import {
+  FORM_MESSAGE,
+  TODAY_WORKSPACE,
+  TODAY_WORKSPACE_RAIL,
+  ui,
+} from '@/components/ui/classes';
 
 export const metadata = { title: 'Home' };
 
@@ -190,13 +195,13 @@ export default async function Today({
             // The shell's rule finds Home's own day by this, to give its card the gutter's room.
             data-home-day={isToday || undefined}
             className={cn(
-              'today-workspace',
+              isToday ? TODAY_WORKSPACE_RAIL : TODAY_WORKSPACE,
               // The day's card is the page: the side column is three short facts (2026-12-05).
               isToday &&
                 (v.week.length
-                  ? 'is-today min-[1100px]:grid-cols-[minmax(0,1fr)_256px] min-[1100px]:gap-x-10'
+                  ? 'min-[1100px]:grid-cols-[minmax(0,1fr)_256px] min-[1100px]:gap-x-10'
                   : // No goals for the week yet: the day takes the whole width, the facts go under it.
-                    "is-today grid-cols-[minmax(0,1fr)] [grid-template-areas:'launcher'_'agenda'_'rail'] grid-rows-none"),
+                    "grid-cols-[minmax(0,1fr)] [grid-template-areas:'launcher'_'agenda'_'rail'] grid-rows-none"),
             )}
           >
             <Agenda
