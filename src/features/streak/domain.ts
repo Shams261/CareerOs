@@ -1,4 +1,5 @@
 import { shiftDay, weekDays } from '@/lib/day';
+import { DSA_ROADMAP_KEY } from '@/lib/item-href';
 
 /**
  * The streak (WI-150, ADR-035), by the owner's rules of 2026-12-02. Pure.
@@ -22,6 +23,22 @@ const daysApart = (from: string, to: string) =>
   );
 /** After this many days without counted work, Today offers a restart. */
 export const RESTART_AFTER_DAYS = 7;
+
+/**
+ * What Progress counts as "lessons done" (ADR-038, PM-10): an item of the DSA curriculum that
+ * Practice shows as a lesson, the same set as Practice's "N of M lessons done". An item that
+ * mirrors a problem (a question reference) is the problem's, and other roadmaps' items are not
+ * lessons. The streak still counts any item marked done.
+ */
+export const isPracticeLesson = (i: {
+  dsaProblemId: string | null;
+  practiceRole: string | null;
+  roadmap: { key: string | null };
+}) =>
+  i.roadmap.key === DSA_ROADMAP_KEY &&
+  !i.dsaProblemId &&
+  !!i.practiceRole &&
+  i.practiceRole !== 'QUESTION';
 
 export type DayFact = { minutes: number; logged: number };
 export const counts = (f: DayFact | undefined) =>

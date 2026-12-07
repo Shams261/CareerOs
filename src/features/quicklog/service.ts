@@ -396,8 +396,6 @@ export async function quickAttempt(
         confidenceAfter: RESULT[input.result],
         solvedIndependently: input.result,
         durationMinutes: duration,
-        notes: '',
-        mistake: '',
       },
       now,
       sessionId,

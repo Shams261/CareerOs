@@ -22,6 +22,8 @@ const fixture = `
     VALUES ('pr','u','Two Sum','LeetCode','https://leetcode.com/problems/two-sum/','EASY','t','YELLOW',2,'2026-10-25',now(),'from the import',now()),
            ('prt','u','UAT Test – Problem 01','LeetCode','https://leetcode.com/problems/x/','EASY','tt','RED',0,null,null,null,now());
   INSERT INTO "DsaAttempt" (id,"userId","problemId","requestId","attemptedAt","confidenceAfter","solvedIndependently") VALUES ('at','u','pr','r1',now(),'YELLOW','PARTIAL');
+  INSERT INTO "PatternCompletion" ("userId","topicId") VALUES ('u','t');
+  UPDATE "DsaProblem" SET "revisionStartedOn" = '2026-10-22', "revisionOutcomes" = '{done,"",""}' WHERE id = 'pr';
   UPDATE "User" SET "currentDsaTopicId" = 'tt' WHERE id = 'u';
   INSERT INTO "LearningSubject" (id,"userId",name,"updatedAt") VALUES ('ls','u','PostgreSQL',now());
   INSERT INTO "LearningTopic" (id,"subjectId","userId",title,understanding,"updatedAt") VALUES ('lt','ls','u','Indexes',2,now());
@@ -101,6 +103,7 @@ describe.skipIf(!url)('scripts/fresh-start.sql', () => {
         'JobActivity',
         'InterviewPrepDoc',
         'DsaAttempt',
+        'PatternCompletion',
         'LearningActivity',
         'RevisionCard',
         'QuickNote',
@@ -155,7 +158,7 @@ describe.skipIf(!url)('scripts/fresh-start.sql', () => {
       expect(
         (
           await client.query(
-            `SELECT title, confidence, "attemptsCount", "nextRevisionAt", "lastAttemptedAt", notes FROM "DsaProblem"`,
+            `SELECT title, confidence, "attemptsCount", "nextRevisionAt", "lastAttemptedAt", "revisionStartedOn", "revisionOutcomes", notes FROM "DsaProblem"`,
           )
         ).rows,
       ).toEqual([
@@ -165,6 +168,8 @@ describe.skipIf(!url)('scripts/fresh-start.sql', () => {
           attemptsCount: 0,
           nextRevisionAt: null,
           lastAttemptedAt: null,
+          revisionStartedOn: null,
+          revisionOutcomes: [],
           notes: 'from the import',
         },
       ]);

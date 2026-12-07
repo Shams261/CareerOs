@@ -11,14 +11,11 @@ export const CONFIDENCE_WORD = {
 export type ConfidenceValue = keyof typeof CONFIDENCE_WORD;
 export const confidenceWord = (c: ConfidenceValue) => CONFIDENCE_WORD[c];
 
-/** The library's one filter: confidence or revision state. */
+/** Find a problem's one filter (WI-155): solved or not, or a revision due. */
 export const STATUS_FILTERS = {
   '': 'Any status',
-  unattempted: 'Unattempted',
-  RED: CONFIDENCE_WORD.RED,
-  YELLOW: CONFIDENCE_WORD.YELLOW,
-  GREEN: CONFIDENCE_WORD.GREEN,
-  due: 'Due today',
-  missed: 'Missed a revision',
+  unattempted: 'Not solved',
+  solved: 'Solved',
+  due: 'Revision due',
 } as const;
 export type StatusFilter = keyof typeof STATUS_FILTERS;

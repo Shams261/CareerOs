@@ -6,7 +6,7 @@ import { locked } from '@/server/lock';
 import { followUpReminderDue, interviewWindow } from '@/features/jobs/domain';
 import { nudgeSetting } from '@/features/nudges/service';
 import { inQuietHours } from '@/features/nudges/domain';
-import { settleRevisionsIn } from '@/features/dsa/service';
+import { dueWhere, revisionIsDue } from '@/features/dsa/domain';
 import { processRumiReminders } from '@/features/reminders/service';
 import { anyMoment, preferenceSends } from '@/features/reminders/domain';
 import { streakFor } from '@/features/streak/service';
@@ -42,10 +42,6 @@ export async function processNotifications(now = new Date()) {
         );
       }
       for (const pref of user.preferences) {
-        // A Practice step whose day passed is missed, never counted as due (WI-094). Settled
-        // while the row is on, whether or not Practice is on; Practice settles on its own read.
-        if (pref.type === 'DSA_REVISION')
-          await settleRevisionsIn(tx, user.id, dayKey(now, user.timezone));
         if (!preferenceSends(pref.type, user)) continue;
         const queue = async (
           entity: string,
@@ -171,14 +167,23 @@ export async function processNotifications(now = new Date()) {
         if (pref.type === 'DSA_REVISION') {
           // Revision dates and daily deduplication use the owner's calendar zone.
           const revisionDay = dayKey(now, user.timezone);
-          const due = await tx.dsaProblem.count({
-            where: {
-              userId: user.id,
-              hiddenAt: null,
-              attemptsCount: { gt: 0 },
-              nextRevisionAt: { lte: new Date(revisionDay) },
-            },
-          });
+          // Practice's one rule for due (ADR-038): a step whose day is today or gone and that
+          // the owner has not completed, and an older date without a ladder.
+          const due = (
+            await tx.dsaProblem.findMany({
+              where: {
+                userId: user.id,
+                hiddenAt: null,
+                ...dueWhere(revisionDay),
+              },
+              select: {
+                attemptsCount: true,
+                nextRevisionAt: true,
+                revisionStartedOn: true,
+                revisionOutcomes: true,
+              },
+            })
+          ).filter((p) => revisionIsDue(p, revisionDay)).length;
           if (
             due &&
             now >=

@@ -432,10 +432,27 @@ export function scheduleRevision(stage: number, today: string) {
     nextRevisionAt: new Date(shiftDay(today, REVISION_DAYS[index])),
   };
 }
-export type RevisionItem = { nextRevisionAt: Date | null; status: ItemStatus };
+/**
+ * Whether an item of this Practice role is ever revised (WI-152, ADR-038): a reading (a
+ * reference, a book chapter, the orientation guide) is read once and never has a revision.
+ * Explanations, concepts, exercises and drills come back; other roadmaps' items have no role.
+ */
+export const revisable = (role: string | null | undefined) =>
+  role !== 'RESOURCE';
+export type RevisionItem = {
+  nextRevisionAt: Date | null;
+  status: ItemStatus;
+  /** A reading has no revision, even with a date stored before WI-155. */
+  practiceRole?: string | null;
+};
 export const revisionDay = (d: Date) => d.toISOString().slice(0, 10);
 export function revisionState(item: RevisionItem, today: string) {
-  if (!item.nextRevisionAt || item.status !== 'DONE') return 'none';
+  if (
+    !item.nextRevisionAt ||
+    item.status !== 'DONE' ||
+    !revisable(item.practiceRole)
+  )
+    return 'none';
   const due = revisionDay(item.nextRevisionAt);
   return due < today ? 'overdue' : due === today ? 'due' : 'upcoming';
 }

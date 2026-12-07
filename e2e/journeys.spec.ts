@@ -373,42 +373,62 @@ test('a problem is added without a link and an attempt is recorded', async ({
   await expect(
     page.getByRole('heading', { name: 'Practice', level: 1 }),
   ).toBeVisible();
-  // Add a problem needs a title and a topic only (WI-091); the topic is the current one. The
-  // form opens in a modal (WI-093).
+  // Add a problem needs a title and a pattern only (WI-091); no pattern is chosen for the
+  // owner (WI-155). The form opens in a modal (WI-093).
   await page.getByRole('button', { name: 'Add a problem' }).click();
   const add = page.getByRole('form', { name: 'Add problem' });
   await add.getByLabel('Title').fill('Two Sum');
+  await add.getByLabel('Pattern').selectOption({ label: 'Arrays' });
   await add.getByRole('button', { name: 'Add problem' }).click();
   const row = page.locator('[data-problem]', { hasText: 'Two Sum' });
   await expect(row).toBeVisible();
-  await expect(row).toContainText('Unattempted');
+  // The grid (WI-155): name, difficulty, Solved once it has an attempt, the revision state.
+  await expect(row).toContainText('Medium');
+  await expect(row).not.toContainText('Solved');
   await accessible(page);
   await row.getByRole('link', { name: 'Two Sum' }).click();
   await expect(
     page.getByRole('heading', { name: 'Two Sum', level: 1 }),
   ).toBeVisible();
-  // One press saves the attempt (WI-149): the answer sets the confidence.
-  await page.getByRole('button', { name: /^With hints/ }).click();
-  await expect(page.getByText(/Saved as Okay/)).toBeVisible();
-  await expect(page.locator('[data-facts]')).toContainText('Okay');
-  await expect(page.locator('[data-facts]')).toContainText(/Attempts\s*1/);
-  // The first attempt starts the revision ladder: step 1 in three days (WI-094).
-  await expect(page.locator('[data-facts]')).toContainText('1 of 3');
-  await expect(page.locator('[data-ladder-step]').first()).toContainText(
-    'Revision 1',
-  );
-  // The detailed form is one link away (WI-091): a chip sets the confidence, Save records it.
-  await page.getByRole('button', { name: 'Add details' }).click();
-  await page.getByRole('radio', { name: 'With hints' }).check();
-  // The answer chooses the confidence chip (WI-093); the owner can still change it.
-  await expect(page.getByRole('radio', { name: 'Okay' })).toBeChecked();
-  await page.getByRole('button', { name: 'Save attempt' }).click();
-  await expect(page.locator('[data-facts]')).toContainText(/Attempts\s*2/);
-  // The form is fresh again: nothing chosen, no stale confidence.
-  await expect(page.getByRole('radio', { name: 'Okay' })).not.toBeChecked();
+  // Before the first solve there are no revision dates (WI-155).
   await expect(
-    page.getByRole('radio', { name: 'With hints' }),
-  ).not.toBeChecked();
+    page.getByText('Revision dates start when you solve it.'),
+  ).toBeVisible();
+  // One press saves the attempt (WI-149); How did it go? is always on the page (WI-155).
+  await page.getByRole('button', { name: 'With hints', exact: true }).click();
+  await expect(page.getByText(/Saved: with hints\./)).toBeVisible();
+  // The first attempt starts the three revisions, 3, 7 and 14 days on (WI-094, WI-155).
+  const step1 = page.locator('[data-revision-step="1"]');
+  await expect(step1).toContainText('Revision 1');
+  await expect(page.locator('[data-revision-step]')).toHaveCount(3);
+  // Only the owner sets a step's status: Completed, and back (WI-155).
+  const status1 = page.getByLabel('Revision 1 status');
+  await expect(status1).toHaveValue('open');
+  await status1.selectOption('done');
+  await expect(page.getByText('Revision 1 completed.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Revision 1 status')).toHaveValue('done');
+  await page.getByLabel('Revision 1 status').selectOption('open');
+  await expect(page.getByText('Revision 1 not completed.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Revision 1 status')).toHaveValue('open');
+  // What I learned is the problem's own note.
+  const learned = page.getByRole('textbox', { name: 'What I learned' });
+  await learned.fill('Check the empty input first.');
+  await page
+    .getByRole('form', { name: 'What I learned' })
+    .getByRole('button', { name: 'Save' })
+    .click();
+  await expect(
+    page.getByRole('form', { name: 'What I learned' }).getByText('Saved.'),
+  ).toBeVisible();
+  await page.reload();
+  await expect(learned).toHaveValue('Check the empty input first.');
+  // The details are one link away (WI-091) and hold the minutes alone (WI-155).
+  await page.getByRole('button', { name: 'Add details' }).click();
+  await expect(page.getByLabel('Minutes')).toBeVisible();
+  await expect(page.getByLabel('What tripped you up')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Add details' }).click();
   await accessible(page);
 
   // Start from the problem (WI-149): the block and the session begin together in Focus,
@@ -421,11 +441,13 @@ test('a problem is added without a link and an attempt is recorded', async ({
   await page.getByRole('button', { name: /^Done/ }).click();
   await page.waitForURL(/\/dsa\/[a-z0-9]+\?block=/);
   await expect(page.getByText('recorded just now')).toBeVisible();
-  await page.getByRole('button', { name: /^On my own/ }).click();
-  await expect(page.getByText(/Saved as Solid · \d+ min/)).toBeVisible();
-  await expect(page.locator('[data-facts]')).toContainText('Solid');
-  await expect(page.locator('[data-facts]')).toContainText(/Attempts\s*3/);
+  await page.getByRole('button', { name: 'On my own', exact: true }).click();
+  await expect(page.getByText(/Saved: on my own · \d+ min\./)).toBeVisible();
   await fitsPhone(page, page.url().replace(/^https?:\/\/[^/]+/, ''));
+  // Back on Practice the problem is solved, in its own column.
+  await page.goto('/dsa');
+  await expect(row).toContainText('Solved');
+  await fitsPhone(page, '/dsa');
 });
 
 test('an application gets its interview formats and practice links', async ({
@@ -882,8 +904,10 @@ test('the Rumi button shows on every page and the key opens the drawer', async (
   // WI-111: the round button carries Rumi's mark on a desktop too; ⌘/ or Ctrl+/ toggles it.
   for (const path of ['/jobs', '/dsa']) {
     await page.goto(path);
-    // WI-113: each page also has one of Rumi's poses in it.
-    await expect(page.locator('[data-pose]').first()).toBeVisible();
+    // WI-113: a page has one of Rumi's poses in it; since WI-155 Practice keeps its pose for
+    // its empty state only (X), so a Practice with problems shows the button alone.
+    if (path === '/jobs')
+      await expect(page.locator('[data-pose]').first()).toBeVisible();
     const button = page.locator('button[aria-controls="rumi-drawer"]');
     await expect(button).toBeVisible();
     await expect(
@@ -1166,7 +1190,7 @@ test('Practice holds the DSA curriculum: three phases, lessons, due today and th
     .getByRole('link', { name: 'Two Sum' })
     .click();
   await page.getByRole('button', { name: 'More for Two Sum' }).click();
-  await page.getByRole('button', { name: 'Edit problem' }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   const edit = page.getByRole('form', { name: 'Edit problem' });
   await edit.getByLabel('Phase').selectOption('VARIATIONS');
   await edit.getByRole('button', { name: 'Save problem' }).click();
@@ -1193,80 +1217,111 @@ test('Practice holds the DSA curriculum: three phases, lessons, due today and th
   await page.getByRole('button', { name: 'Add a problem' }).click();
   const add = page.getByRole('form', { name: 'Add problem' });
   await add.getByLabel('Title').fill('My own puzzle');
+  await add.getByLabel('Pattern').selectOption({ label: 'Arrays' });
   // The form offers the open phase; the owner leaves this one unclassified.
   await add.getByLabel('Phase').selectOption('');
   await add.getByRole('button', { name: 'Add problem' }).click();
   // The save has to land before the next page is asked for: it is what drops the snapshots.
   await expect(add).toBeHidden();
 
-  // Essentials by default; each phase is a link with its own count, none locked.
+  // Essentials by default; each phase is a section with its own count that opens in place,
+  // one at a time, none locked (WI-155: sections, not tabs; the open one is highlighted).
   await page.goto('/dsa');
-  const phases = page.getByRole('navigation', { name: 'Practice phases' });
+  const phases = page.locator('[data-ui="practice-phases"]');
   await expect(
-    phases.getByRole('link', { name: /Essentials/ }),
-  ).toHaveAttribute('aria-current', 'page');
+    phases.getByRole('link', { name: /^Essentials/ }),
+  ).toHaveAttribute('aria-expanded', 'true');
+  await expect(phases.locator('[data-open]')).toHaveCount(1);
+  await expect(phases.locator('[data-open]')).toHaveAttribute(
+    'data-phase',
+    'essentials',
+  );
   await expect(phases).toContainText('0 of 133 solved');
-  // 44 from the curriculum and the owner's own Two Sum, solved on their own above.
+  // 44 from the curriculum and the owner's own Two Sum, attempted above: solved is any
+  // attempt (WI-155).
   await expect(phases).toContainText('1 of 45 solved');
   await expect(phases).toContainText('0 of 42 solved');
-  await expect(page.locator('[data-ui="practice-facts"]')).toContainText(
-    '0 of 133 solved independently',
-  );
-  // One recommendation (WI-152): nothing is unfinished, planned for today or due, so it is
-  // the first lesson not done.
-  await expect(
-    page
-      .getByRole('region', { name: 'Next in Practice' })
-      .getByRole('link', { name: /^Lesson · / }),
-  ).toBeVisible();
-  // A pattern opens from the keyboard: Learn, then Practice. The prompt to copy lives on a
-  // problem's or a lesson's own page, never on every pattern of the overview.
+  // The banner is what the owner is studying now: the topic made current on the first run.
+  const banner = page.locator('[data-ui="study-banner"]');
+  await expect(banner).toContainText(/^Current study/);
+  // No pattern opens by itself (WI-155); one opens from the keyboard, with only its problems.
   const band = page.getByRole('button', { name: /^Two Pointers/ });
+  await expect(band).toHaveAttribute('aria-expanded', 'false');
   await band.focus();
-  if ((await band.getAttribute('aria-expanded')) !== 'true')
-    await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
   await expect(band).toHaveAttribute('aria-expanded', 'true');
   const pattern = page.locator('[data-pattern]', { has: band });
-  await expect(
-    pattern.getByRole('region', { name: 'Learn Two Pointers' }),
-  ).toContainText('pattern two pointers');
-  await expect(pattern.getByText('Practice', { exact: true })).toBeVisible();
+  await expect(pattern.locator('[data-problem]').first()).toBeVisible();
+  await expect(pattern).not.toContainText('Learn:');
+  await expect(pattern).not.toContainText('Work on this pattern');
   await expect(
     page.getByRole('button', { name: 'Copy topic for ChatGPT' }),
   ).toHaveCount(0);
-  await expect(pattern.locator('[data-problem]').first()).toBeVisible();
+  await accessible(page);
+  // Start on a pattern makes it the current study: the banner follows, and no timer starts.
+  await pattern.getByRole('button', { name: 'Start Two Pointers' }).click();
+  await expect(banner).toContainText('Two Pointers · 0 of 6 solved');
+  await expect(banner).toContainText('Next: valid palindrome');
+  await expect(page).toHaveURL(/\/dsa/);
+  // The opened pattern stays open, and is in the address.
+  await expect(band).toHaveAttribute('aria-expanded', 'true');
+  await expect(page).toHaveURL(/[?&]p=/);
+  // Mark complete: "Done ✓", quieter, and Not done undoes it. The banner offers the next.
+  await pattern
+    .getByRole('button', { name: 'Mark complete: Two Pointers' })
+    .click();
+  await expect(band).toContainText('Done ✓');
+  await expect(pattern).toHaveAttribute('data-complete', 'true');
+  await expect(banner).toContainText('Next pattern');
+  await pattern.getByRole('button', { name: 'Not done: Two Pointers' }).click();
+  await expect(band).toContainText('0 of 6 solved');
+  await expect(banner).toContainText('Next: valid palindrome');
   await accessible(page);
 
-  // A filter narrows the rows and never the progress; the search can widen to every phase.
+  // A filter narrows the rows and never the progress; Find a problem searches every phase
+  // (UX-14), whichever one is open.
   await page.goto('/dsa?phase=essentials&q=median');
-  await expect(page.locator('[data-ui="practice-facts"]')).toContainText(
-    '0 of 133 solved independently',
-  );
-  await expect(page.locator('[data-problem]')).toHaveCount(1);
-  await page.getByLabel('Search all phases').check();
-  await expect(page).toHaveURL(/scope=all/);
+  await expect(phases).toHaveCount(0);
   await expect(page.locator('[data-problem]')).toHaveCount(3);
 
-  // The phase is the address: shareable, and an explicit one wins. Without one the page opens
-  // where the recommended work is (WI-152), never on the tab that was open last.
+  // The open phase is the address: shareable, and an explicit one wins. Without one the page
+  // opens where the current study is, never on the one that was open last.
   await page.goto('/dsa');
-  await phases.getByRole('link', { name: /Variations/ }).click();
+  await phases.getByRole('link', { name: /^Variations/ }).click();
   await expect(page).toHaveURL(/phase=variations/);
   await expect(
-    page.getByRole('link', { name: /^Fundamentals: / }).first(),
-  ).toBeVisible();
+    phases.getByRole('link', { name: /^Variations/ }),
+  ).toHaveAttribute('aria-expanded', 'true');
+  await expect(
+    phases.getByRole('link', { name: /^Essentials/ }),
+  ).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('[data-pattern]').first()).toBeVisible();
   await page.goto('/dsa');
   await expect(
-    phases.getByRole('link', { name: /Essentials/ }),
-  ).toHaveAttribute('aria-current', 'page');
+    phases.getByRole('link', { name: /^Essentials/ }),
+  ).toHaveAttribute('aria-expanded', 'true');
   await page.goto('/dsa?phase=advanced');
-  await expect(phases.getByRole('link', { name: /Advanced/ })).toHaveAttribute(
-    'aria-current',
-    'page',
+  await expect(phases.getByRole('link', { name: /^Advanced/ })).toHaveAttribute(
+    'aria-expanded',
+    'true',
   );
+  // Foundations is a pattern like the others: its lessons open in place, counted as done.
+  await page.goto('/dsa');
+  const foundations = page.getByRole('button', { name: /^Foundations/ });
+  await expect(foundations).toContainText(/\d+ of \d+ done/);
+  await foundations.click();
+  await expect(
+    page
+      .locator('[data-pattern]', { has: foundations })
+      .locator('[data-lesson]')
+      .first(),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Mark complete: Foundations' }),
+  ).toBeVisible();
 
-  // The owner's own problems wait under All problems, never in a phase.
-  await page.goto('/dsa?phase=all');
+  // The owner's own problems wait under the phases, never in one.
+  await page.goto('/dsa');
   const needs = page.locator('#p-needs-classification');
   await expect(needs).toContainText('My own puzzle');
   await expect(needs).not.toContainText('Two Sum');
@@ -1287,62 +1342,40 @@ test('Practice holds the DSA curriculum: three phases, lessons, due today and th
   await accessible(page);
   // Marking the lesson done is a lesson's mark: Practice counts it, and no attempt appears.
   await page.keyboard.press('d');
-  await expect(page.locator('[data-ui="week-head-facts"]')).toContainText(
-    '1 done',
-  );
-  await page.goto('/dsa?phase=essentials');
-  await expect(page.locator('[data-ui="practice-facts"]')).toContainText(
-    /1 of \d+ lessons done/,
-  );
-  await expect(page.locator('[data-ui="practice-facts"]')).toContainText(
-    '0 of 133 solved independently',
+  await expect(page.locator('[data-ui="lesson-facts"]')).toContainText(
+    /^1 of \d+ done/,
   );
   await page.goto(`/roadmap/${ids.roadmapId}#item-${ids.questionId}`);
   await expect(page).toHaveURL(/\/dsa\/[a-z0-9]+\?from=/);
   await expect(
     page.getByRole('heading', { name: 'two sum', level: 1 }),
   ).toBeVisible();
-  // A problem is scheduled through the plan's own block form.
+  // WI-152, the engineer's flow: a Practice item is one of the week's goals and runs through
+  // the same Start as anyone's goal. Add to this week is one item in the ⋯ (WI-155).
   await page.getByRole('button', { name: 'More for two sum' }).click();
-  await page.getByRole('button', { name: 'Schedule', exact: true }).click();
-  const schedule = page.getByRole('form', { name: 'Schedule' });
-  await schedule.getByLabel('Start time').fill('05:15');
-  await schedule.getByRole('button', { name: 'Add to the plan' }).click();
-  // Saved: the panel closes itself.
-  await expect(schedule).toBeHidden();
-  await page.goto('/today');
-  // Exact: the owner's own "Two Sum" has a block today too.
   await page
-    .getByRole('button', { name: 'Details: two sum', exact: true })
+    .getByRole('button', { name: 'Add to this week', exact: true })
     .click();
-  await expect(
-    page.getByRole('link', { name: 'Open the problem: two sum', exact: true }),
-  ).toBeVisible();
-
-  // WI-152, the engineer's flow: a scheduled Practice item is one of the week's goals and
-  // runs through the same Start as anyone's goal. It is today's planned item, so Practice
-  // recommends it before any recall or the next lesson.
-  await page
-    .getByRole('link', { name: 'Open the problem: two sum', exact: true })
-    .click();
-  await page.getByRole('button', { name: 'Add to this week' }).click();
   await expect(page.getByText('Added to this week’s goals.')).toBeVisible();
+  // The study prompt is in the ⋯ too.
+  await page.getByRole('button', { name: 'More for two sum' }).click();
+  await page.getByRole('button', { name: 'Copy the study prompt' }).click();
+  await expect(
+    page.getByRole('dialog', { name: 'Copy the study prompt' }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.goto('/today');
-  // Already on today's list: the week's list says so and offers no second Start.
   await page
     .getByRole('region', { name: 'This week’s goals' })
     .getByRole('button')
     .click();
   const side = page.getByRole('dialog', { name: 'This week’s goals' });
   await expect(side).toContainText('Practise two sum');
-  await expect(side).toContainText('Scheduled today');
-  await page.goto('/dsa');
-  const rec = page.getByRole('region', { name: 'Next in Practice' });
-  await expect(rec).toContainText('Planned today · 05:15');
-  await expect(
-    rec.getByRole('link', { name: 'Problem · two sum' }),
-  ).toBeVisible();
-  await rec.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.keyboard.press('Escape');
+  // Start from the problem (its length and Start), into Focus.
+  await page.goto(`/roadmap/${ids.roadmapId}#item-${ids.questionId}`);
+  await page.waitForURL(/\/dsa\/[a-z0-9]+\?from=/);
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
   await page.waitForURL(/\/focus\?block=/);
   // WI-154: paused at once, under a minute, it is still paused. Practice says so and offers
   // Resume, never a second Start, and paused Focus offers Done beside Resume.
@@ -1355,16 +1388,19 @@ test('Practice holds the DSA curriculum: three phases, lessons, due today and th
   });
   await expect(pausedCard).toBeVisible();
   await page.goto('/dsa');
-  await expect(rec).toContainText(/Paused · (under a minute|\d+ min) so far/);
+  const rec = page.getByRole('region', { name: 'Next in Practice' });
+  await expect(rec).toContainText(/^Paused/);
+  await expect(rec).toContainText('Paused today');
+  await expect(rec.getByRole('link', { name: 'two sum' })).toBeVisible();
   await expect(rec.getByRole('button', { name: 'Start' })).toHaveCount(0);
   await rec.getByRole('link', { name: 'Resume' }).click();
   await page.waitForURL(/\/focus\?block=/);
   await pausedCard.getByRole('button', { name: /^Done/ }).click();
   await page.waitForURL(/\/dsa\/[a-z0-9]+\?block=/);
-  await page.getByRole('button', { name: /^On my own/ }).click();
-  await expect(page.getByText(/Saved as Solid/)).toBeVisible();
-  // Start used the goal's own place on today's list: there is still one, and it is done
-  // (finished goals fold into "Earlier").
+  await page.getByRole('button', { name: 'On my own', exact: true }).click();
+  await expect(page.getByText(/Saved: on my own/)).toBeVisible();
+  // Start used one place on today's list: there is one, and it is done (finished goals fold
+  // into "Earlier").
   await page.goto('/today');
   await page.getByRole('button', { name: /^Earlier · \d+ done/ }).click();
   await expect(
@@ -1550,7 +1586,8 @@ test('Version 2: one streak on Today, the bell, Progress, the reminders switch a
   await expect(
     page.getByRole('heading', { name: /This week: \d+ of 5 sessions/ }),
   ).toBeVisible();
-  await expect(page.getByText('solved on your own')).toBeVisible();
+  // Solved is any attempt (WI-155).
+  await expect(page.getByText('solved', { exact: true })).toBeVisible();
   // This week's goals lead the week (WI-152): one goal counts once, however many days.
   await expect(
     page.getByRole('heading', { name: /^This week’s goals: \d of \d goals?/ }),
@@ -1588,18 +1625,18 @@ test('Version 2: one streak on Today, the bell, Progress, the reminders switch a
   await expect(row.getByRole('button', { name: /^Turn off/ })).toBeVisible();
   await accessible(page);
 
-  // Practice: one recommendation with Start, filters behind one link, tags only after an
-  // attempt.
+  // Practice: the current study with its next item and Start, filters behind one link.
   await page.goto('/dsa?phase=essentials');
-  const next = page.getByRole('region', { name: 'Next in Practice' });
-  await expect(
-    next.getByRole('link', { name: /^(Lesson|Problem) · / }),
-  ).toBeVisible();
+  const next = page.locator('[data-ui="study-banner"]');
+  await expect(next).toContainText(/^Current study/);
+  await expect(next.getByRole('heading', { level: 2 })).toContainText(
+    'Two Pointers',
+  );
   await expect(
     next.getByRole('button', { name: 'Start', exact: true }),
   ).toBeVisible();
   await expect(page.getByLabel('Search all phases')).toBeHidden();
-  await page.getByRole('button', { name: 'Search and filter' }).click();
+  await page.getByRole('button', { name: 'Find a problem' }).click();
   await expect(page.getByRole('searchbox').first()).toBeVisible();
   await accessible(page);
   await fitsPhone(page, '/dsa');

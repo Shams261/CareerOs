@@ -598,15 +598,6 @@ export const PHASE_LABEL: Record<Phase, string> = {
   VARIATIONS: 'Variations',
   ADVANCED: 'Advanced',
 };
-export const PHASE_PURPOSE: Record<Phase, string> = {
-  ESSENTIALS:
-    'Learn each pattern and solve its most important problems on your own.',
-  VARIATIONS:
-    'The same patterns under new constraints. Go back to a fundamental when one feels shaky.',
-  ADVANCED:
-    'Harder problems, mixed patterns and company-style tasks. Optional at first; nothing is locked.',
-};
-
 const LESSON_ORDER = new Map([...LESSONS.keys()].map((slug, i) => [slug, i]));
 /** A lesson's place in its pattern: the manifest's order, then the roadmap's own. */
 export const lessonOrder = (slug: string | null, ordering: number) =>

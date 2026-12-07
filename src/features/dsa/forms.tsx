@@ -2,7 +2,7 @@
 import { ActionForm } from '@/components/action-form';
 import { FormMore } from '@/components/form-more';
 import { closePanel } from '@/components/side-panel';
-import { topicAction, problemAction, revisionAction } from './actions';
+import { topicAction, problemAction } from './actions';
 import type { DsaTopic, DsaProblem } from '@/generated/prisma/client';
 import type { ActionState } from '@/lib/action-state';
 import { Button } from '@/components/ui/button';
@@ -114,20 +114,19 @@ const LEVELS = [
   ['HARD', 'Hard'],
 ] as const;
 /**
- * Add or edit a problem (WI-093, the shape of Add a block): the title and the topic on one
- * line, the difficulty as chips, and the platform, the link and the notes under More. Opened
+ * Add or edit a problem (WI-093, the shape of Add a block): the title and the pattern on one
+ * line (no pattern chosen for a new one, WI-155), the difficulty as chips, and the platform, the link and the notes under More. Opened
  * in a modal, it closes the modal once saved (`inPanel`).
  */
 export function ProblemForm({
   problem,
   topics,
-  currentId,
   phase,
   inPanel = false,
 }: {
   problem?: DsaProblem;
+  /** The patterns a problem can go under, named as Practice names them (WI-155). */
   topics: DsaTopic[];
-  currentId?: string;
   /** The phase a new problem starts in: the open one, or none (WI-147). */
   phase?: string;
   inPanel?: boolean;
@@ -153,14 +152,10 @@ export function ProblemForm({
           />
         </label>
         <label>
-          Topic
-          <select
-            name="topicId"
-            required
-            defaultValue={problem?.topicId ?? currentId ?? ''}
-          >
+          Pattern
+          <select name="topicId" required defaultValue={problem?.topicId ?? ''}>
             <option value="" disabled>
-              Choose a topic
+              Choose a pattern
             </option>
             {topics.map((t) => (
               <option key={t.id} value={t.id}>
@@ -211,14 +206,6 @@ export function ProblemForm({
             defaultValue={problem?.problemUrl}
           />
         </label>
-        <label>
-          Notes
-          <textarea
-            name="notes"
-            maxLength={2000}
-            defaultValue={problem?.notes ?? ''}
-          />
-        </label>
       </FormMore>
       <Button disabled={!topics.length}>
         {problem ? 'Save problem' : 'Add problem'}
@@ -227,43 +214,7 @@ export function ProblemForm({
     </ActionForm>
   );
 }
-export function RevisionForm({
-  problem,
-  inPanel = false,
-  today,
-}: {
-  problem: DsaProblem;
-  inPanel?: boolean;
-  /** The owner's day: the field refuses an earlier one (WI-095). */
-  today?: string;
-}) {
-  return (
-    <ActionForm
-      action={revisionAction}
-      label="Schedule revision"
-      className={DSA_FORM}
-      onSuccess={inPanel ? closePanel : undefined}
-    >
-      <input type="hidden" name="id" value={problem.id} />
-      <label>
-        Revision date
-        <input
-          name="date"
-          type="date"
-          required
-          min={today}
-          defaultValue={
-            problem.nextRevisionAt
-              ? new Date(problem.nextRevisionAt).toISOString().slice(0, 10)
-              : ''
-          }
-        />
-      </label>
-      <Button>Save revision date</Button>
-    </ActionForm>
-  );
-}
-/** Hide (an imported problem) or Delete (the owner's own), asked once in a modal (WI-093). */
+/** Delete, asked once in a modal (WI-093); one from the curriculum is hidden instead. */
 export function RemoveProblemForm({
   action,
   id,

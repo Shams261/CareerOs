@@ -36,6 +36,7 @@ DELETE FROM "RoadmapItem";
 DELETE FROM "Roadmap";
 DELETE FROM "InterviewPrepItem";
 DELETE FROM "Resource";
+DELETE FROM "PatternCompletion";
 DELETE FROM "DsaAttempt";
 DELETE FROM "LearningActivity";
 DELETE FROM "JobActivity";
@@ -65,6 +66,7 @@ FROM (
   SELECT 'Roadmap', count(*) FROM "Roadmap" UNION ALL
   SELECT 'InterviewPrepItem', count(*) FROM "InterviewPrepItem" UNION ALL
   SELECT 'Resource', count(*) FROM "Resource" UNION ALL
+  SELECT 'PatternCompletion', count(*) FROM "PatternCompletion" UNION ALL
   SELECT 'DsaAttempt', count(*) FROM "DsaAttempt" UNION ALL
   SELECT 'LearningActivity', count(*) FROM "LearningActivity" UNION ALL
   SELECT 'JobActivity', count(*) FROM "JobActivity" UNION ALL

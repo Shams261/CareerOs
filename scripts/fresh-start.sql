@@ -7,7 +7,7 @@
 --
 --   Deletes: routines, plans, blocks, sessions, check-ins, reviews and priorities, notes to
 --   self, reminders in the inbox, sync conflicts, applications with their rounds, prep items,
---   activity and prep docs, practice attempts, learning activity, revision cards, Ask Rumi
+--   activity and prep docs, practice attempts and patterns marked complete, learning activity, revision cards, Ask Rumi
 --   conversations and "Rumi knows" lines, "Rumi noticed" answers, and every record named as
 --   test data (the same rule as `isTestNamed` in src/lib/test-data.ts).
 --   Resets: every remaining roadmap item to Not started (no revision, no "asked", no note), every
@@ -58,6 +58,7 @@ DELETE FROM "WeekGoalEntry";
 DELETE FROM "WeeklyPriority";
 DELETE FROM "WeeklyReview";
 DELETE FROM "QuickNote";
+DELETE FROM "PatternCompletion";
 DELETE FROM "DsaAttempt";
 DELETE FROM "LearningActivity";
 DELETE FROM "JobActivity";
@@ -91,7 +92,7 @@ UPDATE "RoadmapItem" SET
   "lastRevisedAt" = NULL, "askedInInterview" = false, "askedNote" = NULL, notes = NULL;
 UPDATE "DsaProblem" SET
   confidence = 'RED', "lastAttemptedAt" = NULL, "nextRevisionAt" = NULL, "attemptsCount" = 0,
-  "revisionStage" = 0, "revisionManual" = false;
+  "revisionStage" = 0, "revisionManual" = false, "revisionStartedOn" = NULL, "revisionOutcomes" = '{}';
 UPDATE "LearningTopic" SET
   status = 'NOT_STARTED', understanding = 0, recall = 0, application = 0, interview = 0,
   "lastReviewedAt" = NULL, "nextReviewDate" = NULL, "reviewManual" = false;

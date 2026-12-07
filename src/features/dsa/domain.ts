@@ -1,8 +1,7 @@
 import { z } from 'zod';
-import { dayKey } from '@/lib/time';
 import { shiftDay } from '@/lib/day';
 import { isDsa } from '@/lib/categories';
-export { confidenceWord } from './words';
+import { weekdayDate } from '@/lib/time';
 const confidence = z.enum(['RED', 'YELLOW', 'GREEN']);
 export const attemptInput = z
   .object({
@@ -69,212 +68,157 @@ export const solvedText = {
   NO: 'needed the solution',
 } as const;
 /**
- * The revision ladder (WI-094): three revisions of a solved problem, 3, 7 and 14 days after
- * the day it was solved, each revised or missed. The confidence is a label only.
+ * The revision ladder (WI-094, made manual by ADR-038 in WI-155): three revisions of a solved
+ * problem, 3, 7 and 14 days after the day it was first solved. The owner alone marks a step
+ * Completed or Not completed, in any order, and can take it back. Nothing settles by itself: a
+ * step whose day has passed stays Not completed, and is due until the owner completes it.
  */
-export const LADDER_DAYS = [3, 7, 14] as const;
+const LADDER_DAYS = [3, 7, 14] as const;
 const LADDER_STEPS = LADDER_DAYS.length;
-type Outcome = 'revised' | 'missed';
+/** A step's stored status: "done" when the owner completed it, "" when not. */
+const DONE = 'done';
 export type LadderProblem = {
   attemptsCount: number;
   nextRevisionAt: Date | null;
   revisionStartedOn: Date | null;
   revisionOutcomes: string[];
 };
-/** The day step `n` (1–3) of a ladder started on `startedOn` is due. */
-const stepDue = (startedOn: string, n: number) =>
+// @db.Date values are calendar labels represented by UTC midnight, not instants to zone-format.
+const revisionDay = (value: Date) => value.toISOString().slice(0, 10);
+/** The day step `n` (1–3) of a ladder started on `startedOn` falls on. */
+const stepDay = (startedOn: string, n: number) =>
   shiftDay(startedOn, LADDER_DAYS[n - 1]);
-/** A ladder begun on `day`: step 1 in three days, nothing settled. */
+/**
+ * Each step's status from the stored outcomes, three slots. Rows written before WI-155 hold
+ * "revised" (read as completed) or "missed" (read as not completed); they are read, never
+ * rewritten.
+ */
+const stepsDone = (outcomes: string[]) =>
+  LADDER_DAYS.map((_, i) => outcomes[i] === DONE || outcomes[i] === 'revised');
+/** The stored fields for a ladder started on `startedOn` with these steps completed. */
+function ladderData(startedOn: string, done: boolean[]) {
+  const open = done.findIndex((d) => !d);
+  return {
+    revisionOutcomes: done.map((d) => (d ? DONE : '')),
+    revisionStage: done.filter(Boolean).length,
+    // The earliest step not completed, so the index on it still finds what is due.
+    nextRevisionAt: open < 0 ? null : new Date(stepDay(startedOn, open + 1)),
+    revisionManual: false,
+  };
+}
+/** A ladder begun on `day`, the day of the first attempt: nothing completed. */
 export function startLadder(day: string) {
   return {
     revisionStartedOn: new Date(day),
-    revisionOutcomes: [] as string[],
-    revisionStage: 0,
-    nextRevisionAt: new Date(stepDue(day, 1)),
-    revisionManual: false,
+    ...ladderData(day, [false, false, false]),
   };
 }
-const after = (startedOn: string, outcomes: string[]) =>
-  outcomes.length < LADDER_STEPS
-    ? new Date(stepDue(startedOn, outcomes.length + 1))
-    : null;
-/** The live step revised: the next step keeps its own day from the start. */
-export function markRevised(p: LadderProblem) {
-  if (!p.revisionStartedOn || !p.nextRevisionAt)
-    throw new Error('No revision is open on this problem.');
-  const outcomes = [...p.revisionOutcomes, 'revised'];
-  return {
-    revisionOutcomes: outcomes,
-    revisionStage: outcomes.length,
-    nextRevisionAt: after(revisionDay(p.revisionStartedOn), outcomes),
-    revisionManual: false,
-  };
+/** Step `step` (1–3) marked Completed or Not completed by the owner; the others as they were. */
+export function withStep(p: LadderProblem, step: number, done: boolean) {
+  if (!p.revisionStartedOn)
+    throw new Error('Revision dates start when you solve it.');
+  if (!Number.isInteger(step) || step < 1 || step > LADDER_STEPS)
+    throw new Error('Choose revision 1, 2 or 3.');
+  const steps = stepsDone(p.revisionOutcomes);
+  steps[step - 1] = done;
+  return ladderData(revisionDay(p.revisionStartedOn), steps);
 }
-/**
- * A step whose day has passed unrevised is missed (never carried as overdue), and the ladder
- * moves on to the next step with its own day; several steps can settle at once after days
- * away. Null when nothing is due to settle.
- */
-export function settleLadder(p: LadderProblem, today: string) {
-  if (!p.revisionStartedOn || !p.nextRevisionAt) return null;
-  if (revisionDay(p.nextRevisionAt) >= today) return null;
-  const start = revisionDay(p.revisionStartedOn);
-  const outcomes = [...p.revisionOutcomes];
-  let next: Date | null = p.nextRevisionAt;
-  while (next && revisionDay(next) < today) {
-    outcomes.push('missed');
-    next = after(start, outcomes);
-  }
-  return {
-    revisionOutcomes: outcomes,
-    revisionStage: outcomes.length,
-    nextRevisionAt: next,
-    revisionManual: false,
-  };
-}
-export type LadderState = {
-  /** 'unattempted' | 'none' (attempted, no ladder) | 'due' | 'upcoming' | 'finished'. */
-  state: 'unattempted' | 'none' | 'due' | 'upcoming' | 'finished';
-  /** The live step, 1–3, or null. */
-  step: number | null;
-  /** The live step's day, or null. */
-  due: string | null;
-  outcomes: Outcome[];
-  revised: number[];
-  missed: number[];
-  /** Every step with its day and what became of it, for the strip on the problem page. */
-  steps: { n: number; due: string; outcome: Outcome | 'due' | 'upcoming' }[];
+type LadderStep = {
+  n: number;
+  /** The step's fixed day: the first solve's day plus 3, 7 or 14. */
+  day: string;
+  done: boolean;
+  /** Its day is today or gone and it is not completed. */
+  due: boolean;
 };
-export function ladderState(stored: LadderProblem, today: string): LadderState {
-  // Every reader sees the settled ladder (WI-154): a step whose day has passed is missed,
-  // never due, whether or not a write has settled it yet. Only today's step is due.
-  const settled = settleLadder(stored, today);
-  const p = settled ? { ...stored, ...settled } : stored;
-  const outcomes = p.revisionOutcomes.filter(
-    (o): o is Outcome => o === 'revised' || o === 'missed',
-  );
-  const revised = outcomes.flatMap((o, i) => (o === 'revised' ? [i + 1] : []));
-  const missed = outcomes.flatMap((o, i) => (o === 'missed' ? [i + 1] : []));
+export type LadderState = {
+  /** 'unattempted' | 'none' (attempted, no ladder yet) | 'open' | 'finished' (all completed). */
+  state: 'unattempted' | 'none' | 'open' | 'finished';
+  steps: LadderStep[];
+  /** How many steps are completed. */
+  done: number;
+  /** The first step that is due, or null. */
+  dueStep: number | null;
+};
+export function ladderState(p: LadderProblem, today: string): LadderState {
   if (!p.attemptsCount || !p.revisionStartedOn)
     return {
       state: p.attemptsCount ? 'none' : 'unattempted',
-      step: null,
-      due: null,
-      outcomes,
-      revised,
-      missed,
       steps: [],
+      done: 0,
+      dueStep: null,
     };
   const start = revisionDay(p.revisionStartedOn);
-  const live = outcomes.length < LADDER_STEPS ? outcomes.length + 1 : null;
-  const due = live
-    ? p.nextRevisionAt
-      ? revisionDay(p.nextRevisionAt)
-      : stepDue(start, live)
-    : null;
-  const steps = LADDER_DAYS.map((_, i) => {
-    const n = i + 1;
-    const day = n === live && due ? due : stepDue(start, n);
-    const outcome: Outcome | 'due' | 'upcoming' =
-      outcomes[i] ?? (n === live && day === today ? 'due' : 'upcoming');
-    return { n, due: day, outcome };
+  const done = stepsDone(p.revisionOutcomes);
+  const steps = done.map((d, i) => {
+    const day = stepDay(start, i + 1);
+    return { n: i + 1, day, done: d, due: !d && day <= today };
   });
+  const count = done.filter(Boolean).length;
   return {
-    state: !live ? 'finished' : due === today ? 'due' : 'upcoming',
-    step: live,
-    due,
-    outcomes,
-    revised,
-    missed,
+    state: count === LADDER_STEPS ? 'finished' : 'open',
     steps,
+    done: count,
+    dueStep: steps.find((s) => s.due)?.n ?? null,
   };
 }
-/** "Revision 1 of 3 · Due today", "2 of 3 · Nov 7", "Revised 3 of 3", "Missed 2 of 3". */
-export function ladderLine(l: LadderState, dateLabel: (day: string) => string) {
-  const missedNote = l.missed.length ? ` · missed ${l.missed.join(', ')}` : '';
-  if (l.state === 'due')
-    return `Revision ${l.step} of 3 · Due today${missedNote}`;
-  if (l.state === 'upcoming')
-    return `${l.step} of 3 · ${dateLabel(l.due!)}${missedNote}`;
-  if (l.state === 'finished')
-    return l.missed.length === 0
-      ? 'Revised 3 of 3'
-      : l.revised.length === 0
-        ? 'Missed 3 of 3'
-        : `Revised ${l.revised.length} of 3 · missed ${l.missed.join(', ')}`;
-  return null;
+/**
+ * A problem's revision state as a date the owner remembers (WI-155): the first step not
+ * completed, "R1 · Wed 9 Dec", due when its day is today or gone; "All revised" once all three
+ * are completed; null before the ladder starts. `label` is the same for a screen reader.
+ */
+export function revisionWord(l: LadderState): {
+  text: string;
+  label: string;
+  tone: 'next' | 'due' | 'done';
+} | null {
+  if (!l.steps.length) return null;
+  const next = l.steps.find((s) => !s.done);
+  if (!next) return { text: 'All revised', label: 'All revised', tone: 'done' };
+  const date = weekdayDate(next.day);
+  return {
+    text: `R${next.n} · ${date}`,
+    label: `Revision ${next.n}, ${date}${next.due ? ', due' : ''}`,
+    tone: next.due ? 'due' : 'next',
+  };
 }
-export type QueueProblem = {
-  id: string;
-  confidence: 'RED' | 'YELLOW' | 'GREEN';
-  attemptsCount: number;
-  nextRevisionAt: Date | null;
-};
-// @db.Date values are calendar labels represented by UTC midnight, not instants to zone-format.
-const revisionDay = (value: Date) => value.toISOString().slice(0, 10);
-export function learningState(p: QueueProblem, day: string) {
-  if (!p.attemptsCount) return 'unattempted';
-  if (!p.nextRevisionAt) return 'unscheduled';
-  const due = revisionDay(p.nextRevisionAt);
-  return due < day ? 'overdue' : due === day ? 'due' : 'upcoming';
-}
-export function revisionQueue<T extends QueueProblem>(
-  problems: T[],
+/**
+ * The one rule for "due for revision" (ADR-038), read by Practice, the bell, the reminder, the
+ * command bar, Rumi and the weekly review: a ladder step whose day is today or gone and that
+ * the owner has not completed. A revision date set before the ladder existed stays due until
+ * it is done.
+ */
+export function revisionIsDue(
+  p: Omit<LadderProblem, 'revisionStartedOn'> & {
+    revisionStartedOn?: Date | null;
+  },
   day: string,
 ) {
-  const rank = { RED: 0, YELLOW: 1, GREEN: 2 };
-  return problems
-    .filter((p) => ['due', 'overdue'].includes(learningState(p, day)))
-    .sort(
-      (a, b) =>
-        Number(learningState(a, day) !== 'overdue') -
-          Number(learningState(b, day) !== 'overdue') ||
-        rank[a.confidence] - rank[b.confidence] ||
-        +a.nextRevisionAt! - +b.nextRevisionAt! ||
-        a.id.localeCompare(b.id),
-    );
+  if (!p.attemptsCount) return false;
+  if (!p.revisionStartedOn)
+    return !!p.nextRevisionAt && revisionDay(p.nextRevisionAt) <= day;
+  return (
+    ladderState({ ...p, revisionStartedOn: p.revisionStartedOn }, day)
+      .dueStep !== null
+  );
 }
-export function todayDsaSummary<T extends QueueProblem>(
-  problems: T[],
-  now: Date,
-  zone: string,
-) {
-  const queue = revisionQueue(problems, dayKey(now, zone));
-  return {
-    queue,
-    red: queue.filter((p) => p.confidence === 'RED').length,
-    yellow: queue.filter((p) => p.confidence === 'YELLOW').length,
-  };
-}
+/**
+ * A database filter that holds every problem the due rule can name on `day`, for the readers
+ * that count in SQL first: the stored earliest open step's day, or a row from before WI-155
+ * with a step marked "missed", which is not completed and whose day is gone. Read it with
+ * `revisionIsDue`.
+ */
+export const dueWhere = (day: string) => ({
+  attemptsCount: { gt: 0 },
+  OR: [
+    { nextRevisionAt: { lte: new Date(day) } },
+    { revisionOutcomes: { has: 'missed' } },
+  ],
+});
 
 // The library's filter words live with the other words (WI-145), so its client form
 // carries no Zod.
 export { STATUS_FILTERS, type StatusFilter } from './words';
-
-const LEVEL_RANK: Record<string, number> = { EASY: 0, MEDIUM: 1, HARD: 2 };
-/**
- * Problems in curriculum order, as the Practice list shows them (WI-060): topic order, then
- * Easy → Medium → Hard, core problems before "More practice", then title.
- */
-export function curriculumOrder<
-  T extends {
-    title: string;
-    topicId: string;
-    difficulty: string;
-    notes?: string | null;
-  },
->(problems: T[], topics: { id: string }[]) {
-  const topicRank = new Map(topics.map((t, i) => [t.id, i]));
-  const more = (p: T) => Number(/More practice/.test(p.notes ?? ''));
-  return [...problems].sort(
-    (a, b) =>
-      (topicRank.get(a.topicId) ?? Infinity) -
-        (topicRank.get(b.topicId) ?? Infinity) ||
-      (LEVEL_RANK[a.difficulty] ?? 3) - (LEVEL_RANK[b.difficulty] ?? 3) ||
-      more(a) - more(b) ||
-      a.title.localeCompare(b.title),
-  );
-}
 
 /**
  * An imported problem's notes, read for the screen (WI-093). The bundle writes
@@ -307,42 +251,17 @@ export function problemNoteLine(notes: string | null | undefined): {
   return { line: kept.length ? kept.join(' · ') : null, list };
 }
 
+/** A segment the curriculum's import writes into a problem's notes. */
+const IMPORTED_SEGMENT =
+  /^(LeetCode \d+|Companies \([^)]*\):.*|Core list(\s.*|\(.*)?|More practice(\s.*|\(.*)?)$/;
 /**
- * The next problem (WI-094): the working topic's first core problem not tried yet, in the
- * list's order; once every topic's core problems are tried, its "More practice" problems (the
- * curriculum's second pass). The working topic is the current one while it has untried core
- * problems, else the topic of the latest attempt, moving on to the next topic in order once a
- * topic's core is done; with nothing attempted, the first topic.
+ * The owner's own words in a problem's notes, for "What I learned" (WI-155): empty while the
+ * notes hold only what the curriculum's import wrote there ("LeetCode 217 · Companies (…): … ·
+ * Core list (…)"), so the box starts empty and the owner's words replace that line.
  */
-export function nextProblemFor<
-  T extends {
-    id: string;
-    topicId: string;
-    attemptsCount: number;
-    lastAttemptedAt: Date | null;
-    notes?: string | null;
-  },
->(ordered: T[], topics: { id: string }[], currentTopicId: string | null) {
-  const more = (p: T) => /More practice/.test(p.notes ?? '');
-  const untried = (topicId: string, pass: 'core' | 'more') =>
-    ordered.find(
-      (p) =>
-        p.topicId === topicId &&
-        !p.attemptsCount &&
-        (pass === 'core' ? !more(p) : more(p)),
-    ) ?? null;
-  const latest = ordered
-    .filter((p) => p.lastAttemptedAt)
-    .sort((a, b) => +b.lastAttemptedAt! - +a.lastAttemptedAt!)[0];
-  const from = latest ? topics.findIndex((t) => t.id === latest.topicId) : 0;
-  const order = [...topics.slice(Math.max(0, from)), ...topics.slice(0, from)];
-  for (const pass of ['core', 'more'] as const) {
-    if (currentTopicId && untried(currentTopicId, pass))
-      return untried(currentTopicId, pass);
-    for (const t of order) {
-      const p = untried(t.id, pass);
-      if (p) return p;
-    }
-  }
-  return null;
+export function ownNote(notes: string | null | undefined) {
+  if (!notes?.trim()) return '';
+  return notes.split(/\s·\s/).every((seg) => IMPORTED_SEGMENT.test(seg.trim()))
+    ? ''
+    : notes;
 }

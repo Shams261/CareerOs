@@ -128,6 +128,78 @@ describe.skipIf(!url)('roadmap and goals persistence', () => {
       applyItemOp(other, { id: item.id, op: 'done' }),
     ).rejects.toThrow('no longer exists');
   });
+  it('never gives a reading a revision, and reads a stored one as none (WI-155)', async () => {
+    const roadmap = await saveRoadmap(user, { title: 'Readings roadmap' });
+    await addItems(user, {
+      roadmapId: roadmap.id,
+      section: 'Start here',
+      lines: 'How to use this roadmap\nArrays explained\nOld chapter',
+    });
+    const [guide, explained, chapter] = (await roadmapDetail(
+      user,
+      roadmap.id,
+    ))!.sections.get('Start here')!;
+    await prisma.roadmapItem.updateMany({
+      where: { id: { in: [guide.id, chapter.id] } },
+      data: { practiceRole: 'RESOURCE' },
+    });
+    await prisma.roadmapItem.update({
+      where: { id: explained.id },
+      data: { practiceRole: 'EXPLANATION' },
+    });
+    // A reading stored done with a date before WI-155: left as stored, read as none.
+    await prisma.roadmapItem.update({
+      where: { id: chapter.id },
+      data: {
+        status: 'DONE',
+        completedAt: now,
+        nextRevisionAt: new Date('2026-10-01'),
+      },
+    });
+    await applyItemOp(user, { id: guide.id, op: 'done' }, now);
+    await applyItemOp(user, { id: explained.id, op: 'done' }, now);
+    const row = (id: string) =>
+      prisma.roadmapItem.findUniqueOrThrow({ where: { id } });
+    expect(await row(guide.id)).toMatchObject({
+      status: 'DONE',
+      nextRevisionAt: null,
+      revisionStage: 0,
+    });
+    expect((await row(explained.id)).nextRevisionAt).toEqual(
+      new Date('2026-10-28'),
+    );
+    await expect(
+      applyItemOp(user, { id: guide.id, op: 'revised' }, now),
+    ).rejects.toThrow('no revision');
+    // A typed date on a reading is not kept either.
+    await saveItem(user, {
+      id: guide.id,
+      title: 'How to use this roadmap',
+      section: 'Start here',
+      kind: guide.kind,
+      nextRevisionAt: '2026-11-01',
+    });
+    expect((await row(guide.id)).nextRevisionAt).toBeNull();
+    // A month on, only the explanation is due; the stored chapter date is never "overdue".
+    const later = new Date('2026-11-20T18:00:00Z');
+    expect(
+      (await revisionDue(user, later))
+        .map((i) => i.id)
+        .filter((id) => [guide.id, explained.id, chapter.id].includes(id)),
+    ).toEqual([explained.id]);
+    expect(
+      (await roadmapList(user, later)).find((r) => r.id === roadmap.id)?.due,
+    ).toBe(1);
+    expect((await row(chapter.id)).nextRevisionAt).toEqual(
+      new Date('2026-10-01'),
+    );
+    // Leave the owner's revisions as the next case expects them.
+    await applyItemOp(user, { id: explained.id, op: 'reopen' }, now);
+    await prisma.roadmapItem.update({
+      where: { id: chapter.id },
+      data: { status: 'NOT_STARTED', nextRevisionAt: null },
+    });
+  });
   it('schedules spaced revision on Done, bumps it on Revised, clears it on Reopen and reminds', async () => {
     const roadmap = await saveRoadmap(user, { title: 'Revision roadmap' });
     await addItems(user, {

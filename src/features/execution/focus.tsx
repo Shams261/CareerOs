@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight } from 'lucide-react';
 import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
 import {
@@ -31,7 +31,6 @@ import { clock, Ring } from './ring';
 import { closeFocusPip, openFocusPip, pipSupported, usePipOpen } from './pip';
 import { buttonProps, linkProps } from '@/components/ui/button-class';
 import { CHECK, EYEBROW, ui } from '@/components/ui/classes';
-import { cn } from '@/lib/utils';
 
 /** The session's card: the ring and its controls centred, white, rounded. */
 const CARD =
@@ -222,14 +221,23 @@ export function FocusView({
   session,
   renderedAt,
   after = '/today',
+  target = null,
 }: {
   title: string;
   block: FocusBlock | null;
   session: FocusSession | null;
   /** The server's clock when the page rendered (ISO). */
   renderedAt: string;
-  /** Where Complete goes (WI-149): the problem or lesson the block was for, else Today. */
+  /** Where Complete goes (WI-149): the problem or lesson the block was for, else Home. */
   after?: string;
+  /**
+   * What the goal is for (WI-155, PM-4): its own page ("Open the problem") and, for a
+   * problem, where it is solved ("Open on LeetCode"), so the work is one press from the timer.
+   */
+  target?: {
+    page: { href: string; label: string };
+    out: { href: string; label: string } | null;
+  } | null;
 }) {
   const router = useRouter();
   useEffect(() => {
@@ -252,7 +260,7 @@ export function FocusView({
       onPointerDown={unlockAudio}
     >
       <Link {...linkProps()} href="/today" prefetch={false}>
-        <ArrowLeft size={14} aria-hidden="true" /> Today
+        <ArrowLeft size={14} aria-hidden="true" /> Home
       </Link>
       <p className={ui(EYEBROW, 'mt-4')}>
         Focus
@@ -262,9 +270,38 @@ export function FocusView({
             ? ` · ${block.window}`
             : ''}
       </p>
-      <h1 className="look:mx-0 look:mt-0.5 look:mb-[18px] look:[overflow-wrap:anywhere]">
+      <h1
+        className={ui(
+          'look:mx-0 look:mt-0.5 look:mb-[18px] look:[overflow-wrap:anywhere]',
+          target && 'mb-2',
+        )}
+      >
         {title}
       </h1>
+      {target && (
+        <p className="mt-0 mb-[18px] flex flex-wrap items-center gap-x-4 gap-y-1">
+          {target.out && (
+            <a
+              {...linkProps(
+                'inline-flex min-h-10 items-center gap-1 text-[14px]',
+              )}
+              href={target.out.href}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {target.out.label}
+              <ArrowUpRight size={14} aria-hidden="true" />
+            </a>
+          )}
+          <Link
+            {...linkProps('inline-flex min-h-10 items-center text-[14px]')}
+            href={target.page.href}
+            prefetch={false}
+          >
+            {target.page.label}
+          </Link>
+        </p>
+      )}
       {session ? (
         <Running
           block={block}
@@ -295,7 +332,7 @@ function Begin({ block, after }: { block: FocusBlock; after: string }) {
           href="/today"
           prefetch={false}
         >
-          Back to Today
+          Back to Home
         </Link>
       </section>
     );
@@ -636,7 +673,7 @@ function Running({
           </div>
         </ActionForm>
       )}
-      <p className={HINT}>Esc returns to Today · the timer keeps running</p>
+      <p className={HINT}>Esc returns to Home · the timer keeps running</p>
     </section>
   );
 }

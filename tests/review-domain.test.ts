@@ -229,8 +229,8 @@ describe('module summaries', () => {
       yellowToGreen: 1,
       toRed: 1,
       current: { RED: 1, YELLOW: 1, GREEN: 1 },
-      overdue: 1,
-      missed: 0,
+      // WI-155 (ADR-038): one count of revisions due replaced "overdue" and "missed".
+      due: 1,
     });
   });
   it('summarises learning activities, readiness gains and regressions', () => {

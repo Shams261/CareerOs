@@ -26,6 +26,10 @@ export const focusBlock = (user: ScheduleUser, blockId: string) =>
         where: { endedAt: { not: null } },
         select: { startedAt: true, endedAt: true },
       },
+      // Where a problem is solved, for Focus's "Open on LeetCode" (WI-155).
+      dsaProblem: {
+        select: { userId: true, problemUrl: true, platform: true },
+      },
     },
   });
 

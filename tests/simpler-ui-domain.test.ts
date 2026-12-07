@@ -10,10 +10,17 @@ describe('WI-063 plain words', () => {
     expect(confidenceWord('GREEN')).toBe('Solid');
   });
 
-  it('uses the same words in the Practice filter', () => {
-    expect(STATUS_FILTERS.RED).toBe(CONFIDENCE_WORD.RED);
-    expect(STATUS_FILTERS.YELLOW).toBe(CONFIDENCE_WORD.YELLOW);
-    expect(STATUS_FILTERS.GREEN).toBe(CONFIDENCE_WORD.GREEN);
+  // WI-155 (the owner's brief of 2026-12-06): Practice no longer shows Shaky, Okay or Solid,
+  // so its one filter is solved or not and a revision due; it still never says a colour.
+  it('filters Practice in plain words, never a colour', () => {
+    expect(Object.values(STATUS_FILTERS)).toEqual([
+      'Any status',
+      'Not solved',
+      'Solved',
+      'Revision due',
+    ]);
+    for (const word of Object.values(STATUS_FILTERS))
+      expect(word).not.toMatch(/red|yellow|green/i);
   });
 
   it('keeps the words out of the banned list', () => {

@@ -25,6 +25,7 @@ export async function exportOwnerData(userId: string, now = new Date()) {
     checkIns,
     problems,
     attempts,
+    patternCompletions,
     subjects,
     topics,
     activities,
@@ -75,6 +76,8 @@ export async function exportOwnerData(userId: string, now = new Date()) {
       include: { topic: { select: { name: true } } },
     }),
     db().dsaAttempt.findMany(own),
+    // WI-155: the patterns the owner marked complete.
+    db().patternCompletion.findMany(own),
     db().learningSubject.findMany(own),
     db().learningTopic.findMany(own),
     db().learningActivity.findMany(own),
@@ -148,7 +151,7 @@ export async function exportOwnerData(userId: string, now = new Date()) {
     dailyPlans: plans,
     actualSessions: sessions,
     dailyCheckIns: checkIns,
-    dsa: { problems, attempts },
+    dsa: { problems, attempts, patternCompletions },
     learning: {
       subjects,
       topics,

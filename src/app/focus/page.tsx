@@ -6,6 +6,7 @@ import { categoryGroup } from '@/lib/categories';
 import { recordedBefore } from '@/features/execution/focus-domain';
 import { focusBlock, runningSession } from '@/features/execution/page-data';
 import { blockTargets } from '@/features/schedule/page-data';
+import { resourceUrl } from '@/lib/validation';
 export const metadata = { title: 'Focus' };
 
 /**
@@ -34,15 +35,33 @@ export default async function FocusPage({
       ? minutes
       : null;
   // WI-149: after Complete, a block that was for a problem asks "How did it go?" there, and
-  // one for a lesson opens the lesson; any other block returns to Today as before.
+  // one for a lesson opens the lesson; any other block returns to Home as before.
   const goal = block
     ? (await blockTargets(user, [block]))[block.id]
     : undefined;
+  // Since WI-155 a Practice lesson asks too ("Done with this lesson?"), so it gets the block.
   const after = goal
-    ? block!.dsaProblemId
+    ? block!.dsaProblemId || goal.href.startsWith('/dsa/learn/')
       ? `${goal.href}?block=${block!.id}`
       : goal.href
     : undefined;
+  // The problem or lesson one press away (WI-155, PM-4): its page, and where it is solved.
+  const problem =
+    block?.dsaProblem && block.dsaProblem.userId === user.id
+      ? block.dsaProblem
+      : null;
+  const goalLinks = goal
+    ? {
+        page: { href: goal.href, label: goal.label },
+        out:
+          problem && resourceUrl.safeParse(problem.problemUrl).success
+            ? {
+                href: problem.problemUrl,
+                label: `Open on ${problem.platform.trim() || 'the web'}`,
+              }
+            : null,
+      }
+    : null;
   const session = running
     ? {
         id: running.id,
@@ -72,6 +91,7 @@ export default async function FocusPage({
       }
       session={session}
       after={after}
+      target={goalLinks}
       renderedAt={now.toISOString()}
     />
   );

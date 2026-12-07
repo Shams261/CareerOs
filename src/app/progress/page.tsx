@@ -62,7 +62,7 @@ export default async function Progress() {
   const facts: [string, string][] = [
     ...(practice
       ? ([
-          [String(s.thisWeek.solved), 'solved on your own'],
+          [String(s.thisWeek.solved), 'solved'],
           [
             String(s.thisWeek.attempts),
             s.thisWeek.attempts === 1 ? 'attempt' : 'attempts',

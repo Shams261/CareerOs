@@ -1,8 +1,8 @@
 import { Bell } from 'lucide-react';
 import { FeedbackOutlet } from '@/components/feedback-outlet';
 import { dsaSnapshot } from '@/features/dsa/service';
-import { formatInTimeZone } from 'date-fns-tz';
-import { ladderLine, ladderState, revisionQueue } from '@/features/dsa/domain';
+import { ladderState } from '@/features/dsa/domain';
+import { dueQueue } from '@/features/dsa/workspace';
 import { jobTodaySummary } from '@/features/jobs/service';
 import { revisionDue } from '@/features/roadmap/service';
 import { weeklyReviewOpen } from '@/features/review/service';
@@ -85,25 +85,23 @@ export async function AttentionBell() {
         : [],
     practice:
       practice.status === 'fulfilled' && practice.value
-        ? revisionQueue(practice.value.problems, today)
-            // A ladder step whose day has passed is missed, not due (WI-154), even when the
-            // snapshot was read before midnight.
-            .filter(
-              (p) =>
-                !p.revisionStartedOn || ladderState(p, today).state === 'due',
-            )
-            .map((p) => ({
-              id: p.id,
-              title: p.title,
-              confidence: p.confidence,
-              nextRevisionAt: p.nextRevisionAt,
-              step: p.revisionStartedOn
-                ? Math.min(3, p.revisionOutcomes.length + 1)
-                : null,
-              line: ladderLine(ladderState(p, today), (d) =>
-                formatInTimeZone(new Date(`${d}T12:00:00Z`), 'UTC', 'd MMM'),
-              ),
-            }))
+        ? // Practice's own due queue (ADR-038): a step whose day is today or gone and that
+          // the owner has not completed.
+          dueQueue({ problems: practice.value.problems }, today).problems.map(
+            (p) => {
+              const l = ladderState(p, today);
+              const step = l.steps.find((s) => s.due);
+              return {
+                id: p.id,
+                title: p.title,
+                confidence: p.confidence,
+                // The due step's own day, or a date set before the ladder.
+                nextRevisionAt: step ? new Date(step.day) : p.nextRevisionAt,
+                step: l.dueStep,
+                line: l.dueStep ? `Revision ${l.dueStep} due` : null,
+              };
+            },
+          )
         : [],
     // Notifications have their own list; a to-do is never a reminder's row.
     notifications: [],

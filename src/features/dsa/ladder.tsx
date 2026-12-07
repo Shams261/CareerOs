@@ -1,127 +1,86 @@
-import { Check, X } from 'lucide-react';
+'use client';
 import { ActionForm } from '@/components/action-form';
-import { Button } from '@/components/ui/button';
-import { shortDate } from '@/lib/time';
 import { cn } from '@/lib/utils';
-import { markRevisedAction, startRevisionAction } from './actions';
-import { LADDER_DAYS, type LadderState } from './domain';
-import { MUTED, ui } from '@/components/ui/classes';
+import { weekdayDate } from '@/lib/time';
+import { revisionStepAction } from './actions';
+import type { LadderState } from './domain';
 
-type StepOutcome = LadderState['steps'][number]['outcome'];
-// A step: its number in a circle, its name, its day. Missed is edged in red, the open one
-// (due) is tinted; a waiting step is plain.
+// The step and its day on the left (side by side, stacked on a phone), the status at the end.
+const ROW =
+  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-t border-t-divider py-2.5 first:border-t-0 [&_form]:m-0 [&_label]:m-0';
 const STEP =
-  'flex items-center gap-2.5 rounded-[10px] border px-3 py-2.5 text-[13px] text-ink-2';
-const STEP_TONE: Record<StepOutcome, string> = {
-  revised: 'border-divider bg-surface-2',
-  missed: 'border-danger-soft bg-surface-2',
-  due: 'border-primary bg-primary-soft',
-  upcoming: 'border-divider bg-surface-2',
-};
-const STEP_N =
-  'inline-grid size-[26px] flex-none place-items-center rounded-[50%] border text-[12px] font-bold';
-const STEP_N_TONE: Record<StepOutcome, string> = {
-  revised: 'border-success-soft bg-success-soft text-success-text',
-  missed: 'border-danger-soft bg-danger-soft text-danger',
-  due: 'border-primary bg-primary text-on-brand',
-  upcoming: 'border-border bg-surface text-ink-2',
-};
-// The step's day says what became of it: red when missed, teal when it is due.
-const STEP_DAY: Record<StepOutcome, string | undefined> = {
-  revised: undefined,
-  missed: 'font-semibold text-danger',
-  due: 'font-semibold text-primary',
-  upcoming: undefined,
-};
+  'grid grid-cols-[96px_minmax(0,1fr)] items-center gap-x-4 phone:grid-cols-1 phone:gap-y-0.5';
 
 /**
- * The revision ladder on a problem page (WI-094): three steps, 3 · 7 · 14 days from the day
- * it was solved, each Revised, Missed, Due today or waiting, and the one action that fits:
- * Mark revised on the open step, or Start revision on a problem attempted before the ladder.
+ * A problem's revisions (ADR-038, WI-155): three rows, Revision 1 to 3, each on its fixed day
+ * (3, 7 and 14 days after the first solve) with a status the owner sets: Completed or Not
+ * completed, in any order, and back. A day that has passed stays Not completed and is due.
  */
-export function RevisionLadder({
+export function RevisionTable({
   problemId,
   ladder,
-  today,
+  attempted,
 }: {
   problemId: string;
   ladder: LadderState;
-  today: string;
+  /** Attempted before the ladder existed: the next answer starts it. */
+  attempted: boolean;
 }) {
-  if (ladder.state === 'unattempted') return null;
   return (
     <section
-      className="mx-0 mt-0 mb-5 rounded-lg border border-border bg-surface px-4 py-3.5"
-      aria-labelledby="ladder-heading"
+      className="mb-6 rounded-xl border border-border bg-surface px-5 py-4 [box-shadow:var(--shadow-sm)] phone:px-4"
+      aria-labelledby="revisions-heading"
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 [&_fieldset]:m-0 [&_fieldset]:p-0 [&_fieldset]:[border:0] [&_form]:m-0 [&_form]:p-0 [&_form]:[border:0]">
-        <h2 id="ladder-heading" className="m-0 text-[15px]">
-          Revision ladder{' '}
-          <span className={MUTED}>· {LADDER_DAYS.join(' · ')} days</span>
-        </h2>
-        {ladder.state === 'none' && (
-          <ActionForm action={startRevisionAction} label="Start revision">
-            <input type="hidden" name="id" value={problemId} />
-            <Button variant="secondary" size="small">
-              Start revision
-            </Button>
-          </ActionForm>
-        )}
-        {ladder.step && (
-          <ActionForm
-            action={markRevisedAction}
-            label={`Mark revision ${ladder.step} revised`}
-          >
-            <input type="hidden" name="id" value={problemId} />
-            <input type="hidden" name="step" value={ladder.step} />
-            <Button
-              variant={ladder.state === 'due' ? 'primary' : 'secondary'}
-              size="small"
-            >
-              Mark revised
-            </Button>
-          </ActionForm>
-        )}
-      </div>
-      {ladder.state === 'none' ? (
-        <p className={ui(MUTED, 'mx-0 mt-2 mb-0 text-[13px]')}>
-          Start the ladder and the three revisions land on their days from
-          today.
+      <h2
+        id="revisions-heading"
+        className="m-0 mb-2 text-[17px] leading-snug font-semibold tracking-[-0.01em]"
+      >
+        Revisions
+      </h2>
+      {!ladder.steps.length ? (
+        <p className="m-0 text-[0.95rem] text-ink-2">
+          {attempted
+            ? 'Revision dates start with your next answer.'
+            : 'Revision dates start when you solve it.'}
         </p>
       ) : (
-        <ol className="mx-0 mt-3 mb-0 grid list-none grid-cols-[repeat(3,minmax(0,1fr))] gap-2.5 p-0 phone:grid-cols-[minmax(0,1fr)]">
+        <ol className="m-0 list-none p-0" aria-label="Revision dates">
           {ladder.steps.map((s) => (
-            <li
-              key={s.n}
-              data-ladder-step={s.outcome}
-              className={cn(STEP, STEP_TONE[s.outcome])}
-            >
-              <span
-                className={cn(STEP_N, STEP_N_TONE[s.outcome])}
-                aria-hidden="true"
-              >
-                {s.outcome === 'revised' ? (
-                  <Check size={14} />
-                ) : s.outcome === 'missed' ? (
-                  <X size={14} />
-                ) : (
-                  s.n
-                )}
-              </span>
-              <span className="grid min-w-0 gap-px">
+            <li key={s.n} className={ROW} data-revision-step={s.n}>
+              <span className={STEP}>
                 <b className="font-semibold text-ink">Revision {s.n}</b>
-                <span className={STEP_DAY[s.outcome]}>
-                  {s.outcome === 'revised'
-                    ? `Revised · ${shortDate(s.due)}`
-                    : s.outcome === 'missed'
-                      ? `Missed · ${shortDate(s.due)}`
-                      : s.outcome === 'due'
-                        ? s.due === today
-                          ? 'Due today'
-                          : `Due · ${shortDate(s.due)}`
-                        : shortDate(s.due)}
+                <span
+                  className={cn(
+                    'text-[0.95rem] whitespace-nowrap tabular-nums',
+                    s.due ? 'font-semibold text-warning-text' : 'text-ink-2',
+                  )}
+                >
+                  {weekdayDate(s.day)}
+                  {s.due && ' · due'}
                 </span>
               </span>
+              <ActionForm
+                action={revisionStepAction}
+                label={`Revision ${s.n}`}
+                toast
+              >
+                <input type="hidden" name="id" value={problemId} />
+                <input type="hidden" name="step" value={s.n} />
+                <label>
+                  <span className="sr-only">Revision {s.n} status</span>
+                  <select
+                    // A fresh select when the saved status changes, so it shows the saved one.
+                    key={String(s.done)}
+                    name="status"
+                    defaultValue={s.done ? 'done' : 'open'}
+                    className="m-0 h-10 min-h-10 w-auto rounded-md px-2 py-0 text-[0.9rem]"
+                    onChange={(e) => e.currentTarget.form?.requestSubmit()}
+                  >
+                    <option value="open">Not completed</option>
+                    <option value="done">Completed</option>
+                  </select>
+                </label>
+              </ActionForm>
             </li>
           ))}
         </ol>

@@ -3,28 +3,14 @@ import { runAction } from '@/server/action';
 import { owner } from '@/server/db';
 import type { ActionState } from '@/lib/action-state';
 import {
-  markRevised,
-  recordAttempt,
   saveProblem,
+  saveProblemNotes,
   saveTopic,
-  scheduleRevision,
   setCurrentTopic,
-  startRevision,
+  setPatternComplete,
+  setRevisionStep,
 } from './service';
-import { db } from '@/server/db';
-import { ladderState, type LadderState } from './domain';
-import { dayKey } from '@/lib/time';
-import { formatInTimeZone } from 'date-fns-tz';
-const dayLabel = (day: string) =>
-  formatInTimeZone(new Date(`${day}T12:00:00Z`), 'UTC', 'd MMM');
-/** "Revision 1 of 3 on Nov 3." / "Revised 2 of 3; next on Nov 14." / "Revised 3 of 3." */
-function ladderNote(l: LadderState, revisedNow: boolean) {
-  if (l.state === 'finished') return 'Revised 3 of 3. The ladder is done.';
-  if (!l.step || !l.due) return '';
-  return revisedNow
-    ? `Revised ${l.step - 1} of 3; next on ${dayLabel(l.due)}.`
-    : `Revision ${l.step} of 3 on ${dayLabel(l.due)}.`;
-}
+import { patternLabel } from './manifest';
 const perform = (work: () => Promise<string>) =>
   runAction(work, {
     area: 'dsa',
@@ -46,57 +32,54 @@ export async function problemAction(_state: ActionState, form: FormData) {
     return 'Problem saved.';
   });
 }
-export async function attemptAction(_state: ActionState, form: FormData) {
-  return perform(async () => {
-    const user = await owner();
-    const attempt = await recordAttempt(user, Object.fromEntries(form));
-    const problem = await db().dsaProblem.findFirst({
-      where: { id: attempt.problemId, userId: user.id },
-    });
-    if (!problem) return 'Attempt saved.';
-    const ladder = ladderState(problem, dayKey(new Date(), user.timezone));
-    // A first attempt starts the ladder; one on an open step counts as that revision.
-    const revisedNow =
-      ladder.outcomes.length > 0 && ladder.state !== 'finished';
-    return `Attempt saved. ${ladderNote(ladder, revisedNow || ladder.state === 'finished')}`.trim();
-  });
-}
+/** Start on a pattern (WI-155): it becomes the current study; no timer starts. */
 export async function makeCurrentAction(_state: ActionState, form: FormData) {
   return perform(async () => {
     const topic = await setCurrentTopic(
       await owner(),
       String(form.get('id') ?? ''),
     );
-    return `${topic.name} is the current topic.`;
+    return `Studying ${patternLabel(topic.name)} now.`;
   });
 }
-export async function revisionAction(_state: ActionState, form: FormData) {
+/** Mark complete, or Not done again (WI-155): the owner's mark on the pattern only. */
+export async function patternCompleteAction(
+  _state: ActionState,
+  form: FormData,
+) {
   return perform(async () => {
-    await scheduleRevision(
+    const complete = form.get('complete') === 'true';
+    const topic = await setPatternComplete(
       await owner(),
       String(form.get('id') ?? ''),
-      String(form.get('date') ?? ''),
+      complete,
     );
-    return 'Revision date saved.';
+    const name = patternLabel(topic.name);
+    return complete ? `${name} marked complete.` : `${name} is open again.`;
   });
 }
-
-export async function markRevisedAction(_state: ActionState, form: FormData) {
+/** A revision step's status, set by the owner's select (ADR-038, WI-155). */
+export async function revisionStepAction(_state: ActionState, form: FormData) {
   return perform(async () => {
-    // The form names its step, so a double submit settles one step (WI-095).
     const step = Number(form.get('step'));
-    const ladder = await markRevised(
+    const done = form.get('status') === 'done';
+    await setRevisionStep(
       await owner(),
       String(form.get('id') ?? ''),
-      Number.isInteger(step) && step > 0 ? step : undefined,
+      step,
+      done,
     );
-    return ladderNote(ladder, true);
+    return `Revision ${step} ${done ? 'completed' : 'not completed'}.`;
   });
 }
-export async function startRevisionAction(_state: ActionState, form: FormData) {
+/** "What I learned" (WI-155). */
+export async function problemNotesAction(_state: ActionState, form: FormData) {
   return perform(async () => {
-    const user = await owner();
-    await startRevision(user, String(form.get('id') ?? ''));
-    return 'Revision ladder started: 3, 7 and 14 days from today.';
+    await saveProblemNotes(
+      await owner(),
+      String(form.get('id') ?? ''),
+      String(form.get('notes') ?? ''),
+    );
+    return 'Saved.';
   });
 }

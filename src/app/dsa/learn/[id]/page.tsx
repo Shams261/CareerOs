@@ -3,47 +3,35 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { areaGate, areaOffTitle, type AreaOwner } from '@/features/areas/gate';
 import { PageShortcuts } from '@/components/shortcuts';
-import { PendingRegion } from '@/components/pending-region';
-import { PanelButton, SidePanel } from '@/components/side-panel';
-import { ScheduleTargetForm } from '@/features/schedule/target-form';
+import { BAR_TITLE } from '@/components/bar-title';
 import { StartTarget } from '@/features/quicklog/start-button';
-import { AddToWeek } from '@/features/week/add-form';
-import { revisionContext } from '@/features/attention/domain';
-import { LinkOptionsProvider } from '@/features/roadmap/item-form';
-import { WeekItems, type Row } from '@/features/roadmap/week-items';
+import { runningSession } from '@/features/execution/page-data';
+import { ItemForm, LinkOptionsProvider } from '@/features/roadmap/item-form';
+import { StudyPrompt } from '@/features/roadmap/study-prompt';
 import { roadmapDetail } from '@/features/roadmap/service';
 import { weekPageReads } from '@/features/roadmap/page-data';
 import {
   DEFAULT_SCENARIOS,
-  revisionDay,
   revisionState,
+  type Reference,
   type Scenario,
 } from '@/features/roadmap/domain';
-import { lessonPage } from '@/features/dsa/page-data';
+import { lessonPage, lessonSessionEnded } from '@/features/dsa/page-data';
 import {
   lessonOrder,
   patternLabel,
   patternMeta,
 } from '@/features/dsa/manifest';
+import {
+  LessonList,
+  type LessonSlots,
+  type LessonView,
+} from '@/features/dsa/lesson-list';
 import { sourcePlan } from '@/features/listen/domain';
 import { budgetLine } from '@/features/ai/domain';
 import { isTestNamed } from '@/lib/test-data';
-import { dayKey, shortDate } from '@/lib/time';
-import { formatInTimeZone } from 'date-fns-tz';
-import { buttonProps, linkProps } from '@/components/ui/button-class';
-import {
-  ROADMAP_HEAD,
-  TODAY_HEAD_ACTIONS,
-  TODAY_HEAD_ROW,
-  TODAY_TITLE,
-  WEEK_HEAD,
-  WEEK_HEAD_FACTS,
-  WEEK_REGION,
-  ui,
-} from '@/components/ui/classes';
-
-const dateLabel = (d: Date) =>
-  formatInTimeZone(new Date(`${revisionDay(d)}T12:00:00Z`), 'UTC', 'd MMM');
+import { dayKey } from '@/lib/time';
+import { linkProps } from '@/components/ui/button-class';
 
 async function load(user: AreaOwner, id: string) {
   const lesson = await lessonPage(user, id);
@@ -65,27 +53,44 @@ export async function generateMetadata({
   const { id } = await params;
   const { lesson, roadmap } = await load(gate.user, id);
   const item = roadmap.items.find((i) => i.id === lesson.id);
-  return { title: `${item?.title ?? 'Lesson'} · Practice` };
+  const topic = item?.dsaTopic ? patternLabel(item.dsaTopic.name) : null;
+  return { title: `${topic ?? item?.title ?? 'Lesson'} · Practice` };
 }
 
+/** A scope as one short paragraph: its bullet lines joined. */
+const paragraph = (scope: string | null) =>
+  scope
+    ?.split(/\n+/)
+    .map((line) => line.replace(/^\s*[-•*]\s*/, '').trim())
+    .filter(Boolean)
+    .join(' ') || null;
+
 /**
- * A pattern's lessons inside Practice (WI-147). The lessons are the DSA curriculum's own
- * RoadmapItem rows, shown with the roadmap's item rows: notes, references, the study prompt,
- * Mark done, the concept revision and its cards all work as they did, on the same records.
- * Marking a lesson done changes that item only; it never records a coding attempt.
+ * A pattern's lessons inside Practice (WI-147), as one calm checklist since WI-155: the page is
+ * titled by the pattern (Foundations holds all its topics here) and each lesson opens in place
+ * to what it is for and its actions. The lessons stay the DSA curriculum's own RoadmapItem rows;
+ * marking one done changes that item only and never records a coding attempt. After a lesson's
+ * session (`?block=`) its row asks whether it is done.
  */
 export default async function Lesson({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ block?: string }>;
 }) {
   // Practice off (WI-154): decided before any loader, so nothing is read or sent.
   const gate = await areaGate('practice');
   if (gate.off) return gate.off;
   const { id } = await params;
+  const { block } = await searchParams;
   const { user, lesson, roadmap } = await load(gate.user, id);
   const today = dayKey(new Date(), user.timezone);
-  const { links, ai, cards } = await weekPageReads(user, roadmap);
+  const [{ links, ai }, running, ended] = await Promise.all([
+    weekPageReads(user, roadmap),
+    runningSession(user),
+    lessonSessionEnded(user, block, lesson.id),
+  ]);
   const grill =
     ai && ai.configured && ai.enabled && !ai.blocked
       ? { budget: budgetLine(ai.spent, ai.limit) }
@@ -112,37 +117,76 @@ export default async function Lesson({
   const phase = (
     topic ? (patternMeta(topic.name)?.lessons ?? 'ESSENTIALS') : 'ESSENTIALS'
   ).toLowerCase();
-  const home = topic ? `/dsa?phase=${phase}#p-${topic.id}` : '/dsa';
-  const rows: Row[] = items.map((item) => ({
-    item,
-    revision: revisionState(item, today),
-    revisionLabel: item.nextRevisionAt ? dateLabel(item.nextRevisionAt) : null,
-    doneLabel: item.completedAt
-      ? shortDate(dayKey(item.completedAt, user.timezone))
-      : null,
-    revisionText:
-      item.status === 'DONE' && item.nextRevisionAt
-        ? revisionContext(revisionDay(item.nextRevisionAt), today)
-        : null,
-    links: {
-      learningTopic: item.learningTopic
-        ? {
-            id: item.learningTopic.id,
-            title: item.learningTopic.title,
-            subject: item.learningTopic.subject.name,
-          }
-        : null,
-      dsaProblem: null,
-      dsaTopic: item.dsaTopic,
-    },
-    cards: cards.filter((c) => c.roadmapItemId === item.id),
-    grillable: !!grill && !isTestNamed(item.title, roadmap.title),
-    listenable:
-      !!grill &&
-      !isTestNamed(item.title, roadmap.title) &&
-      sourcePlan(item.references).fetch.length > 0,
-    shown: true,
-  }));
+  const home = topic
+    ? `/dsa?phase=${phase}&p=${topic.id}#p-${topic.id}`
+    : '/dsa';
+  const sections = [...roadmap.sections.keys()];
+  const lessons: LessonView[] = items.map((item) => {
+    const references = (item.references as Reference[] | null) ?? [];
+    const revision = revisionState(item, today);
+    const offered = !!grill && !isTestNamed(item.title, roadmap.title);
+    return {
+      id: item.id,
+      title: item.title,
+      status: item.status,
+      reading: item.practiceRole === 'RESOURCE',
+      readHref: item.url ?? references[0]?.url ?? null,
+      checkpoint: item.checkpoint,
+      scope: paragraph(item.scope),
+      notes: item.notes,
+      asked: item.askedInInterview,
+      askedNote: item.askedNote,
+      revise: revision === 'due' || revision === 'overdue',
+      study: {
+        id: item.id,
+        title: item.title,
+        scope: item.scope,
+        checkpoint: item.checkpoint,
+        references: item.references,
+      },
+      grillable: offered,
+      listenable: offered && sourcePlan(item.references).fetch.length > 0,
+    };
+  });
+  // The server draws each lesson's Start, prompt and edit form; the list only places them.
+  const slots: Record<string, LessonSlots> = Object.fromEntries(
+    items.map((item) => [
+      item.id,
+      {
+        // A session running elsewhere: no Start that would only be refused (ARCH-10).
+        start: running ? null : (
+          <StartTarget target={`lesson:${item.id}`} title={item.title} />
+        ),
+        prompt: (
+          <StudyPrompt
+            card
+            title="Copy the study prompt"
+            roadmap={{ title: roadmap.title }}
+            template={roadmap.promptTemplate}
+            scenarios={scenarios}
+            storageKey={`silsila-scenario:${roadmap.id}`}
+            item={{
+              title: item.title,
+              section: item.section,
+              scope: item.scope,
+              checkpoint: item.checkpoint,
+              priority: item.priority,
+              estimateMinutes: item.estimateMinutes,
+              references: (item.references as Reference[] | null) ?? [],
+              notes: item.notes,
+              url: item.url,
+            }}
+          />
+        ),
+        edit: (
+          <LinkOptionsProvider links={links}>
+            <ItemForm item={item} sections={sections} />
+          </LinkOptionsProvider>
+        ),
+      },
+    ]),
+  );
+  const name = topic ? patternLabel(topic.name) : (current?.title ?? 'Lesson');
   return (
     <>
       <PageShortcuts
@@ -154,80 +198,36 @@ export default async function Lesson({
             label: 'Mark the open lesson done (or revised)',
             press: 'row-done',
           },
-          { key: 'c', label: 'Copy the study prompt', press: 'row-copy' },
           { key: 'Escape', label: 'Close the open lesson', press: 'row-close' },
         ]}
       />
-      <header className={ROADMAP_HEAD} data-ui="today-head roadmap-head">
-        <div className={ui(TODAY_HEAD_ROW, 'look:phone:flex-wrap')}>
-          <div className={ui(TODAY_TITLE, 'look:phone:mr-0')}>
-            <Link
-              prefetch={false}
-              {...linkProps(
-                'look:inline-flex look:items-center look:gap-1 look:text-[14px]',
-              )}
-              href={home}
-            >
-              <ArrowLeft size={14} aria-hidden="true" /> Practice
-            </Link>
-          </div>
-          <div className={ui(TODAY_HEAD_ACTIONS, 'look:phone:contents')}>
-            <PanelButton
-              panel="lesson-schedule"
-              {...buttonProps({ variant: 'secondary', size: 'small' })}
-            >
-              Schedule
-            </PanelButton>
-            {current && current.status !== 'DONE' && (
-              <AddToWeek target={`lesson:${lesson.id}`} title={current.title} />
-            )}
-            {current && current.status !== 'DONE' && (
-              <StartTarget
-                target={`lesson:${lesson.id}`}
-                title={current.title}
-                variant="secondary"
-              />
-            )}
-          </div>
-        </div>
-        <div className={WEEK_HEAD}>
-          <h1>{topic ? patternLabel(topic.name) : 'Lesson'}</h1>
-          <p className={WEEK_HEAD_FACTS} data-ui="week-head-facts">
-            <b>
-              Learn · {done} done · {items.length - done} left
-            </b>
-          </p>
-        </div>
+      <header className={BAR_TITLE}>
+        <Link
+          prefetch={false}
+          {...linkProps(
+            'inline-flex min-h-10 items-center gap-1 text-[14px] no-underline hover:underline',
+          )}
+          href={home}
+        >
+          <ArrowLeft size={14} aria-hidden="true" /> Practice
+        </Link>
       </header>
-      <SidePanel
-        id="lesson-schedule"
-        title={`Schedule ${current?.title ?? 'this lesson'}`}
-        variant="modal"
-      >
-        <ScheduleTargetForm
-          target={`lesson:${lesson.id}`}
-          title={current?.title ?? 'Lesson'}
-          day={today}
-        />
-      </SidePanel>
-      <PendingRegion className={WEEK_REGION}>
-        <LinkOptionsProvider links={links}>
-          <WeekItems
-            key={lesson.id}
-            roadmap={{
-              id: roadmap.id,
-              title: roadmap.title,
-              promptTemplate: roadmap.promptTemplate,
-            }}
-            scenarios={scenarios}
-            sections={[...roadmap.sections.keys()]}
-            rows={rows}
-            next={lesson.id}
-            section=""
-            grill={grill}
-          />
-        </LinkOptionsProvider>
-      </PendingRegion>
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h1 className="m-0 text-[2rem] leading-tight phone:text-[1.6rem]">
+          {name}
+        </h1>
+        <p className="m-0 text-[0.95rem] text-meta" data-ui="lesson-facts">
+          {done} of {items.length} done
+        </p>
+      </div>
+      <LessonList
+        key={lesson.id}
+        lessons={lessons}
+        slots={slots}
+        openId={lesson.id}
+        asking={ended ? lesson.id : null}
+        grill={grill}
+      />
     </>
   );
 }

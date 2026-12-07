@@ -210,4 +210,56 @@ describe.skipIf(!url)('the streak from the records (WI-150)', () => {
     await expect(setWeeklyTarget(user, { target: 0 })).rejects.toThrow();
     await expect(setWeeklyTarget(user, { target: 15 })).rejects.toThrow();
   });
+
+  it('counts DSA lessons only under "lessons done", while any item done counts the day (WI-155)', async () => {
+    const dsa = await prisma.roadmap.create({
+      data: { userId: other.id, title: 'DSA patterns', key: 'dsa-patterns' },
+    });
+    const own = await prisma.roadmap.create({
+      data: { userId: other.id, title: 'My reading list' },
+    });
+    const topic = await prisma.dsaTopic.upsert({
+      where: { name: 'WI-155 Arrays' },
+      create: { name: 'WI-155 Arrays' },
+      update: {},
+    });
+    const problem = await prisma.dsaProblem.create({
+      data: {
+        userId: other.id,
+        title: 'Contains Duplicate',
+        platform: 'LeetCode',
+        problemUrl: 'https://example.com',
+        difficulty: 'EASY',
+        topicId: topic.id,
+      },
+    });
+    const done = (
+      roadmapId: string,
+      title: string,
+      extra: { practiceRole?: 'CONCEPT' | 'QUESTION'; dsaProblemId?: string },
+    ) =>
+      prisma.roadmapItem.create({
+        data: {
+          userId: other.id,
+          roadmapId,
+          section: 'S',
+          title,
+          status: 'DONE',
+          completedAt: new Date('2027-01-05T15:00:00Z'),
+          ...extra,
+        },
+      });
+    await done(dsa.id, 'Arrays explained', { practiceRole: 'CONCEPT' });
+    // The item that mirrors a problem, and another roadmap's item: not lessons.
+    await done(dsa.id, '217. contains duplicate', {
+      practiceRole: 'QUESTION',
+      dsaProblemId: problem.id,
+    });
+    await done(own.id, 'A chapter', {});
+    const s = await streakFor(other, at('2027-01-06'));
+    expect(s.thisWeek.lessons).toBe(1);
+    // The day still counts for the streak, from any item done.
+    expect(s.week.find((d) => d.day === '2027-01-05')?.dot).toBe('counted');
+    await prisma.dsaProblem.delete({ where: { id: problem.id } });
+  });
 });

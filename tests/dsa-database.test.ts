@@ -8,16 +8,17 @@ vi.mock('@/server/db', () => ({ db: () => client.value }));
 import {
   saveTopic,
   saveProblem,
+  saveProblemNotes,
   recordAttempt,
-  scheduleRevision,
   dsaSnapshot,
-  markRevised,
-  settleRevisions,
   setCurrentTopic,
-  startRevision,
+  setPatternComplete,
+  setRevisionStep,
 } from '../src/features/dsa/service';
 import { processNotifications } from '../src/features/notifications/service';
-import { revisionQueue, todayDsaSummary } from '../src/features/dsa/domain';
+import { currentStudy, dueQueue } from '../src/features/dsa/workspace';
+import { startLadder } from '../src/features/dsa/domain';
+import { exportOwnerData } from '../src/server/export';
 const url = process.env.TEST_DATABASE_URL;
 describe.skipIf(!url)('DSA PostgreSQL integrity', () => {
   const prisma = new PrismaClient({
@@ -214,153 +215,216 @@ describe.skipIf(!url)('DSA PostgreSQL integrity', () => {
       }),
     ).rejects.toThrow();
   });
-  it('starts the ladder on the first attempt, revises on an open step, moves a step by hand (WI-094)', async () => {
+  // WI-155 (ADR-038, the owner's brief of 2026-12-06) replaced the cases that asserted an
+  // attempt revising the open step, Mark revised, Change revision date, Start revision, a step
+  // settled as missed, the one-day slide and "Needed the solution" restarting the ladder.
+  it('starts the ladder on the first attempt and never moves it; later attempts set no step', async () => {
+    const day = (d: Date | null) => d?.toISOString().slice(0, 10) ?? null;
     const p = await fresh();
     await recordAttempt(user, input(p.id, 'YELLOW', 'PARTIAL'), now);
     let state = await prisma.dsaProblem.findUniqueOrThrow({
       where: { id: p.id },
     });
-    const day = (d: Date | null) => d?.toISOString().slice(0, 10) ?? null;
     expect(state.confidence).toBe('YELLOW');
     expect(day(state.revisionStartedOn)).toBe('2026-09-24');
     expect(day(state.nextRevisionAt)).toBe('2026-09-27');
-    expect(state.revisionOutcomes).toEqual([]);
+    expect(state.revisionOutcomes).toEqual(['', '', '']);
     expect(state.lastAttemptedAt).toEqual(now);
-    // An attempt while a step is open counts as that revision; the next keeps its own day.
-    await recordAttempt(
-      user,
-      input(p.id, 'GREEN', 'YES'),
-      new Date('2026-09-27T14:00:00Z'),
-    );
+    // On a step's day, after it, with the solution needed: an attempt only.
+    for (const [at, c, s] of [
+      ['2026-09-27T14:00:00Z', 'GREEN', 'YES'],
+      ['2026-10-01T14:00:00Z', 'RED', 'NO'],
+      ['2026-11-01T14:00:00Z', 'GREEN', 'YES'],
+    ] as const)
+      await recordAttempt(user, input(p.id, c, s), new Date(at));
     state = await prisma.dsaProblem.findUniqueOrThrow({ where: { id: p.id } });
-    expect(state.revisionOutcomes).toEqual(['revised']);
-    expect(state.revisionStage).toBe(1);
-    expect(day(state.nextRevisionAt)).toBe('2026-10-01');
+    expect(state.attemptsCount).toBe(4);
     expect(day(state.revisionStartedOn)).toBe('2026-09-24');
-    const history = await prisma.dsaAttempt.findMany({
-      where: { problemId: p.id },
-      orderBy: { id: 'asc' },
-    });
-    await scheduleRevision(user, p.id, '2026-09-30', now);
-    const scheduled = await prisma.dsaProblem.findUniqueOrThrow({
-      where: { id: p.id },
-    });
-    expect(scheduled.revisionManual).toBe(true);
-    expect(day(scheduled.nextRevisionAt)).toBe('2026-09-30');
-    expect(revisionQueue([scheduled], '2026-09-30')).toHaveLength(1);
+    expect(state.revisionOutcomes).toEqual(['', '', '']);
+    expect(day(state.nextRevisionAt)).toBe('2026-09-27');
+    // Weeks later the steps are still Not completed and still due: nothing settled them.
     expect(
-      await prisma.dsaAttempt.findMany({
-        where: { problemId: p.id },
-        orderBy: { id: 'asc' },
-      }),
-    ).toEqual(history);
-    // Mark revised closes step 2; step 3 waits on day 14 from the start. On the test's own
-    // clock: Mark revised settles a passed step first since WI-154, and with the real clock
-    // these September days are long gone.
-    await markRevised(user, p.id, undefined, now);
-    state = await prisma.dsaProblem.findUniqueOrThrow({ where: { id: p.id } });
-    expect(state.revisionOutcomes).toEqual(['revised', 'revised']);
-    expect(state.revisionManual).toBe(false);
-    expect(day(state.nextRevisionAt)).toBe('2026-10-08');
-    await markRevised(user, p.id, undefined, now);
-    state = await prisma.dsaProblem.findUniqueOrThrow({ where: { id: p.id } });
-    expect(state.nextRevisionAt).toBeNull();
-    await expect(markRevised(user, p.id, undefined, now)).rejects.toThrow(
-      'No revision is open',
-    );
-    await expect(
-      scheduleRevision(user, p.id, '2026-10-20', now),
-    ).rejects.toThrow('No revision is open');
-    // A finished ladder: the next attempt starts a new one from its day.
-    await recordAttempt(
-      user,
-      input(p.id, 'GREEN', 'YES'),
-      new Date('2026-11-01T14:00:00Z'),
-    );
-    state = await prisma.dsaProblem.findUniqueOrThrow({ where: { id: p.id } });
-    expect(day(state.revisionStartedOn)).toBe('2026-11-01');
-    expect(state.revisionOutcomes).toEqual([]);
-    expect(day(state.nextRevisionAt)).toBe('2026-11-04');
+      dueQueue({ problems: [state] }, '2026-11-20').problems.map((x) => x.id),
+    ).toEqual([p.id]);
   });
-  it('settles passed steps as missed before Practice and the reminder read them (WI-094)', async () => {
-    const p = await fresh();
-    await recordAttempt(user, input(p.id), now);
-    // Step 1 (Sep 27) passes; read on Sep 29: missed, step 2 open on Oct 1.
-    expect(await settleRevisions(user, new Date('2026-09-29T14:00:00Z'))).toBe(
-      1,
-    );
-    let state = await prisma.dsaProblem.findUniqueOrThrow({
-      where: { id: p.id },
-    });
-    expect(state.revisionOutcomes).toEqual(['missed']);
-    expect(state.nextRevisionAt?.toISOString().slice(0, 10)).toBe('2026-10-01');
-    expect(revisionQueue([state], '2026-09-29')).toHaveLength(0);
-    // Weeks away: the rest lapse too and nothing is due any more.
-    await settleRevisions(user, new Date('2026-11-01T14:00:00Z'));
-    state = await prisma.dsaProblem.findUniqueOrThrow({ where: { id: p.id } });
-    expect(state.revisionOutcomes).toEqual(['missed', 'missed', 'missed']);
-    expect(state.nextRevisionAt).toBeNull();
-    // A problem attempted before the ladder: Start revision begins one today.
-    const legacy = await fresh();
-    await prisma.dsaProblem.update({
-      where: { id: legacy.id },
-      data: { attemptsCount: 2, confidence: 'YELLOW' },
-    });
-    await startRevision(user, legacy.id, now);
-    const started = await prisma.dsaProblem.findUniqueOrThrow({
-      where: { id: legacy.id },
-    });
-    expect(started.revisionStartedOn?.toISOString().slice(0, 10)).toBe(
-      '2026-09-24',
-    );
-    expect(started.nextRevisionAt?.toISOString().slice(0, 10)).toBe(
-      '2026-09-27',
-    );
-    await expect(startRevision(user, (await fresh()).id, now)).rejects.toThrow(
-      'first attempt',
-    );
-  });
-  it('settles a passed step as missed before a late attempt or Mark revised decides (WI-154)', async () => {
+  it('sets a step Completed or Not completed by the owner only, in any order, with no attempt', async () => {
     const day = (d: Date | null) => d?.toISOString().slice(0, 10) ?? null;
     const p = await fresh();
     await recordAttempt(user, input(p.id), now);
-    // Step 1 was due on 27 Sep. Nothing read Practice since; the attempt comes on 29 Sep.
-    await recordAttempt(
-      user,
-      input(p.id, 'YELLOW', 'PARTIAL'),
-      new Date('2026-09-29T14:00:00Z'),
-    );
+    const attempts = await prisma.dsaAttempt.count({
+      where: { userId: user.id },
+    });
+    const sessions = await prisma.actualSession.count({
+      where: { userId: user.id },
+    });
+    let l = await setRevisionStep(user, p.id, 2, true, now);
+    expect(l.steps.map((s) => s.done)).toEqual([false, true, false]);
     let state = await prisma.dsaProblem.findUniqueOrThrow({
       where: { id: p.id },
     });
-    // Step 1 stays missed (never revised late); step 2 keeps its own day, 1 Oct.
-    expect(state.revisionOutcomes).toEqual(['missed']);
+    expect(state.revisionOutcomes).toEqual(['', 'done', '']);
     expect(state.revisionStage).toBe(1);
-    expect(day(state.revisionStartedOn)).toBe('2026-09-24');
-    expect(day(state.nextRevisionAt)).toBe('2026-10-01');
-    expect(state.attemptsCount).toBe(2);
-    // On step 2's own day an attempt still counts as that revision.
-    await recordAttempt(
-      user,
-      input(p.id, 'GREEN', 'YES'),
-      new Date('2026-10-01T14:00:00Z'),
-    );
+    expect(day(state.nextRevisionAt)).toBe('2026-09-27');
+    l = await setRevisionStep(user, p.id, 1, true, now);
     state = await prisma.dsaProblem.findUniqueOrThrow({ where: { id: p.id } });
-    expect(state.revisionOutcomes).toEqual(['missed', 'revised']);
     expect(day(state.nextRevisionAt)).toBe('2026-10-08');
-    // Mark revised on step 3 after its day: refused as missed, and nothing is marked.
+    // Reversible.
+    l = await setRevisionStep(user, p.id, 2, false, now);
+    expect(l.done).toBe(1);
+    state = await prisma.dsaProblem.findUniqueOrThrow({ where: { id: p.id } });
+    expect(state.revisionOutcomes).toEqual(['done', '', '']);
+    expect(day(state.nextRevisionAt)).toBe('2026-10-01');
+    // A status is no attempt and no session: nothing for the streak or the week.
+    expect(await prisma.dsaAttempt.count({ where: { userId: user.id } })).toBe(
+      attempts,
+    );
+    expect(
+      await prisma.actualSession.count({ where: { userId: user.id } }),
+    ).toBe(sessions);
+    expect(state.attemptsCount).toBe(1);
+    // Another owner can set nothing on it, and before a first solve nothing is set.
     await expect(
-      markRevised(user, p.id, 3, new Date('2026-10-10T14:00:00Z')),
-    ).rejects.toThrow('Revision 3 was missed');
-    // Without a named step, the passed one is settled as missed, never marked revised.
-    const q = await fresh();
-    await recordAttempt(user, input(q.id), now);
+      setRevisionStep({ id: other, timezone: user.timezone }, p.id, 3, true),
+    ).rejects.toThrow('workspace');
     await expect(
-      markRevised(user, q.id, undefined, new Date('2026-09-28T14:00:00Z')),
-    ).resolves.toMatchObject({ revised: [2], missed: [1] });
-    state = await prisma.dsaProblem.findUniqueOrThrow({ where: { id: q.id } });
-    expect(state.revisionOutcomes).toEqual(['missed', 'revised']);
-    expect(day(state.nextRevisionAt)).toBe('2026-10-08');
+      setRevisionStep(user, (await fresh()).id, 1, true, now),
+    ).rejects.toThrow('Revision dates start when you solve it.');
+  });
+  it('reads a ladder from before WI-155 without rewriting it, and the reminder counts it', async () => {
+    const day = (d: Date | null) => d?.toISOString().slice(0, 10) ?? null;
+    const p = await fresh();
+    await prisma.dsaProblem.update({
+      where: { id: p.id },
+      data: {
+        attemptsCount: 1,
+        revisionStartedOn: new Date('2026-09-01'),
+        revisionOutcomes: ['revised', 'missed'],
+        // The third step's day, as the old rule stored it.
+        nextRevisionAt: new Date('2026-09-15'),
+      },
+    });
+    const { problems } = await dsaSnapshot(user);
+    const read = problems.find((x) => x.id === p.id)!;
+    // Step 2 (8 Sep) was "missed": not completed, so due.
+    expect(
+      dueQueue({ problems: [read] }, '2026-09-10').problems.map((x) => x.id),
+    ).toEqual([p.id]);
+    expect(
+      (await prisma.dsaProblem.findUniqueOrThrow({ where: { id: p.id } }))
+        .revisionOutcomes,
+    ).toEqual(['revised', 'missed']);
+    // The owner's first change writes the row in the new words.
+    await setRevisionStep(user, p.id, 2, true, now);
+    const state = await prisma.dsaProblem.findUniqueOrThrow({
+      where: { id: p.id },
+    });
+    expect(state.revisionOutcomes).toEqual(['done', 'done', '']);
+    expect(day(state.nextRevisionAt)).toBe('2026-09-15');
+    // Out of the due set of the cases below.
+    await setRevisionStep(user, p.id, 3, true, now);
+  });
+  it('marks a pattern complete and Not done again, changing no problem, attempt or lesson', async () => {
+    const p = await fresh();
+    await recordAttempt(user, input(p.id), now);
+    const before = await prisma.dsaProblem.findMany({
+      where: { userId: user.id },
+      orderBy: { id: 'asc' },
+    });
+    const attempts = await prisma.dsaAttempt.count({
+      where: { userId: user.id },
+    });
+    await setPatternComplete(user, topicId, true);
+    // Twice is still one mark.
+    await setPatternComplete(user, topicId, true);
+    expect(
+      await prisma.patternCompletion.count({ where: { userId: user.id } }),
+    ).toBe(1);
+    expect((await dsaSnapshot(user)).completed).toEqual(new Set([topicId]));
+    expect(
+      (await exportOwnerData(user.id)).dsa.patternCompletions.map(
+        (c) => c.topicId,
+      ),
+    ).toEqual([topicId]);
+    expect(
+      await prisma.dsaProblem.findMany({
+        where: { userId: user.id },
+        orderBy: { id: 'asc' },
+      }),
+    ).toEqual(before);
+    expect(await prisma.dsaAttempt.count({ where: { userId: user.id } })).toBe(
+      attempts,
+    );
+    // Another owner's Not done leaves my mark; mine undoes it.
+    await setPatternComplete(
+      { id: other, timezone: user.timezone },
+      topicId,
+      false,
+    );
+    expect(
+      await prisma.patternCompletion.count({ where: { userId: user.id } }),
+    ).toBe(1);
+    await setPatternComplete(user, topicId, false);
+    expect((await dsaSnapshot(user)).completed).toEqual(new Set());
+    await expect(
+      setPatternComplete(user, 'no-such-topic', true),
+    ).rejects.toThrow('Topic not found.');
+  });
+  it('makes the pattern pressed Start on the current study (WI-155)', async () => {
+    const t = await saveTopic(user, {
+      name: `${user.id}-study`,
+      status: 'NOT_STARTED',
+      ordering: 5,
+      current: false,
+    });
+    topicIds.push(t.id);
+    const q = await saveProblem(user, {
+      title: 'Study me',
+      platform: 'Custom',
+      problemUrl: '',
+      difficulty: 'EASY',
+      topicId: t.id,
+    });
+    await setCurrentTopic(user, t.id);
+    const snap = await dsaSnapshot(user);
+    expect(snap.currentTopic?.id).toBe(t.id);
+    expect(
+      currentStudy({
+        problems: snap.problems,
+        topics: snap.topics,
+        lessons: [],
+        currentTopicId: snap.currentTopic?.id ?? null,
+        completed: snap.completed,
+      }),
+    ).toMatchObject({ chosen: true, topic: { id: t.id }, next: { id: q.id } });
+  });
+  it('saves What I learned on the problem, the owner’s only', async () => {
+    const p = await fresh();
+    await saveProblemNotes(user, p.id, '  Sort first, then two pointers.  ');
+    expect(
+      (await prisma.dsaProblem.findUniqueOrThrow({ where: { id: p.id } }))
+        .notes,
+    ).toBe('Sort first, then two pointers.');
+    // An edit that does not send the notes leaves them as they are.
+    await saveProblem(user, {
+      id: p.id,
+      title: 'Window 2',
+      platform: 'Custom',
+      problemUrl: '',
+      difficulty: 'EASY',
+      topicId,
+    });
+    expect(
+      (await prisma.dsaProblem.findUniqueOrThrow({ where: { id: p.id } }))
+        .notes,
+    ).toBe('Sort first, then two pointers.');
+    await saveProblemNotes(user, p.id, '');
+    expect(
+      (await prisma.dsaProblem.findUniqueOrThrow({ where: { id: p.id } }))
+        .notes,
+    ).toBeNull();
+    await expect(
+      saveProblemNotes({ id: other, timezone: user.timezone }, p.id, 'x'),
+    ).rejects.toThrow('workspace');
   });
   it('deduplicates concurrent retries and serializes separate attempts', async () => {
     const p = await fresh(),
@@ -386,7 +450,8 @@ describe.skipIf(!url)('DSA PostgreSQL integrity', () => {
     expect(state.attemptsCount).toBe(3);
     // The first attempt started the ladder; the same-day ones are attempts only (WI-095).
     expect(state.revisionStage).toBe(0);
-    expect(state.revisionOutcomes).toEqual([]);
+    // Three steps, none completed (WI-155: the owner sets each step's status).
+    expect(state.revisionOutcomes).toEqual(['', '', '']);
   });
   it('rejects contradictory confidence and cross-owner writes without history', async () => {
     const p = await fresh();
@@ -397,10 +462,11 @@ describe.skipIf(!url)('DSA PostgreSQL integrity', () => {
       recordAttempt({ id: other, timezone: user.timezone }, input(p.id), now),
     ).rejects.toThrow('workspace');
     await expect(
-      scheduleRevision(
+      setRevisionStep(
         { id: other, timezone: user.timezone },
         p.id,
-        '2026-09-24',
+        1,
+        true,
         now,
       ),
     ).rejects.toThrow('workspace');
@@ -494,9 +560,9 @@ describe.skipIf(!url)('DSA PostgreSQL integrity', () => {
   it('leaves unattempted problems unscheduled, preserving legacy counts', async () => {
     const p = await fresh();
     expect(p.nextRevisionAt).toBeNull();
-    await expect(
-      scheduleRevision(user, p.id, '2026-09-24', now),
-    ).rejects.toThrow('first attempt');
+    await expect(setRevisionStep(user, p.id, 1, true, now)).rejects.toThrow(
+      'Revision dates start when you solve it.',
+    );
     await prisma.dsaProblem.update({
       where: { id: p.id },
       data: { attemptsCount: 2, confidence: 'YELLOW' },
@@ -544,23 +610,27 @@ describe.skipIf(!url)('DSA PostgreSQL integrity', () => {
         timezone: user.timezone,
       },
     });
-    // Isolate the due set from earlier cases, then put two practiced problems due today.
+    // Isolate the due set from earlier cases (every step completed), then put two practised
+    // problems due today: their ladders started on 21 Sep, so step 1 falls on 24 Sep.
     await prisma.dsaProblem.updateMany({
       where: { userId: user.id },
-      data: { nextRevisionAt: new Date('2026-10-30') },
+      data: {
+        revisionOutcomes: ['done', 'done', 'done'],
+        nextRevisionAt: null,
+      },
     });
     const p = await fresh(),
       q = await fresh();
     for (const problem of [p, q]) {
       await recordAttempt(user, input(problem.id), now);
-      await scheduleRevision(user, problem.id, '2026-09-24', now);
+      await prisma.dsaProblem.update({
+        where: { id: problem.id },
+        data: startLadder('2026-09-21'),
+      });
     }
     expect(
-      todayDsaSummary(
-        (await dsaSnapshot(user, now)).problems,
-        now,
-        user.timezone,
-      ).queue,
+      dueQueue({ problems: (await dsaSnapshot(user)).problems }, '2026-09-24')
+        .problems,
     ).toHaveLength(2);
     await Promise.all([processNotifications(now), processNotifications(now)]);
     const logs = await prisma.notificationLog.findMany({
@@ -569,60 +639,46 @@ describe.skipIf(!url)('DSA PostgreSQL integrity', () => {
     expect(logs).toHaveLength(1);
     expect(logs[0].title).toBe('2 DSA problems due for revision today.');
     await processNotifications(new Date('2026-09-25T02:00:00Z'));
-    expect(
-      await prisma.notificationLog.count({
+    const count = () =>
+      prisma.notificationLog.count({
         where: { userId: user.id, type: 'DSA_REVISION' },
-      }),
-    ).toBe(1);
-    // The next day the step is missed, not carried (WI-094): nothing is due, no reminder.
+      });
+    expect(await count()).toBe(1);
+    // WI-155 (ADR-038) changed this on purpose: a passed step stays Not completed and due,
+    // so it is reminded each day until the owner completes it; nothing marks it missed.
     await processNotifications(new Date('2026-09-25T14:00:00Z'));
-    expect(
-      await prisma.notificationLog.count({
-        where: { userId: user.id, type: 'DSA_REVISION' },
-      }),
-    ).toBe(1);
+    expect(await count()).toBe(2);
+    await processNotifications(new Date('2026-09-26T14:00:00Z'));
+    expect(await count()).toBe(3);
     expect(
       (await prisma.dsaProblem.findUniqueOrThrow({ where: { id: p.id } }))
         .revisionOutcomes,
-    ).toEqual(['missed']);
-    // Step 2 moved to Sep 26: a reminder again on its day.
-    await prisma.dsaProblem.updateMany({
-      where: { id: { in: [p.id, q.id] } },
-      data: { nextRevisionAt: new Date('2026-09-26') },
-    });
-    await processNotifications(new Date('2026-09-26T14:00:00Z'));
-    expect(
-      await prisma.notificationLog.count({
-        where: { userId: user.id, type: 'DSA_REVISION' },
-      }),
-    ).toBe(2);
+    ).toEqual(['', '', '']);
+    // Completed by the owner: nothing is due until step 2's day (28 Sep).
+    for (const problem of [p, q])
+      await setRevisionStep(user, problem.id, 1, true, now);
+    await processNotifications(new Date('2026-09-27T14:00:00Z'));
+    expect(await count()).toBe(3);
     await prisma.notificationPreference.update({
       where: { userId_type: { userId: user.id, type: 'DSA_REVISION' } },
       data: { enabled: false },
     });
-    await prisma.dsaProblem.updateMany({
-      where: { id: { in: [p.id, q.id] } },
-      data: { nextRevisionAt: new Date('2026-09-27') },
-    });
-    await processNotifications(new Date('2026-09-27T14:00:00Z'));
-    expect(
-      await prisma.notificationLog.count({
-        where: { userId: user.id, type: 'DSA_REVISION' },
-      }),
-    ).toBe(2);
+    await processNotifications(new Date('2026-09-28T14:00:00Z'));
+    expect(await count()).toBe(3);
     await prisma.notificationPreference.update({
       where: { userId_type: { userId: user.id, type: 'DSA_REVISION' } },
       data: { enabled: true },
     });
+    await processNotifications(new Date('2026-09-29T14:00:00Z'));
+    expect(await count()).toBe(4);
     await prisma.dsaProblem.updateMany({
       where: { userId: user.id },
-      data: { nextRevisionAt: new Date('2026-10-30') },
+      data: {
+        revisionOutcomes: ['done', 'done', 'done'],
+        nextRevisionAt: null,
+      },
     });
-    await processNotifications(new Date('2026-09-28T14:00:00Z'));
-    expect(
-      await prisma.notificationLog.count({
-        where: { userId: user.id, type: 'DSA_REVISION' },
-      }),
-    ).toBe(2);
+    await processNotifications(new Date('2026-09-30T14:00:00Z'));
+    expect(await count()).toBe(4);
   });
 });

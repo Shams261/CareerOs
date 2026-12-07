@@ -120,6 +120,9 @@ describe.skipIf(!url)('Command bar (PostgreSQL)', () => {
         problemUrl: 'https://leetcode.com/problems/two-sum-ii/',
         difficulty: 'MEDIUM',
         topicId: topic.id,
+        // WI-155: the command bar reads Practice's one due rule (ADR-038), under which only
+        // a problem that has been attempted has a revision.
+        attemptsCount: 1,
         nextRevisionAt: new Date('2026-10-26'),
       },
     });

@@ -6,21 +6,20 @@ vi.mock('server-only', () => ({}));
 const { client } = vi.hoisted(() => ({ client: { value: null as unknown } }));
 vi.mock('@/server/db', () => ({ db: () => client.value }));
 import {
-  markRevised,
   recordAttempt,
   saveProblem,
+  saveProblemNotes,
   saveTopic,
-  scheduleRevision,
-  settleRevisions,
-  startRevision,
+  setPatternComplete,
+  setRevisionStep,
 } from '../src/features/dsa/service';
 import { removeProblem, unhideProblem } from '../src/features/deletes/service';
 const url = process.env.TEST_DATABASE_URL;
 
 /**
  * Owner scoping of Practice (from the final check of 2026-10-31): every write names the
- * signed-in owner, so another owner's problem is refused by every action, a lapsed step of
- * theirs is never settled by my read, and a link may only be http(s).
+ * signed-in owner, so another owner's problem is refused by every action, a revision status or
+ * a pattern mark of mine never touches theirs (WI-155), and a link may only be http(s).
  */
 describe.skipIf(!url)('practice owner scoping', () => {
   const prisma = new PrismaClient({ adapter: createPgAdapter(url!) });
@@ -89,9 +88,8 @@ describe.skipIf(!url)('practice owner scoping', () => {
         topicId,
       }),
     ).rejects.toThrow();
-    await expect(scheduleRevision(a, problemB, '2026-11-05')).rejects.toThrow();
-    await expect(markRevised(a, problemB)).rejects.toThrow();
-    await expect(startRevision(a, problemB, now)).rejects.toThrow();
+    await expect(setRevisionStep(a, problemB, 1, true, now)).rejects.toThrow();
+    await expect(saveProblemNotes(a, problemB, 'Mine now')).rejects.toThrow();
     await expect(removeProblem(a, problemB)).rejects.toThrow();
     await expect(unhideProblem(a, problemB)).rejects.toThrow();
     const theirs = await prisma.dsaProblem.findUniqueOrThrow({
@@ -99,21 +97,38 @@ describe.skipIf(!url)('practice owner scoping', () => {
     });
     expect(theirs.title).toBe('Theirs');
     expect(theirs.attemptsCount).toBe(1);
-    expect(theirs.revisionOutcomes).toEqual([]);
+    expect(theirs.revisionOutcomes).toEqual(['', '', '']);
+    expect(theirs.notes).toBeNull();
     expect(theirs.hiddenAt).toBeNull();
   });
-  it('settles only my own lapsed steps', async () => {
-    // b's step 1 (Nov 3) has passed by Nov 10; a's read settles nothing of b's.
-    await settleRevisions(a, new Date('2026-11-10T14:00:00Z'));
+  // WI-155 (ADR-038): nothing settles a step any more; the owner's own marks are scoped.
+  it('keeps my revision statuses and pattern marks to my own records', async () => {
+    // b's step 1 (Nov 3) has passed by Nov 10: it stays Not completed, whoever reads.
     expect(
       (await prisma.dsaProblem.findUniqueOrThrow({ where: { id: problemB } }))
         .revisionOutcomes,
-    ).toEqual([]);
-    await settleRevisions(b, new Date('2026-11-10T14:00:00Z'));
+    ).toEqual(['', '', '']);
+    await setRevisionStep(b, problemB, 2, true, now);
     expect(
       (await prisma.dsaProblem.findUniqueOrThrow({ where: { id: problemB } }))
         .revisionOutcomes,
-    ).toEqual(['missed', 'missed']);
+    ).toEqual(['', 'done', '']);
+    // A pattern marked complete by a is a's mark only.
+    await setPatternComplete(a, topicId, true);
+    expect(
+      await prisma.patternCompletion.findMany({
+        where: { topicId },
+        select: { userId: true },
+      }),
+    ).toEqual([{ userId: a.id }]);
+    await setPatternComplete(b, topicId, false);
+    expect(await prisma.patternCompletion.count({ where: { topicId } })).toBe(
+      1,
+    );
+    await setPatternComplete(a, topicId, false);
+    expect(await prisma.patternCompletion.count({ where: { topicId } })).toBe(
+      0,
+    );
   });
   it('keeps a hostile title as text and refuses a javascript: or credentialed link', async () => {
     const saved = await saveProblem(a, {
@@ -141,32 +156,26 @@ describe.skipIf(!url)('practice owner scoping', () => {
         }),
       ).rejects.toThrow();
   });
-  it('refuses a malformed revision date and a step that is not open', async () => {
-    await recordAttempt(a, attempt(problemA), now);
-    await expect(scheduleRevision(a, problemA, '2026-13-40')).rejects.toThrow();
-    await expect(scheduleRevision(a, problemA, 'tomorrow')).rejects.toThrow();
-    // A day already gone would be missed on the next read (WI-095).
-    await expect(
-      scheduleRevision(a, problemA, '2026-10-30', now),
-    ).rejects.toThrow('today or a later day');
-    await expect(
-      scheduleRevision(a, problemA, '2026-10-31', now),
-    ).resolves.not.toThrow();
-    // On the test's own clock (WI-154): Mark revised settles a passed step first, and with
-    // the real clock these days are gone.
-    await markRevised(a, problemA, undefined, now);
-    await markRevised(a, problemA, undefined, now);
-    await markRevised(a, problemA, undefined, now);
-    await expect(markRevised(a, problemA, undefined, now)).rejects.toThrow(
-      'No revision is open',
+  it('refuses a revision status before the first solve and a step that is not 1 to 3', async () => {
+    await expect(setRevisionStep(a, problemA, 1, true, now)).rejects.toThrow(
+      'Revision dates start when you solve it.',
     );
-    // On the test's own clock, like the calls above: with the real clock this date passed on
-    // 2026-11-21 and the day check answered first (found in WI-147).
+    await recordAttempt(a, attempt(problemA), now);
+    await expect(setRevisionStep(a, problemA, 0, true, now)).rejects.toThrow();
+    await expect(setRevisionStep(a, problemA, 4, true, now)).rejects.toThrow();
     await expect(
-      scheduleRevision(a, problemA, '2026-11-20', now),
-    ).rejects.toThrow('No revision is open');
+      setRevisionStep(a, problemA, 1.5, true, now),
+    ).rejects.toThrow();
+    // Any order, and back again.
+    await setRevisionStep(a, problemA, 3, true, now);
+    await setRevisionStep(a, problemA, 1, true, now);
+    await setRevisionStep(a, problemA, 3, false, now);
+    expect(
+      (await prisma.dsaProblem.findUniqueOrThrow({ where: { id: problemA } }))
+        .revisionOutcomes,
+    ).toEqual(['done', '', '']);
   });
-  it('a double Mark revised settles one step, not two', async () => {
+  it('a double press of the same status sets the step once', async () => {
     const p = await saveProblem(a, {
       title: 'Twice',
       platform: 'LC',
@@ -175,15 +184,15 @@ describe.skipIf(!url)('practice owner scoping', () => {
       topicId,
     });
     await recordAttempt(a, attempt(p.id), now);
-    // On the test's own clock (WI-154), like the attempt above.
     const results = await Promise.allSettled([
-      markRevised(a, p.id, 1, now),
-      markRevised(a, p.id, 1, now),
+      setRevisionStep(a, p.id, 1, true, now),
+      setRevisionStep(a, p.id, 1, true, now),
     ]);
     const state = await prisma.dsaProblem.findUniqueOrThrow({
       where: { id: p.id },
     });
-    expect(state.revisionOutcomes).toEqual(['revised']);
-    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(state.revisionOutcomes).toEqual(['done', '', '']);
+    expect(state.revisionStage).toBe(1);
+    expect(results.every((r) => r.status === 'fulfilled')).toBe(true);
   });
 });

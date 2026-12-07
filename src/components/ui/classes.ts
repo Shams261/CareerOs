@@ -151,9 +151,6 @@ export const CHOICE =
 /** One option as a chip, teal once chosen; its radio small and in the app's accent. */
 export const CHIP_CHOICE =
   'look:m-0 look:inline-flex look:w-auto look:flex-none look:cursor-pointer look:items-center look:gap-2.5 look:rounded-[999px] look:border look:border-border look:bg-surface look:px-3.5 look:py-2 look:has-[input:checked]:border-primary look:has-[input:checked]:bg-primary-soft look:has-[input:checked]:font-semibold look:has-[input:checked]:text-primary look:[&_input]:m-0 look:[&_input]:size-4 look:[&_input]:min-h-0 look:[&_input]:p-0 look:[&_input[type=radio]]:accent-primary';
-/** The chosen option. */
-export const CHOICE_ON =
-  'look:border-primary look:bg-primary-soft look:font-semibold look:text-primary';
 
 /** A text button that opens something in place: teal, underlined under the pointer and while open. */
 export const DISCLOSURE_LINK =

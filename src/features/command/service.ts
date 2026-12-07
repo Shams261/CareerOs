@@ -10,6 +10,9 @@ import { aiState } from '@/features/ai/service';
 import { sourcePlan } from '@/features/listen/domain';
 import { areasOf, type AreaFlags } from '@/features/areas/domain';
 import { forAreas, searchTerms, stageWords, type Command } from './domain';
+import { dueQueue } from '@/features/dsa/workspace';
+import { dueWhere } from '@/features/dsa/domain';
+import { revisionState } from '@/features/roadmap/domain';
 
 const TAKE = 12;
 
@@ -50,17 +53,25 @@ export async function todayCommands(
     }),
     stopTime(user.id),
   ]);
-  // One practice problem to record (WI-059): the oldest revision due, if any.
+  // One practice problem to record (WI-059): the first of Practice's due queue (ADR-038).
   const due = areas.practice
-    ? await db().dsaProblem.findFirst({
-        where: {
-          userId: user.id,
-          hiddenAt: null,
-          nextRevisionAt: { lte: new Date(today) },
+    ? (dueQueue(
+        {
+          problems: await db().dsaProblem.findMany({
+            where: { userId: user.id, hiddenAt: null, ...dueWhere(today) },
+            select: {
+              id: true,
+              title: true,
+              confidence: true,
+              attemptsCount: true,
+              nextRevisionAt: true,
+              revisionStartedOn: true,
+              revisionOutcomes: true,
+            },
+          }),
         },
-        orderBy: { nextRevisionAt: 'asc' },
-        select: { id: true, title: true },
-      })
+        today,
+      ).problems[0] ?? null)
     : null;
   const out: Command[] = [];
   if (running)
@@ -259,8 +270,8 @@ export async function searchCommands(
   for (const i of items) {
     // A lesson shown in Practice opens there (WI-147); the row keeps its Roadmap group.
     const href = itemHref({ ...i, roadmapId: i.roadmap.id });
-    const due =
-      i.nextRevisionAt && i.nextRevisionAt.toISOString().slice(0, 10) <= today;
+    // A reading never has a revision (ADR-038).
+    const due = ['due', 'overdue'].includes(revisionState(i, today));
     const meta = `${i.roadmap.title} · ${i.section}${due ? ' · revision due' : i.status === 'DONE' ? ' · done' : ''}`;
     if (grillOn && i.roadmap.studyAi && !isTestNamed(i.title, i.roadmap.title))
       out.push({

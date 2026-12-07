@@ -5,15 +5,13 @@ import { db } from '@/server/db';
 import { locked, type ScheduleUser } from '@/server/lock';
 import { resourceUrl } from '@/lib/validation';
 import { dayKey } from '@/lib/time';
-import { dateInput } from '@/features/schedule/domain';
 import {
   attemptInput,
   ladderState,
-  markRevised as revisedData,
   SESSION_FOR_SELECT,
   sessionServes,
-  settleLadder,
   startLadder,
+  withStep,
 } from './domain';
 import { followPractice } from '@/features/roadmap/follow';
 import { fulfilFromAttemptIn } from '@/features/week/service';
@@ -119,7 +117,8 @@ export async function saveProblem(user: ScheduleUser, raw: unknown) {
       problemUrl: z.union([z.literal(''), resourceUrl]),
       difficulty: z.enum(['EASY', 'MEDIUM', 'HARD']),
       topicId: z.string().min(1),
-      notes: z.string().trim().max(2000).default(''),
+      // "What I learned" is the problem page's own box (WI-155): absent leaves it as it is.
+      notes: z.string().trim().max(2000).nullable().optional(),
       // WI-147: the owner's choice. Absent leaves it as it is; empty is "not classified".
       // A problem is never placed in a phase because of its name.
       phase: z
@@ -199,30 +198,18 @@ export async function recordAttemptIn(
         session && sessionServes(session, problem.id) ? session.id : null,
     },
   });
-  // The ladder (WI-094, WI-095): an attempt on a step's day counts as that revision; before
-  // the day it is only an attempt and the ladder keeps its days; with no ladder, or a
-  // finished one, it starts one from today. The confidence sets no date. A step whose day
-  // has passed is settled as missed first, here under the lock (WI-154), so a late attempt
-  // never counts as a revision that was missed.
-  const today = dayKey(now, user.timezone);
-  const settled = settleLadder(problem, today);
-  const current = settled ? { ...problem, ...settled } : problem;
-  const ladder = ladderState(
-    { ...current, attemptsCount: problem.attemptsCount + 1 },
-    today,
-  );
+  // The ladder (ADR-038, WI-155): the first attempt starts it, its three days fixed from that
+  // day; a later attempt neither restarts nor moves it, and never completes a step (only the
+  // owner does, on the problem page). The confidence sets no date.
   await tx.dsaProblem.update({
     where: { id: problem.id },
     data: {
       confidence: input.confidenceAfter,
       lastAttemptedAt: now,
       attemptsCount: { increment: 1 },
-      ...settled,
-      ...(ladder.state === 'due'
-        ? revisedData(current)
-        : ladder.state === 'upcoming'
-          ? {}
-          : startLadder(today)),
+      ...(problem.revisionStartedOn
+        ? {}
+        : startLadder(dayKey(now, user.timezone))),
     },
   });
   await followPractice(tx, user.id, { problemId: problem.id }, now);
@@ -237,116 +224,74 @@ export async function recordAttemptIn(
   );
   return attempt;
 }
-/** Moves the open step to another day by hand (the later steps keep their own days). */
-export async function scheduleRevision(
-  user: ScheduleUser,
-  id: string,
-  date: string,
-  now = new Date(),
-) {
-  dateInput.parse(date);
-  // A day already gone would be missed on the next read (WI-095).
-  if (date < dayKey(now, user.timezone))
-    throw new Error('Pick today or a later day.');
-  return locked(user.id, async (tx) => {
-    const p = await ownedProblem(tx, user.id, id);
-    if (!p.attemptsCount)
-      throw new Error('Record a first attempt before scheduling a revision.');
-    if (!p.revisionStartedOn || !p.nextRevisionAt)
-      throw new Error('No revision is open. Start the ladder first.');
-    await tx.dsaProblem.update({
-      where: { id },
-      data: { nextRevisionAt: new Date(date), revisionManual: true },
-    });
-  });
-}
-/** Starts the 3 · 7 · 14 ladder today on a problem that has been attempted (WI-094). */
-export async function startRevision(
-  user: ScheduleUser,
-  id: string,
-  now = new Date(),
-) {
-  return locked(user.id, async (tx) => {
-    const p = await ownedProblem(tx, user.id, id);
-    if (!p.attemptsCount)
-      throw new Error('Record a first attempt before starting the ladder.');
-    await tx.dsaProblem.update({
-      where: { id },
-      data: startLadder(dayKey(now, user.timezone)),
-    });
-  });
-}
 /**
- * Mark revised: the open step is done and the next one waits on its own day (WI-094). The
- * step named by the form must still be the open one, so a double submit settles one step,
- * never two (WI-095).
+ * A revision step marked Completed or Not completed by the owner (ADR-038, WI-155): any step, in
+ * any order, and back again. It records no attempt and counts for nothing else.
  */
-export async function markRevised(
+export async function setRevisionStep(
   user: ScheduleUser,
   id: string,
-  step?: number,
+  step: number,
+  done: boolean,
   now = new Date(),
 ) {
-  const today = dayKey(now, user.timezone);
   return locked(user.id, async (tx) => {
-    const stored = await ownedProblem(tx, user.id, id);
-    // A step whose day has passed is missed, settled here under the lock (WI-154): it is
-    // never marked revised late, and the open step is the one after it.
-    const settled = settleLadder(stored, today);
-    const p = settled ? { ...stored, ...settled } : stored;
-    if (step !== undefined && p.revisionOutcomes.length !== step - 1)
-      throw new Error(
-        p.revisionOutcomes[step - 1] === 'missed' &&
-          stored.revisionOutcomes.length < step
-          ? `Revision ${step} was missed: its day has passed.`
-          : p.revisionOutcomes.length >= step
-            ? `Revision ${step} is already marked.`
-            : 'That revision is not open yet.',
-      );
+    const p = await ownedProblem(tx, user.id, id);
+    if (!p.attemptsCount || !p.revisionStartedOn)
+      throw new UserError('Revision dates start when you solve it.');
     await tx.dsaProblem.update({
-      where: { id },
-      data: { ...settled, ...revisedData(p) },
+      where: { id: p.id },
+      data: withStep(p, step, done),
     });
     return ladderState(
-      await tx.dsaProblem.findUniqueOrThrow({ where: { id } }),
-      today,
+      await tx.dsaProblem.findUniqueOrThrow({ where: { id: p.id } }),
+      dayKey(now, user.timezone),
     );
   });
 }
-/**
- * Settles the steps whose day has passed as missed (WI-094), so nothing reads as overdue.
- * Run before Practice is read and before the revision reminder counts; writes only when a
- * step has lapsed, so a quiet day costs one read.
- */
-export async function settleRevisionsIn(
-  tx: Prisma.TransactionClient,
-  userId: string,
-  today: string,
+/** "What I learned" on a problem (WI-155): the problem's own notes, in the owner's words. */
+export async function saveProblemNotes(
+  user: ScheduleUser,
+  id: string,
+  notes: string,
 ) {
-  const lapsed = await tx.dsaProblem.findMany({
-    where: {
-      userId,
-      revisionStartedOn: { not: null },
-      nextRevisionAt: { lt: new Date(today) },
-    },
+  const text = z.string().trim().max(2000).parse(notes);
+  return locked(user.id, async (tx) => {
+    const p = await ownedProblem(tx, user.id, id);
+    await tx.dsaProblem.update({
+      where: { id: p.id },
+      data: { notes: text || null },
+    });
   });
-  for (const p of lapsed) {
-    const data = settleLadder(p, today);
-    // Only the step it read (WI-145): this runs outside the owner lock on a read, so an
-    // attempt recorded meanwhile, which moved the step, is never overwritten.
-    if (data)
-      await tx.dsaProblem.updateMany({
-        where: { id: p.id, userId, nextRevisionAt: p.nextRevisionAt },
-        data,
-      });
-  }
-  return lapsed.length;
 }
-export const settleRevisions = (user: ScheduleUser, now = new Date()) =>
-  settleRevisionsIn(db(), user.id, dayKey(now, user.timezone));
-async function loadDsaSnapshot(user: ScheduleUser, now: Date) {
-  await settleRevisions(user, now);
-  const [problems, topics, current] = await Promise.all([
+/**
+ * A pattern marked complete, or Not done again (WI-155): the owner's mark on the pattern only.
+ * It changes no problem, attempt or lesson; the topics are shared, so the mark is the owner's
+ * own row.
+ */
+export async function setPatternComplete(
+  user: ScheduleUser,
+  topicId: string,
+  complete: boolean,
+) {
+  return locked(user.id, async (tx) => {
+    const topic = await tx.dsaTopic.findUnique({ where: { id: topicId } });
+    if (!topic) throw new Error('Topic not found.');
+    if (complete)
+      await tx.patternCompletion.upsert({
+        where: { userId_topicId: { userId: user.id, topicId: topic.id } },
+        create: { userId: user.id, topicId: topic.id },
+        update: {},
+      });
+    else
+      await tx.patternCompletion.deleteMany({
+        where: { userId: user.id, topicId: topic.id },
+      });
+    return topic;
+  });
+}
+async function loadDsaSnapshot(user: ScheduleUser) {
+  const [problems, topics, current, completions] = await Promise.all([
     db().dsaProblem.findMany({
       // A hidden problem (WI-060) leaves Practice, For today, drills and revisions.
       where: { userId: user.id, hiddenAt: null },
@@ -358,9 +303,19 @@ async function loadDsaSnapshot(user: ScheduleUser, now: Date) {
       where: { id: user.id },
       include: { currentDsaTopic: true },
     }),
+    db().patternCompletion.findMany({
+      where: { userId: user.id },
+      select: { topicId: true },
+    }),
   ]);
-  return { problems, topics, currentTopic: current.currentDsaTopic };
+  return {
+    problems,
+    topics,
+    currentTopic: current.currentDsaTopic,
+    /** The patterns the owner marked complete (WI-155). */
+    completed: new Set(completions.map((c) => c.topicId)),
+  };
 }
 /** Cached for a few seconds per owner; every write drops it (see src/server/memo.ts). */
-export const dsaSnapshot = (user: ScheduleUser, now = new Date()) =>
-  memo(user.id, 'dsa', () => loadDsaSnapshot(user, now));
+export const dsaSnapshot = (user: ScheduleUser) =>
+  memo(user.id, 'dsa', () => loadDsaSnapshot(user));

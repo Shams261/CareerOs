@@ -3,9 +3,9 @@ import { redirect } from 'next/navigation';
 import { runAction } from '@/server/action';
 import { db, owner } from '@/server/db';
 import type { ActionState } from '@/lib/action-state';
-import { dayKey, shortDate } from '@/lib/time';
+import { dayKey } from '@/lib/time';
 import { syncSoon } from '@/features/calendar/background';
-import { confidenceWord, ladderLine, ladderState } from '@/features/dsa/domain';
+import { ladderState, solvedText } from '@/features/dsa/domain';
 import { logWork, quickAttempt, startTarget } from './service';
 import {
   addDayGoal,
@@ -41,7 +41,7 @@ export async function startTargetAction(_state: ActionState, form: FormData) {
   redirect(to);
 }
 
-/** "How did it go?" in one tap: the attempt, its minutes and the next revision. */
+/** "How did it go?" in one tap: the attempt and its minutes; the first one sets the revisions. */
 export async function quickAttemptAction(_state: ActionState, form: FormData) {
   return perform(async () => {
     const user = await owner();
@@ -49,15 +49,17 @@ export async function quickAttemptAction(_state: ActionState, form: FormData) {
     const problem = await db().dsaProblem.findFirst({
       where: { id: attempt.problemId, userId: user.id },
     });
-    if (!problem) return 'Saved.';
-    const line = ladderLine(
-      ladderState(problem, dayKey(new Date(), user.timezone)),
-      shortDate,
-    );
     const time = attempt.durationMinutes
       ? ` · ${attempt.durationMinutes} min`
       : '';
-    return `Saved as ${confidenceWord(problem.confidence)}${time}.${line ? ` Revision ${line.replace(/^Revision /, '')}.` : ''}`;
+    const said = `Saved: ${solvedText[attempt.solvedIndependently]}${time}.`;
+    if (!problem) return said;
+    // The next revision still to complete, when its day is ahead (ADR-038).
+    const today = dayKey(new Date(), user.timezone);
+    const open = ladderState(problem, today).steps.find((s) => !s.done);
+    return open && open.day > today
+      ? `${said} Revision ${open.n} on ${weekdayDate(open.day)}.`
+      : said;
   });
 }
 
