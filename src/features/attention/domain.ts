@@ -282,7 +282,8 @@ export function revisionDeckRow(
     label: 'Roadmap',
     title: 'Revision deck',
     context: `${plural(cards, 'card')} from ${plural(withCards.length, 'item')} due`,
-    href: '/roadmap/deck',
+    // The deck is "Quiz me" in the Roadmap's Due list since WI-159.
+    href: '/roadmap#due',
     tier: 3,
     due: Math.min(...withCards.map((i) => +(i.nextRevisionAt ?? 0))) - 1,
     notificationIds: [],

@@ -1,7 +1,6 @@
 'use client';
 import { Plus } from 'lucide-react';
 import { ActionForm } from '@/components/action-form';
-import { Button } from '@/components/ui/button';
 import { addLinkedGoalAction } from './actions';
 
 export type GoalSuggestion = {
@@ -23,7 +22,7 @@ export function WeekSuggestions({
   return (
     <div className="mt-2">
       <p className="m-0 mb-1.5 text-[0.72rem] font-bold uppercase tracking-[0.1em] text-meta">
-        Next from your roadmaps
+        Next to study
       </p>
       <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
         {suggestions.map((s) => (
@@ -47,37 +46,5 @@ export function WeekSuggestions({
         ))}
       </ul>
     </div>
-  );
-}
-
-/** "Add to this week" on a problem or a roadmap item's own page. */
-export function AddToWeek({
-  target,
-  title,
-  problem = false,
-}: {
-  target: string;
-  title: string;
-  /** A problem offers both ways it can be fulfilled. */
-  problem?: boolean;
-}) {
-  return (
-    <ActionForm
-      action={addLinkedGoalAction}
-      label={`Add ${title} to this week`}
-      toast
-    >
-      <input type="hidden" name="target" value={target} />
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="secondary" name="independent" value="false">
-          Add to this week
-        </Button>
-        {problem && (
-          <Button variant="link" name="independent" value="true">
-            …to solve on my own
-          </Button>
-        )}
-      </div>
-    </ActionForm>
   );
 }

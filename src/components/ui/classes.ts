@@ -59,9 +59,6 @@ export const PLAIN_LIST =
 /** An empty state: a dashed box with the meta grey's words. */
 export const EMPTY =
   'look:rounded-[10px] look:border look:border-dashed look:border-border look:p-6 look:leading-[1.7] look:text-meta';
-/** A small rounded tag on the white surface. */
-export const CHIP =
-  'look:inline-block look:rounded-[999px] look:border look:border-border look:bg-surface look:px-2.5 look:py-[3px] look:text-[12.5px] look:text-ink-2';
 /** A line of facts: they wrap, 13px meta grey; its icons sit on the line. */
 export const STATUS_LINE =
   'look:flex look:flex-wrap look:items-center look:gap-x-3.5 look:gap-y-2 look:text-[13px] look:text-meta look:[&_svg]:inline-block look:[&_svg]:align-[-0.15em]';
@@ -182,9 +179,6 @@ export const PREP_NOTE = 'look:m-0 look:text-[13px] look:text-ink-2';
 /** A line of links that wraps; each link with its icon. */
 export const ITEM_LINKS =
   'look:flex look:flex-wrap look:gap-x-4 look:gap-y-1 look:text-[13px] look:[&_[data-ui~=link]]:inline-flex look:[&_[data-ui~=link]]:items-center look:[&_[data-ui~=link]]:gap-1';
-/** An item's status icon: grey until started or done; its colour eases. */
-export const ITEM_ICON =
-  'look:text-border-strong look:[transition:color_var(--motion-normal)_var(--motion-easing),transform_var(--motion-normal)_var(--motion-easing)]';
 /** A key in a drill: a small square with a letter or digit. */
 export const DRILL_KEY =
   'look:inline-grid look:size-6 look:place-items-center look:rounded-[6px] look:border look:border-border look:bg-surface look:text-[12px] look:font-semibold look:text-ink-2';
@@ -212,14 +206,6 @@ export const LIVE_COUNTDOWN_BAR =
 /** A category's icon before its words: the meta grey, on the text line. */
 export const CATEGORY_ICON = 'look:mr-[7px] look:align-[-2px] look:text-meta';
 export const LIVE_COUNTDOWN_PAUSED_FULL = `${LIVE_COUNTDOWN} ${LIVE_COUNTDOWN_PAUSED}`;
-/** A week page's title block: the title large and balanced, its facts under it. */
-export const WEEK_HEAD =
-  'look:mt-2.5 look:grid look:gap-1 look:[&_h1]:m-0 look:[&_h1]:text-[32px] look:[&_h1]:leading-[1.15] look:[&_h1]:tracking-[-0.01em] look:[&_h1]:[text-wrap:balance] look:phone:[&_h1]:text-[24px]';
-export const WEEK_HEAD_FACTS =
-  'look:m-0 look:text-[15px] look:text-ink-2 look:[&_b]:text-ink';
-/** A week's region: centred on a wide window; its items fade while a filter loads. */
-export const WEEK_REGION =
-  'look:min-[1600px]:mx-auto look:min-[1600px]:max-w-[1180px] look:[&.is-pending_[data-ui~=week-items]]:opacity-55 look:[&.is-pending_[data-ui~=week-items]]:[transition:opacity_var(--motion-fast)_var(--motion-easing)]';
 /** A list's search and filters on one line (full width on a phone; in a roadmap head, compact). */
 export const ITEM_FILTERS =
   'look:flex look:flex-wrap look:items-center look:gap-2 look:[&_label]:m-0 look:[&_input]:box-border look:[&_input]:h-10 look:[&_input]:text-[14px] look:[&_select]:box-border look:[&_select]:h-10 look:[&_select]:text-[14px] look:[&_input[type=search]]:w-[220px] look:[&_select]:min-h-10 look:[&_select]:min-w-[150px] look:[&_select]:px-3 look:[&_select]:py-1.5 look:phone:[&_input[type=search]]:w-full look:phone:[&_select]:w-full look:[[data-ui~=roadmap-head]_&_input[type=search]]:w-[200px] look:phone:[[data-ui~=roadmap-head]_&]:order-3 look:phone:[[data-ui~=roadmap-head]_&]:min-w-0 look:phone:[[data-ui~=roadmap-head]_&]:basis-full look:phone:[[data-ui~=roadmap-head]_&]:flex-nowrap look:phone:[[data-ui~=roadmap-head]_&_label:first-child]:min-w-0 look:phone:[[data-ui~=roadmap-head]_&_label:first-child]:flex-1 look:phone:[[data-ui~=roadmap-head]_&_input[type=search]]:w-full look:phone:[[data-ui~=roadmap-head]_&_select]:w-[118px] look:phone:[[data-ui~=roadmap-head]_&_select]:min-w-0';
@@ -255,20 +241,12 @@ export const PAGE_HEAD_ACTIONS_PRACTICE = merge(
 
 /** A head as Today's: the title row, then a summary. Hook: `today-head` (and `roadmap-head` on a roadmap). */
 export const TODAY_HEAD = 'look:mb-[18px]';
-/** A roadmap's head: centred as one reading block on a wide window. */
-export const ROADMAP_HEAD = merge(
-  TODAY_HEAD,
-  'look:min-[1600px]:mx-auto look:min-[1600px]:max-w-[1180px]',
-);
 /** The head's one row: the title, then its actions; it never wraps but on a roadmap's phone. */
 export const TODAY_HEAD_ROW =
   'look:relative look:flex look:flex-nowrap look:items-center look:gap-x-5 look:gap-y-3 look:phone:gap-2';
 /** The title and what sits beside it (a date, the arrows); the h1 smaller and on one line on a phone. */
 export const TODAY_TITLE =
   'look:mr-auto look:flex look:min-w-0 look:flex-[1_1_auto] look:flex-wrap look:items-baseline look:gap-x-3.5 look:gap-y-2 look:phone:flex-nowrap look:phone:items-center look:phone:gap-1.5 look:[&_h1]:m-0 look:[&_h1]:text-[36px] look:[&_h1]:tracking-[-0.02em] look:phone:[&_h1]:text-[24px] look:phone:[&_h1]:whitespace-nowrap';
-/** A head's actions at the right; a button in it may wrap its words. */
-export const TODAY_HEAD_ACTIONS =
-  'look:flex look:flex-wrap look:items-center look:justify-end look:gap-2.5 look:[&>[data-ui~=button]]:max-w-full look:[&>[data-ui~=button]]:text-left look:[&>[data-ui~=button]]:whitespace-normal';
 /** A head's facts under the title, a dot between them (one to a line on a phone). Hook: `today-summary`. */
 export const TODAY_SUMMARY =
   "look:mx-0 look:mt-2.5 look:mb-0 look:flex look:flex-wrap look:items-center look:gap-2.5 look:text-[16px] look:text-ink-2 look:[&>span+span]:before:content-['_·_'] look:phone:[&>span]:block look:phone:[&>span+span]:before:content-none";
@@ -317,9 +295,6 @@ export const ATTENTION_TITLE =
   'look:text-[18px] look:font-semibold look:text-ink look:[overflow-wrap:anywhere] look:motion-safe:[transition:background-color_160ms_var(--motion-easing),color_160ms_var(--motion-easing),border-color_160ms_var(--motion-easing)]';
 export const ATTENTION_CONTEXT = 'look:text-[16px] look:text-ink-2';
 export const ATTENTION_CHEVRON = 'look:text-meta';
-/** An empty list's line. */
-export const ATTENTION_EMPTY =
-  'look:mx-0 look:my-2 look:text-[14px] look:text-ink-2';
 /** The same line in a rail card, closer to its heading. */
 export const RAIL_EMPTY =
   'look:mx-0 look:mt-1 look:mb-0 look:text-[14px] look:text-ink-2';

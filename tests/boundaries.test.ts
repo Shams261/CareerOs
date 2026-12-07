@@ -71,11 +71,6 @@ describe('module boundaries (WI-123)', () => {
       'features/jobs/stage-row.tsx',
       'features/listen/listen.tsx',
       'features/prep/panel.tsx',
-      // Split from week-items.tsx in WI-139: the same item form, now in the item's own file.
-      'features/roadmap/item-body.tsx',
-      'features/roadmap/item-form.tsx',
-      'features/roadmap/study-prompt.tsx',
-      'features/roadmap/week-items.tsx',
     ]);
     const reachesZod = (root: string) => {
       const seen = new Set([root]);
@@ -120,7 +115,6 @@ describe('module boundaries (WI-123)', () => {
       'agent ↔ nudges',
       'agent ↔ prep',
       'agent ↔ review',
-      'ai ↔ roadmap',
       'calendar ↔ schedule',
       'deletes ↔ schedule',
       'dsa ↔ roadmap',

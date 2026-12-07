@@ -1,9 +1,19 @@
 import { z } from 'zod';
 import { dateInput } from '@/features/schedule/domain';
 import { shiftDay } from '@/lib/day';
-import { dayKey, shortDate } from '@/lib/time';
+import { weekdayDate } from '@/lib/time';
+import { revises, type RevisingRoadmap } from './ladder';
 import { itemHref } from '@/lib/item-href';
 export { practiceStatus } from './follow';
+export {
+  DEFAULT_PROMPT_TEMPLATE,
+  DEFAULT_SCENARIOS,
+  referenceLines,
+  renderPrompt,
+  type Reference,
+  type Scenario,
+} from './prompt';
+import type { Reference, Scenario } from './prompt';
 
 const text = (max: number) =>
   z
@@ -35,11 +45,6 @@ export const goalInput = z.object({
   priority: z.coerce.number().int().min(1).max(3).default(2),
 });
 
-/** A prompt scenario: the owner picks one when copying a study prompt. */
-export type Scenario = { id: string; name: string; intro: string };
-/** A curated starting point shown read-only with an item. */
-export type Reference = { label: string; url: string; kind?: string };
-
 const scenarioSchema = z.object({
   id: z.string().min(1).max(40),
   name: z.string().min(1).max(80),
@@ -50,70 +55,6 @@ const referenceSchema = z.object({
   url: z.string().min(1).max(2000),
   kind: z.string().max(80).optional(),
 });
-
-/** Offered when a roadmap has no scenarios of its own. */
-export const DEFAULT_SCENARIOS: Scenario[] = [
-  {
-    id: 'start',
-    name: 'Start or continue',
-    intro:
-      'Teach this topic directly, intuition first, then the mechanism, trade-offs and failure modes. No diagnostic questions or compulsory quiz. Pause for my doubts; when I say continue, move on.',
-  },
-  {
-    id: 'doubt',
-    name: 'Explain my doubt differently',
-    intro:
-      'I am stuck on one part of this topic. Use the doubt below if given, otherwise ask what is unclear. Reteach it from first principles with a new example or dry run. Do not quiz me.',
-  },
-  {
-    id: 'research',
-    name: 'Research deeper',
-    intro:
-      'Go deeper on this topic and its gaps. Prefer official documentation and reliable engineering sources; treat community posts as opinion. Say so when browsing is unavailable; never invent sources.',
-  },
-  {
-    id: 'questions',
-    name: 'Interview questions',
-    intro:
-      'Give the highest-value SDE II interview questions for exactly this scope, with concise model answers, likely follow-ups and common traps, in one organized batch. Do not quiz me interactively.',
-  },
-  {
-    id: 'summary',
-    name: 'Revision summary',
-    intro:
-      'Summarize only what we actually covered: mental model, mechanism, key insights, misconceptions, open questions and a short revision sheet. Mark it studied, not verified.',
-  },
-  {
-    id: 'pause',
-    name: 'Pause and checkpoint',
-    intro:
-      'I am stopping now. Summarize what we covered, my unresolved doubts and the exact next step, then write a compact RESUME CONTEXT block I can paste into a new chat. Do not mark anything complete.',
-  },
-];
-
-/**
- * The default study prompt. Placeholders: `{{topic}} {{section}} {{roadmap}} {{scope}}
- * {{checkpoint}} {{priority}} {{estimate}} {{references}} {{notes}} {{scenario}} {{extra}}`.
- */
-export const DEFAULT_PROMPT_TEMPLATE = `STUDY SESSION — {{roadmap}}
-Section: {{section}}
-Topic: {{topic}}
-Priority: {{priority}}
-Scope to cover: {{scope}}
-Done means: {{checkpoint}}
-
-Reference starting points (verify; do not pretend to have read what you cannot open):
-{{references}}
-
-My notes so far:
-{{notes}}
-
-Teach in simple Hinglish with standard English technical terms, intuition before depth, aimed at an engineer with about four years of experience preparing for SDE II interviews. Do not ask diagnostic questions or force quizzes. Distinguish studied from verified.
-
-WHAT I WANT NOW:
-{{scenario}}
-{{extra}}
-Begin now.`;
 
 /** Scenarios as the roadmap form edits them: `id | Name | intro`, one per line. */
 export function parseScenarioLines(text: string): Scenario[] {
@@ -161,12 +102,6 @@ export function parseReferenceLines(text: string): Reference[] {
   }
   return out;
 }
-export const referenceLines = (refs: Reference[] | null | undefined) =>
-  (refs ?? [])
-    .map((r) => [r.label, r.url, r.kind].filter(Boolean).join(' | '))
-    .join('\n');
-
-const PRIORITY_LABEL = { 1: 'P0', 2: 'P1', 3: 'P2' } as const;
 
 export const roadmapInput = z.object({
   id: z.string().optional(),
@@ -179,6 +114,8 @@ export const roadmapInput = z.object({
   archived: z.boolean().default(false),
   /** Grill Me may send this roadmap's items (WI-031); absent on create, so owner-made ones start off. */
   studyAi: z.boolean().optional(),
+  /** "Revise items after Done" (WI-159, ADR-040); absent leaves it as it is. */
+  revisionOn: z.boolean().optional(),
   promptTemplate: text(20000),
   scenarios: z
     .string()
@@ -220,10 +157,6 @@ export const itemInput = z.object({
     .optional()
     .transform((v) => v || null),
   askedNote: text(200),
-  nextRevisionAt: z
-    .union([z.literal(''), dateInput])
-    .optional()
-    .transform((v) => v || null),
   link: z
     .string()
     .regex(/^(|learning:[\w-]+|dsa-topic:[\w-]+|problem:[\w-]+)$/)
@@ -305,58 +238,6 @@ export function targetLabel(target: string | null, today: string) {
   return `${Math.round(days / 7)} weeks left`;
 }
 
-export type PromptItem = {
-  title: string;
-  section: string;
-  scope?: string | null;
-  checkpoint?: string | null;
-  priority?: number;
-  estimateMinutes?: number | null;
-  references?: Reference[] | null;
-  notes?: string | null;
-  url?: string | null;
-};
-/**
- * Fills a roadmap's template with one item and the chosen scenario. Pure; unknown
- * placeholders stay in the text so a typo is visible rather than silently dropped.
- */
-export function renderPrompt(
-  template: string | null | undefined,
-  roadmap: { title: string },
-  item: PromptItem,
-  scenario: Scenario,
-  extra = '',
-) {
-  const refs = [
-    ...(item.references ?? []).map(
-      (r) => `- ${r.label}: ${r.url}${r.kind ? ` (${r.kind})` : ''}`,
-    ),
-    ...(item.url ? [`- Link: ${item.url}`] : []),
-  ];
-  const values: Record<string, string> = {
-    topic: item.title,
-    section: item.section,
-    roadmap: roadmap.title,
-    scope: item.scope?.trim() || 'Not written down; use the topic title.',
-    checkpoint:
-      item.checkpoint?.trim() || 'I can explain it and apply it without notes.',
-    priority: PRIORITY_LABEL[(item.priority ?? 2) as 1 | 2 | 3],
-    estimate: item.estimateMinutes
-      ? `${item.estimateMinutes} minutes`
-      : 'not set',
-    references: refs.length ? refs.join('\n') : '- none listed',
-    notes: item.notes?.trim() || '- none yet',
-    scenario: scenario.intro,
-    extra: extra.trim()
-      ? `\nADDITIONAL CONTEXT / DOUBT / LINK:\n${extra.trim()}\n`
-      : '',
-  };
-  return (template?.trim() || DEFAULT_PROMPT_TEMPLATE)
-    .replace(/\{\{\s*([a-z]+)\s*\}\}/g, (m, key: string) => values[key] ?? m)
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-}
-
 export type SummaryItem = {
   id: string;
   title: string;
@@ -421,19 +302,6 @@ export function nextItem(items: SummaryItem[]) {
     : null;
 }
 
-/** Days until the next revision after each pass: Done → 7, then 14, 30, and 60 from there on. */
-const REVISION_DAYS = [7, 14, 30, 60] as const;
-/**
- * The next revision after a pass at `stage` (0 = just marked done). Dates are calendar labels
- * in the owner's zone; `today` is a YYYY-MM-DD day key.
- */
-export function scheduleRevision(stage: number, today: string) {
-  const index = Math.min(Math.max(stage, 0), REVISION_DAYS.length - 1);
-  return {
-    revisionStage: index + 1,
-    nextRevisionAt: new Date(shiftDay(today, REVISION_DAYS[index])),
-  };
-}
 /**
  * Whether an item of this Practice role is ever revised (WI-152, ADR-038): a reading (a
  * reference, a book chapter, the orientation guide) is read once and never has a revision.
@@ -446,13 +314,24 @@ export type RevisionItem = {
   status: ItemStatus;
   /** A reading has no revision, even with a date stored before WI-155. */
   practiceRole?: string | null;
+  /**
+   * The item's roadmap, when the reader has it (WI-159, ADR-040): a roadmap whose revision is
+   * off has nothing due, whatever its items store.
+   */
+  roadmap?: RevisingRoadmap | null;
 };
 export const revisionDay = (d: Date) => d.toISOString().slice(0, 10);
+/**
+ * 'due' or 'overdue' (the same to the owner: due) while the earliest open step's day is today
+ * or gone; 'upcoming' before it; 'none' without one. The ladder keeps `nextRevisionAt` on that
+ * step (ADR-040), so the stored date is the rule.
+ */
 export function revisionState(item: RevisionItem, today: string) {
   if (
     !item.nextRevisionAt ||
     item.status !== 'DONE' ||
-    !revisable(item.practiceRole)
+    !revisable(item.practiceRole) ||
+    (item.roadmap !== undefined && !revises(item.roadmap))
   )
     return 'none';
   const due = revisionDay(item.nextRevisionAt);
@@ -538,50 +417,40 @@ export function continueTarget<
 }
 
 /**
- * The answer to Done (WI-158, ARCH-9): a reading is just done (ADR-038); an item that comes
- * back says when, from the date it already had or the first step of the schedule.
+ * The Current study banner on /roadmap (WI-159, S): the roadmap in use (`continueTarget`, the
+ * latest activity), the part holding its next item with that part's count, and the item. Null
+ * when no live roadmap has anything left.
  */
-export function doneMessage(
-  item: {
-    practiceRole?: string | null;
-    dsaProblemId?: string | null;
-    nextRevisionAt: Date | null;
+export function currentStudy<
+  T extends Parameters<typeof continueTarget>[0][number] & {
+    title: string;
+    sections: { name: string; total: number; done: number }[];
   },
-  today: string,
-) {
-  if (!revisable(item.practiceRole) || item.dsaProblemId) return 'Done.';
-  if (item.nextRevisionAt) {
-    const day = revisionDay(item.nextRevisionAt);
-    return day > today ? `Done. Revision on ${shortDate(day)}.` : 'Done.';
-  }
-  return 'Done. Revision in 7 days.';
+>(roadmaps: T[], activity: ReadonlyMap<string, Date> = new Map()) {
+  const c = continueTarget(roadmaps, activity);
+  const r = c && roadmaps.find((x) => x.id === c.roadmapId);
+  if (!c || !r?.next) return null;
+  const at = r.sections.findIndex((s) => s.name === r.next!.section);
+  const part = r.sections[at];
+  return {
+    roadmapId: r.id,
+    roadmap: r.title,
+    part: part?.name ?? r.next.section,
+    partIndex: Math.max(at, 0),
+    done: part?.done ?? 0,
+    total: part?.total ?? 0,
+    next: { id: r.next.id, title: r.next.title },
+    href: c.href,
+  };
 }
 
 /**
- * A row's state in words, for the line under its title (WI-158, UX-6): "Due today", "Due since
- * 5 Dec", "Done 30 Oct", "Started"; nothing for an item not started. Never "overdue".
+ * The answer to Done (WI-158, ARCH-9; WI-159): a reading, a problem's item or an item on a
+ * roadmap whose revision is off is just done; when Done started the ladder, the first step's
+ * day is said.
  */
-export function rowState(
-  item: RevisionItem & { completedAt: Date | null },
-  today: string,
-  zone: string,
-): { text: string; due: boolean } | null {
-  const state = revisionState(item, today);
-  if (state === 'due' || state === 'overdue')
-    return {
-      text:
-        state === 'due'
-          ? 'Due today'
-          : `Due since ${shortDate(revisionDay(item.nextRevisionAt!))}`,
-      due: true,
-    };
-  if (item.status === 'DONE')
-    return {
-      text: item.completedAt
-        ? `Done ${shortDate(dayKey(item.completedAt, zone))}`
-        : 'Done',
-      due: false,
-    };
-  if (item.status === 'IN_PROGRESS') return { text: 'Started', due: false };
-  return null;
+export function doneMessage(ladderFrom: string | null) {
+  return ladderFrom
+    ? `Done. Revision 1 on ${weekdayDate(shiftDay(ladderFrom, 3))}.`
+    : 'Done.';
 }

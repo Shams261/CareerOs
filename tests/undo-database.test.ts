@@ -111,7 +111,11 @@ describe.skipIf(!url)('undo restores what a one-click action removed', () => {
     ]);
   });
   it('puts a reopened item back with its revision schedule, under the owner only', async () => {
-    const roadmap = await saveRoadmap(user, { title: 'Reopen roadmap' });
+    // Revision is the owner's choice per roadmap (WI-159): this one revises.
+    const roadmap = await saveRoadmap(user, {
+      title: 'Reopen roadmap',
+      revisionOn: true,
+    });
     await addItems(user, {
       roadmapId: roadmap.id,
       section: 'Backend',

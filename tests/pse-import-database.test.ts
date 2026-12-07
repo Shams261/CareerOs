@@ -10,7 +10,11 @@ import type { Bundle } from '../scripts/lib/roadmap-bundle';
 import { PSE_KEY, PSE_ROADMAP } from '../scripts/lib/pse-curriculum';
 import { setDsaSurface } from '../src/features/dsa/classify';
 import { copyCurriculum } from '../src/features/curriculum/copy';
-import { applyItemOp, saveItemNotes } from '../src/features/roadmap/service';
+import {
+  applyItemOp,
+  saveItemNotes,
+  setRoadmapRevision,
+} from '../src/features/roadmap/service';
 import { saveBlock } from '../src/features/schedule/editing';
 import { blockTargets } from '../src/features/schedule/page-data';
 import { practiceBundle } from '../e2e/practice-bundle';
@@ -132,6 +136,9 @@ describe.skipIf(!url)(
       const roadmap = await pseRoadmap();
       const item = roadmap.items[11];
       expect(item.slug).toBe('pse-12');
+      // Revision is the owner's choice per roadmap (WI-159): turned on here, so the import
+      // is seen keeping a ladder too.
+      await setRoadmapRevision(user, { id: roadmap.id, on: true }, now);
       await applyItemOp(user, { id: item.id, op: 'done' }, now);
       await saveItemNotes(user, {
         id: item.id,
@@ -240,9 +247,11 @@ describe.skipIf(!url)(
         [block.id]: {
           href: `/roadmap/${roadmap.id}?section=${encodeURIComponent(item.section)}#item-${item.id}`,
           label: 'Open the item',
-          title: item.title,
+          // Named as the screen names it, without "PSE-12 · " (WI-159, X).
+          title: 'Unfamiliar repository bug squash',
         },
       });
+      expect(item.title).toBe('PSE-12 · Unfamiliar repository bug squash');
       // Scheduling changes nothing on the item, and another owner cannot use it.
       expect(
         (await prisma.roadmapItem.findUniqueOrThrow({ where: { id: item.id } }))

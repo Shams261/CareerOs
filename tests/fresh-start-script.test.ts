@@ -39,10 +39,10 @@ const fixture = `
   INSERT INTO "JobActivity" (id,"userId","applicationId",type,"occurredAt") VALUES ('jac','u','ja','CREATED',now());
   INSERT INTO "InterviewPrepDoc" (id,"userId","applicationId",company,role,queries,content,sources) VALUES ('pd','u','ja','TEST','E',ARRAY['q'],'{}','[]');
   INSERT INTO "Roadmap" (id,"userId",title,"goalId","studyAi","updatedAt") VALUES ('rm','u','DSA patterns','g',true,now()), ('rmt','u','UAT Test – Roadmap 01 – 2026-10-22','g',false,now());
-  INSERT INTO "RoadmapItem" (id,"userId","roadmapId",section,title,status,"completedAt","nextRevisionAt","revisionStage","askedInInterview","askedNote",notes,scope,checkpoint,slug,"updatedAt")
-    VALUES ('ri','u','rm','Arrays & Hashing','1. Two Sum','DONE',now(),'2026-10-30',1,true,'Northwind','my note','Easy · pattern','Solved on my own','two-sum',now()),
-           ('rit','u','rm','Arrays & Hashing','TEST item','NOT_STARTED',null,null,0,false,null,null,null,null,null,now()),
-           ('ru','u','rmt','Section','Everything done','DONE',now(),null,0,false,null,null,null,null,null,now());
+  INSERT INTO "RoadmapItem" (id,"userId","roadmapId",section,title,status,"completedAt","nextRevisionAt","revisionStage","askedInInterview","askedNote",notes,scope,checkpoint,slug,"revisionStartedOn","revisionOutcomes","updatedAt")
+    VALUES ('ri','u','rm','Arrays & Hashing','1. Two Sum','DONE',now(),'2026-10-30',1,true,'Northwind','my note','Easy · pattern','Solved on my own','two-sum','2026-10-27','{done,"",""}',now()),
+           ('rit','u','rm','Arrays & Hashing','TEST item','NOT_STARTED',null,null,0,false,null,null,null,null,null,null,'{}',now()),
+           ('ru','u','rmt','Section','Everything done','DONE',now(),null,0,false,null,null,null,null,null,null,'{}',now());
   INSERT INTO "RevisionCard" (id,"userId","roadmapItemId",question,points) VALUES ('rc','u','ri','Why a hash map?','{a,b,c}');
   INSERT INTO "QuickNote" (id,"userId",body) VALUES ('qn','u','Call back');
   INSERT INTO "WeeklyReview" (id,"userId","weekStart","updatedAt") VALUES ('wr','u','2026-10-19',now());
@@ -137,7 +137,7 @@ describe.skipIf(!url)('scripts/fresh-start.sql', () => {
       expect(
         (
           await client.query(
-            `SELECT title, status, "completedAt", "nextRevisionAt", "revisionStage", "askedInInterview", "askedNote", notes, scope, checkpoint, slug FROM "RoadmapItem"`,
+            `SELECT title, status, "completedAt", "nextRevisionAt", "revisionStage", "revisionStartedOn", "revisionOutcomes", "askedInInterview", "askedNote", notes, scope, checkpoint, slug FROM "RoadmapItem"`,
           )
         ).rows,
       ).toEqual([
@@ -147,6 +147,9 @@ describe.skipIf(!url)('scripts/fresh-start.sql', () => {
           completedAt: null,
           nextRevisionAt: null,
           revisionStage: 0,
+          // WI-159: the item's revision ladder goes back to none too.
+          revisionStartedOn: null,
+          revisionOutcomes: [],
           askedInInterview: false,
           askedNote: null,
           notes: null,

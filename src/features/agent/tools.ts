@@ -274,6 +274,9 @@ async function getRoadmaps(user: ScheduleUser, now: Date) {
       title: true,
       studyAi: true,
       surface: true,
+      // A roadmap whose revision is off has nothing due (WI-159, ADR-040).
+      key: true,
+      revisionOn: true,
       items: {
         select: {
           title: true,
@@ -302,7 +305,11 @@ async function getRoadmaps(user: ScheduleUser, now: Date) {
           .sort((a, b) => a.priority - b.priority)[0];
       // A reading never has a revision (ADR-038).
       const due = items
-        .filter((i) => ['due', 'overdue'].includes(revisionState(i, today)))
+        .filter((i) =>
+          ['due', 'overdue'].includes(
+            revisionState({ ...i, roadmap: r }, today),
+          ),
+        )
         .sort((a, b) => +a.nextRevisionAt! - +b.nextRevisionAt!);
       return {
         title: r.title,

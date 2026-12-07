@@ -15,7 +15,7 @@ import {
   startGoal,
 } from './goals';
 import { progressWords } from '@/features/week/domain';
-import { addOwnGoal } from '@/features/week/service';
+import { addLinkedGoal, addOwnGoal } from '@/features/week/service';
 import { UserError } from '@/lib/action-error';
 import { weekOf } from '@/lib/day';
 import { weekdayDate } from '@/lib/time';
@@ -158,5 +158,37 @@ export async function scheduleGoalAction(_state: ActionState, form: FormData) {
     const planned = await scheduleGoal(await owner(), Object.fromEntries(form));
     const at = String(form.get('startLocal') ?? '');
     return `On ${weekdayDate(planned.day)}${at ? ` at ${at}` : ''}.`;
+  });
+}
+
+/**
+ * "Add to this week" on a roadmap item or a lesson (WI-159, the owner's decision 4): the one way
+ * to make it a goal, with a day and a time if the owner gives them. A time needs a day; the
+ * goal is the week's linked goal, and the time is its occurrence on that day. A second press
+ * says so plainly (WI-158).
+ */
+export async function addToWeekAction(_state: ActionState, form: FormData) {
+  return perform(async () => {
+    const user = await owner();
+    const day = String(form.get('day') ?? '');
+    const at = String(form.get('startLocal') ?? '');
+    if (at && !day) throw new UserError('Choose a day for that time.');
+    const goal = await addLinkedGoal(
+      user,
+      { target: form.get('target'), ...(day ? { day } : {}) },
+      new Date(),
+      'answer',
+    );
+    if (goal.already) return 'Already in this week.';
+    if (at)
+      await scheduleGoal(user, {
+        goalId: goal.id,
+        day,
+        startLocal: at,
+        minutes: form.get('minutes') || undefined,
+        allowOverlap: true,
+      });
+    if (!day) return 'Added to this week.';
+    return `Added to this week, on ${weekdayDate(day)}${at ? ` at ${at}` : ''}.`;
   });
 }

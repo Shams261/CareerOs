@@ -1,10 +1,27 @@
 'use server';
-import { failure } from '@/server/action';
+import { failure, runAction } from '@/server/action';
 import { revalidatePath } from 'next/cache';
 import { owner } from '@/server/db';
 import { forgetAll } from '@/server/memo';
 import type { ActionState } from '@/lib/action-state';
-import { restoreCurriculum } from './service';
+import { addReadyRoadmap, restoreCurriculum } from './service';
+
+/**
+ * "Add" on a ready roadmap (WI-159): copied once, under the lock; a second press adds nothing
+ * and says so.
+ */
+export async function addReadyRoadmapAction(_s: ActionState, f: FormData) {
+  return runAction(
+    async () => {
+      const title = String(f.get('title') ?? '');
+      const r = await addReadyRoadmap(await owner(), { title });
+      if (!r.roadmaps && !r.items && !r.unarchived)
+        return `${title} is already here.`;
+      return `Added ${title}${r.items ? ` · ${r.items} item${r.items === 1 ? '' : 's'}` : ''}.`;
+    },
+    { area: 'curriculum' },
+  );
+}
 
 const count = (n: number, word: string) =>
   n ? `${n} ${word}${n === 1 ? '' : 's'}` : '';

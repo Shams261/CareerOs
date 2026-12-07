@@ -499,7 +499,13 @@ describe.skipIf(!url)('Rumi’s cards (WI-103, PostgreSQL)', () => {
   // WI-118: the four new cards.
   it('marks a roadmap item it found, refuses one that follows Practice, and Undo puts it back', async () => {
     const roadmap = await prisma.roadmap.create({
-      data: { userId: user.id, title: 'Backend', studyAi: true },
+      // Revision is the owner's choice per roadmap (WI-159): this one revises.
+      data: {
+        userId: user.id,
+        title: 'Backend',
+        studyAi: true,
+        revisionOn: true,
+      },
     });
     const item = await prisma.roadmapItem.create({
       data: {

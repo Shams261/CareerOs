@@ -1,7 +1,7 @@
 'use client';
 import { useId, useState, useSyncExternalStore } from 'react';
 import { Check, Copy } from 'lucide-react';
-import { renderPrompt, type PromptItem, type Scenario } from './domain';
+import { renderPrompt, type PromptItem, type Scenario } from './prompt';
 import { cn } from '@/lib/utils';
 import { buttonProps } from '@/components/ui/button-class';
 import { FORM_SUCCESS } from '@/components/ui/classes';

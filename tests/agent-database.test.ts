@@ -220,7 +220,13 @@ describe.skipIf(!url)('Ask Rumi (PostgreSQL)', () => {
       },
     });
     const shared = await prisma.roadmap.create({
-      data: { userId: owner, title: `System design${label}`, studyAi: true },
+      // Revision is the owner's choice per roadmap (WI-159): this one revises.
+      data: {
+        userId: owner,
+        title: `System design${label}`,
+        studyAi: true,
+        revisionOn: true,
+      },
     });
     const hidden = await prisma.roadmap.create({
       data: { userId: owner, title: 'PRIVATE-ROADMAP', studyAi: false },

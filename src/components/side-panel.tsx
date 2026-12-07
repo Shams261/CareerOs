@@ -142,8 +142,13 @@ export function SidePanel({
   const url = `${pathname}?${search.toString()}`;
   const seenUrl = useRef(url);
   // A link that ends in the panel's id (`/dsa#revision-queue`) opens it on arrival (WI-063).
+  // The hash is used up (WI-159): a refresh or Back does not open the panel a second time.
   useEffect(() => {
-    if (window.location.hash === `#${id}`) openPanel(id, null);
+    if (window.location.hash !== `#${id}`) return;
+    openPanel(id, null);
+    const url = new URL(window.location.href);
+    url.hash = '';
+    window.history.replaceState(null, '', url);
   }, [id]);
   // Navigating away (a chain day, a link in a row) closes the panel.
   useEffect(() => {

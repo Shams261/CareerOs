@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { usePendingRegion } from '@/components/pending-region';
 import { ITEM_FILTERS } from '@/components/ui/classes';
 
-/** Search and Show for the outline (WI-084: the whole roadmap); state lives in the URL. */
+/** Search and Show for a part's rows (WI-084; no priority since WI-159); state lives in the URL. */
 export function ItemFilters({ q, show }: { q: string; show: string }) {
   const router = useRouter();
   const { start } = usePendingRegion();
@@ -41,10 +41,10 @@ export function ItemFilters({ q, show }: { q: string; show: string }) {
       }}
     >
       <label>
-        <span className="sr-only">Search this roadmap</span>
+        <span className="sr-only">Search this part</span>
         <input
           type="search"
-          placeholder="Search this roadmap"
+          placeholder="Search this part"
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
@@ -54,7 +54,6 @@ export function ItemFilters({ q, show }: { q: string; show: string }) {
         <select value={show} onChange={(e) => apply({ show: e.target.value })}>
           <option value="all">Everything</option>
           <option value="open">Not done</option>
-          <option value="p0">P0 not done</option>
           <option value="revision">Due for revision</option>
           <option value="asked">Asked in interviews</option>
         </select>

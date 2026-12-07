@@ -1,5 +1,4 @@
 'use client';
-import { useState } from 'react';
 import Link from 'next/link';
 import {
   Bell,
@@ -17,8 +16,7 @@ import {
 } from '@/server/actions';
 import { clearToDoAction } from './actions';
 import { todoKey } from './bell';
-import { attentionPage, type AttentionItem } from './domain';
-import { buttonProps } from '@/components/ui/button-class';
+import type { AttentionItem } from './domain';
 import {
   ATTENTION_CHEVRON,
   ATTENTION_CONTEXT,
@@ -28,7 +26,6 @@ import {
   ATTENTION_MAIN,
   ATTENTION_ROW,
   ATTENTION_TITLE,
-  MUTED,
   PLAIN_LIST,
   ui,
 } from '@/components/ui/classes';
@@ -201,47 +198,6 @@ export function BellLists({
           <p className="m-0 text-[0.92rem] text-meta">Nothing waits for you.</p>
         )}
       </section>
-    </>
-  );
-}
-
-/** The full queue, twenty rows at a time, in the attention panel. */
-export function AttentionPages({ items }: { items: AttentionItem[] }) {
-  const [page, setPage] = useState(1);
-  const view = attentionPage(items, page);
-  return (
-    <>
-      <ul className={ui(PLAIN_LIST, 'look:m-0')}>
-        {view.items.map((item) => (
-          <AttentionRow key={item.id} item={item} />
-        ))}
-      </ul>
-      {view.pages > 1 && (
-        <nav
-          className="mt-3 flex items-center justify-between gap-3"
-          aria-label="Attention pages"
-        >
-          <button
-            type="button"
-            {...buttonProps({ variant: 'secondary', size: 'small' })}
-            disabled={view.page === 1}
-            onClick={() => setPage(view.page - 1)}
-          >
-            Previous
-          </button>
-          <span className={MUTED}>
-            Page {view.page} of {view.pages}
-          </span>
-          <button
-            type="button"
-            {...buttonProps({ variant: 'secondary', size: 'small' })}
-            disabled={view.page === view.pages}
-            onClick={() => setPage(view.page + 1)}
-          >
-            Next
-          </button>
-        </nav>
-      )}
     </>
   );
 }

@@ -14,12 +14,15 @@ export function StartTarget({
   title,
   variant = 'primary',
   compact = false,
+  minutes = 25,
 }: {
   /** "problem:<id>" or "lesson:<id>". */
   target: string;
   title: string;
   variant?: 'primary' | 'secondary';
   compact?: boolean;
+  /** The length chosen first (WI-159: a roadmap item's estimate when it is one of them). */
+  minutes?: number;
 }) {
   return (
     <ActionForm action={startTargetAction} label={`Start ${title}`} toast>
@@ -44,7 +47,7 @@ export function StartTarget({
             <span className="sr-only">Session length</span>
             <select
               name="minutes"
-              defaultValue="25"
+              defaultValue={String(minutes)}
               className="m-0 h-10 min-h-10 w-auto rounded-md py-0 pr-8 pl-3 text-[13px] font-semibold text-ink pointer-coarse:h-11 pointer-coarse:min-h-11"
             >
               {[15, 25, 45, 60, 90].map((m) => (

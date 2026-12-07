@@ -228,6 +228,7 @@ export async function searchCommands(
             studyAi: true,
             key: true,
             surface: true,
+            revisionOn: true,
           },
         },
       },
@@ -281,7 +282,8 @@ export async function searchCommands(
         title: i.title,
         meta,
         href,
-        press: `#item-${i.id} [data-grill-open]`,
+        // The open row's own control (WI-159: rows are `#week-item-…`; `#item-` never matched).
+        press: `#week-item-${i.id} [data-grill-open]`,
         explicit: true,
       });
     if (
@@ -297,7 +299,7 @@ export async function searchCommands(
         title: i.title,
         meta,
         href,
-        press: `#item-${i.id} [data-listen-open]`,
+        press: `#week-item-${i.id} [data-listen-open]`,
         explicit: true,
       });
     // A problem item is the same thing as its Practice problem: one row, the problem's (WI-046).

@@ -11,24 +11,28 @@ import {
 /** WI-158: the Roadmap's small fixes, checked in their source where no runtime test reaches. */
 const src = (f: string) => readFileSync(join(process.cwd(), 'src', f), 'utf8');
 
+// WI-159 drew the item as Practice's lesson row (`item-list.tsx`, shared by both pages) and
+// took the Schedule form and the page menu away; these checks follow the rule to its new file.
 describe('studying changes nothing by itself (WI-158, F)', () => {
   it('copying the prompt or opening a reference never starts the item', () => {
-    const body = src('features/roadmap/item-body.tsx');
-    expect(body).not.toMatch(/autoStart|onCopy|startRef/);
-    // Start is one explicit press in the item's menu, nowhere else.
-    expect(body.match(/value="start"/g)).toHaveLength(1);
-    expect(body).toMatch(/value="start">\s*Mark started/);
+    const list = src('features/roadmap/item-list.tsx');
+    expect(list).not.toMatch(/autoStart|onCopy|startRef/);
+    // Nothing marks an item started but Start itself (WI-159's polish: "Mark started" left the
+    // ⋯, Start makes the goal and the session); copying the prompt never does.
+    expect(list).not.toMatch(/value="start"/);
+    expect(list).not.toMatch(/Mark started/);
     expect(src('features/roadmap/study-prompt.tsx')).not.toMatch(/onCopy/);
   });
   it('a reading is never told about a revision', () => {
-    const body = src('features/roadmap/item-body.tsx');
-    // Both places that say it ask the row first (`revisable`, computed by the page).
-    expect(body.match(/Revision 7 days after done/g)).toHaveLength(2);
-    expect(
-      body.match(/row\.revises && !practice && status !== 'DONE'/g),
-    ).toHaveLength(2);
-    expect(src('app/roadmap/[id]/page.tsx')).toMatch(
-      /revises: revisable\(item\.practiceRole\)/,
+    // No row says a revision is coming; a reading has no ladder (`ownsRevision`).
+    expect(src('features/roadmap/item-list.tsx')).not.toMatch(
+      /Revision 7 days/,
+    );
+    expect(src('features/roadmap/ladder.ts')).toMatch(
+      /i\.practiceRole !== 'RESOURCE' && !i\.dsaProblemId/,
+    );
+    expect(src('features/roadmap/rows.ts')).toMatch(
+      /itemLadder\(item, roadmap, today, user\.timezone\)/,
     );
   });
 });
@@ -43,23 +47,28 @@ describe('small fixes on the Roadmap pages (WI-158, O and P)', () => {
       /<QuietBoundary name="Grill Me">\s*<Suspense/,
     );
   });
-  it('the page menu has its own name, and the phone targets their room', () => {
+  it('the roadmap menu has its own name, and the phone targets their room', () => {
+    // The one-item page menu is gone (WI-159, U); the roadmap's ⋯ names the roadmap.
     for (const page of ['app/roadmap/page.tsx', 'app/roadmap/[id]/page.tsx'])
-      expect(src(page)).toMatch(/<UtilityMenu label="Roadmap options">/);
-    const week = src('app/roadmap/[id]/page.tsx');
-    expect(week).toMatch(/look:inline-flex look:min-h-11/);
-    // The weeks' foot: previous, back and next.
-    expect(week.match(/inline-flex min-h-11 items-center/g)?.length).toBe(3);
+      expect(src(page)).not.toMatch(/UtilityMenu/);
+    const part = src('app/roadmap/[id]/page.tsx');
+    expect(part).toMatch(
+      /<MoreMenu label=\{`More for \$\{roadmap\.title\}`\}>/,
+    );
+    // The breadcrumb's two links and the parts' foot: previous, back and next.
+    expect(part.match(/inline-flex min-h-11 items-center/g)?.length).toBe(5);
     expect(src('features/roadmap/study-prompt.tsx')).toMatch(/phone:min-h-11/);
   });
-  it('Schedule says Add goal with 24-hour times; Mark done has its gap', () => {
-    const form = src('features/schedule/target-form.tsx');
-    expect(form).toMatch(/>Add goal</);
-    expect(form).not.toMatch(/Add to the plan/);
-    expect(form).toMatch(/clock24/);
-    expect(
-      src('features/roadmap/item-body.tsx').match(/'gap-1\.5'/g),
-    ).toHaveLength(2);
+  it('one way to make an item a goal, with a 24-hour time; Done has its gap', () => {
+    const list = src('features/roadmap/item-list.tsx');
+    expect(list).not.toMatch(/Schedule/);
+    expect(list).toMatch(/action=\{addToWeekAction\}/);
+    expect(list).toMatch(/name="startLocal" type="time"/);
+    // The one word for finishing (WI-159's polish), its tick a little apart from it.
+    expect(list).toMatch(
+      /className=\{cn\(ACTION, 'gap-1\.5'\)\}\s*>\s*<Check size=\{15\} aria-hidden="true" \/> Done\s*</,
+    );
+    expect(list).not.toMatch(/Mark done/);
   });
   it('a paste of items is one statement inside the lock', () => {
     const service = src('features/roadmap/service.ts');
@@ -96,7 +105,7 @@ describe('one toast at a time (WI-158, N)', () => {
     const outlet = src('components/feedback-outlet.tsx');
     expect(outlet).toMatch(/if \(floating\) clearToasts\(\)/);
     expect(outlet).toMatch(/onToast\(\(\) => setShown\(null\)\)/);
-    expect(src('features/roadmap/week-items.tsx')).toMatch(
+    expect(src('features/roadmap/item-list.tsx')).toMatch(
       /className=\{FLOAT\} floating/,
     );
   });

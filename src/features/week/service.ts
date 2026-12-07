@@ -21,6 +21,7 @@ import {
   type GoalChange,
 } from './domain';
 import { carryTo } from './close';
+import { shownTitle } from '@/lib/item-href';
 
 type Tx = Prisma.TransactionClient;
 const date = (d: string) => new Date(d);
@@ -163,7 +164,8 @@ export async function addLinkedGoal(
         throw new UserError(
           'That topic is already done. Reopen it to study it again.',
         );
-      else title = item.title;
+      // The goal is named as the screen names the item (WI-159, X): no code prefix.
+      else title = shownTitle(item.title);
     }
     if (kind === 'problem') {
       const problem = await tx.dsaProblem.findFirst({
@@ -188,7 +190,9 @@ export async function addLinkedGoal(
     if (same && repeat === 'answer') return { ...same, already: true };
     if (same) throw new UserError('That is already one of this week’s goals.');
     const room = await checkRoom(tx, user.id, week);
-    if (room.full) throw new UserError(FULL);
+    // As Goal's add box (2026-12-05; WI-159 for an item): when the week's seven are chosen, a
+    // goal for a day is still taken, as that day's alone (not listed).
+    if (room.full && !input.day) throw new UserError(FULL);
     const created = await tx.weekGoal.create({
       data: {
         userId: user.id,
@@ -197,6 +201,7 @@ export async function addLinkedGoal(
         ...link,
         independent: kind === 'problem' && input.independent,
         day: input.day ? date(input.day) : null,
+        listed: !room.full,
         ordering: room.count,
       },
     });

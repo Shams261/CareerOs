@@ -89,7 +89,8 @@ DELETE FROM "Goal" WHERE pg_temp.is_test(title);
 -- The curriculum back at zero.
 UPDATE "RoadmapItem" SET
   status = 'NOT_STARTED', "completedAt" = NULL, "nextRevisionAt" = NULL, "revisionStage" = 0,
-  "lastRevisedAt" = NULL, "askedInInterview" = false, "askedNote" = NULL, notes = NULL;
+  "lastRevisedAt" = NULL, "revisionStartedOn" = NULL, "revisionOutcomes" = '{}',
+  "askedInInterview" = false, "askedNote" = NULL, notes = NULL;
 UPDATE "DsaProblem" SET
   confidence = 'RED', "lastAttemptedAt" = NULL, "nextRevisionAt" = NULL, "attemptsCount" = 0,
   "revisionStage" = 0, "revisionManual" = false, "revisionStartedOn" = NULL, "revisionOutcomes" = '{}';

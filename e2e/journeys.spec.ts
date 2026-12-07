@@ -293,35 +293,33 @@ test('a goal for today runs through Focus to Done', async ({ page }) => {
 
 test('a roadmap item is added and marked done', async ({ page }) => {
   await page.goto('/roadmap');
-  // The Target moved to Goal (WI-152): this page is the roadmaps alone.
+  // The Target moved to Goal (WI-152): this page is the roadmaps alone; its title is in the
+  // header's band with Add a roadmap beside it (WI-159, U).
   await expect(
     page.getByRole('heading', { name: 'Roadmap', level: 1 }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Add your own roadmap' }).click();
-  await page.getByLabel('Title').fill('System design');
-  await page.getByRole('button', { name: 'Create roadmap' }).click();
-  // The roadmap is a band that opens to its weeks; its last row adds items.
-  const band = page.getByRole('button', { name: /System design/ });
-  await expect(band).toBeVisible();
-  await accessible(page);
-  await band.click();
-  await page
-    .getByRole('button', { name: /Add a week or items to System design/ })
-    .click();
+  // The header's button; an empty workspace also offers it as its one primary.
+  await page.getByRole('button', { name: 'Add a roadmap' }).first().click();
+  const create = page.getByRole('form', { name: 'New roadmap' });
+  await create.getByLabel('Title').fill('System design');
+  await create.getByRole('button', { name: 'Create roadmap' }).click();
+  // Created, it opens as its own page with Add items open (WI-159, Y).
+  await page.waitForURL(/\/roadmap\/[a-z0-9]+(#add-items)?$/);
   const add = page.getByRole('form', { name: 'Add items' });
-  await add.getByLabel('Section').fill('Building blocks');
+  await expect(add).toBeVisible();
+  await add.getByLabel('Part').fill('Building blocks');
   await add
     .getByRole('textbox', { name: /^Items, one per line/ })
     .fill('Consistent hashing\n? Design a rate limiter');
   await add.getByRole('button', { name: 'Add items' }).click();
+  await expect(add).toContainText('2 items added.');
   await page.keyboard.press('Escape');
-  // The new week lists under the band and opens as its own page.
-  await page.getByRole('link', { name: /Building blocks/ }).click();
+  // The new part is the page: its name, its count, its rows.
   await expect(
     page.getByRole('heading', { level: 1, name: 'Building blocks' }),
   ).toBeVisible();
   await expect(page.getByText('0 done · 2 left')).toBeVisible();
-  // The first item still to do is open on arrival, as a card with one primary.
+  // The first item still to do is open on arrival: Done when, Start, Done and ⋯ (WI-159).
   const first = page.locator('[data-week-item]', {
     hasText: 'Consistent hashing',
   });
@@ -329,15 +327,26 @@ test('a roadmap item is added and marked done', async ({ page }) => {
   await expect(
     first.getByRole('button', { name: /Not started: Consistent hashing/ }),
   ).toHaveAttribute('aria-expanded', 'true');
-  await first.getByRole('button', { name: 'Mark done' }).click();
+  await expect(
+    first.getByRole('button', { name: 'Start', exact: true }),
+  ).toBeVisible();
+  // No priority badge, no "Not started" pill, no revision line (WI-159, X).
+  await expect(first).not.toContainText(/P0|P1|Revision 7 days/);
+  // One word for finishing, as on Home and Goal (WI-159's polish): Done.
+  await expect(first.getByRole('button', { name: 'Mark done' })).toHaveCount(0);
+  await first.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page.getByText('1 done · 1 left')).toBeVisible();
   await expect(first).toHaveAttribute('data-status', 'done');
-  // Mark done opens the next item left; its answer floats in view with Undo (WI-089).
-  await expect(
-    page.locator('[data-week-item]', { hasText: 'Design a rate limiter' }),
-  ).toHaveAttribute('data-open', 'true');
+  // Done leaves the row where it is and marks the next one Up next; its answer floats in view
+  // with Undo (WI-089, WI-159).
+  await expect(first).toHaveAttribute('data-open', 'true');
+  const second = page.locator('[data-week-item]', {
+    hasText: 'Design a rate limiter',
+  });
+  await expect(second).toHaveAttribute('data-up-next', 'true');
+  await expect(second).toContainText('Up next');
   await expect(page.getByRole('button', { name: 'Undo' })).toBeInViewport();
-  // The browser tab names the week (WI-089).
+  // The browser tab names the part (WI-089).
   await expect(page).toHaveTitle(/^Building blocks · System design/);
   await accessible(page);
   await fitsPhone(page, page.url().replace(/^https?:\/\/[^/]+/, ''));
@@ -349,7 +358,8 @@ test('a roadmap item is added and marked done', async ({ page }) => {
   await page.reload();
   const open = page.locator('[data-week-item][data-open]');
   await open.getByRole('button', { name: /^More for / }).click();
-  const menu = open.locator('[data-ui="more-menu-items"]');
+  // The row has two menus since WI-159's polish (More prompts and ⋯): the one open.
+  const menu = open.locator('[data-ui="more-menu-items"]:visible');
   await expect(menu).toBeVisible();
   const box = (await menu.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
@@ -612,35 +622,62 @@ test('a move card is applied and undone', async ({ page }) => {
   ).toContainText('00:40');
 });
 
-test('a roadmap item is studied with Rumi: Grill me as a card, Explain it as a question', async ({
+test('a roadmap item is studied with Rumi: Quiz me as a card, Explain it as a question', async ({
   page,
 }) => {
   // WI-144: one way to study with help, after Rumi's journeys have run the AI check. The
-  // week is the one the roadmap journey made.
+  // part is the one the roadmap journey made.
   await page.goto('/roadmap');
-  // The band stays open as the roadmap journey left it; open it only if it is closed.
-  const band = page.locator('button[aria-controls^="roadmap-sections-"]', {
-    hasText: 'System design',
-  });
-  await expect(band).toBeVisible();
-  if ((await band.getAttribute('aria-expanded')) !== 'true') await band.click();
-  const week = page.getByRole('link', { name: /Building blocks/ });
-  await week.click();
-  // A roadmap the owner makes has Study AI off; the owner turns it on in Edit roadmap.
+  // The roadmap is a section that opens to its parts (WI-159, U); open it if it is closed.
+  const section = page.locator('[data-roadmap]', { hasText: 'System design' });
+  const heading = section.getByRole('button', { name: /^System design/ });
+  await expect(heading).toBeVisible();
+  // A section row has no ⋯ of its own (WI-159's polish): the roadmap's menu is on its page.
+  await expect(section.getByRole('button', { name: /^More for / })).toHaveCount(
+    0,
+  );
+  if ((await heading.getAttribute('aria-expanded')) !== 'true')
+    await heading.click();
+  await section.getByRole('link', { name: /Building blocks/ }).click();
   await page.waitForLoadState('networkidle');
-  // The page's menu has its own name beside the tab bar's More (WI-158).
-  await page.getByRole('button', { name: 'More: Roadmap options' }).click();
+  // A roadmap the owner makes has Study AI off; the owner turns it on in Edit roadmap, under
+  // Advanced, and Revise items after Done beside the title (WI-159, decisions 2 and 3).
+  await page.getByRole('button', { name: 'More for System design' }).click();
   await page.getByRole('button', { name: 'Edit roadmap' }).click();
   const edit = page.getByRole('form', { name: 'Edit roadmap System design' });
+  await expect(edit.getByLabel(/Study AI/)).toBeHidden();
+  await edit.getByRole('button', { name: 'Advanced' }).click();
+  await expect(edit).toContainText('id | Name | instruction');
   await edit.getByLabel(/Study AI/).check();
+  await edit.getByLabel('Revise items after Done').check();
   await edit.getByRole('button', { name: 'Save roadmap' }).click();
   await expect(edit).toContainText(/Saved|saved/);
   await page.reload();
   const item = page.locator('[data-week-item][data-open]');
   await expect(item).toContainText('Design a rate limiter');
-  await expect(item).toContainText('Ask Rumi');
-  await expect(item.getByText('Copy the study prompt')).toBeVisible();
-  await item.getByRole('button', { name: 'Grill me on this' }).click();
+  // The prompt is one press on the row; the ⋯ holds exactly Ask Rumi, Add to this week, Asked
+  // in an interview, Edit and Remove, in that order (WI-159's polish).
+  await expect(item.getByRole('button', { name: 'Copy prompt' })).toBeVisible();
+  await item.getByRole('button', { name: /^More for / }).click();
+  await expect(
+    item.locator('[data-ui="more-menu-items"]:visible').getByRole('button'),
+  ).toHaveText([
+    'Ask Rumi',
+    'Add to this week',
+    'Asked in an interview',
+    'Edit',
+    'Remove',
+  ]);
+  // Ask Rumi is one entry; its choices open in place.
+  await item.getByRole('button', { name: 'Ask Rumi', exact: true }).click();
+  const choices = page.getByRole('dialog', {
+    name: 'Ask Rumi about Design a rate limiter',
+  });
+  await expect(choices.getByRole('button')).toContainText([
+    'Quiz me',
+    'Explain it',
+  ]);
+  await choices.getByRole('button', { name: 'Quiz me' }).click();
   const drawer = page.getByRole('dialog', { name: 'Ask Rumi' });
   const card = drawer.getByRole('region', {
     name: 'Grill me · Design a rate limiter',
@@ -657,10 +694,75 @@ test('a roadmap item is studied with Rumi: Grill me as a card, Explain it as a q
   await page.keyboard.press('Escape');
   await expect(drawer).toBeHidden();
   await expect(item).toHaveAttribute('data-open', 'true');
-  await item.getByRole('button', { name: 'Explain it' }).click();
+  await item.getByRole('button', { name: /^More for / }).click();
+  await item.getByRole('button', { name: 'Ask Rumi', exact: true }).click();
+  await choices.getByRole('button', { name: 'Explain it' }).click();
   await expect(
     drawer.locator('article[data-role="owner"]').last(),
   ).toContainText('Explain Design a rate limiter', { timeout: 10_000 });
+  await page.keyboard.press('Escape');
+
+  // Revision on (ADR-040): the item done before it gets its three dates from that day; the
+  // owner completes a step with its select, and nothing is due before its day.
+  const done = page.locator('[data-week-item]', {
+    hasText: 'Consistent hashing',
+  });
+  await done.locator('button[data-item]').click();
+  const steps = done.locator('[data-revision-step]');
+  await expect(steps).toHaveCount(3);
+  await expect(done).not.toContainText('· due');
+  await steps.first().getByLabel('Revision 1 status').selectOption('done');
+  await expect(done).toContainText('Revision 1 completed.');
+  // Kept: after a reload the row (closed on arrival, it is done) opens to the same choice.
+  await page.reload();
+  await done.locator('button[data-item]').click();
+  await expect(done.locator('[data-revision-step="1"] select')).toHaveValue(
+    'done',
+  );
+  await accessible(page);
+  // A done item offers Not done where Done was; "Mark started" is gone, Start covers it
+  // (WI-159's polish).
+  await expect(
+    done.getByRole('button', { name: 'Not done', exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText('Mark started')).toHaveCount(0);
+  // Edit roadmap, the revision switch and Remove roadmap are in the part page's own ⋯.
+  const head = page.locator('[data-ui="roadmap-head"]');
+  await head.getByRole('button', { name: 'More for System design' }).click();
+  await expect(
+    head.getByRole('button', { name: 'Revise items after Done' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(
+    head.getByRole('button', { name: 'Edit roadmap' }),
+  ).toBeVisible();
+  await expect(
+    head.getByRole('button', { name: 'Remove roadmap' }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  // Asked, Edit and Remove from the item's ⋯; Remove is taken back with Undo.
+  const rate = page.locator('[data-week-item]', {
+    hasText: 'Design a rate limiter',
+  });
+  const rateMore = rate.getByRole('button', { name: /^More for / });
+  await rate.locator('button[data-item]').click();
+  await rateMore.click();
+  await rate.getByRole('button', { name: 'Asked in an interview' }).click();
+  await expect(rate.getByLabel('Asked at')).toBeVisible();
+  await expect(rate.locator('button[data-item]')).toContainText('Asked');
+  await rateMore.click();
+  await rate.getByRole('button', { name: 'Asked in an interview' }).click();
+  await expect(rate.getByLabel('Asked at')).toHaveCount(0);
+  await rateMore.click();
+  await rate.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(
+    page.getByRole('dialog', { name: 'Edit Design a rate limiter' }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await rateMore.click();
+  await rate.getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(rate).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(rate).toHaveCount(1);
 });
 
 test('the microphone shows only after consent and fills the composer', async ({
@@ -1456,7 +1558,7 @@ test('Practice holds the DSA curriculum: three phases, lessons, due today and th
   await fitsPhone(page, `/dsa/learn/${ids.lessonId}`);
 });
 
-test('a practical engineering item: copy the exercise prompt, schedule, finish with a takeaway', async ({
+test('a practical engineering item: copy the exercise prompt, add it to this week, Start, finish from Focus', async ({
   page,
 }) => {
   // WI-148. The roadmap came with the curriculum in the journey above. Nothing is stored for
@@ -1465,96 +1567,144 @@ test('a practical engineering item: copy the exercise prompt, schedule, finish w
   await expect(
     page.getByText('Practical Software Engineering').first(),
   ).toBeVisible();
+  // WI-159 (decision 5): a ready roadmap the workspace does not have yet is one press away.
+  await page.getByRole('button', { name: 'Add a ready roadmap' }).click();
+  const ready = page.getByRole('list', { name: 'Ready roadmaps' });
+  await expect(ready.locator('[data-ready-roadmap]')).toHaveCount(1);
+  await expect(ready).toContainText('Interview stories');
+  await expect(ready).toContainText('2 items');
+  await ready.getByRole('button', { name: 'Add Interview stories' }).click();
+  await expect(
+    page.locator('[data-roadmap]', { hasText: 'Interview stories' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Add a ready roadmap' }),
+  ).toHaveCount(0);
+  await accessible(page);
+
   await page.goto(
     `/roadmap/${pse.id}?section=${encodeURIComponent('03 · Debugging & Bug Squash')}`,
   );
+  // The part's own name (WI-159, U: "Part 03", never "week"), the code prefix left out (X).
   await expect(
-    page.getByRole('heading', {
-      name: '03 · Debugging & Bug Squash',
-      level: 1,
-    }),
+    page.getByRole('heading', { name: 'Debugging & Bug Squash', level: 1 }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Part 03 of 10' }),
   ).toBeVisible();
   const row = page.locator('[id^="week-item-"]', {
-    hasText: 'PSE-12 · Unfamiliar repository bug squash',
+    hasText: 'Unfamiliar repository bug squash',
   });
+  await expect(row).not.toContainText('PSE-12');
   const toggle = row.locator('button[data-item]');
   if ((await toggle.getAttribute('aria-expanded')) !== 'true')
     await toggle.click();
   await expect(row).toContainText('Done when');
-  await expect(row).toContainText('Time box: 90 minutes');
-  await expect(row).toContainText('Tool mode: Independent');
-  // The prompt's stages are the roadmap's scenarios; the first one generates the exercise.
-  const scenario = row.getByLabel('Scenario');
-  await expect(scenario.locator('option')).toHaveText([
-    'Generate the exercise',
-    'A harder variant',
+  // The specification is on the row as one line, "Covers:", a long one opened with "more"
+  // (WI-159's polish; no Details toggle).
+  const covers = row.locator('[data-ui="item-covers"]');
+  await expect(covers).toContainText('Covers:');
+  await expect(row.getByRole('button', { name: 'Details' })).toHaveCount(0);
+  const more = covers.getByRole('button', { name: /^more/ });
+  if (await more.count()) await more.click();
+  await expect(covers).toContainText('Time box: 90 minutes');
+  await expect(covers).toContainText('Tool mode: Independent');
+  // The prompt's first stage generates the exercise and is one press, Copy prompt; its three
+  // follow-ups are under the caret beside it (WI-159, decision 3, and its polish); the whole
+  // list is in Edit roadmap → Advanced.
+  const copied = row
+    .getByText('Copied · paste it into Claude or ChatGPT')
+    .or(page.getByLabel(/Clipboard unavailable here/));
+  const byHand = page.getByRole('dialog', { name: 'Copy the prompt' });
+  await row.getByRole('button', { name: 'More prompts' }).click();
+  const prompts = row.locator('[data-ui="more-menu-items"]:visible');
+  await expect(prompts.getByRole('button')).toHaveText([
     'Hint, not the answer',
-    'Play the interviewer',
     'Review my work',
     'Debrief and takeaway',
-    'What companies ask now',
   ]);
-  await row.getByRole('button', { name: /Copy the study prompt/ }).click();
+  await prompts.getByRole('button', { name: 'Review my work' }).click();
   // Copied, or shown to copy by hand where the clipboard is unavailable.
-  await expect(
-    row
-      .getByText('Copied. Paste it into Claude or ChatGPT.')
-      .or(row.getByLabel(/Clipboard unavailable here/)),
-  ).toBeVisible();
+  await expect(copied).toBeVisible();
+  if (await byHand.isVisible()) await page.keyboard.press('Escape');
+  await row.getByRole('button', { name: 'Copy prompt', exact: true }).click();
+  await expect(copied).toBeVisible();
+  if (await byHand.isVisible()) await page.keyboard.press('Escape');
   // Copying the prompt studies nothing by itself: the item is still not started (WI-158).
+  await expect(row).toHaveAttribute('data-status', 'not_started');
+  // The breadcrumb leads back to this roadmap on the Roadmap page (WI-158, WI-159).
+  const crumbs = page.getByRole('navigation', { name: 'Breadcrumb' });
+  await expect(crumbs.getByRole('link', { name: 'Roadmap' })).toHaveAttribute(
+    'href',
+    '/roadmap',
+  );
   await expect(
-    page.locator('[data-week-item]', {
-      hasText: 'PSE-12 · Unfamiliar repository bug squash',
-    }),
-  ).toHaveAttribute('data-status', 'not_started');
-  // The way back opens this roadmap's band on the Roadmap page (WI-158).
-  await expect(
-    page.locator('[data-ui~="roadmap-head"] a[data-ui="link"]').first(),
+    crumbs.getByRole('link', { name: 'Practical Software Engineering' }),
   ).toHaveAttribute('href', `/roadmap?open=${pse.id}`);
   await accessible(page);
 
-  // Scheduled from the item through the plan's own block form.
-  await row
-    .getByRole('button', {
-      name: 'More for PSE-12 · Unfamiliar repository bug squash',
-    })
+  // One way to make it a goal (WI-159, decision 4): Add to this week, with a day and a time.
+  await row.getByRole('button', { name: /^More for / }).click();
+  await expect(
+    row.getByRole('button', { name: 'Schedule', exact: true }),
+  ).toHaveCount(0);
+  await row.getByRole('button', { name: 'Add to this week' }).click();
+  const week = page.getByRole('dialog', { name: 'Add to this week' });
+  await week.getByLabel('Day').selectOption({ index: 1 });
+  await week.getByLabel('Time (optional)').fill('06:30');
+  await week
+    .getByRole('button', { name: 'Add to this week', exact: true })
     .click();
-  await page.getByRole('button', { name: 'Schedule', exact: true }).click();
-  const schedule = page.getByRole('form', { name: 'Schedule' });
-  await schedule.getByLabel('Start time').fill('06:30');
-  await schedule.getByRole('button', { name: 'Add goal' }).click();
-  // Run between 05:00 and 08:00 the slot meets the goals the earlier journeys started "now":
-  // the form says so, and the overlap is taken on purpose.
-  const allow = schedule.getByLabel('Allow this overlap');
-  if (await allow.isVisible().catch(() => false)) {
-    await allow.check();
-    await schedule.getByRole('button', { name: 'Add goal' }).click();
-  }
-  await expect(schedule).toBeHidden();
+  await expect(week).toBeHidden();
+  await expect(row).toContainText(/This week · \w{3} ✓/);
+  await expect(row.getByRole('link', { name: 'Open Goal' })).toHaveAttribute(
+    'href',
+    '/calendar',
+  );
+  // A second press says so (WI-158).
+  await row.getByRole('button', { name: /^More for / }).click();
+  await row.getByRole('button', { name: 'Add to this week' }).click();
+  await week
+    .getByRole('button', { name: 'Add to this week', exact: true })
+    .click();
+  await expect(page.getByText('Already in this week.')).toBeVisible();
+  // The goal is on today's list, named as the screen names the item.
   await page.goto('/today');
   await page
     .getByRole('button', {
-      name: 'Details: PSE-12 · Unfamiliar repository bug squash',
+      name: 'Details: Unfamiliar repository bug squash',
     })
     .click();
   const back = page.getByRole('link', {
-    name: 'Open the item: PSE-12 · Unfamiliar repository bug squash',
+    name: 'Open the item: Unfamiliar repository bug squash',
   });
   await expect(back).toBeVisible();
   await back.click();
   await expect(page).toHaveURL(new RegExp(`/roadmap/${pse.id}`));
 
-  // Finishing is the owner's own press: a takeaway, then Mark done; the revision follows.
+  // Start (Practice's quick-log path): the goal's session opens Focus; Done there brings the
+  // owner back to the item, which asks "Done with this lesson?" (WI-159, decision 1).
   const open = page.locator('[id^="week-item-"]', {
-    hasText: 'PSE-12 · Unfamiliar repository bug squash',
+    hasText: 'Unfamiliar repository bug squash',
   });
   const openToggle = open.locator('button[data-item]');
   if ((await openToggle.getAttribute('aria-expanded')) !== 'true')
     await openToggle.click();
-  await open.getByRole('button', { name: 'Mark done' }).click();
+  await expect(open.getByLabel('Session length')).toHaveValue('90');
+  await open.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.waitForURL(/\/focus\?block=/);
+  await page
+    .getByRole('region', { name: 'Focus session', exact: true })
+    .getByRole('button', { name: /^Done/ })
+    .click();
+  await page.waitForURL(new RegExp(`/roadmap/${pse.id}\\?.*block=`));
+  const ask = page.getByRole('group', { name: 'Done with this lesson?' });
+  await expect(ask).toBeVisible();
+  await ask.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page.locator('[data-ui="week-head-facts"]')).toContainText(
     '1 done',
   );
+  await expect(page).not.toHaveURL(/block=/);
   await fitsPhone(
     page,
     `/roadmap/${pse.id}?section=${encodeURIComponent('03 · Debugging & Bug Squash')}`,

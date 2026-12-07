@@ -5,7 +5,7 @@ import type { ScheduleUser } from '@/server/lock';
 import { ownerWords } from '@/lib/action-error';
 import { getConnection } from '@/features/calendar/service';
 import { generateThroughSunday } from './service';
-import { HREF_SELECT, inPractice, itemHref } from '@/lib/item-href';
+import { HREF_SELECT, inPractice, itemHref, shownTitle } from '@/lib/item-href';
 import { areasOf, type AreaFlags } from '@/features/areas/domain';
 import { kindSuggestions } from './kinds';
 
@@ -158,7 +158,8 @@ export async function blockTargets(
         href: itemHref(i),
         // A Practice lesson, or an item of any other roadmap (WI-148).
         label: inPractice(i) ? 'Open the lesson' : 'Open the item',
-        title: i.title,
+        // As the screen names the item (WI-159, X).
+        title: shownTitle(i.title),
       };
   }
   return out;

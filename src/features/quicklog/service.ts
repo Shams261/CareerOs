@@ -10,7 +10,7 @@ import {
 } from '@/lib/time';
 import { localTime } from '@/lib/validation';
 import { UserError } from '@/lib/action-error';
-import { DSA_ROADMAP_KEY } from '@/lib/item-href';
+import { DSA_ROADMAP_KEY, shownTitle } from '@/lib/item-href';
 import { saveBlockIn } from '@/features/schedule/editing';
 import { executeIn } from '@/features/execution/service';
 import { recordAttemptIn } from '@/features/dsa/service';
@@ -50,7 +50,8 @@ export async function resolveTarget(tx: Tx, userId: string, value: string) {
     if (!item.dsaProblemId)
       return {
         target: `lesson:${item.id}`,
-        title: item.title,
+        // The goal is named as the screen names the item (WI-159, X).
+        title: shownTitle(item.title),
         category: item.roadmap.key === DSA_ROADMAP_KEY ? 'DSA' : 'TECHNICAL',
       };
     return resolveTarget(tx, userId, `problem:${item.dsaProblemId}`);

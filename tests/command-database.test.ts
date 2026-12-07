@@ -209,7 +209,7 @@ describe.skipIf(!url)('Command bar (PostgreSQL)', () => {
         verb: 'Grill me',
         title: 'Rate limiter',
         explicit: true,
-        press: `#item-${item.id} [data-grill-open]`,
+        press: `#week-item-${item.id} [data-grill-open]`,
       });
       expect(await searchCommands(user, 'x', at('12:00'))).toEqual([]);
     } finally {

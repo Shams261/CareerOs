@@ -52,6 +52,8 @@ import {
   practiceLessons,
 } from '@/features/dsa/page-data';
 import { buttonProps } from '@/components/ui/button-class';
+import { readyRoadmaps } from '@/features/curriculum/service';
+import { addReadyRoadmapAction } from '@/features/curriculum/actions';
 import {
   EYEBROW,
   MENU_ITEM,
@@ -81,11 +83,15 @@ export default async function Dsa({
     now = new Date(),
     day = dayKey(now, user.timezone);
   const { problems, topics, currentTopic, completed } = await dsaSnapshot(user);
-  const [curriculum, running, dayWork] = await Promise.all([
+  const [curriculum, running, dayWork, ready] = await Promise.all([
     practiceLessons(user),
     runningSession(user),
     practiceDay(user, now),
+    readyRoadmaps(user),
   ]);
+  // WI-159 (the owner's decision 5): a new workspace starts empty; Practice offers the
+  // published DSA curriculum itself, through the same copy as Roadmap's ready roadmaps.
+  const dsaOffer = ready.find((r) => r.dsa) ?? null;
   const lessons = lessonRows(curriculum);
   const q = (query.q ?? '').trim();
   const status: StatusFilter =
@@ -229,6 +235,29 @@ export default async function Dsa({
             inPanel
           />
         </SidePanel>
+      )}
+      {dsaOffer && (
+        <section
+          className={SETUP_CARD}
+          aria-labelledby="dsa-offer-heading"
+          data-ui="dsa-offer"
+        >
+          <p className={EYEBROW}>Ready to add</p>
+          <h2 id="dsa-offer-heading">The DSA curriculum</h2>
+          <p>
+            Patterns in three phases, {dsaOffer.items} lessons and problems,
+            with Start and revision dates.
+          </p>
+          <ActionForm
+            action={addReadyRoadmapAction}
+            label="Add the DSA curriculum"
+            broadcast="roadmaps"
+            toast
+          >
+            <input type="hidden" name="title" value={dsaOffer.title} />
+            <Button>Add the DSA curriculum</Button>
+          </ActionForm>
+        </section>
       )}
       {!topics.length ? (
         <section className={SETUP_CARD} aria-labelledby="setup-heading">

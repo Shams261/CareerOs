@@ -45,3 +45,10 @@ export const HREF_SELECT = {
   practiceRole: true,
   roadmap: { select: { key: true, surface: true } },
 } as const;
+/**
+ * An item's title as the screen shows it (WI-159, X): a curriculum's code prefix
+ * ("PSE-03 · ") is left out. The stored title keeps it (an import matches on slugs, and the
+ * study prompt names the item as stored).
+ */
+export const shownTitle = (title: string) =>
+  title.replace(/^[A-Z][A-Z0-9]{1,5}-\d{1,4}\s*·\s*/, '');

@@ -68,7 +68,11 @@ describe.skipIf(!url)('problem items follow Practice (WI-046)', () => {
       difficulty: 'EASY',
       topicId,
     });
-    const roadmap = await saveRoadmap(user, { title: `DSA ${randomUUID()}` });
+    // Revision is the owner's choice per roadmap (WI-159): this one revises.
+    const roadmap = await saveRoadmap(user, {
+      title: `DSA ${randomUUID()}`,
+      revisionOn: true,
+    });
     await addItems(user, {
       roadmapId: roadmap.id,
       section: 'Arrays',
@@ -183,7 +187,7 @@ describe.skipIf(!url)('problem items follow Practice (WI-046)', () => {
       dsaProblemId: null,
       status: 'IN_PROGRESS',
     });
-    // Unlinked, the roadmap marks and a typed revision date apply again.
+    // Unlinked, the roadmap marks and the revision ladder apply again (WI-159).
     await applyItemOp(user, { id: item.id, op: 'done' }, now);
     expect((await read(item.id)).status).toBe('DONE');
     await link(item, '');

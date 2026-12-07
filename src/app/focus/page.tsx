@@ -39,11 +39,14 @@ export default async function FocusPage({
   const goal = block
     ? (await blockTargets(user, [block]))[block.id]
     : undefined;
-  // Since WI-155 a Practice lesson asks too ("Done with this lesson?"), so it gets the block.
+  // Since WI-155 a Practice lesson asks too ("Done with this lesson?"), so it gets the block;
+  // since WI-159 a roadmap item does the same on its part's page, before its `#item-`.
   const after = goal
     ? block!.dsaProblemId || goal.href.startsWith('/dsa/learn/')
       ? `${goal.href}?block=${block!.id}`
-      : goal.href
+      : block!.roadmapItemId && goal.href.startsWith('/roadmap/')
+        ? goal.href.replace(/(#|$)/, `&block=${block!.id}$1`)
+        : goal.href
     : undefined;
   // The problem or lesson one press away (WI-155, PM-4): its page, and where it is solved.
   const problem =

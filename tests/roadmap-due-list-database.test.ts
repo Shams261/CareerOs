@@ -18,13 +18,15 @@ vi.mock('@/server/memo', () => ({
   memo: (_u: string, _k: string, load: () => unknown) => load(),
   forgetAll: () => undefined,
 }));
-import { revisionDeck } from '../src/features/ai/service';
+import { revisionDue } from '../src/features/roadmap/service';
 import { localInstant } from '../src/lib/time';
 
 const url = process.env.TEST_DATABASE_URL;
 const zone = 'America/Toronto';
 const now = localInstant('2026-10-27', '15:00', zone);
-describe.skipIf(!url)('Revision deck (PostgreSQL)', () => {
+// WI-159: the revision deck's page became Quiz me in the Roadmap's Due list. Its source, the
+// items due and their kept cards, is checked here, with the roadmap's switch.
+describe.skipIf(!url)('The Due list (PostgreSQL)', () => {
   const prisma = new PrismaClient({ adapter: createPgAdapter(url!) });
   client.value = prisma;
   let user: { id: string; timezone: string };
@@ -48,9 +50,14 @@ describe.skipIf(!url)('Revision deck (PostgreSQL)', () => {
     await prisma.user.delete({ where: { id: user.id } });
   });
 
-  it('builds the deck from kept cards on items due today only', async () => {
+  it('lists the items due today with their kept cards, only on a roadmap that revises', async () => {
     const roadmap = await prisma.roadmap.create({
-      data: { userId: user.id, title: 'System design', studyAi: true },
+      data: {
+        userId: user.id,
+        title: 'System design',
+        studyAi: true,
+        revisionOn: true,
+      },
     });
     const item = (
       title: string,
@@ -64,13 +71,14 @@ describe.skipIf(!url)('Revision deck (PostgreSQL)', () => {
           section: 'S',
           title,
           status,
+          completedAt: status === 'DONE' ? now : null,
           nextRevisionAt: due ? new Date(due) : null,
         },
       });
     const overdue = await item('Rate limiter', '2026-10-25');
     const today = await item('Caching', '2026-10-27');
-    const later = await item('Queues', '2026-11-03');
-    const noCards = await item('Sharding', '2026-10-27');
+    await item('Queues', '2026-11-03');
+    await item('Sharding', null, 'NOT_STARTED');
     const card = (itemId: string, q: string) =>
       prisma.revisionCard.create({
         data: {
@@ -82,13 +90,23 @@ describe.skipIf(!url)('Revision deck (PostgreSQL)', () => {
       });
     await card(today.id, 'Where does a read-through cache sit?');
     await card(overdue.id, 'How would you limit each user?');
-    await card(later.id, 'Not due yet: never in the deck?');
-    const deck = await revisionDeck(user, now);
-    expect(deck.items.map((i) => i.title)).toEqual(['Rate limiter', 'Caching']);
-    expect(deck.cards.map((c) => c.question)).toEqual([
-      'How would you limit each user?',
-      'Where does a read-through cache sit?',
+    await card(overdue.id, 'What happens at the window edge?');
+    const due = await revisionDue(user, now);
+    expect(due.map((i) => [i.title, i._count.revisionCards])).toEqual([
+      ['Rate limiter', 2],
+      ['Caching', 1],
     ]);
-    expect(deck.items.some((i) => i.id === noCards.id)).toBe(false);
+    // What Quiz me hands Rumi comes with the row: its scope and references.
+    expect(due[0]).toMatchObject({
+      roadmap: { studyAi: true, revisionOn: true },
+      scope: null,
+      references: null,
+    });
+    // Off, nothing on the roadmap is due anywhere (ADR-040).
+    await prisma.roadmap.update({
+      where: { id: roadmap.id },
+      data: { revisionOn: false },
+    });
+    expect(await revisionDue(user, now)).toEqual([]);
   });
 });

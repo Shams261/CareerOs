@@ -130,7 +130,11 @@ describe.skipIf(!url)('roadmap and goals persistence', () => {
     ).rejects.toThrow('no longer exists');
   });
   it('never gives a reading a revision, and reads a stored one as none (WI-155)', async () => {
-    const roadmap = await saveRoadmap(user, { title: 'Readings roadmap' });
+    // Revision is the owner's choice per roadmap (WI-159): this one revises.
+    const roadmap = await saveRoadmap(user, {
+      title: 'Readings roadmap',
+      revisionOn: true,
+    });
     await addItems(user, {
       roadmapId: roadmap.id,
       section: 'Start here',
@@ -166,13 +170,14 @@ describe.skipIf(!url)('roadmap and goals persistence', () => {
       nextRevisionAt: null,
       revisionStage: 0,
     });
+    // The ladder's first step, three days on (WI-159, ADR-040).
     expect((await row(explained.id)).nextRevisionAt).toEqual(
-      new Date('2026-10-28'),
+      new Date('2026-10-24'),
     );
     await expect(
       applyItemOp(user, { id: guide.id, op: 'revised' }, now),
     ).rejects.toThrow('no revision');
-    // A typed date on a reading is not kept either.
+    // Edit never gives a reading a date, and never moves an item's ladder (WI-159).
     await saveItem(user, {
       id: guide.id,
       title: 'How to use this roadmap',
@@ -181,6 +186,16 @@ describe.skipIf(!url)('roadmap and goals persistence', () => {
       nextRevisionAt: '2026-11-01',
     });
     expect((await row(guide.id)).nextRevisionAt).toBeNull();
+    await saveItem(user, {
+      id: explained.id,
+      title: 'Arrays explained',
+      section: 'Start here',
+      kind: explained.kind,
+      nextRevisionAt: '2026-11-01',
+    });
+    expect((await row(explained.id)).nextRevisionAt).toEqual(
+      new Date('2026-10-24'),
+    );
     // A month on, only the explanation is due; the stored chapter date is never "overdue".
     const later = new Date('2026-11-20T18:00:00Z');
     expect(
@@ -201,8 +216,13 @@ describe.skipIf(!url)('roadmap and goals persistence', () => {
       data: { status: 'NOT_STARTED', nextRevisionAt: null },
     });
   });
-  it('schedules spaced revision on Done, bumps it on Revised, clears it on Reopen and reminds', async () => {
-    const roadmap = await saveRoadmap(user, { title: 'Revision roadmap' });
+  // WI-159 (ADR-040) replaced the 7/14/30/60 schedule with Practice's ladder, opt-in per
+  // roadmap; the same journey through Done, a due day, the reminder, Revised and Reopen.
+  it('starts the ladder on Done, completes a due step on Revised, clears it on Reopen and reminds', async () => {
+    const roadmap = await saveRoadmap(user, {
+      title: 'Revision roadmap',
+      revisionOn: true,
+    });
     await addItems(user, {
       roadmapId: roadmap.id,
       section: 'Trees',
@@ -220,20 +240,22 @@ describe.skipIf(!url)('roadmap and goals persistence', () => {
     });
     expect(row).toMatchObject({
       status: 'DONE',
-      revisionStage: 1,
-      nextRevisionAt: day('2026-10-28'),
+      revisionStage: 0,
+      revisionStartedOn: day('2026-10-21'),
+      revisionOutcomes: ['', '', ''],
+      nextRevisionAt: day('2026-10-24'),
     });
-    // Done again does not reschedule; Revised before the item is done is refused.
+    // Done again does not restart it; Revised before the item is done is refused.
     await applyItemOp(user, { id: invert.id, op: 'done' }, now);
     expect(
       (await prisma.roadmapItem.findUniqueOrThrow({ where: { id: invert.id } }))
         .nextRevisionAt,
-    ).toEqual(day('2026-10-28'));
+    ).toEqual(day('2026-10-24'));
     await expect(
       applyItemOp(user, { id: depth.id, op: 'revised' }, now),
     ).rejects.toThrow('done before');
-    // A week later it is due: Today lists it, the roadmap counts it, the reminder fires once.
-    const later = new Date('2026-10-28T18:00:00Z');
+    // Three days later it is due: Today lists it, the roadmap counts it, the reminder fires once.
+    const later = new Date('2026-10-24T18:00:00Z');
     expect((await revisionDue(user, later)).map((i) => i.id)).toEqual([
       invert.id,
     ]);
@@ -250,48 +272,25 @@ describe.skipIf(!url)('roadmap and goals persistence', () => {
     });
     expect(logs).toHaveLength(1);
     expect(logs[0].body).toBe('1 item due for revision today.');
+    // Revised (Rumi's card, the D key) completes the step that is due; the next is the 28th.
     await applyItemOp(user, { id: invert.id, op: 'revised' }, later);
     row = await prisma.roadmapItem.findUniqueOrThrow({
       where: { id: invert.id },
     });
     expect(row).toMatchObject({
-      revisionStage: 2,
-      nextRevisionAt: day('2026-11-11'),
+      revisionStage: 1,
+      revisionOutcomes: ['done', '', ''],
+      nextRevisionAt: day('2026-10-28'),
     });
-    expect(row.lastRevisedAt).toEqual(later);
     expect(await revisionDue(user, later)).toEqual([]);
-    // WI-145: a second press the same day, or a double submit, moves the ladder no further.
+    // A second press the same day, or a double submit, moves the ladder no further.
     await Promise.all([
       applyItemOp(user, { id: invert.id, op: 'revised' }, later),
       applyItemOp(user, { id: invert.id, op: 'revised' }, later),
     ]);
     expect(
       await prisma.roadmapItem.findUniqueOrThrow({ where: { id: invert.id } }),
-    ).toMatchObject({ revisionStage: 2, nextRevisionAt: day('2026-11-11') });
-    // The owner can type a date or clear it from the item form.
-    await saveItem(user, {
-      id: invert.id,
-      title: invert.title,
-      section: invert.section,
-      kind: invert.kind,
-      nextRevisionAt: '2026-12-01',
-    });
-    expect(
-      (await prisma.roadmapItem.findUniqueOrThrow({ where: { id: invert.id } }))
-        .nextRevisionAt,
-    ).toEqual(day('2026-12-01'));
-    await saveItem(user, {
-      id: invert.id,
-      title: invert.title,
-      section: invert.section,
-      kind: invert.kind,
-      nextRevisionAt: '',
-    });
-    expect(
-      (await prisma.roadmapItem.findUniqueOrThrow({ where: { id: invert.id } }))
-        .nextRevisionAt,
-    ).toBeNull();
-    await applyItemOp(user, { id: invert.id, op: 'done' }, later);
+    ).toMatchObject({ revisionStage: 1, nextRevisionAt: day('2026-10-28') });
     await applyItemOp(user, { id: invert.id, op: 'reopen' }, later);
     expect(
       await prisma.roadmapItem.findUniqueOrThrow({ where: { id: invert.id } }),
@@ -299,6 +298,8 @@ describe.skipIf(!url)('roadmap and goals persistence', () => {
       status: 'IN_PROGRESS',
       revisionStage: 0,
       nextRevisionAt: null,
+      revisionStartedOn: null,
+      revisionOutcomes: [],
     });
   });
   it('marks the chain from recorded sessions and reviews only', async () => {
