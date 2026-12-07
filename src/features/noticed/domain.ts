@@ -6,6 +6,7 @@
  */
 import { dayKey, hhmm, shortDate, weekdayDate } from '@/lib/time';
 import { shiftDay } from '@/lib/day';
+import { lessonHref } from '@/lib/item-href';
 import { categoryGroup } from '@/lib/categories';
 import { BANNED_WORDS } from '@/lib/copy';
 
@@ -100,7 +101,13 @@ export type NoticedInput = {
    */
   nextOutside?: Record<
     string,
-    { kind?: 'problem' | 'lesson'; id: string; title: string } | null
+    {
+      kind?: 'problem' | 'lesson';
+      id: string;
+      title: string;
+      /** A lesson's own address, by `itemHref` (WI-158, ARCH-10). */
+      href?: string;
+    } | null
   >;
 };
 
@@ -327,9 +334,10 @@ function stuckCards(i: NoticedInput, today: string): NoticedCard[] {
           ? {
               label: 'Next topic',
               href:
-                next.kind === 'lesson'
-                  ? `/dsa/learn/${next.id}`
-                  : `/dsa/${next.id}`,
+                next.href ??
+                (next.kind === 'lesson'
+                  ? lessonHref(next.id)
+                  : `/dsa/${next.id}`),
             }
           : { label: 'Open Practice', href: '/dsa' },
         alt:

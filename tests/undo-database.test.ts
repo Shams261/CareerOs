@@ -17,6 +17,10 @@ import { generatePlan } from '../src/features/schedule/service';
 import { saveBlock } from '../src/features/schedule/editing';
 import { execute } from '../src/features/execution/service';
 import { createApplication } from '../src/features/jobs/service';
+import {
+  itemStatePayload,
+  removedItemPayload,
+} from '../src/features/roadmap/undo';
 const url = process.env.TEST_DATABASE_URL;
 describe.skipIf(!url)('undo restores what a one-click action removed', () => {
   const prisma = new PrismaClient({ adapter: createPgAdapter(url!) });
@@ -185,5 +189,188 @@ describe.skipIf(!url)('undo restores what a one-click action removed', () => {
       await expect(restore(user, kind, {}), kind).rejects.toThrow(
         'Nothing to undo',
       );
+  });
+
+  it('brings a removed Practice lesson back exactly: id, role, dates, links and cards (WI-158, ARCH-4)', async () => {
+    const roadmap = await saveRoadmap(user, { title: 'Exact undo roadmap' });
+    const doneAt = new Date('2026-11-20T14:00:00.000Z');
+    const revisedAt = new Date('2026-11-27T15:30:00.000Z');
+    const createdAt = new Date('2026-10-01T12:00:00.000Z');
+    const lesson = await prisma.roadmapItem.create({
+      data: {
+        userId: user.id,
+        roadmapId: roadmap.id,
+        section: 'Two pointers',
+        title: 'Two pointers explained',
+        kind: 'CONCEPT',
+        slug: `lesson-${randomUUID().slice(0, 6)}`,
+        practiceRole: 'EXPLANATION',
+        status: 'DONE',
+        completedAt: doneAt,
+        lastRevisedAt: revisedAt,
+        nextRevisionAt: new Date('2026-12-11'),
+        revisionStage: 2,
+        notes: 'my note',
+        ordering: 4,
+        createdAt,
+      },
+    });
+    const goal = await prisma.weekGoal.create({
+      data: {
+        userId: user.id,
+        weekStart: new Date('2026-11-30'),
+        title: lesson.title,
+        ordering: 0,
+        roadmapItemId: lesson.id,
+      },
+    });
+    const plan = await prisma.dailyPlan.create({
+      data: { userId: user.id, date: new Date('2026-12-02') },
+    });
+    const block = await prisma.timeBlock.create({
+      data: {
+        dailyPlanId: plan.id,
+        title: lesson.title,
+        category: 'DSA',
+        plannedStart: new Date('2026-12-02T14:00:00Z'),
+        plannedEnd: new Date('2026-12-02T15:00:00Z'),
+        roadmapItemId: lesson.id,
+      },
+    });
+    await prisma.revisionCard.create({
+      data: {
+        userId: user.id,
+        roadmapItemId: lesson.id,
+        question: 'When do two pointers beat a hash map?',
+        change: 'Sorted input',
+        points: ['Sorted', 'O(1) space', 'Pairs'],
+      },
+    });
+    const done = await applyItemOp(user, { id: lesson.id, op: 'remove' });
+    if (!done.removed) throw new Error('no removal snapshot');
+    expect(done.removed).toMatchObject({
+      weekGoalIds: [goal.id],
+      blockIds: [block.id],
+    });
+    const payload = JSON.parse(
+      JSON.stringify(removedItemPayload(done.item, done.removed)),
+    );
+    expect(await prisma.roadmapItem.count({ where: { id: lesson.id } })).toBe(
+      0,
+    );
+    expect(
+      await prisma.revisionCard.count({ where: { userId: user.id } }),
+    ).toBe(0);
+    await expect(
+      restore(other, 'restore-roadmap-item', payload),
+    ).rejects.toThrow('no longer exists');
+    expect(await restore(user, 'restore-roadmap-item', payload)).toBe(
+      'Item restored.',
+    );
+    const back = await prisma.roadmapItem.findUniqueOrThrow({
+      where: { id: lesson.id },
+      include: { revisionCards: true, weekGoals: true, timeBlocks: true },
+    });
+    expect(back).toMatchObject({
+      practiceRole: 'EXPLANATION',
+      status: 'DONE',
+      completedAt: doneAt,
+      lastRevisedAt: revisedAt,
+      revisionStage: 2,
+      notes: 'my note',
+      ordering: 4,
+      createdAt,
+      slug: lesson.slug,
+    });
+    expect(back.nextRevisionAt?.toISOString().slice(0, 10)).toBe('2026-12-11');
+    expect(back.weekGoals.map((g) => g.id)).toEqual([goal.id]);
+    expect(back.timeBlocks.map((b) => b.id)).toEqual([block.id]);
+    expect(back.revisionCards.map((c) => [c.question, c.points])).toEqual([
+      [
+        'When do two pointers beat a hash map?',
+        ['Sorted', 'O(1) space', 'Pairs'],
+      ],
+    ]);
+    // A second Undo finds it in place and changes nothing.
+    expect(await restore(user, 'restore-roadmap-item', payload)).toBe(
+      'Item restored.',
+    );
+    expect(
+      await prisma.roadmapItem.count({ where: { roadmapId: roadmap.id } }),
+    ).toBe(1);
+    expect(
+      await prisma.revisionCard.count({ where: { roadmapItemId: lesson.id } }),
+    ).toBe(1);
+  });
+
+  it("an Undo of Done reopens the week's goal it finished, and never writes a Practice item (WI-158, ARCH-12)", async () => {
+    const now = new Date();
+    const roadmap = await saveRoadmap(user, { title: 'Undo done roadmap' });
+    await addItems(user, {
+      roadmapId: roadmap.id,
+      section: 'Week 1',
+      lines: 'Rate limiting',
+    });
+    const item = (await roadmapDetail(user, roadmap.id))!.items[0];
+    const monday = (() => {
+      const d = new Date(
+        now.toLocaleString('en-US', { timeZone: user.timezone }),
+      );
+      const back = (d.getDay() + 6) % 7;
+      d.setDate(d.getDate() - back);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    })();
+    const goal = await prisma.weekGoal.create({
+      data: {
+        userId: user.id,
+        weekStart: new Date(monday),
+        title: item.title,
+        ordering: 0,
+        roadmapItemId: item.id,
+      },
+    });
+    const done = await applyItemOp(user, { id: item.id, op: 'done' }, now);
+    expect('fulfilled' in done && done.fulfilled).toEqual([goal.id]);
+    expect(
+      (await prisma.weekGoal.findUniqueOrThrow({ where: { id: goal.id } }))
+        .completedAt,
+    ).not.toBeNull();
+    const payload = {
+      ...itemStatePayload(done.item),
+      weekGoalIds: 'fulfilled' in done ? done.fulfilled : [],
+    };
+    expect(await restore(user, 'restore-roadmap-state', payload)).toBe(
+      'Item restored with its revision schedule.',
+    );
+    expect(
+      await prisma.roadmapItem.findUniqueOrThrow({ where: { id: item.id } }),
+    ).toMatchObject({ status: 'NOT_STARTED', completedAt: null });
+    expect(
+      (await prisma.weekGoal.findUniqueOrThrow({ where: { id: goal.id } }))
+        .completedAt,
+    ).toBeNull();
+    // An item that follows Practice takes no status from an Undo.
+    const topic = await prisma.dsaTopic.create({
+      data: { name: `Undo topic ${randomUUID()}`, ordering: 99 },
+    });
+    const problem = await prisma.dsaProblem.create({
+      data: {
+        userId: user.id,
+        title: 'Undo problem',
+        platform: 'LeetCode',
+        problemUrl: `https://leetcode.com/problems/undo-${randomUUID()}/`,
+        difficulty: 'EASY',
+        topicId: topic.id,
+      },
+    });
+    await prisma.roadmapItem.update({
+      where: { id: item.id },
+      data: { dsaProblemId: problem.id },
+    });
+    await expect(
+      restore(user, 'restore-roadmap-state', { ...payload, status: 'DONE' }),
+    ).rejects.toThrow('follows Practice');
+    await prisma.dsaProblem.delete({ where: { id: problem.id } });
+    await prisma.dsaTopic.delete({ where: { id: topic.id } });
   });
 });

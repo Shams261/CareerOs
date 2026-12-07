@@ -23,7 +23,17 @@ const LIST =
   'look:flex-wrap look:max-[1100px]:basis-full look:[&:not([data-open])]:hidden look:[&:not([data-open])]:items-center look:[&:not([data-open])]:gap-2.5 look:data-open:absolute look:data-open:top-[calc(100%+6px)] look:data-open:right-0 look:data-open:z-20 look:data-open:flex look:data-open:min-w-60 look:data-open:flex-col look:data-open:items-stretch look:data-open:gap-1.5 look:data-open:rounded-[12px] look:data-open:border look:data-open:border-border look:data-open:bg-surface look:data-open:p-3 look:data-open:[box-shadow:var(--shadow-md)] look:phone:data-open:left-0 look:phone:data-open:[[data-ui~=practice-head]_&]:left-auto';
 
 /** Header utilities behind one labelled More button at every width (WI-063); shared by every page head since WI-139. */
-export function UtilityMenu({ children }: { children: ReactNode }) {
+export function UtilityMenu({
+  children,
+  label,
+}: {
+  children: ReactNode;
+  /**
+   * The button's name for assistive tech when "More" alone would be ambiguous (WI-158, UX-10:
+   * a phone also has the tab bar's More). It keeps the word More, so it still matches the label.
+   */
+  label?: string;
+}) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
@@ -51,6 +61,7 @@ export function UtilityMenu({ children }: { children: ReactNode }) {
         )}
         aria-expanded={open}
         aria-controls={id}
+        aria-label={label ? `More: ${label}` : undefined}
         onClick={() => setOpen((o) => !o)}
       >
         More

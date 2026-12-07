@@ -378,6 +378,15 @@ describe.skipIf(!url)('this week’s goals (WI-152)', () => {
     await expect(
       addLinkedGoal(a, { target: `lesson:${pa.questionId}` }, at(1)),
     ).rejects.toThrow('already one of this week’s goals');
+    // WI-158 (UX-7): the item's own button asks for an answer, not a refusal; nothing is added.
+    const again = await addLinkedGoal(
+      a,
+      { target: `lesson:${pa.questionId}` },
+      at(1),
+      'answer',
+    );
+    expect(again).toMatchObject({ id: practise.id, already: true });
+    expect(await weekGoals(a, WEEK, at(1))).toHaveLength(1);
     // Needed the solution: "Practise" is met, "Solve independently" is not.
     for (const [u, p] of [
       [a, pa],

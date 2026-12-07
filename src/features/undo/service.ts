@@ -17,6 +17,18 @@ import { saveBlock } from '@/features/schedule/editing';
 import { removeMemory } from '@/features/agent/service';
 import { keepLineIn } from '@/features/agent/memory-service';
 import { followPractice } from '@/features/roadmap/follow';
+import { reopenFromItemIn } from '@/features/week/service';
+import { UserError } from '@/lib/action-error';
+
+/** A roadmap item's Practice roles (WI-147), as the schema has them. */
+const practiceRoles = [
+  'CONCEPT',
+  'EXPLANATION',
+  'EXERCISE',
+  'QUESTION',
+  'REVISION',
+  'RESOURCE',
+] as const;
 import {
   deleteApplication,
   deleteGoal,
@@ -100,7 +112,13 @@ const kinds = {
     target: z.number().int().min(1).max(1000).nullable().optional(),
     targetUnit: z.string().max(40).nullable().optional(),
   }),
+  // WI-158 (ARCH-4): the whole row with its id, and what pointed at it. Older payloads (an
+  // Undo still on a screen from before) carry only the first fields and still restore.
   'restore-roadmap-item': z.object({
+    id: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{1,40}$/)
+      .optional(),
     roadmapId: z.string().min(1),
     section: z.string().min(1).max(120),
     kind: z.enum(['CONCEPT', 'QUESTION']),
@@ -123,6 +141,23 @@ const kinds = {
     learningTopicId: z.string().nullable().optional(),
     dsaProblemId: z.string().nullable().optional(),
     dsaTopicId: z.string().nullable().optional(),
+    practiceRole: z.enum(practiceRoles).nullable().optional(),
+    completedAt: z.iso.datetime().nullable().optional(),
+    lastRevisedAt: z.iso.datetime().nullable().optional(),
+    createdAt: z.iso.datetime().nullable().optional(),
+    weekGoalIds: z.array(z.string().min(1)).max(100).optional(),
+    blockIds: z.array(z.string().min(1)).max(500).optional(),
+    cards: z
+      .array(
+        z.object({
+          question: z.string().min(1).max(300),
+          change: z.string().max(160).nullable().optional(),
+          points: z.array(z.string().max(220)).max(5),
+          createdAt: z.iso.datetime().optional(),
+        }),
+      )
+      .max(200)
+      .optional(),
   }),
   /** A block just added: undo cancels it (the execution history stays append-only). */
   'cancel-block': z.object({ id: z.string().min(1) }),
@@ -130,13 +165,18 @@ const kinds = {
   'remove-priority': z.object({ id: z.string().min(1) }),
   /** A stage change undone: the application goes back to the stage it left. */
   'restore-stage': z.object({ id: z.string().min(1), stage: z.enum(stages) }),
-  /** Reopen undone: the item's status and revision schedule as they were. */
+  /**
+   * Reopen, Done or Revised undone: the item's status and revision schedule as they were, and
+   * (WI-158, ARCH-12) the week's goals that Done finished open again.
+   */
   'restore-roadmap-state': z.object({
     id: z.string().min(1),
     status: z.enum(['NOT_STARTED', 'IN_PROGRESS', 'DONE']),
     completedAt: z.string().nullable().optional(),
     nextRevisionAt: z.string().nullable().optional(),
     revisionStage: z.number().int().min(0),
+    lastRevisedAt: z.iso.datetime().nullable().optional(),
+    weekGoalIds: z.array(z.string().min(1)).max(20).optional(),
   }),
   /** A rest day just marked (WI-028): undo makes it an ordinary day again. */
   'clear-rest-day': z.object({ day: z.iso.date() }),
@@ -210,6 +250,134 @@ async function restoreSessionIn(
       where: { id: { in: p.activityIds }, userId, actualSessionId: null },
       data: { actualSessionId: session.id },
     });
+}
+
+type RestoredItem = z.infer<(typeof kinds)['restore-roadmap-item']>;
+/**
+ * A removed roadmap item comes back as it was (WI-158, ARCH-4), under the owner lock: with its
+ * own id when the payload has one, every column, the week's goals and planned blocks that named
+ * it linked again (only the owner's, only while they name nothing else), and its kept cards. A
+ * second Undo finds it in place and changes nothing. Links come back only when they still point
+ * at the owner's own records; a problem's item takes its status from Practice again.
+ */
+async function restoreItemIn(
+  tx: Prisma.TransactionClient,
+  user: ScheduleUser,
+  p: RestoredItem,
+) {
+  const roadmap = await tx.roadmap.findFirst({
+    where: { id: p.roadmapId, userId: user.id },
+  });
+  if (!roadmap) throw new Error('The roadmap no longer exists.');
+  if (p.id) {
+    const there = await tx.roadmapItem.findUnique({
+      where: { id: p.id },
+      select: { userId: true },
+    });
+    if (there && there.userId !== user.id) throw new Error('Nothing to undo.');
+    if (there) return 'Item restored.';
+  }
+  // The same slug in the roadmap again (an import ran since): the item is there already.
+  if (
+    p.slug &&
+    (await tx.roadmapItem.findUnique({
+      where: { roadmapId_slug: { roadmapId: roadmap.id, slug: p.slug } },
+      select: { id: true },
+    }))
+  )
+    return 'Item restored.';
+  const [topic, problem, dsaTopic] = await Promise.all([
+    p.learningTopicId
+      ? tx.learningTopic.findFirst({
+          where: { id: p.learningTopicId, userId: user.id },
+        })
+      : null,
+    p.dsaProblemId
+      ? tx.dsaProblem.findFirst({
+          where: { id: p.dsaProblemId, userId: user.id },
+        })
+      : null,
+    p.dsaTopicId
+      ? tx.dsaTopic.findFirst({ where: { id: p.dsaTopicId } })
+      : null,
+  ]);
+  const restored = await tx.roadmapItem.create({
+    data: {
+      ...(p.id ? { id: p.id } : {}),
+      userId: user.id,
+      roadmapId: roadmap.id,
+      section: p.section,
+      kind: p.kind,
+      title: p.title,
+      notes: p.notes ?? null,
+      url: p.url ?? null,
+      slug: p.slug ?? null,
+      scope: p.scope ?? null,
+      checkpoint: p.checkpoint ?? null,
+      priority: p.priority ?? 2,
+      estimateMinutes: p.estimateMinutes ?? null,
+      references:
+        p.references == null
+          ? Prisma.DbNull
+          : (p.references as Prisma.InputJsonValue),
+      sourceRef: p.sourceRef ?? null,
+      nextRevisionAt: p.nextRevisionAt ? new Date(p.nextRevisionAt) : null,
+      revisionStage: p.revisionStage ?? 0,
+      lastRevisedAt: p.lastRevisedAt ? new Date(p.lastRevisedAt) : null,
+      status: p.status,
+      // Its own done day; a payload from before WI-158 has none and takes now.
+      completedAt:
+        p.status !== 'DONE'
+          ? null
+          : p.completedAt
+            ? new Date(p.completedAt)
+            : new Date(),
+      askedInInterview: p.askedInInterview,
+      askedNote: p.askedNote ?? null,
+      ordering: p.ordering,
+      learningTopicId: topic?.id ?? null,
+      dsaProblemId: problem?.id ?? null,
+      dsaTopicId: dsaTopic?.id ?? null,
+      practiceRole: p.practiceRole ?? null,
+      ...(p.createdAt ? { createdAt: new Date(p.createdAt) } : {}),
+    },
+  });
+  if (p.weekGoalIds?.length)
+    await tx.weekGoal.updateMany({
+      where: {
+        id: { in: p.weekGoalIds },
+        userId: user.id,
+        roadmapItemId: null,
+        dsaProblemId: null,
+      },
+      data: { roadmapItemId: restored.id },
+    });
+  if (p.blockIds?.length)
+    await tx.timeBlock.updateMany({
+      where: {
+        id: { in: p.blockIds },
+        dailyPlan: { userId: user.id },
+        roadmapItemId: null,
+        dsaProblemId: null,
+        interviewRoundId: null,
+      },
+      data: { roadmapItemId: restored.id },
+    });
+  if (p.cards?.length)
+    await tx.revisionCard.createMany({
+      data: p.cards.map((c) => ({
+        userId: user.id,
+        roadmapItemId: restored.id,
+        question: c.question,
+        change: c.change ?? null,
+        points: c.points,
+        ...(c.createdAt ? { createdAt: new Date(c.createdAt) } : {}),
+      })),
+      skipDuplicates: true,
+    });
+  // A problem item takes its status from Practice again, not from the removed copy.
+  if (problem) await followPractice(tx, user.id, { itemId: restored.id });
+  return 'Item restored.';
 }
 
 export async function restore(
@@ -366,60 +534,7 @@ export async function restore(
     }
     case 'restore-roadmap-item': {
       const p = kinds[k].parse(payload);
-      const roadmap = await db().roadmap.findFirst({
-        where: { id: p.roadmapId, userId: user.id },
-      });
-      if (!roadmap) throw new Error('The roadmap no longer exists.');
-      // Links are kept only when they still point at the owner's own records.
-      const [topic, problem, dsaTopic] = await Promise.all([
-        p.learningTopicId
-          ? db().learningTopic.findFirst({
-              where: { id: p.learningTopicId, userId: user.id },
-            })
-          : null,
-        p.dsaProblemId
-          ? db().dsaProblem.findFirst({
-              where: { id: p.dsaProblemId, userId: user.id },
-            })
-          : null,
-        p.dsaTopicId
-          ? db().dsaTopic.findFirst({ where: { id: p.dsaTopicId } })
-          : null,
-      ]);
-      const restored = await db().roadmapItem.create({
-        data: {
-          userId: user.id,
-          roadmapId: roadmap.id,
-          section: p.section,
-          kind: p.kind,
-          title: p.title,
-          notes: p.notes ?? null,
-          url: p.url ?? null,
-          slug: p.slug ?? null,
-          scope: p.scope ?? null,
-          checkpoint: p.checkpoint ?? null,
-          priority: p.priority ?? 2,
-          estimateMinutes: p.estimateMinutes ?? null,
-          references:
-            p.references == null
-              ? Prisma.DbNull
-              : (p.references as Prisma.InputJsonValue),
-          sourceRef: p.sourceRef ?? null,
-          nextRevisionAt: p.nextRevisionAt ? new Date(p.nextRevisionAt) : null,
-          revisionStage: p.revisionStage ?? 0,
-          status: p.status,
-          completedAt: p.status === 'DONE' ? new Date() : null,
-          askedInInterview: p.askedInInterview,
-          askedNote: p.askedNote ?? null,
-          ordering: p.ordering,
-          learningTopicId: topic?.id ?? null,
-          dsaProblemId: problem?.id ?? null,
-          dsaTopicId: dsaTopic?.id ?? null,
-        },
-      });
-      // A problem item takes its status from Practice again, not from the removed copy.
-      if (problem) await followPractice(db(), user.id, { itemId: restored.id });
-      return 'Item restored.';
+      return locked(user.id, (tx) => restoreItemIn(tx, user, p));
     }
     case 'cancel-block': {
       const { id } = kinds[k].parse(payload);
@@ -443,18 +558,38 @@ export async function restore(
     }
     case 'restore-roadmap-state': {
       const p = kinds[k].parse(payload);
-      const item = await db().roadmapItem.findFirst({
-        where: { id: p.id, userId: user.id },
-      });
-      if (!item) throw new Error('The item no longer exists.');
-      await db().roadmapItem.update({
-        where: { id: item.id },
-        data: {
-          status: p.status,
-          completedAt: p.completedAt ? new Date(p.completedAt) : null,
-          nextRevisionAt: p.nextRevisionAt ? new Date(p.nextRevisionAt) : null,
-          revisionStage: p.revisionStage,
-        },
+      await locked(user.id, async (tx) => {
+        const item = await tx.roadmapItem.findFirst({
+          where: { id: p.id, userId: user.id },
+        });
+        if (!item) throw new Error('The item no longer exists.');
+        // A problem's item takes its status from Practice (ADR-025): no Undo writes it.
+        if (item.dsaProblemId)
+          throw new UserError(
+            'This item follows Practice. Record an attempt on the problem instead.',
+          );
+        await tx.roadmapItem.update({
+          where: { id: item.id },
+          data: {
+            status: p.status,
+            completedAt: p.completedAt ? new Date(p.completedAt) : null,
+            nextRevisionAt: p.nextRevisionAt
+              ? new Date(p.nextRevisionAt)
+              : null,
+            revisionStage: p.revisionStage,
+            ...(p.lastRevisedAt === undefined
+              ? {}
+              : {
+                  lastRevisedAt: p.lastRevisedAt
+                    ? new Date(p.lastRevisedAt)
+                    : null,
+                }),
+          },
+        });
+        // The Done being undone finished this week's goal for the item: it opens again on the
+        // day it was finished (WI-156's rule), else it stays done.
+        if (p.status !== 'DONE' && p.weekGoalIds?.length)
+          await reopenFromItemIn(tx, user, item.id, p.weekGoalIds, new Date());
       });
       return 'Item restored with its revision schedule.';
     }

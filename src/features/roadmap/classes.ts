@@ -1,12 +1,15 @@
 // The roadmap's shared looks, for its week rows and an item's card (no Zod, no React).
 
-/** An item's state as a small pill: quiet, on (started or done) or due (a revision is waiting). */
+/**
+ * An item's state as a small pill: quiet, on (started or done) or due (a revision is waiting,
+ * in the warning tone since WI-158: due is a fact, not an alarm).
+ */
 const BADGE =
   'inline-flex items-center gap-1.5 rounded-[999px] border font-semibold';
 const BADGE_TONE = {
   quiet: 'border-border bg-surface-2 text-ink-2',
   on: 'border-primary-soft bg-primary-soft text-primary',
-  due: 'border-danger-soft bg-danger-soft text-danger',
+  due: 'border-warning-soft bg-warning-soft text-warning-text',
 } as const;
 // In a row it is small; in an item's foot it stands where the primary button would.
 const BADGE_SIZE = {

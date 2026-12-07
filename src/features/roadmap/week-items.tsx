@@ -54,8 +54,17 @@ export type Row = {
   revision: 'none' | 'upcoming' | 'due' | 'overdue';
   /** "Oct 28" for the meta column; set when a revision is scheduled. */
   revisionLabel: string | null;
-  /** "Revision due today", "Revision overdue by 2 days", "Revision due Oct 28" (WI-023). */
+  /** "Due today", "Due since 5 Dec" while a revision waits (WI-158: never "overdue"). */
   revisionText: string | null;
+  /**
+   * The row's state in words under its title: "Due since 5 Dec", "Done 30 Oct", "Started"
+   * (WI-158, UX-6). Shown on a phone, where the badge is dropped, and read out everywhere.
+   */
+  state: string | null;
+  /** A problem's item: where its attempt is recorded, or null while Practice is off. */
+  practiceHref: string | null;
+  /** The item comes back for revision once done; a reading never does (ADR-038). */
+  revises: boolean;
   links: RowLinks;
   /** Revision cards kept from Grill Me (WI-031). */
   cards: {
@@ -123,7 +132,6 @@ export function WeekItems({
   next,
   section,
   q = '',
-  grill = null,
   today,
 }: {
   roadmap: { id: string; title: string; promptTemplate: string | null };
@@ -136,8 +144,6 @@ export function WeekItems({
   next: string | null;
   section: string;
   q?: string;
-  /** Grill Me for this roadmap, with the month's budget line; null when off (WI-031). */
-  grill?: { budget: string } | null;
   /** The owner's day: given, an item's ⋯ menu offers Schedule (WI-148). */
   today?: string;
 }) {
@@ -364,7 +370,7 @@ export function WeekItems({
       </span>
       {/* The row's answer (Done · Undo, Removed · Undo) floats at the foot of the screen, so it
           is in view wherever the open row sits (WI-089). */}
-      <FeedbackOutlet channel="roadmap-items" className={FLOAT} />
+      <FeedbackOutlet channel="roadmap-items" className={FLOAT} floating />
       {!shown.length && (
         <p className={ui(MUTED, 'px-0 py-2')}>
           {q ? `Nothing matches “${q}” in this week.` : 'Nothing matches here.'}
@@ -428,6 +434,22 @@ export function WeekItems({
                         P0
                       </span>
                     )}
+                    {/* The state under the title (WI-158, UX-6): seen on a phone, where the
+                        badge is dropped, and read out at every width. While a mark is in
+                        flight the badge's words stand in. */}
+                    {(optimistic.has(r.item.id) ? badge.text : r.state) && (
+                      <span
+                        className={cn(
+                          'sr-only phone:not-sr-only phone:mt-0.5 phone:block phone:text-[13px] phone:font-medium',
+                          badge.tone === 'due'
+                            ? 'phone:text-warning-text'
+                            : 'phone:text-meta',
+                        )}
+                      >
+                        <span className="sr-only">, </span>
+                        {optimistic.has(r.item.id) ? badge.text : r.state}
+                      </span>
+                    )}
                   </span>
                   <span
                     className={`${statusBadgeClass(badge.tone)} whitespace-nowrap phone:hidden`}
@@ -452,7 +474,6 @@ export function WeekItems({
                     scenarios={scenarios}
                     today={today}
                     sections={sections}
-                    grill={grill}
                     flip={flip}
                     settle={settle}
                   />

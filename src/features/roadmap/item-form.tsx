@@ -1,5 +1,5 @@
 'use client';
-import { createContext, useContext, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { ActionForm } from '@/components/action-form';
 import type { RoadmapItem } from '@/generated/prisma/client';
 import { referenceLines, type Reference } from './domain';
@@ -9,20 +9,34 @@ import { Button } from '@/components/ui/button';
 import { DSA_FORM, FORM_GRID, MUTED } from '@/components/ui/classes';
 
 /**
+ * The links the form offers, read when it opens (WI-158, ARCH-6): a week page no longer reads
+ * and sends a few hundred options for a form that is rarely opened. Null while they load; the
+ * item's own link stays chosen meanwhile, so a save before they arrive keeps it.
+ */
+function useLinkOptions() {
+  const [links, setLinks] = useState<LinkOption[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch('/api/roadmap/links', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : { links: [] }))
+      .then((body: { links?: LinkOption[] }) => {
+        if (live) setLinks(body.links ?? []);
+      })
+      .catch(() => {
+        if (live) setLinks([]);
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return links;
+}
+
+/**
  * The per-item edit form is a client component so a closed form costs the page only its
  * props: with a few hundred items, rendering every form on the server (each with the full
- * link picker) made the roadmap page tens of megabytes. The link options are provided once.
+ * link picker) made the roadmap page tens of megabytes. It mounts only when its panel opens.
  */
-const LinkOptions = createContext<LinkOption[]>([]);
-export function LinkOptionsProvider({
-  links,
-  children,
-}: {
-  links: LinkOption[];
-  children: ReactNode;
-}) {
-  return <LinkOptions.Provider value={links}>{children}</LinkOptions.Provider>;
-}
 
 export function ItemForm({
   item,
@@ -36,7 +50,7 @@ export function ItemForm({
   onPending?: (form: FormData) => void;
   onSettled?: (result: { ok?: boolean }) => void;
 }) {
-  const links = useContext(LinkOptions);
+  const links = useLinkOptions();
   const current = item.learningTopicId
     ? `learning:${item.learningTopicId}`
     : item.dsaTopicId
@@ -82,9 +96,18 @@ export function ItemForm({
         </label>
         <label>
           Linked to
-          <select name="link" defaultValue={current}>
+          {/* Remounted once the options arrive, so the item's link is chosen among them. */}
+          <select
+            key={links ? 'links' : 'loading'}
+            name="link"
+            defaultValue={current}
+            aria-busy={!links}
+          >
             <option value="">Nothing</option>
-            {links.map((l) => (
+            {!links && current && (
+              <option value={current}>Its current link</option>
+            )}
+            {links?.map((l) => (
               <option key={l.value} value={l.value}>
                 {l.label}
               </option>

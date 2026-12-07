@@ -15,6 +15,9 @@ const CHIPS = 8;
 /** Lengths a block is planned in (WI-068): half an hour to an hour and a half. */
 const BLOCK_LENGTHS = [30, 45, 60, 90] as const;
 
+/** A 24-hour clock time, "09:30" (WI-158). */
+const HHMM_PATTERN = '([01][0-9]|2[0-3]):[0-5][0-9]';
+const HHMM = new RegExp(`^${HHMM_PATTERN}$`);
 const toMinutes = (hhmm: string) => {
   const [h, m] = hhmm.split(':').map(Number);
   return h * 60 + m;
@@ -45,6 +48,7 @@ export function QuickBlockFields({
   defaultEnd,
   defaultNote = '',
   kinds: offered = GENERAL_KINDS,
+  clock24 = false,
 }: {
   defaultTitle?: string;
   defaultKind?: string;
@@ -53,6 +57,11 @@ export function QuickBlockFields({
   defaultNote?: string;
   /** The kinds offered (WI-153): the owner's own first, then general ones. */
   kinds?: readonly string[];
+  /**
+   * Times typed as 24-hour "HH:MM" (WI-158, UX-16): a browser's time picker follows its locale
+   * and may show "09:00 AM", against the app's 24-hour clock.
+   */
+  clock24?: boolean;
 }) {
   const [kind, setKind] = useState<string>(defaultKind);
   // The goal's own kind is always a chip, in place of the suggestion that is the same kind.
@@ -71,9 +80,21 @@ export function QuickBlockFields({
   const [noting, setNoting] = useState(!!defaultNote);
   const endRef = useRef<HTMLInputElement>(null);
   const fit = (from: string, minutes: number) => {
+    if (!HHMM.test(from)) return;
     setEnd(toClock(toMinutes(from) + minutes));
     setLength(minutes);
   };
+  /** The time field: the browser's picker, or a 24-hour text field. */
+  const clock = clock24
+    ? {
+        type: 'text',
+        inputMode: 'numeric' as const,
+        pattern: HHMM_PATTERN,
+        placeholder: 'HH:MM',
+        maxLength: 5,
+        title: 'A 24-hour time, such as 09:30 or 18:00',
+      }
+    : { type: 'time' };
   return (
     <>
       <label>
@@ -109,7 +130,7 @@ export function QuickBlockFields({
           Start time
           <input
             required
-            type="time"
+            {...clock}
             name="startLocal"
             value={start}
             onChange={(e) => {
@@ -142,7 +163,7 @@ export function QuickBlockFields({
         <input
           ref={endRef}
           required
-          type="time"
+          {...clock}
           name="endLocal"
           value={end}
           onChange={(e) => {

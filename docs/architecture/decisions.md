@@ -582,7 +582,7 @@ The owner's decisions (2026-10-26) and the R5 spike (2026-10-27, `scripts/r5-spi
 **Consequences:**
 
 - **Wipes and resets keep the curriculum, or the next sign-in copies it back.** `scripts/fresh-start.sql` keeps it; a workspace that lost it gets it back on Restore, or on its next first sign-in.
-- **Bundle changes reach existing workspaces only through Restore,** which adds what is missing. Existing items keep their text; `pnpm roadmap:import` still updates text for the single owner.
+- **Bundle changes reach existing workspaces only through Restore,** which adds what is missing. Existing items keep their text; `pnpm roadmap:import` fills only text that is empty since WI-158 (an owner's edit is never reverted), so new bundle text reaches a field the owner clears. Restore and the import take over only a roadmap that is already curriculum or has the bundle's key: a roadmap the owner made with the same title stays theirs, and the curriculum roadmap is made beside it as "<title> (curriculum)", never tied to a Target.
 - **More users would share the material.** That requires its licence to be checked first.
 
 ## ADR-027 — Today's home: facts with a short cheer, and a thin bar for the week

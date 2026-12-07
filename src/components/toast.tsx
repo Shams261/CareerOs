@@ -19,7 +19,9 @@ const CLOSE =
 /**
  * Toasts (WI-080 fix): a refusal from a launcher or sidebar action shows as one floating card
  * at the foot of the screen instead of a line squeezed beside the button. Each toast leaves
- * by itself after a moment or on ×; three at most; `role="alert"` reads it out at once.
+ * by itself after a moment or on ×; `role="alert"` reads it out at once. One at a time since
+ * WI-158 (UX-7): a new toast replaces the one before, and a floating answer (a row's Done ·
+ * Undo) takes the place of a toast rather than sitting under it.
  */
 export type Toast = {
   id: number;
@@ -43,15 +45,30 @@ const subscribe = (fn: () => void) => {
   };
 };
 const empty: Toast[] = [];
+/** The toasts on screen: one at most since WI-158. */
+export const shownToasts = () => toasts;
 
+const published = new Set<() => void>();
+/** Told when a toast is published, so a floating answer at the same spot steps aside. */
+export function onToast(fn: () => void) {
+  published.add(fn);
+  return () => {
+    published.delete(fn);
+  };
+}
 export function publishToast(
   message: string,
   tone: Toast['tone'] = 'warning',
   action?: Toast['action'],
 ) {
   const toast = { id: nextId++, message, tone, action };
-  set([...toasts.slice(-2), toast]);
+  set([toast]);
+  for (const fn of published) fn();
   setTimeout(() => dismissToast(toast.id), VISIBLE_MS);
+}
+/** Clears every toast: a floating answer is about to take their place. */
+export function clearToasts() {
+  if (toasts.length) set([]);
 }
 function dismissToast(id: number) {
   if (toasts.some((t) => t.id === id)) set(toasts.filter((t) => t.id !== id));
@@ -59,11 +76,7 @@ function dismissToast(id: number) {
 
 /** Mounted once in the shell. */
 export function ToastHost() {
-  const list = useSyncExternalStore(
-    subscribe,
-    () => toasts,
-    () => empty,
-  );
+  const list = useSyncExternalStore(subscribe, shownToasts, () => empty);
   useEffect(() => {
     if (!list.length) return;
     const onKey = (e: KeyboardEvent) => {

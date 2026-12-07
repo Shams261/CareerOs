@@ -134,9 +134,13 @@ describe.skipIf(!url)('roadmap bundle import', () => {
     });
 
     // The bundle changes: new scope, new note text, one more item, a renamed problem title.
+    // WI-158 (ARCH-3): a field that already holds text keeps it, so the changed scope of the
+    // first item does not replace "Sorted input"; an empty field (the problem item's scope)
+    // takes the bundle's.
     const next: Bundle = JSON.parse(JSON.stringify(bundle));
     next.roadmaps[0].sections[0].items[0].scope =
       'Sorted input, pairs, palindromes';
+    next.roadmaps[0].sections[0].items[1].scope = 'Sort, then two pointers';
     next.roadmaps[0].sections[0].items[0].notes =
       'replacement note that must not win';
     next.roadmaps[0].sections[0].items.push({
@@ -159,8 +163,16 @@ describe.skipIf(!url)('roadmap bundle import', () => {
       status: 'DONE',
       askedInInterview: true,
       notes: 'my own revision note',
-      scope: 'Sorted input, pairs, palindromes',
+      scope: 'Sorted input',
     });
+    expect(second.ownerTextKept).toBeGreaterThanOrEqual(1);
+    expect(
+      (
+        await prisma.roadmapItem.findUniqueOrThrow({
+          where: { id: problem.id },
+        })
+      ).scope,
+    ).toBe('Sort, then two pointers');
     expect(again.completedAt).not.toBeNull();
     const problemAgain = await prisma.dsaProblem.findUniqueOrThrow({
       where: { id: dsaProblem.id },
@@ -185,5 +197,173 @@ describe.skipIf(!url)('roadmap bundle import', () => {
     await expect(importBundle(prisma, broken, { userId })).rejects.toThrow(
       'unknown problem',
     );
+  });
+
+  it('keeps a link the owner removed and the Done they set (WI-158, ARCH-1)', async () => {
+    const roadmap = await prisma.roadmap.findFirstOrThrow({
+      where: { userId, title: 'DSA patterns (test)' },
+    });
+    const problemItem = await prisma.roadmapItem.findFirstOrThrow({
+      where: { roadmapId: roadmap.id, slug: 'core-15' },
+    });
+    const pattern = await prisma.roadmapItem.findFirstOrThrow({
+      where: { roadmapId: roadmap.id, slug: 'pattern-two-pointers' },
+    });
+    expect(problemItem.dsaProblemId).not.toBeNull();
+    // The owner unlinks the problem, marks the item done by hand, and moves the pattern's
+    // DSA topic away.
+    const doneAt = new Date('2026-12-01T15:00:00.000Z');
+    await prisma.roadmapItem.update({
+      where: { id: problemItem.id },
+      data: { dsaProblemId: null, status: 'DONE', completedAt: doneAt },
+    });
+    await prisma.roadmapItem.update({
+      where: { id: pattern.id },
+      data: { dsaTopicId: null },
+    });
+    const report = await importBundle(prisma, bundle, { userId });
+    expect(report.roadmaps[0].created).toBe(false);
+    const after = await prisma.roadmapItem.findUniqueOrThrow({
+      where: { id: problemItem.id },
+    });
+    expect(after).toMatchObject({
+      status: 'DONE',
+      completedAt: doneAt,
+      dsaProblemId: null,
+    });
+    expect(
+      (
+        await prisma.roadmapItem.findUniqueOrThrow({
+          where: { id: pattern.id },
+        })
+      ).dsaTopicId,
+    ).toBeNull();
+  });
+
+  it("keeps the owner's own words on an item and a roadmap (WI-158, ARCH-3)", async () => {
+    const roadmap = await prisma.roadmap.findFirstOrThrow({
+      where: { userId, title: 'DSA patterns (test)' },
+    });
+    const item = await prisma.roadmapItem.findFirstOrThrow({
+      where: { roadmapId: roadmap.id, slug: 'pattern-two-pointers' },
+    });
+    await prisma.roadmapItem.update({
+      where: { id: item.id },
+      data: {
+        title: 'Two pointers, my way',
+        section: 'My own week',
+        priority: 3,
+        checkpoint: 'I can teach it',
+      },
+    });
+    await prisma.roadmap.update({
+      where: { id: roadmap.id },
+      data: {
+        description: 'Owner description',
+        promptTemplate: 'OWNER TEMPLATE {{topic}}',
+        scenarios: [{ id: 'mine', name: 'Mine', intro: 'My way' }],
+      },
+    });
+    const report = await importBundle(prisma, bundle, { userId });
+    expect(report.ownerTextKept).toBeGreaterThanOrEqual(5);
+    expect(
+      await prisma.roadmapItem.findUniqueOrThrow({ where: { id: item.id } }),
+    ).toMatchObject({
+      title: 'Two pointers, my way',
+      section: 'My own week',
+      priority: 3,
+      checkpoint: 'I can teach it',
+    });
+    expect(
+      await prisma.roadmap.findUniqueOrThrow({ where: { id: roadmap.id } }),
+    ).toMatchObject({
+      description: 'Owner description',
+      promptTemplate: 'OWNER TEMPLATE {{topic}}',
+      scenarios: [{ id: 'mine', name: 'Mine', intro: 'My way' }],
+    });
+    // A field the owner cleared takes the bundle's text again.
+    await prisma.roadmap.update({
+      where: { id: roadmap.id },
+      data: { promptTemplate: null },
+    });
+    await importBundle(prisma, bundle, { userId });
+    expect(
+      (await prisma.roadmap.findUniqueOrThrow({ where: { id: roadmap.id } }))
+        .promptTemplate,
+    ).toBe(bundle.roadmaps[0].promptTemplate);
+  });
+
+  it('never takes over a roadmap the owner made with the same name (WI-158, ARCH-2)', async () => {
+    const goal = await prisma.goal.create({
+      data: { userId, title: 'My target', category: 'Career' },
+    });
+    const own = await prisma.roadmap.create({
+      data: {
+        userId,
+        title: 'Owner roadmap (test)',
+        description: 'Mine',
+        goalId: goal.id,
+        ordering: 5,
+      },
+    });
+    const clash: Bundle = JSON.parse(JSON.stringify(bundle));
+    clash.roadmaps[0].title = 'Owner roadmap (test)';
+    for (const s of clash.roadmaps[0].sections)
+      for (const i of s.items) i.slug = `clash-${i.slug}`;
+    const first = await importBundle(prisma, clash, { userId });
+    expect(first.roadmaps[0].created).toBe(true);
+    expect(
+      await prisma.roadmap.findUniqueOrThrow({ where: { id: own.id } }),
+    ).toMatchObject({
+      curriculum: false,
+      goalId: goal.id,
+      description: 'Mine',
+      title: 'Owner roadmap (test)',
+    });
+    expect(
+      await prisma.roadmapItem.count({ where: { roadmapId: own.id } }),
+    ).toBe(0);
+    const beside = await prisma.roadmap.findFirstOrThrow({
+      where: { userId, title: 'Owner roadmap (test) (curriculum)' },
+    });
+    expect(beside).toMatchObject({ curriculum: true, goalId: null });
+    // The next import finds the curriculum roadmap beside it, and makes no third.
+    const second = await importBundle(prisma, clash, { userId });
+    expect(second.roadmaps[0].created).toBe(false);
+    expect(
+      await prisma.roadmap.count({
+        where: { userId, title: { startsWith: 'Owner roadmap (test)' } },
+      }),
+    ).toBe(2);
+    await prisma.roadmap.deleteMany({
+      where: { id: { in: [own.id, beside.id] } },
+    });
+    await prisma.goal.delete({ where: { id: goal.id } });
+  });
+
+  it("waits for the owner's row lock (WI-158, ARCH-11)", async () => {
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    let locked!: () => void;
+    const lockTaken = new Promise<void>((r) => (locked = r));
+    const holder = prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+        locked();
+        await held;
+      },
+      { timeout: 20000 },
+    );
+    await lockTaken;
+    let finished = false;
+    const run = importBundle(prisma, bundle, { userId }).then(() => {
+      finished = true;
+    });
+    await new Promise((r) => setTimeout(r, 400));
+    expect(finished).toBe(false);
+    release();
+    await holder;
+    await run;
+    expect(finished).toBe(true);
   });
 });

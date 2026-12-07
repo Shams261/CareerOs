@@ -222,7 +222,7 @@ export function LessonList({
         />
       </span>
       {/* Done · Undo floats at the foot of the screen, wherever the row sits (WI-089). */}
-      <FeedbackOutlet channel="practice-lessons" className={FLOAT} />
+      <FeedbackOutlet channel="practice-lessons" className={FLOAT} floating />
       <ol
         ref={listRef}
         className="m-0 list-none overflow-hidden rounded-xl border border-border bg-surface p-0"

@@ -199,4 +199,52 @@ describe.skipIf(!url)('Default curriculum (WI-064)', () => {
       await prisma.user.delete({ where: { id: fresh.id } });
     }
   });
+
+  it("makes the curriculum beside the owner's roadmap of the same name, never taking it (WI-158, ARCH-2)", async () => {
+    const owner = { id: `cur-${randomUUID()}`, timezone: 'America/Toronto' };
+    await prisma.user.create({
+      data: { id: owner.id, email: `${owner.id}@example.com`, name: 'O' },
+    });
+    try {
+      const goal = await prisma.goal.create({
+        data: { userId: owner.id, title: 'My target', category: 'Career' },
+      });
+      // The owner's own roadmap, named like the curriculum's, tied to their Target.
+      const own = await prisma.roadmap.create({
+        data: {
+          userId: owner.id,
+          title: `System design ${tag}`,
+          goalId: goal.id,
+          ordering: 0,
+        },
+      });
+      const copyFor = () =>
+        prisma.$transaction((tx) => copyCurriculum(tx, owner.id, bundle));
+      expect(await copyFor()).toMatchObject({ roadmaps: 2, items: 3 });
+      expect(
+        await prisma.roadmap.findUniqueOrThrow({ where: { id: own.id } }),
+      ).toMatchObject({
+        curriculum: false,
+        goalId: goal.id,
+        title: `System design ${tag}`,
+        archivedAt: null,
+      });
+      expect(
+        await prisma.roadmapItem.count({ where: { roadmapId: own.id } }),
+      ).toBe(0);
+      const beside = await prisma.roadmap.findFirstOrThrow({
+        where: { userId: owner.id, title: `System design ${tag} (curriculum)` },
+        include: { items: true },
+      });
+      expect(beside).toMatchObject({ curriculum: true, goalId: null });
+      expect(beside.items.map((i) => i.slug)).toEqual(['caching']);
+      // The owner's roadmap can still be deleted; Restore finds the curriculum one again.
+      expect(await copyFor()).toMatchObject({ roadmaps: 0, items: 0 });
+      await deleteRoadmap(owner, own.id);
+      expect(await prisma.roadmap.count({ where: { id: own.id } })).toBe(0);
+    } finally {
+      await prisma.dsaProblem.deleteMany({ where: { userId: owner.id } });
+      await prisma.user.delete({ where: { id: owner.id } });
+    }
+  });
 });

@@ -1,5 +1,5 @@
 import 'server-only';
-import { itemHref } from '@/lib/item-href';
+import { DSA_ROADMAP_KEY, itemHref } from '@/lib/item-href';
 /**
  * Rumi noticed (WI-043): loads the owner's last four weeks for the pure rules and records the
  * owner's answers. Read-only apart from `answerNoticed`; the load is a memoized snapshot.
@@ -165,7 +165,35 @@ async function loadNoticed(user: ScheduleUser, now: Date) {
         completed: dsa.completed,
         skip: topicId,
       });
-      return [topicId, n ? { kind: n.kind, id: n.id, title: n.title } : null];
+      const lesson =
+        n?.kind === 'lesson' && curriculum
+          ? curriculum.items.find((l) => l.id === n.id)
+          : null;
+      return [
+        topicId,
+        n
+          ? {
+              kind: n.kind,
+              id: n.id,
+              title: n.title,
+              // A lesson opens where `itemHref` says (WI-158, ARCH-10).
+              ...(lesson && curriculum
+                ? {
+                    href: itemHref({
+                      id: lesson.id,
+                      roadmapId: curriculum.id,
+                      section: lesson.section,
+                      practiceRole: lesson.practiceRole,
+                      roadmap: {
+                        key: DSA_ROADMAP_KEY,
+                        surface: curriculum.surface,
+                      },
+                    }),
+                  }
+                : {}),
+            }
+          : null,
+      ];
     }),
   );
   return noticed({

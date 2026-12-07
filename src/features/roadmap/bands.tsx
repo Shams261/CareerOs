@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
-import { useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { weekHref } from '@/lib/item-href';
 import { ChevronDown, ChevronRight, Route } from 'lucide-react';
 import { PanelButton } from '@/components/side-panel';
 import { cn } from '@/lib/utils';
@@ -86,18 +87,28 @@ function writeOpen(id: string | null) {
 export function RoadmapBands({
   roadmaps,
   defaultOpen = null,
+  open: asked = null,
 }: {
   roadmaps: Band[];
-  /** Open on a first visit, when nothing is remembered: the roadmap holding the current work (WI-089). */
+  /** Open on a first visit, when nothing is remembered: the roadmap in use (WI-089, WI-158). */
   defaultOpen?: string | null;
+  /** Open now, whatever was remembered: the roadmap a week's back link came from (WI-158). */
+  open?: string | null;
 }) {
   const remembered = useSyncExternalStore(subscribe, readOpen, () => null);
+  // The asked band wins until the owner opens or closes one by hand; it is remembered too, so
+  // Back from its next week lands on it again.
+  const [pinned, setPinned] = useState(asked);
+  useEffect(() => {
+    if (pinned) writeOpen(pinned);
+  }, [pinned]);
   const open =
-    remembered === null
+    pinned ??
+    (remembered === null
       ? defaultOpen
       : roadmaps.some((r) => r.id === remembered)
         ? remembered
-        : null;
+        : null);
   return (
     <ul className={ui(PLAIN_LIST, 'mt-1 grid gap-2.5')}>
       {roadmaps.map((r) => {
@@ -112,7 +123,10 @@ export function RoadmapBands({
                 className={cn(BAND, isOpen ? BAND_OPEN : BAND_CLOSED)}
                 aria-expanded={isOpen}
                 aria-controls={listId}
-                onClick={() => writeOpen(isOpen ? null : r.id)}
+                onClick={() => {
+                  setPinned(null);
+                  writeOpen(isOpen ? null : r.id);
+                }}
               >
                 <span
                   className={cn(
@@ -157,7 +171,7 @@ export function RoadmapBands({
                         <Link
                           prefetch={false}
                           className={WEEK_LINK}
-                          href={`/roadmap/${r.id}?section=${encodeURIComponent(s.name)}`}
+                          href={weekHref(r.id, s.name)}
                         >
                           <span
                             className={cn(

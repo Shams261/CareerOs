@@ -136,18 +136,18 @@ export async function addItems(user: ScheduleUser, raw: unknown) {
       where: { roadmapId: roadmap.id, section: input.section },
       _max: { ordering: true },
     });
-    let ordering = (last._max.ordering ?? -1) + 1;
-    for (const item of parsed)
-      await tx.roadmapItem.create({
-        data: {
-          userId: user.id,
-          roadmapId: roadmap.id,
-          section: input.section,
-          title: item.title,
-          kind: item.kind,
-          ordering: ordering++,
-        },
-      });
+    const first = (last._max.ordering ?? -1) + 1;
+    // One statement for the whole paste, inside the lock (WI-158, ARCH-14).
+    await tx.roadmapItem.createMany({
+      data: parsed.map((item, i) => ({
+        userId: user.id,
+        roadmapId: roadmap.id,
+        section: input.section,
+        title: item.title,
+        kind: item.kind,
+        ordering: first + i,
+      })),
+    });
     return parsed.length;
   });
 }
@@ -291,8 +291,34 @@ export async function applyItemOpIn(
     return { op, item };
   }
   if (op === 'remove') {
+    // Everything an exact Undo needs (WI-158, ARCH-4): the week's goals and the planned
+    // blocks that named the item (the delete unlinks them) and its kept Grill Me cards (the
+    // delete removes them). The row itself is handed back whole.
+    const [goals, blocks, cards] = await Promise.all([
+      tx.weekGoal.findMany({
+        where: { userId: user.id, roadmapItemId: item.id },
+        select: { id: true },
+      }),
+      tx.timeBlock.findMany({
+        where: { roadmapItemId: item.id, dailyPlan: { userId: user.id } },
+        select: { id: true },
+      }),
+      tx.revisionCard.findMany({
+        where: { userId: user.id, roadmapItemId: item.id },
+        orderBy: { createdAt: 'asc' },
+        select: { question: true, change: true, points: true, createdAt: true },
+      }),
+    ]);
     await tx.roadmapItem.delete({ where: { id: item.id } });
-    return { op, item };
+    return {
+      op,
+      item,
+      removed: {
+        weekGoalIds: goals.map((g) => g.id),
+        blockIds: blocks.map((b) => b.id),
+        cards,
+      },
+    };
   }
   if (op === 'asked' || op === 'unasked') {
     await tx.roadmapItem.update({
@@ -319,123 +345,12 @@ export async function applyItemOpIn(
     },
   });
   // This week's goal for the item is fulfilled with it (WI-152). Reopening later leaves that
-  // goal, and every earlier week, as recorded.
-  if (status === 'DONE' && item.status !== 'DONE')
-    await fulfilFromItemIn(tx, user, item.id, now);
-  return { op, item };
-}
-
-/** Planned and recorded minutes toward each goal in the owner's current week. */
-async function goalWeek(user: ScheduleUser, now: Date) {
-  const today = dayKey(now, user.timezone),
-    days = weekDays(today),
-    start = dayBounds(days[0], user.timezone).start,
-    end = dayBounds(days[6], user.timezone).end;
-  const [blocks, sessions] = await Promise.all([
-    db().timeBlock.findMany({
-      where: {
-        dailyPlan: { userId: user.id },
-        goalId: { not: null },
-        status: { not: 'CANCELLED' },
-        plannedStart: { lt: end },
-        plannedEnd: { gt: start },
-      },
-      select: { goalId: true, plannedStart: true, plannedEnd: true },
-    }),
-    db().actualSession.findMany({
-      where: {
-        userId: user.id,
-        goalId: { not: null },
-        startedAt: { lt: end },
-        OR: [{ endedAt: null }, { endedAt: { gt: start } }],
-      },
-      select: { goalId: true, startedAt: true, endedAt: true },
-    }),
-  ]);
-  const clamp = (a: Date, b: Date) =>
-    Math.max(0, Math.min(+end, +b) - Math.max(+start, +a)) / 60000;
-  const minutes = new Map<string, { planned: number; actual: number }>();
-  const bucket = (id: string) => {
-    if (!minutes.has(id)) minutes.set(id, { planned: 0, actual: 0 });
-    return minutes.get(id)!;
-  };
-  for (const b of blocks)
-    bucket(b.goalId!).planned += clamp(b.plannedStart, b.plannedEnd);
-  for (const s of sessions)
-    bucket(s.goalId!).actual += clamp(s.startedAt, s.endedAt ?? now);
-  return minutes;
-}
-
-async function loadGoalsOverview(user: ScheduleUser, now = new Date()) {
-  const today = dayKey(now, user.timezone),
-    days = weekDays(today),
-    weekFrom = dayBounds(days[0], user.timezone).start,
-    weekTo = dayBounds(days[6], user.timezone).end;
-  const [goals, roadmaps, subjects, week, doneRows] = await Promise.all([
-    db().goal.findMany({
-      where: { userId: user.id },
-      orderBy: [{ status: 'asc' }, { priority: 'asc' }, { createdAt: 'asc' }],
-    }),
-    db().roadmap.findMany({
-      where: { userId: user.id },
-      include: { items: { select: itemSummary } },
-      orderBy: { ordering: 'asc' },
-    }),
-    db().learningSubject.findMany({
-      where: { userId: user.id, goalId: { not: null } },
-      include: { topics: { select: { status: true } } },
-    }),
-    goalWeek(user, now),
-    db().roadmapItem.findMany({
-      where: {
-        userId: user.id,
-        status: 'DONE',
-        completedAt: { gte: weekFrom, lte: weekTo },
-      },
-      select: { roadmapId: true },
-    }),
-  ]);
-  return goals.map((g) => {
-    const own = roadmaps.filter((r) => r.goalId === g.id && !r.archivedAt);
-    const ownIds = new Set(own.map((r) => r.id));
-    const doneThisWeek = doneRows.filter((d) => ownIds.has(d.roadmapId)).length;
-    const topics = subjects
-      .filter((s) => s.goalId === g.id)
-      .flatMap((s) => s.topics);
-    const next = own
-      .map((r) => ({ roadmap: r, item: nextItem(r.items) }))
-      .find((n) => n.item);
-    return {
-      ...g,
-      week: week.get(g.id) ?? { planned: 0, actual: 0 },
-      roadmap: roadmapProgress(own.flatMap((r) => r.items)),
-      doneThisWeek,
-      upNext: own
-        .map((r) => ({
-          roadmapId: r.id,
-          roadmapTitle: r.title,
-          item: nextItem(r.items),
-        }))
-        .filter((n) => n.item)
-        .slice(0, 3)
-        .map((n) => ({
-          roadmapId: n.roadmapId,
-          roadmapTitle: n.roadmapTitle,
-          ...n.item!,
-        })),
-      next: next
-        ? {
-            roadmapId: next.roadmap.id,
-            roadmapTitle: next.roadmap.title,
-            ...next.item!,
-          }
-        : null,
-      topics: {
-        total: topics.length,
-        ready: topics.filter((t) => t.status === 'INTERVIEW_READY').length,
-      },
-    };
-  });
+  // goal, and every earlier week, as recorded; only an Undo of this Done reopens it (WI-158).
+  const fulfilled =
+    status === 'DONE' && item.status !== 'DONE'
+      ? await fulfilFromItemIn(tx, user, item.id, now)
+      : [];
+  return { op, item, fulfilled };
 }
 
 /** Enough of an item to count it, find the next one and name it. */
@@ -450,6 +365,9 @@ const itemSummary = {
   createdAt: true,
   nextRevisionAt: true,
   practiceRole: true,
+  // When the owner last marked it (WI-158): /roadmap opens the roadmap in use.
+  completedAt: true,
+  lastRevisedAt: true,
 } satisfies Prisma.RoadmapItemSelect;
 
 async function loadRoadmapList(user: ScheduleUser, now: Date) {
@@ -549,7 +467,126 @@ async function loadRoadmapDetail(user: ScheduleUser, id: string) {
   };
 }
 
-/** Links an item form can offer: the owner's topics, DSA topics and problems. */
+/**
+ * A roadmap's own fields without its items (WI-158, ARCH-7): enough for the tab's title, the
+ * Practice redirect and the Edit roadmap form, in one small statement.
+ */
+export const roadmapHead = (user: ScheduleUser, id: string) =>
+  memo(user.id, `roadmap-head:${id}`, () =>
+    db().roadmap.findFirst({
+      where: { id, userId: user.id },
+      include: { goal: { select: { id: true, title: true } } },
+    }),
+  );
+
+/**
+ * Every item of one roadmap in a few columns (WI-158, ARCH-7): its weeks in order with their
+ * items, the counts, Continue, the revisions due and what Search and Show match, without any
+ * item's text. The open week's items are read whole by `roadmapSection`.
+ */
+export const roadmapSummary = (user: ScheduleUser, id: string) =>
+  memo(user.id, `roadmap-summary:${id}`, async () => {
+    const items = await db().roadmapItem.findMany({
+      where: { roadmapId: id, userId: user.id },
+      select: itemSummary,
+      orderBy: [{ section: 'asc' }, { ordering: 'asc' }],
+    });
+    const sections = new Map<string, typeof items>(
+      sectionSummary(items).map((s) => [s.name, []]),
+    );
+    for (const item of items) sections.get(item.section)!.push(item);
+    return {
+      items,
+      sections,
+      progress: roadmapProgress(items),
+      next: nextItem(items),
+    };
+  });
+
+/** One week of a roadmap, its items whole with their links (WI-158, ARCH-7). */
+export const roadmapSection = (
+  user: ScheduleUser,
+  id: string,
+  section: string,
+) =>
+  memo(user.id, `roadmap-section:${id}:${section}`, () =>
+    db().roadmapItem.findMany({
+      where: { roadmapId: id, userId: user.id, section },
+      include: itemInclude,
+      orderBy: { ordering: 'asc' },
+    }),
+  );
+
+/** A roadmap's week names in their order, for an item form's Section field. */
+export const roadmapSectionNames = (user: ScheduleUser, id: string) =>
+  memo(user.id, `roadmap-sections:${id}`, async () => {
+    const rows = await db().roadmapItem.groupBy({
+      by: ['section'],
+      where: { roadmapId: id, userId: user.id },
+      _min: { createdAt: true },
+    });
+    return rows
+      .sort((a, b) => +a._min.createdAt! - +b._min.createdAt!)
+      .map((r) => r.section);
+  });
+
+/**
+ * A Practice pattern's lessons, whole (WI-158: the lesson page read the whole DSA roadmap for
+ * them): the lessons of the pattern, or the one lesson when it has none.
+ */
+export const patternLessons = (
+  user: ScheduleUser,
+  roadmapId: string,
+  lesson: { id: string; dsaTopicId: string | null },
+) =>
+  memo(
+    user.id,
+    `pattern-lessons:${roadmapId}:${lesson.dsaTopicId ?? lesson.id}`,
+    () =>
+      db().roadmapItem.findMany({
+        where: {
+          roadmapId,
+          userId: user.id,
+          practiceRole: { not: null, notIn: ['QUESTION'] },
+          ...(lesson.dsaTopicId
+            ? { dsaTopicId: lesson.dsaTopicId }
+            : { id: lesson.id }),
+        },
+        include: itemInclude,
+      }),
+  );
+
+/**
+ * When the owner last worked on each roadmap through its items, beyond the items' own marks
+ * (WI-158, PM-4): a week's goal set or finished, a session on a planned block, an attempt on a
+ * linked problem. One statement; read by `/roadmap` to open the roadmap in use.
+ */
+export const roadmapActivity = (user: ScheduleUser, now = new Date()) =>
+  memo(user.id, `roadmap-activity:${dayKey(now, user.timezone)}`, async () => {
+    const rows = await db().$queryRaw<{ roadmapId: string; at: Date }[]>`
+      SELECT i."roadmapId" AS "roadmapId", max(x.at) AS at
+      FROM (
+        SELECT g."roadmapItemId" AS id, coalesce(g."completedAt", g."createdAt") AS at
+          FROM "WeeklyPriority" g
+          WHERE g."userId" = ${user.id} AND g."roadmapItemId" IS NOT NULL
+        UNION ALL
+        SELECT b."roadmapItemId", s."startedAt"
+          FROM "ActualSession" s JOIN "TimeBlock" b ON b.id = s."taskId"
+          WHERE s."userId" = ${user.id} AND b."roadmapItemId" IS NOT NULL
+        UNION ALL
+        SELECT r.id, a."attemptedAt"
+          FROM "DsaAttempt" a JOIN "RoadmapItem" r ON r."dsaProblemId" = a."problemId"
+          WHERE a."userId" = ${user.id} AND r."userId" = ${user.id}
+      ) x
+      JOIN "RoadmapItem" i ON i.id = x.id
+      GROUP BY i."roadmapId"`;
+    return new Map(rows.map((r) => [r.roadmapId, new Date(r.at)]));
+  });
+
+/**
+ * Links an item form can offer: the owner's topics, DSA topics and problems. Read when an Edit
+ * form opens (`/api/roadmap/links`, WI-158, ARCH-6), never with the page.
+ */
 export async function linkOptions(userId: string) {
   const [topics, dsaTopics, problems] = await Promise.all([
     db().learningTopic.findMany({
@@ -620,11 +657,6 @@ async function loadChainDays(
     };
   });
 }
-/** Cached for a few seconds per owner; every write drops it (see src/server/memo.ts). */
-export const goalsOverview = (user: ScheduleUser, now = new Date()) =>
-  memo(user.id, `goals:${dayKey(now, user.timezone)}`, () =>
-    loadGoalsOverview(user, now),
-  );
 export const chainDays = (user: ScheduleUser, now = new Date(), length = 14) =>
   memo(user.id, `chain:${length}:${dayKey(now, user.timezone)}`, () =>
     loadChainDays(user, now, length),

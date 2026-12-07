@@ -47,7 +47,7 @@ import {
   patternLabel,
   patternMeta,
 } from '@/features/dsa/manifest';
-import { inPractice } from '@/lib/item-href';
+import { inPractice, itemHref } from '@/lib/item-href';
 import { buttonProps, linkProps } from '@/components/ui/button-class';
 import {
   ITEM_LINKS,
@@ -112,10 +112,7 @@ export default async function Problem({
   const platform = p.platform.trim() || 'the web';
   // While the DSA curriculum is shown in Practice (WI-147) there is no roadmap week to go
   // back to: the way back is the problem's phase with its pattern open (WI-155).
-  const back =
-    origin && !inPractice(origin)
-      ? `/roadmap/${origin.roadmapId}?section=${encodeURIComponent(origin.section)}&show=all#item-${origin.id}`
-      : null;
+  const back = origin && !inPractice(origin) ? itemHref(origin, 'all') : null;
   const home = p.phase
     ? `/dsa?phase=${p.phase.toLowerCase()}&p=${p.topicId}#p-${p.topicId}`
     : '/dsa';

@@ -18,11 +18,21 @@ const perform = (work: () => Promise<string>) =>
   runAction(work, { area: 'week' });
 const id = (form: FormData) => z.string().min(1).parse(form.get('id'));
 
-/** "Add to this week" on a problem or a roadmap item. */
+/**
+ * "Add to this week" on a problem or a roadmap item. A second press is told so plainly, as the
+ * button's own answer, never as a warning over another message (WI-158, UX-7).
+ */
 export async function addLinkedGoalAction(_s: ActionState, form: FormData) {
   return perform(async () => {
-    await addLinkedGoal(await owner(), Object.fromEntries(form));
-    return 'Added to this week’s goals.';
+    const goal = await addLinkedGoal(
+      await owner(),
+      Object.fromEntries(form),
+      new Date(),
+      'answer',
+    );
+    return goal.already
+      ? 'Already in this week.'
+      : 'Added to this week’s goals.';
   });
 }
 
