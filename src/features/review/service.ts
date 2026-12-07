@@ -8,6 +8,7 @@ import { shiftDay } from '@/lib/day';
 import { generatePlan } from '@/features/schedule/service';
 import { dueWhere, revisionIsDue } from '@/features/dsa/domain';
 import { inWeek } from '@/features/week/domain';
+import { closeWeekWindow } from '@/features/week/close';
 import {
   addOwnGoalIn,
   moveWeekGoal,
@@ -20,7 +21,6 @@ import {
   eligible as learningEligible,
   learningSuggestions,
 } from '@/features/learning/domain';
-import { isFocusCategory } from '@/features/schedule/domain';
 import { z } from 'zod';
 import {
   currentWeek,
@@ -99,6 +99,12 @@ const FULL: ReviewScope = { step: 'details', practice: true, jobs: true };
 const skip = <T>(value: T) => Promise.resolve(value);
 
 /**
+ * WI-157 (ADR-039): the three-step review and its Details are gone; the week is closed on
+ * Progress and `/review` reads a week through `reviewOf` and `weekOutcomes`. `weekReview`,
+ * `carryForward`, `nextWeekContext`, `reviewHistory`, `plannedDays`, `movePriority` and
+ * `setPriorityDone` are no longer called by a page; their tests keep them until the clean-up
+ * of hidden features (WI-153's list), and the priority writes still serve Undo.
+ *
  * Everything the review page shows for one owner week. Metrics are LIVE: recomputed from source
  * history on every read, so a session logged later changes past weeks. Only the owner's writing
  * (review text and priorities) is stored. Reads are bounded to the week where the fact is the
@@ -595,62 +601,6 @@ export async function nextWeekContext(
   };
 }
 
-/** Focused preparation and applications for the two previous weeks plus this one. */
-export async function recentTrend(
-  user: ScheduleUser,
-  monday: string,
-  now = new Date(),
-  areas: Areas = ALL_AREAS,
-) {
-  const weeks = [-14, -7, 0].map((o) =>
-    weekBounds(shiftDay(monday, o), user.timezone),
-  );
-  const [sessions, apps] = await Promise.all([
-    db().actualSession.findMany({
-      where: {
-        userId: user.id,
-        startedAt: { lt: weeks[2].end },
-        OR: [{ endedAt: null }, { endedAt: { gt: weeks[0].start } }],
-      },
-      select: { category: true, startedAt: true, endedAt: true },
-    }),
-    areas.jobs
-      ? db().jobApplication.findMany({
-          where: {
-            userId: user.id,
-            appliedAt: {
-              gte: date(weeks[0].monday),
-              lte: date(weeks[2].sunday),
-            },
-          },
-          select: { appliedAt: true },
-        })
-      : skip([]),
-  ]);
-  return weeks.map((w) => ({
-    monday: w.monday,
-    focus: Math.round(
-      sessions
-        .filter((s) => isFocusCategory(s.category))
-        .reduce(
-          (n, s) =>
-            n +
-            Math.max(
-              0,
-              Math.min(+w.end, +(s.endedAt ?? now)) -
-                Math.max(+w.start, +s.startedAt),
-            ) /
-              60000,
-          0,
-        ),
-    ),
-    applications: apps.filter((a) => {
-      const d = daysOf(a.appliedAt!);
-      return d >= w.monday && d <= w.sunday;
-    }).length,
-  }));
-}
-
 /**
  * Past reviews, newest first, each with its own week's goals (WI-156, PM-4): "23 – 29 Nov · 3
  * of 5 goals done" says what Progress says of that week. Two statements: the reviews, and one
@@ -878,9 +828,22 @@ export const weekReview = (
     () => loadWeekReview(user, monday, now, scope),
   );
 
-/** Sunday only: true while this week's review is open, with no query on other days. */
+/**
+ * One week's review as written, or null (WI-157): its answers and whether it was closed. The
+ * Close the week card and the read-only review read it.
+ */
+export const reviewOf = (userId: string, monday: string) =>
+  db().weeklyReview.findUnique({
+    where: { userId_weekStart: { userId, weekStart: date(monday) } },
+  });
+
+/**
+ * Sunday from 17:00 only (WI-157: when Progress offers Close the week): true while this
+ * week's review is open, with no query at other times.
+ */
 export async function weeklyReviewOpen(user: ScheduleUser, now = new Date()) {
   if (!isReviewDay(now, user.timezone)) return false;
+  if (!closeWeekWindow(now, user.timezone).evening) return false;
   const week = currentWeek(now, user.timezone);
   const review = await db().weeklyReview.findUnique({
     where: { userId_weekStart: { userId: user.id, weekStart: new Date(week) } },

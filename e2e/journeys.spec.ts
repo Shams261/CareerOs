@@ -158,11 +158,11 @@ test('a student adds a goal with no target or roadmap, logs two of five, moves t
   await expect(
     page.getByRole('link', { name: /^Streak: day \d+\s*, today counts/ }),
   ).toBeVisible();
+  // Progress counts the week in one line (WI-157): the goal once, beside the days counted;
+  // the goal itself and its units are Goal's.
   await page.goto('/progress');
-  const progress = page.getByRole('region', { name: /^This week’s goals/ });
-  await expect(progress).toContainText('0 of 1 goal');
-  await expect(progress).toContainText(goal);
-  await expect(progress).toContainText('2 of 5 questions');
+  const progress = page.getByRole('region', { name: 'This week', exact: true });
+  await expect(progress).toContainText(/0 of 1 goal · \d of 7 days counted/);
 
   // The other three move to tomorrow. What was done today stays on today.
   await page.goto('/today');
@@ -216,8 +216,7 @@ test('a student adds a goal with no target or roadmap, logs two of five, moves t
       page.getByRole('region', { name: 'This week’s goals' }),
     ).toContainText('1 of 1 goal');
     await page.goto('/progress');
-    await expect(progress).toContainText('1 of 1 goal');
-    await expect(progress).toContainText('Done');
+    await expect(progress).toContainText(/1 of 1 goal · \d of 7 days counted/);
   }
 });
 
@@ -792,71 +791,110 @@ test('Talk sends what was heard, reads the answer and listens again', async ({
   await accessible(page);
 });
 
-test('the weekly review walks its three steps and closes the week', async ({
+test('Close the week on Progress: carry, drop, two questions, next week’s goals, closed', async ({
   page,
 }) => {
-  // WI-097: the steps are The week, Reflect, Next week; a week with blocks (the Focus journey
-  // planned one) leads with Next: Reflect, an empty one with Reflect anyway.
-  await page.goto('/review');
-  await expect(
-    page.getByRole('heading', { name: 'Weekly review', level: 1 }),
-  ).toBeVisible();
-  const steps = page.getByRole('navigation', { name: 'Review steps' });
-  await expect(steps).toContainText('The week');
-  await accessible(page);
-  await page
-    .getByRole('link', { name: /Next: Reflect|Reflect anyway/ })
-    .click();
-  await expect(page).toHaveURL(/step=reflect/);
-  await page.getByLabel('What went well?').fill('Four mornings in a row');
-  await page.getByRole('button', { name: 'Save and continue' }).click();
-  await expect(page).toHaveURL(/step=plan/);
-  await expect(page.locator('[data-ui~=today-summary]')).toContainText('Draft');
-  await accessible(page);
-  // A priority with Undo, then the week closes from the rail. On a Sunday the week after it
-  // already holds the goal an earlier journey carried there, so the count is read first.
-  const heading = page.locator('#priorities-heading');
-  const before = Number(
-    /(\d+) of 7/.exec((await heading.textContent()) ?? '')?.[1] ?? 0,
+  // WI-157 (ADR-039): the Weekly review is a card on Progress. The week it closes (last week,
+  // or this week from Sunday 17:00) is given three goals, one of them done.
+  const out = execFileSync(
+    'pnpm',
+    ['exec', 'tsx', 'scripts/e2e-close-week.ts'],
+    {
+      encoding: 'utf8',
+      env: { ...process.env, E2E_DATABASE_URL: appEnv.DATABASE_URL },
+    },
   );
-  await page
-    .getByLabel('Priority', { exact: true })
-    .fill('Finish Sliding Window');
-  await page.getByRole('button', { name: 'Add priority' }).click();
-  const row = page.locator('[data-ui="prep-item"]', {
-    hasText: 'Finish Sliding Window',
+  const { week } = JSON.parse(out.trim().split('\n').at(-1)!) as {
+    week: string;
+    evening: boolean;
+  };
+  await page.goto('/progress');
+  const card = page.getByRole('region', { name: /^Close the week · / });
+  await expect(card).toBeVisible();
+  // (a) The goals done are one quiet line; the open ones are carried or dropped, nothing else.
+  await expect(card).toContainText(
+    '1 done: Close-week goal: read the queue chapter',
+  );
+  await expect(
+    card.getByRole('button', { name: /^(Done|Reopen|Mark done)/ }),
+  ).toHaveCount(0);
+  await card
+    .getByRole('button', { name: 'Drop: Close-week goal: tidy the notes' })
+    .click();
+  const dropped = card.locator('li', {
+    hasText: 'Close-week goal: tidy the notes',
   });
-  await expect(row).toBeVisible();
-  // A review's priorities are the goals of the week after it: the same seven (WI-152).
-  await expect(heading).toContainText(`${before + 1} of 7`);
-  await page
-    .getByRole('button', { name: 'Remove: Finish Sliding Window' })
+  await expect(dropped).toContainText('Dropped');
+  await card
+    .getByRole('button', {
+      name: 'Carry: Close-week goal: three mock interviews',
+    })
     .click();
-  await expect(row).toHaveCount(0);
-  await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(row).toBeVisible();
   await expect(
-    page.locator('section[aria-labelledby="close-heading"]'),
-  ).toContainText(`Reflection saved as a draft · ${before + 1} priorit`);
-  await page.getByRole('button', { name: 'Complete review' }).click();
-  await expect(page.locator('[data-ui~=today-summary]')).toContainText(
-    'Completed',
+    card
+      .locator('li', { hasText: 'Close-week goal: three mock interviews' })
+      .first(),
+  ).toContainText(/Carried/);
+  await accessible(page);
+  // (c) A goal for the week after it, the same list Goal shows.
+  await card
+    .getByRole('textbox', { name: /^A goal for/ })
+    .fill('Finish Sliding Window');
+  await card.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(card).toContainText('Finish Sliding Window');
+  // (b) Two questions, saved to the week's review before it closes.
+  await card.getByLabel('What went well?').fill('Four mornings in a row');
+  await card.getByLabel('What will you change?').fill('Start at eight');
+  await card.getByRole('button', { name: 'Save answers' }).click();
+  await expect(card.getByText('Answers saved.')).toBeVisible();
+  await fitsPhone(page, '/progress');
+  await page.goto('/progress');
+  await expect(card.getByLabel('What went well?')).toHaveValue(
+    'Four mornings in a row',
   );
+  await expect(card.getByLabel('What will you change?')).toHaveValue(
+    'Start at eight',
+  );
+  // Close the week: the card goes; the week is closed once.
+  await card
+    .getByRole('button', { name: 'Close the week', exact: true })
+    .click();
+  await expect(card).toHaveCount(0);
+  // The review reads the closed week back: its goals' outcomes, its answers, its numbers.
+  await page.goto(`/review?week=${week}`);
   await expect(
-    page.locator('section[aria-labelledby="close-heading"]'),
-  ).toContainText('Review completed');
-  // The review looks back: no link past this week. On a Monday it opens last week while that
-  // review is open (WI-013), so › leads to this week once, and no further.
+    page.getByRole('heading', { name: /^Weekly review/, level: 1 }),
+  ).toBeVisible();
+  const read = page.getByRole('region', { name: 'The week', exact: true });
+  await expect(read).toContainText('Closed on');
+  await expect(read).toContainText(/\d of 7 days counted/);
+  const goals = page.getByRole('region', { name: 'The week’s goals' });
+  for (const [title, outcome] of [
+    ['Close-week goal: read the queue chapter', 'Done'],
+    ['Close-week goal: three mock interviews', 'Carried'],
+    ['Close-week goal: tidy the notes', 'Dropped'],
+  ])
+    await expect(goals.locator('li', { hasText: title })).toContainText(
+      outcome,
+    );
+  const answers = page.getByRole('region', { name: 'Answers' });
+  await expect(answers).toContainText('Four mornings in a row');
+  await expect(answers).toContainText('Start at eight');
+  // Read only: no step, no form, no Complete; the weeks before it stay reachable.
+  await expect(
+    page.getByRole('navigation', { name: 'Review steps' }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: /Complete review|Close the week/ }),
+  ).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Earlier week' })).toBeVisible();
+  await accessible(page);
+  // The review looks back: no link past this week.
+  await page.goto('/review');
   const later = page.getByRole('link', { name: 'Later week' });
   if (await later.count()) await later.click();
   await expect(later).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Earlier week' })).toBeVisible();
-  await page.goto('/review?step=details');
-  await expect(
-    page.getByRole('heading', { name: 'Past reviews' }),
-  ).toBeVisible();
-  await accessible(page);
-  await fitsPhone(page, '/review?step=plan');
+  await fitsPhone(page, `/review?week=${week}`);
 });
 
 test('four reminders in Settings, and no retired study line from the scheduler', async ({
@@ -950,8 +988,10 @@ test('the Rumi button shows on every page and the key opens the drawer', async (
 });
 
 test('the week draft adds a day and Undo takes it back', async ({ page }) => {
-  // WI-107: next week is prepared from the routines first, then Rumi drafts around them.
-  await page.goto('/review?step=plan');
+  // WI-107: next week is prepared from the routines first, then Rumi drafts around them. Since
+  // WI-157 both are on Goal, with next week shown.
+  const weekday = new Date(`${ownerDay(0)}T12:00:00Z`).getUTCDay();
+  await page.goto(`/calendar?date=${ownerDay((8 - weekday) % 7 || 7)}`);
   await page
     .getByRole('button', { name: 'Prepare next week from my routines' })
     .click();
@@ -1583,26 +1623,27 @@ test('Version 2: one streak on Today, the bell, Progress, the reminders switch a
   await expect(
     page.getByRole('heading', { name: 'Progress', level: 1 }),
   ).toBeVisible();
+  // One card for this week (WI-157, ADR-039): the streak, "N of M goals · N of 7 days
+  // counted" (one goal counts once, however many days) and the time recorded. The sessions
+  // commitment is gone.
+  const week = page.getByRole('region', { name: 'This week', exact: true });
+  await expect(week.getByRole('heading', { level: 2 })).toContainText(
+    /^Day \d+/,
+  );
+  await expect(week).toContainText(/\d of \d goals? · \d of 7 days counted/);
+  await expect(week).toContainText(/recorded/);
+  await expect(page.getByText(/commitment|of \d+ sessions/)).toHaveCount(0);
   await expect(
-    page.getByRole('heading', { name: /This week: \d+ of 5 sessions/ }),
+    page.getByRole('button', { name: 'Change the commitment' }),
+  ).toHaveCount(0);
+  // The season is one line, and Look back opens from it.
+  await expect(
+    page.getByText(/^Since \d+ \w+ · \d+ days? · \d+ sessions?$/),
   ).toBeVisible();
-  // Solved is any attempt (WI-155).
-  await expect(page.getByText('solved', { exact: true })).toBeVisible();
-  // This week's goals lead the week (WI-152): one goal counts once, however many days.
-  await expect(
-    page.getByRole('heading', { name: /^This week’s goals: \d of \d goals?/ }),
-  ).toBeVisible();
-  // The commitment is the owner's own number.
-  await page.getByRole('button', { name: 'Change the commitment' }).click();
-  await page.getByLabel('Sessions a week').selectOption('4');
-  await page.getByRole('button', { name: 'Save' }).click();
-  await expect(
-    page.getByRole('heading', { name: /This week: \d+ of 4 sessions/ }),
-  ).toBeVisible();
-  // Weekly review opens from here; it left the menu.
-  await expect(
-    page.getByRole('link', { name: 'Weekly review' }),
-  ).toHaveAttribute('href', '/review');
+  await expect(page.getByRole('link', { name: 'Look back' })).toHaveAttribute(
+    'href',
+    '/review/look-back',
+  );
   await expect(
     page
       .getByRole('navigation', { name: 'Main navigation' })
@@ -1644,8 +1685,8 @@ test('Version 2: one streak on Today, the bell, Progress, the reminders switch a
   // Rumi opens with the streak and the week in one line.
   await page.goto('/rumi');
   await expect(
-    page.getByRole('status').filter({ hasText: /sessions this week/ }),
-  ).toContainText(/of 4 sessions this week\. \d of 2 points saved\./);
+    page.getByRole('status').filter({ hasText: /days counted this week/ }),
+  ).toContainText(/of 7 days counted this week\. \d of 2 points saved\./);
   await expect(
     page.getByRole('button', { name: 'I did some work. Log it for me.' }),
   ).toBeVisible();

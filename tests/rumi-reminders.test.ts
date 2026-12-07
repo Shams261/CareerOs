@@ -140,23 +140,25 @@ describe('Rumi’s reminders (WI-150): told before, called out after', () => {
       streak: { current: 6, todayCounts: false },
       todayMinutes: 12,
       tomorrowFirst: null,
-      week: { done: 3, target: 5, solved: 2 },
+      week: { counted: 3 },
     });
     expect(open.title).toBe('Aaj abhi khula hai');
     expect(open.text).toContain('12 of 25 minute');
     expect(open.text).toContain('warna Day 6 yahin rukega');
     expect(open.text).toContain('Kal ke liye koi goal nahi hai');
-    expect(open.text).toContain(
-      'Is hafte: 3 of 5 sessions, 2 problems apne dum par. Vaade se 2 kam.',
-    );
-    expect(
-      wrapText({
-        streak: { current: 1, todayCounts: true },
-        todayMinutes: 30,
-        tomorrowFirst: '08:00',
-        week: { done: 5, target: 5, solved: 1 },
-      }).text,
-    ).toContain('1 problem apne dum par. Vaada poora hua.');
+    // WI-157 (ADR-039): a Sunday with no goals tells the week in days counted, never in
+    // sessions against a commitment.
+    expect(open.text).toContain('Is hafte: 7 mein se 3 din gine gaye.');
+    const one = wrapText({
+      streak: { current: 1, todayCounts: true },
+      todayMinutes: 30,
+      tomorrowFirst: '08:00',
+      week: { counted: 1 },
+    }).text;
+    expect(one).toContain('Is hafte: 7 mein se 1 din gina gaya.');
+    for (const text of [open.text, one]) {
+      expect(text).not.toMatch(/session|Vaad/);
+    }
   });
 
   it('counts this week’s goals in the plan and the wrap, never a title (WI-152)', () => {
@@ -192,7 +194,7 @@ describe('Rumi’s reminders (WI-150): told before, called out after', () => {
       streak: { current: 6, todayCounts: true },
       todayMinutes: 50,
       tomorrowFirst: '09:00',
-      week: { done: 3, target: 5, solved: 2 },
+      week: { counted: 3 },
       goals: week,
     });
     expect(wrap.text).toContain('3 bache, 3 din baaki.');

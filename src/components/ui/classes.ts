@@ -179,9 +179,6 @@ export const JOB_FACTS =
   'look:mx-0 look:my-3 look:grid look:grid-cols-[repeat(auto-fit,minmax(140px,1fr))] look:gap-x-4 look:gap-y-2.5 look:[&_dd]:mx-0 look:[&_dd]:mt-0.5 look:[&_dd]:mb-0 look:[&_dd]:font-semibold';
 /** A note under a prep section: 13px, the secondary ink. */
 export const PREP_NOTE = 'look:m-0 look:text-[13px] look:text-ink-2';
-/** A key to a chart: a small square before the words. */
-export const LEGEND =
-  "look:before:mr-1.5 look:before:inline-block look:before:size-2.5 look:before:rounded-[2px] look:before:align-[-1px] look:before:content-['']";
 /** A line of links that wraps; each link with its icon. */
 export const ITEM_LINKS =
   'look:flex look:flex-wrap look:gap-x-4 look:gap-y-1 look:text-[13px] look:[&_[data-ui~=link]]:inline-flex look:[&_[data-ui~=link]]:items-center look:[&_[data-ui~=link]]:gap-1';

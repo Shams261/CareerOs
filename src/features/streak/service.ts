@@ -12,8 +12,6 @@ import { type DayFact, dayRule, isPracticeLesson, streakState } from './domain';
 
 /** How far back the run is counted. Longer than any run the points rule can tell apart. */
 const WINDOW_DAYS = 400;
-/** A session shorter than this is a tap, not a session, for the week's commitment. */
-export const SESSION_MINUTES = 5;
 
 type Client = Prisma.TransactionClient;
 /**
@@ -27,7 +25,7 @@ export async function readStreak(
 ) {
   const today = dayKey(now, user.timezone);
   const since = dayBounds(shiftDay(today, -WINDOW_DAYS), user.timezone).start;
-  const [recorded, attempts, items, repairs, owner, entries, ownGoals] =
+  const [recorded, attempts, items, repairs, entries, ownGoals] =
     await Promise.all([
       // Ended sessions count; a running one is only told (WI-156), never counted.
       client.actualSession.findMany({
@@ -50,10 +48,6 @@ export async function readStreak(
       client.streakRepair.findMany({
         where: { userId: user.id },
         select: { day: true },
-      }),
-      client.user.findUnique({
-        where: { id: user.id },
-        select: { weeklyTarget: true },
       }),
       // WI-152: work logged on the owner's own goals counts like a problem or a lesson does,
       // so a day of maths questions or English practice is a day that counts.
@@ -103,21 +97,14 @@ export async function readStreak(
     today,
   });
   const week = new Set(weekDays(today));
-  const weekSessions = sessions.filter(
-    (s) =>
-      week.has(dayKey(s.startedAt, user.timezone)) &&
-      minutes(s.startedAt, s.endedAt!) >= SESSION_MINUTES,
-  ).length;
   const inWeek = (d: Date) => week.has(dayKey(d, user.timezone));
-  // The owner's own bests, from the same records: the longest session and the fullest week.
-  const perWeek = new Map<string, number>();
-  let longest = 0;
+  // Recorded time per week, every kind, by the day a session started (WI-157, ADR-039): the
+  // same minutes the days are counted from, so Progress and a week's review agree.
+  const recordedByWeek: Record<string, number> = {};
   for (const s of sessions) {
-    const m = minutes(s.startedAt, s.endedAt!);
-    longest = Math.max(longest, m);
-    if (m < SESSION_MINUTES) continue;
     const w = weekOf(dayKey(s.startedAt, user.timezone));
-    perWeek.set(w, (perWeek.get(w) ?? 0) + 1);
+    recordedByWeek[w] =
+      (recordedByWeek[w] ?? 0) + minutes(s.startedAt, s.endedAt!);
   }
   return {
     ...state,
@@ -127,7 +114,7 @@ export async function readStreak(
       running && dayKey(running.startedAt, user.timezone) === today
         ? running.startedAt
         : null,
-    commitment: { done: weekSessions, target: owner?.weeklyTarget ?? 5 },
+    recordedByWeek,
     /** This week, Monday to today. */
     thisWeek: {
       minutes: sessions
@@ -142,11 +129,6 @@ export async function readStreak(
       lessons: items.filter(
         (i) => inWeek(i.completedAt!) && isPracticeLesson(i),
       ).length,
-    },
-    bests: {
-      streak: state.best,
-      longestSession: longest,
-      fullestWeek: Math.max(0, ...perWeek.values()),
     },
   };
 }
@@ -202,16 +184,4 @@ export async function bridgeStreak(
     });
     return { day, was: state.broke.was };
   });
-}
-
-/** The week's commitment in sessions, the owner's own number. */
-export async function setWeeklyTarget(user: ScheduleUser, raw: unknown) {
-  const { target } = z
-    .object({ target: z.coerce.number().int().min(1).max(14) })
-    .parse(raw);
-  await db().user.update({
-    where: { id: user.id },
-    data: { weeklyTarget: target },
-  });
-  return target;
 }

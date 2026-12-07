@@ -8,6 +8,7 @@ import { dailyQuote, dayPart } from '@/features/today/daily-line';
 import { isDeleted } from '@/features/deletes/domain';
 import { weekFact } from '@/features/week/domain';
 import { inWeek } from '@/features/week/domain';
+import { daysCounted, type Dot } from '@/features/streak/domain';
 import {
   momentOn,
   remindersDue,
@@ -45,8 +46,7 @@ export async function processRumiReminders(
   user: { id: string; timezone: string } & ReminderSwitches,
   streak: ReminderStreak & {
     todayMinutes: number;
-    commitment: { done: number; target: number };
-    thisWeek: { solved: number };
+    week: { dot: Dot }[];
   },
   now: Date,
   quiet = false,
@@ -165,9 +165,7 @@ export async function processRumiReminders(
         streak,
         todayMinutes: streak.todayMinutes,
         tomorrowFirst: first ? hhmm(first, zone) : null,
-        week: isSunday(day)
-          ? { ...streak.commitment, solved: streak.thisWeek.solved }
-          : null,
+        week: isSunday(day) ? { counted: daysCounted(streak.week) } : null,
         goals: week,
       });
       await tx.notificationLog.create({

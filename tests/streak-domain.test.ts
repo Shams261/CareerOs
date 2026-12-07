@@ -89,21 +89,19 @@ describe('the streak (WI-150, ADR-035)', () => {
   });
 
   it('says the streak and the week as one line of facts', () => {
-    const commitment = { done: 2, target: 5 };
+    // WI-157 (ADR-039): the week is told in days counted by the streak's rule, never sessions.
     expect(
-      streakFacts({
-        ...state(new Map([...days(1, 2), [TODAY, { minutes: 12, logged: 0 }]])),
-        commitment,
-      }),
+      streakFacts(
+        state(new Map([...days(1, 2), [TODAY, { minutes: 12, logged: 0 }]])),
+      ),
     ).toBe(
-      'Day 2, today still open (12 of 25 min). 2 of 5 sessions this week. 1 of 2 points saved.',
+      'Day 2, today still open (12 of 25 min). 2 of 7 days counted this week. 1 of 2 points saved.',
     );
-    expect(streakFacts({ ...state(days(2, 3)), commitment })).toMatch(
+    expect(streakFacts(state(days(2, 3)))).toMatch(
       /^The run of 2 ended yesterday, today still open/,
     );
-    expect(streakFacts({ ...state(days(0)), commitment })).toMatch(
-      /^Day 1, today counts\./,
-    );
+    expect(streakFacts(state(days(0)))).toMatch(/^Day 1, today counts\./);
+    expect(streakFacts(state(days(0)))).not.toMatch(/session/);
   });
 
   it('shows the week as seven dots from Monday', () => {

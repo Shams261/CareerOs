@@ -5,11 +5,8 @@ import { createPgAdapter } from '../src/lib/database';
 vi.mock('server-only', () => ({}));
 const { client } = vi.hoisted(() => ({ client: { value: null as unknown } }));
 vi.mock('@/server/db', () => ({ db: () => client.value }));
-import {
-  bridgeStreak,
-  setWeeklyTarget,
-  streakFor,
-} from '../src/features/streak/service';
+import { bridgeStreak, streakFor } from '../src/features/streak/service';
+import { daysCounted, streakFacts } from '../src/features/streak/domain';
 import { restart } from '../src/features/streak/restart';
 
 const url = process.env.TEST_DATABASE_URL;
@@ -43,14 +40,17 @@ describe.skipIf(!url)('the streak from the records (WI-150)', () => {
     await prisma.$disconnect();
   });
 
-  it('is empty for a new owner, with the default commitment of five', async () => {
+  it('is empty for a new owner, with no commitment of sessions (WI-157)', async () => {
     const s = await streakFor(user, at('2026-12-10'));
     expect(s).toMatchObject({
       current: 0,
       points: 1,
       todayCounts: false,
-      commitment: { done: 0, target: 5 },
+      counted: [],
+      runs: [],
+      recordedByWeek: {},
     });
+    expect(s).not.toHaveProperty('commitment');
   });
 
   it('counts minutes, attempts and completed items by the owner’s own day', async () => {
@@ -81,8 +81,11 @@ describe.skipIf(!url)('the streak from the records (WI-150)', () => {
       'counted',
       'open',
     ]);
-    // The commitment counts sessions of five minutes or more, this week.
-    expect(s.commitment).toEqual({ done: 3, target: 5 });
+    // WI-157 (ADR-039): the week is its days counted by this rule, and the time recorded.
+    expect(s.counted).toEqual(['2026-12-07', '2026-12-08', '2026-12-09']);
+    expect(daysCounted(s.week)).toBe(3);
+    expect(s.recordedByWeek).toEqual({ '2026-12-07': 55 });
+    expect(streakFacts(s)).toContain('3 of 7 days counted this week.');
     // 24 minutes today is not yet a day.
     await session('2026-12-10', 24);
     expect((await streakFor(user, at('2026-12-10', 30))).todayCounts).toBe(
@@ -202,13 +205,32 @@ describe.skipIf(!url)('the streak from the records (WI-150)', () => {
     await expect(restart(other, at('2026-12-21'))).rejects.toThrow();
   });
 
-  it('keeps the owner’s own weekly commitment, between 1 and 14', async () => {
-    expect(await setWeeklyTarget(user, { target: '4' })).toBe(4);
-    expect(
-      (await streakFor(user, at('2026-12-13', 30))).commitment.target,
-    ).toBe(4);
-    await expect(setWeeklyTarget(user, { target: 0 })).rejects.toThrow();
-    await expect(setWeeklyTarget(user, { target: 15 })).rejects.toThrow();
+  it('records time of every kind, and counts its day by the same rule (WI-157)', async () => {
+    // The owner's decision 2 of 2026-12-07: Work, Gym and Personal are recorded time too.
+    const third = { id: `st-${randomUUID()}`, timezone: 'America/Toronto' };
+    await prisma.user.create({
+      data: { id: third.id, email: `${third.id}@example.com`, name: 'Test' },
+    });
+    try {
+      for (const [category, start, length] of [
+        ['WORK', 0, 20],
+        ['GYM', 60, 10],
+      ] as const)
+        await prisma.actualSession.create({
+          data: {
+            userId: third.id,
+            category,
+            startedAt: at('2026-12-07', start),
+            endedAt: at('2026-12-07', start + length),
+          },
+        });
+      const s = await streakFor(third, at('2026-12-08'));
+      expect(s.thisWeek.minutes).toBe(30);
+      expect(s.recordedByWeek).toEqual({ '2026-12-07': 30 });
+      expect(s.counted).toEqual(['2026-12-07']);
+    } finally {
+      await prisma.user.delete({ where: { id: third.id } });
+    }
   });
 
   it('counts DSA lessons only under "lessons done", while any item done counts the day (WI-155)', async () => {

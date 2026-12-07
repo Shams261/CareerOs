@@ -84,7 +84,7 @@ export async function planFromDoc(
   );
   if (!slots.length)
     throw new Error(
-      'No free hour before the interview this week. Plan from Weekly review.',
+      'No free hour before the interview this week. Plan it on Goal.',
     );
   const proposals: Proposal[] = [];
   for (const s of slots) {

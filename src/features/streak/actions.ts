@@ -5,7 +5,7 @@ import { owner } from '@/server/db';
 import { browserCookie } from '@/lib/cookie';
 import type { ActionState } from '@/lib/action-state';
 import { plural } from '@/lib/copy';
-import { bridgeStreak, setWeeklyTarget } from './service';
+import { bridgeStreak } from './service';
 import { BROKE_SEEN_COOKIE, RESTARTED_COOKIE } from './cookie';
 import { restart } from './restart';
 
@@ -18,7 +18,7 @@ export async function bridgeStreakAction(_s: ActionState, form: FormData) {
       const done = await bridgeStreak(await owner(), {
         reason: picked === 'Other' ? other : picked,
       });
-      return `Streak kept: ${plural(done.was + 1, 'day')}. One point used.`;
+      return `Brought back with 1 point · Day ${done.was + 1}.`;
     },
     { area: 'streak' },
   );
@@ -33,16 +33,6 @@ export async function seenBrokeAction(_s: ActionState, form: FormData) {
       if (/^\d{4}-\d{2}-\d{2}$/.test(day))
         (await cookies()).set(BROKE_SEEN_COOKIE, day, browserCookie(30));
       return 'Started again from today.';
-    },
-    { area: 'streak' },
-  );
-}
-
-export async function weeklyTargetAction(_s: ActionState, form: FormData) {
-  return runAction(
-    async () => {
-      const n = await setWeeklyTarget(await owner(), Object.fromEntries(form));
-      return `This week: ${plural(n, 'session')}.`;
     },
     { area: 'streak' },
   );

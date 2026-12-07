@@ -42,7 +42,10 @@ import {
   reviewHistory,
   weekReview,
 } from '../src/features/review/service';
-import { progressPage } from '../src/features/progress/page-data';
+import {
+  progressHistory,
+  progressPage,
+} from '../src/features/progress/page-data';
 import { forgetAll } from '../src/server/memo';
 
 /**
@@ -459,13 +462,22 @@ describe.skipIf(!url)('Progress and the Weekly review (WI-156)', () => {
   it('K: a new workspace has no zero bests and no row of zeros', async () => {
     const u = await owner();
     const v = await progressPage(u as never, at('2026-12-07', -595));
-    expect(v.bests).toBeNull();
-    expect(v.tiles).toBeNull();
+    // WI-157: the week is one line, and an empty one says so.
+    expect(v.recorded).toBe('Nothing recorded yet this week');
+    expect(v.number.line).toBe('0 of 7 days counted');
     expect(v.headline).toBe('No streak yet');
+    const none = await progressHistory(u as never, at('2026-12-07', -595));
+    expect(none).toMatchObject({ rows: [], bests: [], since: null });
     await session(u, '2026-12-07', 30);
     const after = await progressPage(u as never, at('2026-12-07', 60));
-    expect(after.tiles?.at(-1)).toEqual(['30 min', 'recorded']);
-    expect(after.bests).toMatchObject({ since: '2026-12-07', streak: 1 });
+    expect(after.recorded).toBe('30 min recorded');
+    expect(after.number.line).toBe('1 of 7 days counted');
+    // The bests show only once they are more than zero, with what they cover.
+    const history = await progressHistory(u as never, at('2026-12-07', 60));
+    expect(history).toMatchObject({
+      since: '2026-12-07',
+      bests: ['1 day in a row', '1 day counted in one week'],
+    });
   });
 
   it('G: with Practice and Jobs off, the season has neither’s moments and runs neither’s reads', async () => {

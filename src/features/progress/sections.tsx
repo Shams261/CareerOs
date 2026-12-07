@@ -1,20 +1,17 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Suspense } from 'react';
+import { ArrowRight } from 'lucide-react';
 import type { ScheduleUser } from '@/server/lock';
 import type { AreaFlags } from '@/features/areas/domain';
 import { QuietBoundary } from '@/components/quiet-boundary';
-import { shortWeekLabel } from '@/features/review/labels';
-import {
-  MomentCard,
-  SEASON,
-  SEASON_CARD,
-  SEASON_SIDE,
-  SeasonGrid,
-} from '@/features/look-back/view';
+import { Disclosure } from '@/components/disclosure';
 import { linkProps } from '@/components/ui/button-class';
-import { CARD_FLAT, SECTION_HEAD } from '@/components/ui/classes';
+import { shortDate } from '@/lib/time';
+import { cn } from '@/lib/utils';
 import { progressHistory, progressSeason } from './page-data';
+import { seasonLine } from './domain';
+import { PANEL } from './close-card';
 
 type Owner = ScheduleUser & AreaFlags;
 
@@ -46,50 +43,114 @@ export function ProgressSection({
   );
 }
 
-/** Earlier weeks' counts as they were recorded (WI-152); carried ones say so (WI-156). */
+const OUTCOME = {
+  done: 'Done',
+  carried: 'Carried',
+  dropped: 'Dropped',
+  open: 'Left open',
+} as const;
+
+/**
+ * Earlier weeks (WI-157, T): one row per week, "23 – 29 Nov · 3 of 5 goals · 1 carried · 1
+ * dropped · 6 of 7 days", that opens to the week's goals with their outcome and a link to its
+ * review; then the owner's bests, each once it is more than zero, and what they cover.
+ */
 export async function EarlierWeeks({ user, now }: { user: Owner; now: Date }) {
   const history = await progressHistory(user, now);
-  if (!history.length) return null;
+  if (!history.rows.length && !history.bests.length) return null;
   return (
-    <div>
-      <h3 className="m-0 mb-1 text-[0.78rem] font-semibold tracking-wide text-meta uppercase">
+    <section className={PANEL} aria-labelledby="history-h">
+      <h2 id="history-h" className="m-0 text-[1.15rem]">
         Earlier weeks
-      </h3>
-      <ul className="m-0 flex list-none flex-wrap gap-x-6 gap-y-1 p-0 text-[0.92rem] text-ink-2">
-        {history.map((w) => (
-          <li key={w.weekStart}>
-            {shortWeekLabel(w.weekStart)}:{' '}
-            <b className="text-ink">
-              {w.done} of {w.total}
-            </b>
-            {w.carried ? ` · ${w.carried} carried` : ''}
-          </li>
-        ))}
-      </ul>
-    </div>
+      </h2>
+      {history.rows.length > 0 && (
+        <ul className="m-0 mt-1 list-none p-0">
+          {history.rows.map((w) => (
+            <li
+              key={w.weekStart}
+              className="border-t border-divider py-1 first:border-t-0"
+            >
+              <Disclosure
+                variant="link"
+                label={w.line}
+                className="[&>button]:min-h-11 [&>button]:text-left [&>button]:tabular-nums"
+              >
+                <div className="pb-2">
+                  {w.goals.length > 0 ? (
+                    <ul className="m-0 list-none p-0">
+                      {w.goals.map((g) => (
+                        <li
+                          key={g.id}
+                          className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 py-1 text-[0.92rem]"
+                        >
+                          <span className="min-w-0 text-ink [overflow-wrap:anywhere]">
+                            {g.title}
+                          </span>
+                          <span className="text-ink-2">
+                            {OUTCOME[g.outcome]}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="m-0 text-[0.92rem] text-ink-2">
+                      No goals were set that week.
+                    </p>
+                  )}
+                  <Link
+                    {...linkProps('inline-flex min-h-11 items-center gap-1')}
+                    href={`/review?week=${w.weekStart}`}
+                    prefetch={false}
+                  >
+                    Read the week’s review
+                    <ArrowRight size={14} aria-hidden="true" />
+                  </Link>
+                </div>
+              </Disclosure>
+            </li>
+          ))}
+        </ul>
+      )}
+      {history.bests.length > 0 && history.since && (
+        <div className="mt-3 border-t border-divider pt-3">
+          {/* They cover the days the streak reads (ARCH-13). */}
+          <h3 className="m-0 text-[0.95rem] font-semibold text-ink">
+            Your bests since {shortDate(history.since)}
+          </h3>
+          <ul className="m-0 mt-1 flex list-none flex-wrap gap-x-6 gap-y-1 p-0 text-ink-2">
+            {history.bests.map((b) => (
+              <li key={b}>{b}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
   );
 }
 
-/** The season and its moments (WI-034), read through the cached, area-aware `seasonFor`. */
+/**
+ * The season in one line (WI-157, U): "Since 26 Oct · 42 days · 105 sessions · Look back".
+ * The grid and the moments stay on Look back. Read through the cached, area-aware `seasonFor`.
+ */
 export async function SeasonSection({ user, now }: { user: Owner; now: Date }) {
   const season = await progressSeason(user, now);
-  if (!season) return null;
+  const line = season ? seasonLine(season.grid.weeks) : null;
+  if (!line) return null;
   return (
-    <section className={CARD_FLAT} aria-labelledby="season-h">
-      <div className={SECTION_HEAD} data-ui="section-head">
-        <h2 id="season-h">Your season · {season.grid.range}</h2>
-        <Link {...linkProps()} href="/review/look-back" prefetch={false}>
-          Look back
-        </Link>
-      </div>
-      <div className={SEASON}>
-        <div className={SEASON_CARD}>
-          <SeasonGrid weeks={season.grid.weeks} />
-        </div>
-        <div className={SEASON_SIDE}>
-          <MomentCard moments={season.moments} />
-        </div>
-      </div>
-    </section>
+    <p
+      className={cn(
+        PANEL,
+        'flex flex-wrap items-center gap-x-3 gap-y-1 py-3 text-ink-2',
+      )}
+    >
+      <span>{line}</span>
+      <Link
+        {...linkProps('inline-flex min-h-11 items-center gap-1')}
+        href="/review/look-back"
+        prefetch={false}
+      >
+        Look back <ArrowRight size={14} aria-hidden="true" />
+      </Link>
+    </p>
   );
 }

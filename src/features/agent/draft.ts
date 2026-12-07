@@ -1,7 +1,7 @@
 import 'server-only';
 import { activeTarget } from '@/features/goals/service';
 /**
- * The week draft (WI-107, Rumi 3 · E3). From Weekly review, once next week is prepared from
+ * The week draft (WI-107, Rumi 3 · E3). From Goal (WI-157), once next week is prepared from
  * the routines: code gathers the goal, next week's taken time (routines and interviews as
  * busy), the weekly mix, the owner's patterns and "Rumi knows"; one model call may only
  * propose blocks, one card per day; each card is checked against the day's free time and

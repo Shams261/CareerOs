@@ -67,6 +67,7 @@ export function ActionForm({
   onSettled,
   draft,
   toast = false,
+  id,
 }: {
   action: (state: ActionState, form: FormData) => Promise<ActionState>;
   children: React.ReactNode;
@@ -95,6 +96,11 @@ export function ActionForm({
   draft?: string;
   /** A refusal shows as a toast at the foot of the screen, not beside the button (WI-080). */
   toast?: boolean;
+  /**
+   * The form's id, so fields placed elsewhere on the page can belong to it through their
+   * `form` attribute (WI-157: Close the week's two questions sit above its button).
+   */
+  id?: string;
 }) {
   const disclosure = useDisclosure();
   const [state, dispatch, pending] = useActionState(
@@ -184,6 +190,7 @@ export function ActionForm({
   return (
     <form
       ref={formRef}
+      id={id}
       // Before hydration a press would send the form natively: as a POST its fields never
       // land in the address, and the page only reloads with nothing saved (WI-154).
       method="post"

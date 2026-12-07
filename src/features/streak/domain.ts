@@ -6,8 +6,8 @@ import { DSA_ROADMAP_KEY } from '@/lib/item-href';
 /**
  * The streak (WI-150, ADR-035), by the owner's rules of 2026-12-02. Pure.
  *
- * - Every day of the week counts, and a day counts with 25 minutes of recorded focus or one
- *   problem or lesson logged.
+ * - Every day of the week counts, and a day counts with 25 minutes recorded (any kind) or one
+ *   goal, problem or lesson done or logged.
  * - A day with neither ends the run, unless it is bridged: the day after it, once that day
  *   counts, the owner may spend one saved point and say why. Two days without work end it.
  * - Points: one at the start, one more for every seven counted days, never more than two.
@@ -64,6 +64,9 @@ export function streakState(input: {
     total = 0;
   /** The run that ended yesterday, when it did: what a bridge would bring back. */
   let broke: { day: string; was: number } | null = null;
+  /** Runs that ended, in order (WI-157: the run history); bridged days a point kept. */
+  const runs: number[] = [];
+  const bridged: string[] = [];
   const bump = () => {
     run += 1;
     total += 1;
@@ -77,8 +80,10 @@ export function streakState(input: {
         broke = null;
       } else if (repairs.has(d) && run > 0) {
         points = Math.max(0, points - 1);
+        bridged.push(d);
       } else {
         broke = run > 0 ? { day: d, was: run } : null;
+        if (run > 0) runs.push(run);
         run = 0;
       }
     }
@@ -123,6 +128,14 @@ export function streakState(input: {
     since: [...facts.keys()].sort()[0] ?? null,
     /** The bridge can be made now: today counts and a point is saved. */
     canBridge: !!open && todayCounts && points > 0,
+    /** Yesterday was brought back with a point (WI-157): the bridge's card says so today. */
+    bridgedYesterday: bridged.at(-1) === yesterday,
+    /** Runs that ended, oldest first; the current one is `current`. */
+    runs,
+    /** Days that counted, oldest first, today included once it counts. */
+    counted: days,
+    /** Days a saved point kept in a run. */
+    bridged,
     week,
   };
 }
@@ -138,13 +151,16 @@ export const BRIDGE_REASONS = [
   'Other',
 ] as const;
 
+/** Days of a week's dots that counted (WI-157): "5 of 7 days counted". */
+export const daysCounted = (week: { dot: Dot }[]) =>
+  week.filter((d) => d.dot === 'counted').length;
+
 /**
  * The streak and the week as one line of facts, for Rumi and for the brief Rumi opens with:
- * "Day 6, today still open (12 of 25 min). 2 of 5 sessions this week. 1 point saved."
+ * "Day 6, today still open (12 of 25 min). 2 of 7 days counted this week. 1 of 2 points saved."
+ * Since WI-157 (ADR-039) the week is told in days by this rule, never in sessions.
  */
-export function streakFacts(
-  s: StreakState & { commitment: { done: number; target: number } },
-) {
+export function streakFacts(s: StreakState) {
   const day = s.current
     ? `Day ${s.current}`
     : s.broke
@@ -153,7 +169,7 @@ export function streakFacts(
   const today = s.todayCounts
     ? 'today counts'
     : `today still open (${Math.min(s.todayMinutes, DAY_MINUTES)} of ${DAY_MINUTES} min)`;
-  return `${day}, ${today}. ${s.commitment.done} of ${s.commitment.target} sessions this week. ${s.points} of ${MAX_POINTS} points saved.`;
+  return `${day}, ${today}. ${daysCounted(s.week)} of 7 days counted this week. ${s.points} of ${MAX_POINTS} points saved.`;
 }
 
 /**
@@ -165,6 +181,18 @@ export function brokeFact(day: string, minutes: number) {
     ? `${weekdayDate(day)} had ${Math.min(minutes, DAY_MINUTES)} of ${DAY_MINUTES} min`
     : `Nothing was recorded on ${weekdayDate(day)}`;
 }
+/**
+ * Why Bring it back cannot be pressed yet (WI-157, S): said beside the disabled button, from
+ * today's minutes. Null once today counts.
+ */
+export const bridgeWaiting = (s: {
+  todayCounts: boolean;
+  todayMinutes: number;
+}) =>
+  s.todayCounts
+    ? null
+    : `Available once today counts: ${Math.min(s.todayMinutes, DAY_MINUTES)} of ${DAY_MINUTES} min`;
+
 /** The bridge's question, from the records (WI-156): never "Why was yesterday empty?". */
 export const bridgeQuestion = (day: string, minutes: number) =>
   `${brokeFact(day, minutes)}. What got in the way?`;

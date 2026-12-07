@@ -880,3 +880,26 @@ Persona, banned words, the never-read fields, the write classes and the model ar
 - A missed revision is never named any more: the weekly review's "Revisions missed" and "overdue" became one count, "Revisions due". A step left Not completed stays due, so the revision reminder comes on every day until the owner completes it.
 - The confidence (Shaky, Okay, Solid) is still recorded with each answer and still read by Rumi and the weekly review; Practice no longer shows it.
 - Change revision date, Revised without solving, Start revision, Set a time and Hide left a problem's ⋯; Delete still hides a problem that came with the curriculum, because an import would bring it back.
+
+## ADR-039 — Progress closes the week
+
+**Status:** Accepted (2026-12-07, the owner's four decisions after the Progress review; WI-157). Amends ADR-035 (the week's commitment in sessions; "focus" as recorded time; the season on Progress) and ADR-011 and ADR-021 (the Weekly review as its own page of steps).
+
+**Context.** Three reviewers walked Progress and the Weekly review on 2026-12-06 and 2026-12-07 (`output/review-5/final/report.html`, letters O to Y). One week had five numbers ("4 of 6 goals", "19 of 5 sessions", "16h 16m recorded", "19 of 22 done", "11h focus"), one list had three names (goals, commitments, priorities), the page had no action at the moment a week ends, and the review was three steps and a wall of details. WI-156 fixed the bugs; this record is the redesign the owner chose.
+
+**Decision.**
+
+- **The week's one number** is "4 of 6 goals · 5 of 7 days counted": this week's listed goals, each once, and the days that count by the streak's own rule (ADR-035, as amended by ADR-036). The sessions commitment is cut from every screen, Rumi's brief and the Sunday wrap; `User.weeklyTarget` stays in the schema, unread, for a later clean-up.
+- **Recorded time is one line and counts every kind** ("16h 16m recorded"), the same minutes the streak counts days from. The word "focus" leaves Progress and the review.
+- **The Weekly review is a card on Progress**, "Close the week", shown from Sunday 17:00 (the owner's clock) until that week is closed, and on Monday or later while last week is not closed; then it is the page's first thing and its one primary action. A week with no goal, no answer and no day that counted has nothing to close. The card has three parts: (a) the goals left open, each carried to the next week or dropped through the existing `settleGoal` (never Done or Reopen: a finished goal is never un-ticked after its day, WI-156), with the goals done as one quiet line; (b) two questions, "What went well?" and "What will you change?", saved to `WeeklyReview.biggestWin` and `nextWeekChange` (the other three fields are left as they are); (c) the next week's goals, the same `WeekGoal` rows Goal lists, with Goal's add box. "Close the week" sets `completedAt` once. After it one line stays on that Sunday evening and the Monday after ("Week of 30 Nov – 6 Dec closed · 4 of 6 goals"); on a Monday with nothing left to close and no goals yet, the card is one line to Goal.
+- **Carry on the week's own Sunday evening** goes to next week (`carryTo`); before 17:00 the week is still on and Carry is refused, as before. After the week, Carry goes to the week the owner is in.
+- **`/review` reads a week.** A closed week shows its goals with done, carried, dropped or left open, its answers (all five fields, for reviews written before this record) and its numbers; ‹ › move between weeks. The week that can be closed now links to Progress. The three steps, Details, priorities, the planned-against-recorded chart, Prepare and the Rumi draft leave the review: Prepare and the draft are on Goal when next week is shown; Rumi's "Sum up the week" stays on the review.
+- **Progress** is: the card (when there is one), one "This week" card (the streak, its dots in words for what a dot alone does not say, the week's number, the time, the open-day line, the run history), the bridge in the same neutral card as Home's, Earlier weeks (one row per week that opens to its goals and its review) with the bests (longest run, most days counted in a week, most goals done in a week, each only once more than zero), and the season as one line with Look back. The season grid and the moments stay on Look back.
+- **Nothing red for a day that did not count.** A dot is a neutral outline; the bridge is a white card with a warning rule; Bring it back is disabled with its reason until today counts, and after it one line stays: "Brought back with 1 point · Day 10". Bridges are append-only, so there is no Undo.
+
+**Consequences.**
+
+- No migration. `User.weeklyTarget`, the review's step-only reads (`weekReview`, `carryForward`, `nextWeekContext`, `reviewHistory`, `plannedDays`) and the priority writes stay; no page calls the reads, and they are listed for the clean-up of hidden features.
+- A week can be closed while some goals are still open; they stay open, and Goal's "Last week" line still asks about them.
+- The Sunday bell item and the weekly push lead to Progress, from 17:00.
+- Progress reads two more statements than before for the week that can be closed (its goals with their outcomes, and its review), and the history one more (goals done per week, for the bests).

@@ -14,6 +14,7 @@ export function GoalAddBar({
   days,
   room,
   week,
+  quiet = false,
 }: {
   /** "this week", or the week shown by its dates ("7 – 13 Dec"). */
   week: string;
@@ -22,6 +23,11 @@ export function GoalAddBar({
   days: { day: string; label: string }[];
   /** The week's list still has room (seven at most). */
   room: boolean;
+  /**
+   * Add is a secondary button (WI-157): on Progress's Close the week card the page's one
+   * primary action is closing the week.
+   */
+  quiet?: boolean;
 }) {
   return (
     <ActionForm
@@ -59,7 +65,9 @@ export function GoalAddBar({
             ))}
           </select>
         </label>
-        <Button>Add</Button>
+        <Button variant={quiet ? 'secondary' : 'primary'} className="min-h-11">
+          Add
+        </Button>
       </div>
       <FormMore label="Add a time or a count">
         <div className="grid grid-cols-3 gap-3 phone:grid-cols-1">

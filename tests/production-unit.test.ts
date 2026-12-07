@@ -230,9 +230,10 @@ describe('push payloads and service worker', () => {
     expect(
       notificationPath('DSA_REVISION', 'u:DSA_REVISION:day:2026-09-24'),
     ).toBe('/dsa');
+    // WI-157: the week closes on Progress.
     expect(
       notificationPath('WEEKLY_REVIEW', 'u:WEEKLY_REVIEW:week:2026-09-21'),
-    ).toBe('/review');
+    ).toBe('/progress');
     expect(
       notificationPath('JOB_FOLLOW_UP', 'u:JOB_FOLLOW_UP:app123:2026-09-24'),
     ).toBe('/jobs/app123');

@@ -49,7 +49,8 @@ export async function StreakChip() {
               'size-2 rounded-pill border',
               d.dot === 'counted' && 'border-primary bg-primary',
               d.dot === 'bridged' && 'border-primary bg-primary-soft',
-              d.dot === 'none' && 'border-danger bg-danger-soft',
+              // A day that did not count is a neutral outline, never red (WI-157).
+              d.dot === 'none' && 'border-meta bg-surface',
               d.dot === 'open' && 'border-primary bg-surface',
               d.dot === 'ahead' && 'border-meta opacity-40',
             )}
