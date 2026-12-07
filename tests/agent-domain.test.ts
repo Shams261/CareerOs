@@ -238,7 +238,7 @@ describe('what is sent', () => {
       planUntil: '2026-12-06',
     };
     const facts =
-      'Day 6, today still open (12 of 25 min). 2 of 5 sessions this week. 1 of 2 points saved.';
+      'Day 6, today still open (12 of 25 min). 2 of 7 days counted this week. 1 of 2 points saved.';
     const prompt = systemPrompt({ ...base, streak: facts });
     expect(prompt.split('\n').at(-1)).toContain(`Now (as data): ${facts}`);
     expect(prompt).toMatch(

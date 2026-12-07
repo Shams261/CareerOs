@@ -19,7 +19,11 @@ const NAME = [
   'Sunday',
 ];
 
-/** The week as seven dots, Monday to Sunday (WI-150). */
+/**
+ * The week as seven dots, Monday to Sunday (WI-150). Since WI-157 a day that did not count is
+ * a neutral outline, never red: a counted day is filled, a bridged one tinted, today
+ * dashed, and the days ahead faint. Each keeps its spoken label and shows it on hover.
+ */
 export function WeekDots({ week }: { week: { day: string; dot: Dot }[] }) {
   return (
     <ol
@@ -30,14 +34,15 @@ export function WeekDots({ week }: { week: { day: string; dot: Dot }[] }) {
         <li
           key={d.day}
           aria-label={`${NAME[i]}: ${WORD[d.dot]}`}
+          title={`${NAME[i]}: ${WORD[d.dot]}`}
           className={cn(
             'flex size-7 flex-none items-center justify-center rounded-pill border text-[0.72rem] font-semibold phone:size-6',
             d.dot === 'counted' && 'border-primary bg-primary text-surface',
             d.dot === 'bridged' &&
               'border-primary bg-primary-soft text-primary',
-            d.dot === 'none' && 'border-danger bg-danger-soft text-danger',
+            d.dot === 'none' && 'border-meta text-ink-2',
             d.dot === 'open' && 'border-primary border-dashed text-ink',
-            d.dot === 'ahead' && 'border-border text-meta',
+            d.dot === 'ahead' && 'border-divider text-meta',
           )}
         >
           <span aria-hidden="true">{LETTER[i]}</span>

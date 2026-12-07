@@ -1,4 +1,3 @@
-import { MAX_WEEK_GOALS } from '@/features/week/domain';
 import { revisionIsDue } from '@/features/dsa/domain';
 import { z } from 'zod';
 
@@ -24,22 +23,11 @@ import {
 
 import { categoryGroup, categoryKey, categoryLabel } from '@/lib/categories';
 
-import { plural } from '@/lib/copy';
-
 export const currentWeek = (now: Date, zone: string) =>
   weekOf(dayKey(now, zone));
 export const isMonday = (day: string) =>
   dateInput.safeParse(day).success &&
   new Date(`${day}T12:00:00Z`).getUTCDay() === 1;
-/**
- * The week the review opens on when none is asked for: this week, except on a
- * Monday while last week's review is still open. The Monday review is last
- * week's review; the new week has nothing to look back on yet.
- */
-export const defaultReviewWeek = (today: string, lastWeekCompleted: boolean) =>
-  isMonday(today) && !lastWeekCompleted
-    ? shiftDay(weekOf(today), -7)
-    : weekOf(today);
 /** Instants of the owner's week: 168h normally, 167h/169h across DST changes. */
 export function weekBounds(monday: string, zone: string) {
   if (!isMonday(monday)) throw new Error('A week starts on Monday.');
@@ -466,17 +454,25 @@ const text = (max: number) =>
     .max(max)
     .optional()
     .transform((v) => v || null);
+/**
+ * A review's answer: emptied when sent blank, left as it is when not sent (WI-157: the Close
+ * the week card asks two of the five, and the other three keep what was written).
+ */
+const answer = z
+  .string()
+  .trim()
+  .max(1000)
+  .optional()
+  .transform((v) => (v === undefined ? undefined : v || null));
 export const reviewInput = z.object({
   weekStart: z.string().refine(isMonday, 'A week starts on Monday.'),
-  biggestWin: text(1000),
-  biggestBlocker: text(1000),
-  lessons: text(1000),
-  nextWeekChange: text(1000),
-  carryForward: text(1000),
-  intent: z.enum(['draft', 'next', 'complete']).default('draft'),
+  biggestWin: answer,
+  biggestBlocker: answer,
+  lessons: answer,
+  nextWeekChange: answer,
+  carryForward: answer,
+  intent: z.enum(['draft', 'complete']).default('draft'),
 });
-/** A review's priorities are the goals of the week after it: the same seven (WI-152). */
-export const MAX_PRIORITIES = MAX_WEEK_GOALS;
 export const priorityInput = z.object({
   weekStart: z.string().refine(isMonday, 'A week starts on Monday.'),
   title: z.string().trim().min(1).max(160),
@@ -489,31 +485,6 @@ export const priorityInput = z.object({
   targetUnit: text(40),
 });
 
-/**
- * The review's one factual line (WI-024): the review's state, then the week's counts with
- * zeros left out, then the focus time. Never a score.
- */
-export function reviewSummaryLine(
-  status: string,
-  totals: {
-    planned: number;
-    completed: number;
-    skipped: number;
-    unrecorded: number;
-    needsUpdate?: number;
-  },
-  focusActual: number,
-) {
-  const needsUpdate = totals.needsUpdate ?? 0;
-  const notRecorded = totals.unrecorded - needsUpdate;
-  const parts = [status, `${totals.planned} planned`];
-  if (totals.completed) parts.push(`${totals.completed} done`);
-  if (totals.skipped) parts.push(`${totals.skipped} skipped`);
-  if (notRecorded) parts.push(`${notRecorded} not recorded`);
-  if (needsUpdate) parts.push(`${needsUpdate} recorded, needs update`);
-  if (focusActual) parts.push(`${formatMinutes(focusActual)} focus`);
-  return parts.join(' · ');
-}
 /** "2 of 3 done · 1 skipped · 1 not recorded" for a day's rows; "No plan" when empty. */
 export function dayHeading(items: { state: string }[]) {
   const live = items.filter((i) => i.state !== 'cancelled');
@@ -564,68 +535,4 @@ export function reviewWeekParam(week: string | undefined, fallback: string) {
   if (Number.isNaN(+d) || d.toISOString().slice(0, 10) !== week)
     return fallback;
   return weekOf(week);
-}
-type ReflectionText = {
-  biggestWin: string | null;
-  biggestBlocker: string | null;
-  lessons: string | null;
-  nextWeekChange: string | null;
-  carryForward: string | null;
-};
-export const hasReflection = (r: ReflectionText | null | undefined) =>
-  !!r &&
-  [
-    r.biggestWin,
-    r.biggestBlocker,
-    r.lessons,
-    r.nextWeekChange,
-    r.carryForward,
-  ].some((t) => !!t?.trim());
-/** The Close the week card's line: what completing closes, as facts (WI-097). */
-export function closeWeekLine(input: {
-  completed: boolean;
-  reflected: boolean;
-  priorities: number;
-  generatedDays: number | null;
-}) {
-  const parts = [
-    input.completed
-      ? 'Review completed'
-      : input.reflected
-        ? 'Reflection saved as a draft'
-        : 'No reflection yet',
-    plural(input.priorities, 'priority', 'priorities'),
-  ];
-  if (input.generatedDays !== null)
-    parts.push(
-      input.generatedDays >= 7
-        ? 'next week prepared'
-        : input.generatedDays > 0
-          ? `next week ${input.generatedDays} of 7 days planned`
-          : 'next week not prepared yet',
-    );
-  return parts.join(' · ');
-}
-/**
- * "Completed · 2 of 3 goals done" / "Draft · 0 of 1 goal done" for the card of the review a
- * week earlier: its own week's goals, the week the card names (WI-156, PM-4), so it says what
- * Progress says of that week.
- */
-export function lastReviewLine(r: {
-  completedAt: Date | null;
-  goals: { completedAt: Date | null }[];
-}) {
-  const done = r.goals.filter((p) => p.completedAt).length;
-  const state = r.completedAt ? 'Completed' : 'Draft';
-  return r.goals.length
-    ? `${state} · ${done} of ${plural(r.goals.length, 'goal')} done`
-    : state;
-}
-/** The first thing written last week, in this order: the change, the blocker, the lesson, the win. */
-export function lastReviewQuote(r: ReflectionText) {
-  const text = [r.nextWeekChange, r.biggestBlocker, r.lessons, r.biggestWin]
-    .map((t) => t?.trim() ?? '')
-    .find(Boolean);
-  if (!text) return null;
-  return text.length > 160 ? `${text.slice(0, 157).trimEnd()}…` : text;
 }

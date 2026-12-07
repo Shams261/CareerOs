@@ -1,20 +1,18 @@
 import { cookies } from 'next/headers';
 import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
-import { plural } from '@/lib/copy';
-import { weekdayDate } from '@/lib/time';
 import type { ScheduleUser } from '@/server/lock';
-import { RESTART_AFTER_DAYS, bridgeQuestion, brokeFact } from './domain';
+import { RESTART_AFTER_DAYS } from './domain';
 import { streakOrNull } from './service';
-import { BridgeForm } from './bridge-form';
-import { restartAction, seenBrokeAction } from './actions';
+import { StreakBreak } from './break-card';
+import { restartAction } from './actions';
 import { BROKE_SEEN_COOKIE, RESTARTED_COOKIE } from './cookie';
 
 /**
  * What Home still says about the streak (2026-12-05): the streak itself is the header's pill on
  * every page, so Home keeps only the two moments that need the owner: a week away (Restart) and
- * a run that ended yesterday, said once, with the one way to bring it back (ADR-035). Nothing
- * otherwise.
+ * a run that ended yesterday, said once, with the one way to bring it back (ADR-035), in the
+ * card Progress shows too (WI-157, `StreakBreak`). Nothing otherwise.
  */
 export async function StreakNotes({
   user,
@@ -33,7 +31,8 @@ export async function StreakNotes({
   const restarted = !!pressed && !!s.lastCounted && pressed > s.lastCounted;
   const away =
     !restarted && s.idleDays !== null && s.idleDays >= RESTART_AFTER_DAYS;
-  if (!away && !broke) return null;
+  // The bridge's card (WI-157) is the same as Progress's, and stays a day once used.
+  if (!away && !broke && !s.bridgedYesterday) return null;
   return (
     <div className="mt-3 flex flex-col gap-2" aria-label="Your streak">
       {away && (
@@ -50,37 +49,7 @@ export async function StreakNotes({
           </ActionForm>
         </div>
       )}
-      {broke && (
-        <div
-          role="status"
-          className="flex flex-col gap-2 rounded-md border border-danger bg-danger-soft p-3"
-        >
-          {/* What the day held, from the records (WI-156): never "nothing" when there was. */}
-          <p className="m-0 text-ink">
-            <b>
-              Your {plural(broke.was, 'day')} in a row ended on{' '}
-              {weekdayDate(broke.day)}.
-            </b>{' '}
-            {s.points > 0
-              ? s.todayCounts
-                ? 'You have a saved point: say why and bring it back.'
-                : 'Do today’s work, then one saved point brings it back. After today it is gone.'
-              : `${brokeFact(broke.day, s.brokeMinutes)}. No point is saved, so it starts again from today.`}
-          </p>
-          <div className="flex flex-wrap items-end gap-3">
-            {s.points > 0 && (
-              <BridgeForm
-                ready={s.canBridge}
-                question={bridgeQuestion(broke.day, s.brokeMinutes)}
-              />
-            )}
-            <ActionForm action={seenBrokeAction} label="Start again">
-              <input type="hidden" name="day" value={broke.day} />
-              <Button variant="link">Start again from today</Button>
-            </ActionForm>
-          </div>
-        </div>
-      )}
+      <StreakBreak s={s} />
     </div>
   );
 }

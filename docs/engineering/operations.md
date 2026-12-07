@@ -103,7 +103,7 @@ The import adds the one roadmap (40 items) for the single owner and is safe to r
 | `pnpm dsa:reconcile --cutover --confirm=<database>`  | Shows the DSA curriculum in Practice only; refused while anything is unresolved                       |
 | `pnpm dsa:reconcile --rollback --confirm=<database>` | Shows it under Roadmap again; nothing else changes                                                    |
 
-A write needs `--confirm` with the database's own name, and a verified backup first. The order for production, and how to recover, are in the [WI-147 handoff](../WI-147-HANDOFF.md#12-owner-steps-migrate). The app picks a change up within three minutes (its snapshots) or at once after any save.
+A write needs `--confirm` with the database's own name, and a verified backup first. The order for production, and how to recover, are in the WI-147 handoff, section 12 (it left `docs/` with WI-157; read it with `git show 32b635d:docs/WI-147-HANDOFF.md`). The app picks a change up within three minutes (its snapshots) or at once after any save.
 
 ## Legacy timestamp repair
 

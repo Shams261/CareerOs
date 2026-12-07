@@ -136,7 +136,7 @@ export const PLACES: Command[] = [
   ['/calendar', 'Goal', 'plan week target calendar routines'],
   ['/roadmap', 'Roadmap', 'study revision'],
   ['/dsa', 'Practice', 'dsa problems'],
-  ['/progress', 'Progress', 'streak week commitment bests'],
+  ['/progress', 'Progress', 'streak week close review bests'],
   ['/jobs', 'Jobs', 'applications interviews'],
   ['/review', 'Weekly review', 'week'],
   ['/settings', 'Settings', 'reminders theme calendar'],

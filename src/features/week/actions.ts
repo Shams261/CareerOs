@@ -12,6 +12,7 @@ import {
   settleGoal,
   settleWeek,
 } from './service';
+import { closeWeekWindow } from './close';
 
 const perform = (work: () => Promise<string>) =>
   runAction(work, { area: 'week' });
@@ -57,8 +58,13 @@ export async function settleAction(_s: ActionState, form: FormData) {
     const decision = z.enum(['carry', 'drop']).parse(form.get('decision'));
     const one = form.get('id');
     if (one) {
-      await settleGoal(user, String(one), decision);
-      return decision === 'carry' ? 'Carried to this week.' : 'Dropped.';
+      const g = await settleGoal(user, String(one), decision);
+      if (decision === 'drop') return 'Dropped.';
+      // On a Sunday evening, Close the week carries a goal to next week (WI-157).
+      const to = g.weekStart?.toISOString().slice(0, 10);
+      return to && to > closeWeekWindow(new Date(), user.timezone).thisWeek
+        ? 'Carried to next week.'
+        : 'Carried to this week.';
     }
     const n = await settleWeek(
       user,

@@ -13,7 +13,8 @@ export function notificationPath(type: string, dedupeKey: string) {
     case 'INTERVIEW':
       return '/jobs';
     case 'WEEKLY_REVIEW':
-      return '/review';
+      // The week closes on Progress (WI-157).
+      return '/progress';
     case 'STUDY_MORNING':
     case 'STUDY_MIDDAY':
     case 'STUDY_EVENING':
@@ -37,7 +38,7 @@ export const LOCK_SCREEN_TEXT: Record<string, string> = {
   INTERVIEW: 'An interview is coming up.',
   TECHNICAL_REVIEW: 'Roadmap items are due for revision today.',
   DSA_REVISION: 'Practice problems are due for revision today.',
-  WEEKLY_REVIEW: 'Your weekly review is ready.',
+  WEEKLY_REVIEW: 'Close the week on Progress.',
   STUDY_MORNING:
     'You don’t need a perfect day—just a first step. Your plan is here when you’re ready.',
   STUDY_EVENING:

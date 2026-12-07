@@ -7,7 +7,7 @@ import { buttonProps } from '@/components/ui/button-class';
 import { ACTIONS, EYEBROW, FORM_MESSAGE } from '@/components/ui/classes';
 
 /**
- * Weekly review step one (WI-110): Rumi's two sentences on the week, on a press. The owner
+ * The Weekly review (WI-110; read only since WI-157): Rumi's two sentences on the week, on a press. The owner
  * edits them, then Keep puts them into What went well? as a draft, or Remove drops them.
  * Nothing is stored before Keep.
  */

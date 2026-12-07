@@ -6,7 +6,10 @@ import { draftWeekAction } from './actions';
 import { buttonProps } from '@/components/ui/button-class';
 import { FORM_MESSAGE } from '@/components/ui/classes';
 
-/** Weekly review → Next week (WI-107): Rumi drafts the week as plan cards, one per day. */
+/**
+ * Rumi drafts next week as plan cards, one per day (WI-107). Since WI-157 it sits on Goal when
+ * next week is shown and planned from the routines, a secondary button beside Goal's own add.
+ */
 export function DraftWeekButton() {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -15,7 +18,7 @@ export function DraftWeekButton() {
     <div className="draft-week">
       <button
         type="button"
-        {...buttonProps({})}
+        {...buttonProps({ variant: 'secondary' })}
         disabled={pending}
         aria-busy={pending || undefined}
         onClick={() =>

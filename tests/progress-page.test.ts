@@ -21,7 +21,6 @@ vi.mock('@/server/db', () => ({
 }));
 // The streak and this week can be read; the season and the earlier weeks cannot.
 vi.mock('@/features/streak/service', () => ({
-  SESSION_MINUTES: 5,
   streakFor: async () => ({
     current: 3,
     best: 3,
@@ -35,19 +34,34 @@ vi.mock('@/features/streak/service', () => ({
     lastCounted: '2026-12-09',
     idleDays: 0,
     canBridge: false,
-    week: [],
+    bridgedYesterday: false,
+    runs: [5],
+    counted: ['2026-12-07', '2026-12-08', '2026-12-09'],
+    bridged: [],
+    week: [
+      { day: '2026-12-07', dot: 'counted' },
+      { day: '2026-12-08', dot: 'counted' },
+      { day: '2026-12-09', dot: 'counted' },
+    ],
     today: '2026-12-09',
-    commitment: { done: 2, target: 5 },
+    recordedByWeek: { '2026-12-07': 90 },
     thisWeek: { minutes: 90, attempts: 1, solved: 1, lessons: 0 },
-    bests: { streak: 3, longestSession: 45, fullestWeek: 4 },
   }),
 }));
+// One week's outcomes (the week Progress can close) can be read; the history's eight cannot.
 vi.mock('@/features/week/page-data', () => ({
-  weekGoals: async () => [],
-  weekHistory: async () => {
-    throw new Error('weekGoal is unavailable');
+  weekGoals: async () => [
+    { id: 'g1', listed: true, done: true },
+    { id: 'g2', listed: true, done: false },
+  ],
+  weekOutcomes: async (_u: unknown, from: string, before: string) => {
+    if (+new Date(before) - +new Date(from) > 7 * 86_400_000)
+      throw new Error('weekGoal is unavailable');
+    return [];
   },
+  goalsDoneByWeek: async () => ({}),
 }));
+vi.mock('@/features/review/service', () => ({ reviewOf: async () => null }));
 vi.mock('@/features/look-back/service', () => ({
   seasonFor: async () => {
     throw new Error('JobActivity is unavailable');
@@ -84,16 +98,13 @@ describe('Progress is made of parts that fail alone (WI-156)', () => {
     const v = await progressPage(user, now);
     expect(v.headline).toBe('Day 3');
     expect(v.openLine).toBe('Today counts.');
-    expect(v.tiles).toEqual([
-      ['1', 'solved'],
-      ['1', 'attempt'],
-      ['0', 'lessons done'],
-      ['1h 30m', 'recorded'],
-    ]);
-    expect(v.bests).toMatchObject({
-      since: '2026-12-07',
-      longestSession: '45 min',
-    });
+    // WI-157: the week's one number, the time as one line, the run's history.
+    expect(v.number.line).toBe('1 of 2 goals · 3 of 7 days counted');
+    expect(v.recorded).toBe('1h 30m recorded');
+    expect(v.runs).toBe('Runs since 7 Dec: 5 days · now 3');
+    expect(v.dots).toBeNull();
+    // A Wednesday with last week holding nothing to close: the page only reads.
+    expect(v.close).toBeNull();
   });
 
   it('the page puts the season and the earlier weeks each in a section of their own', async () => {

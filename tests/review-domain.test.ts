@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  closeWeekLine,
-  defaultReviewWeek,
-  hasReflection,
-  lastReviewLine,
-  lastReviewQuote,
   reviewWeekParam,
   dsaWeek,
   formatMinutes,
@@ -13,7 +8,6 @@ import {
   reviewInput,
   routinePreview,
   dayHeading,
-  reviewSummaryLine,
   scheduleWeek,
   weekBounds,
   weeklyPromptDue,
@@ -55,15 +49,6 @@ describe('owner-local weeks', () => {
       '2026-10-31',
       '2026-11-01',
     ]);
-  });
-});
-
-describe('default review week', () => {
-  it('opens on last week on a Monday while that review is still open', () => {
-    expect(defaultReviewWeek('2026-10-19', false)).toBe('2026-10-12');
-    expect(defaultReviewWeek('2026-10-19', true)).toBe('2026-10-19');
-    expect(defaultReviewWeek('2026-10-20', false)).toBe('2026-10-19');
-    expect(defaultReviewWeek('2026-10-25', false)).toBe('2026-10-19');
   });
 });
 
@@ -469,33 +454,9 @@ describe('WI-024 review lines', () => {
     expect(dayHeading([])).toBe('No plan');
     expect(dayHeading([{ state: 'cancelled' }])).toBe('No plan');
   });
-  it('writes the summary line without zeros', () => {
-    expect(
-      reviewSummaryLine(
-        'Not started',
-        {
-          planned: 20,
-          completed: 14,
-          skipped: 2,
-          unrecorded: 4,
-          needsUpdate: 1,
-        },
-        580,
-      ),
-    ).toBe(
-      'Not started · 20 planned · 14 done · 2 skipped · 3 not recorded · 1 recorded, needs update · 9h 40m focus',
-    );
-    expect(
-      reviewSummaryLine(
-        'Draft',
-        { planned: 0, completed: 0, skipped: 0, unrecorded: 0 },
-        0,
-      ),
-    ).toBe('Draft · 0 planned');
-  });
 });
 
-describe('the week parameter and the Close the week lines (WI-097)', () => {
+describe('the week parameter (WI-097)', () => {
   it('snaps a real day to its Monday and falls back on a date that does not exist', () => {
     expect(reviewWeekParam('2026-11-04', '2026-10-26')).toBe('2026-11-02');
     expect(reviewWeekParam('2026-11-02', '2026-10-26')).toBe('2026-11-02');
@@ -510,103 +471,7 @@ describe('the week parameter and the Close the week lines (WI-097)', () => {
     ])
       expect(reviewWeekParam(bad, '2026-10-26')).toBe('2026-10-26');
   });
-  it('states what completing closes, as facts', () => {
-    expect(
-      closeWeekLine({
-        completed: false,
-        reflected: false,
-        priorities: 0,
-        generatedDays: 0,
-      }),
-    ).toBe('No reflection yet · 0 priorities · next week not prepared yet');
-    expect(
-      closeWeekLine({
-        completed: false,
-        reflected: true,
-        priorities: 1,
-        generatedDays: 3,
-      }),
-    ).toBe(
-      'Reflection saved as a draft · 1 priority · next week 3 of 7 days planned',
-    );
-    expect(
-      closeWeekLine({
-        completed: true,
-        reflected: true,
-        priorities: 3,
-        generatedDays: 7,
-      }),
-    ).toBe('Review completed · 3 priorities · next week prepared');
-    expect(
-      closeWeekLine({
-        completed: false,
-        reflected: false,
-        priorities: 2,
-        generatedDays: null,
-      }),
-    ).toBe('No reflection yet · 2 priorities');
-    expect(hasReflection(null)).toBe(false);
-    expect(
-      hasReflection({
-        biggestWin: ' ',
-        biggestBlocker: null,
-        lessons: null,
-        nextWeekChange: null,
-        carryForward: null,
-      }),
-    ).toBe(false);
-    expect(
-      hasReflection({
-        biggestWin: null,
-        biggestBlocker: 'Late starts',
-        lessons: null,
-        nextWeekChange: null,
-        carryForward: null,
-      }),
-    ).toBe(true);
-  });
-  it("sums up last week's review and quotes the first thing written", () => {
-    const done = new Date('2026-10-25T20:00:00Z');
-    expect(
-      lastReviewLine({
-        completedAt: done,
-        goals: [
-          { completedAt: done },
-          { completedAt: null },
-          { completedAt: done },
-        ],
-      }),
-    ).toBe('Completed · 2 of 3 goals done');
-    // WI-156 (PM-4): the card counts its own week's goals, so it says "goals".
-    expect(
-      lastReviewLine({
-        completedAt: null,
-        goals: [{ completedAt: null }],
-      }),
-    ).toBe('Draft · 0 of 1 goal done');
-    expect(lastReviewLine({ completedAt: null, goals: [] })).toBe('Draft');
-    const text = {
-      biggestWin: 'Four mornings',
-      biggestBlocker: 'Late starts',
-      lessons: null,
-      nextWeekChange: '  ',
-      carryForward: null,
-    };
-    expect(lastReviewQuote(text)).toBe('Late starts');
-    expect(lastReviewQuote({ ...text, biggestBlocker: null })).toBe(
-      'Four mornings',
-    );
-    const long = lastReviewQuote({ ...text, biggestBlocker: 'x'.repeat(200) });
-    expect(long).toMatch(/^x{157}…$/);
-    expect(
-      lastReviewQuote({
-        biggestWin: null,
-        biggestBlocker: null,
-        lessons: null,
-        nextWeekChange: null,
-        carryForward: null,
-      }),
-    ).toBeNull();
+  it('says one and many', () => {
     expect(plural(1, 'application')).toBe('1 application');
     expect(plural(2, 'priority', 'priorities')).toBe('2 priorities');
   });

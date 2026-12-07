@@ -37,7 +37,7 @@ const items = [
 /**
  * The phone bar: the places used daily. Since WI-152 they are Home, Goal, Practice and
  * Progress; Roadmap, Jobs, Rumi and Settings sit behind More. Weekly review is reached from
- * Progress. Since WI-153 Practice and Jobs can be off (`navPlaces`): an area that is off is not
+ * Progress, where the week is closed (WI-157). Since WI-153 Practice and Jobs can be off (`navPlaces`): an area that is off is not
  * listed, and with Practice off Roadmap takes its slot in the bar.
  */
 /** The phone bar's shorter words. */

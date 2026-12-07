@@ -20,6 +20,7 @@ import {
   weekOver,
   type GoalChange,
 } from './domain';
+import { carryTo } from './close';
 
 type Tx = Prisma.TransactionClient;
 const date = (d: string) => new Date(d);
@@ -448,8 +449,10 @@ async function settleGoalIn(
     return g.settledAt
       ? g
       : tx.weekGoal.update({ where: { id }, data: { settledAt: now } });
-  const to = weekOf(day ?? dayKey(now, user.timezone));
-  if (to <= week)
+  // A day past Sunday names its week; otherwise this week, or next week from the goal's own
+  // Sunday evening, when Close the week carries it (WI-157).
+  const to = day ? weekOf(day) : carryTo(week, now, user.timezone);
+  if (!to || to <= week)
     throw new UserError('This goal’s week is not over yet. It stays here.');
   const already = await tx.weekGoal.findUnique({
     where: { carriedFromId: g.id },

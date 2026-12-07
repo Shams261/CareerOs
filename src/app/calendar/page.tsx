@@ -28,6 +28,8 @@ import {
 } from '@/features/schedule/row';
 import { PanelButton, SidePanel } from '@/components/side-panel';
 import { PrepareNextWeekForm } from '@/features/review/forms';
+import { DraftWeekButton } from '@/features/agent/draft-button';
+import { aiConfig } from '@/lib/env';
 import { dayName, weekRange } from '@/features/schedule/week-list';
 import { isFocusCategory } from '@/lib/categories';
 import { planPage } from '@/features/schedule/page-data';
@@ -136,6 +138,10 @@ export default async function Calendar({
   const unplanned = days.some(
     (day) => day > thisWeek[6] && !planOf(day)?.generatedAt,
   );
+  const draftable =
+    !!aiConfig() &&
+    days[0] === shiftDay(thisWeek[0], 7) &&
+    days.every((day) => !!planOf(day)?.generatedAt);
   const weekBlocks = plans.flatMap((p) => p.blocks);
   // One list for the week (2026-12-05): each goal once, under its day; a planned row that is
   // no goal's occurrence under its day too; the days already past in one fold.
@@ -395,6 +401,13 @@ export default async function Calendar({
       {unplanned && (
         <div className="mt-7">
           <PrepareNextWeekForm monday={days[0]} />
+        </div>
+      )}
+      {/* WI-107, on Goal since WI-157: once next week is planned from the routines, Rumi
+          drafts around them. It was the old review's Next week step. */}
+      {draftable && (
+        <div className="mt-7">
+          <DraftWeekButton />
         </div>
       )}
       <SidePanel id="routines" title="Routines">

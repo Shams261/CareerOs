@@ -125,8 +125,8 @@ export function wrapText(input: {
   todayMinutes: number;
   /** Tomorrow's first goal as "09:00", or null. */
   tomorrowFirst: string | null;
-  /** Sunday only: the week's sessions against the commitment, and problems solved alone. */
-  week: { done: number; target: number; solved: number } | null;
+  /** Sunday only: the week's days that counted (WI-157: never sessions against a commitment). */
+  week: { counted: number } | null;
   /** This week's goals; while the week has any, their count is the week's one line. */
   goals?: ReminderWeek | null;
 }) {
@@ -144,7 +144,7 @@ export function wrapText(input: {
   const week = counted
     ? ` ${counted}`
     : w
-      ? ` Is hafte: ${w.done} of ${w.target} sessions, ${w.solved} ${w.solved === 1 ? 'problem' : 'problems'} apne dum par.${w.done >= w.target ? ' Vaada poora hua.' : ` Vaade se ${w.target - w.done} kam.`}`
+      ? ` Is hafte: 7 mein se ${w.counted} ${w.counted === 1 ? 'din gina gaya' : 'din gine gaye'}.`
       : '';
   return {
     title: s.todayCounts ? 'Aaj ka saar' : 'Aaj abhi khula hai',

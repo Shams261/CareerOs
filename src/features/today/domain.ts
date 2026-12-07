@@ -438,10 +438,11 @@ export function attentionItems(given: AttentionInput): AttentionItem[] {
     items.push({
       id: 'weekly',
       source: 'weekly',
+      // WI-157: the week closes on Progress, from Sunday 17:00.
       label: 'Weekly review',
-      title: 'Review this week',
-      context: 'Open today',
-      href: '/review',
+      title: 'Close the week',
+      context: 'On Progress',
+      href: '/progress',
       tier: 3,
       due: +now,
       notificationIds: [],

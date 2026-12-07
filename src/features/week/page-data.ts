@@ -2,7 +2,7 @@ import 'server-only';
 import { db } from '@/server/db';
 import type { ScheduleUser } from '@/server/lock';
 import { dayKey } from '@/lib/time';
-import { shiftDay } from '@/lib/day';
+import { shiftDay, weekOf } from '@/lib/day';
 import { HREF_SELECT, itemHref } from '@/lib/item-href';
 import {
   goalKind,
@@ -189,23 +189,25 @@ export async function weekGoals(
   });
 }
 
+/** How a goal of a week that ended stands (WI-157): what the week recorded for it. */
+export type GoalOutcome = 'done' | 'carried' | 'dropped' | 'open';
+
 /**
- * Earlier weeks' listed goals as counts (WI-152), newest first, for Progress. A goal counts as
- * done by the `completedAt` recorded when it was fulfilled, so reopening a topic later or
- * carrying a goal forward never changes what an earlier week shows. A week with no goals is
- * left out. One statement.
+ * The listed goals of the weeks from `from` up to (not including) `before`, each with its
+ * outcome, newest week first (WI-157). One statement; it reads the later weeks too, so a goal
+ * carried on is told from one dropped. A week with no goals is left out.
  *
- * Carried: continued in a later week as its own row, or (WI-156, ARCH-12) settled because the
- * same problem or topic was already a goal of a later week when it was carried; that goal is
- * read in this one statement too (the weeks after these are in it), so it never reads as
- * dropped.
+ * Done is the `completedAt` recorded when the goal was fulfilled, so reopening a topic later or
+ * carrying a goal forward never changes what an earlier week shows. Carried: continued in a
+ * later week as its own row, or (WI-156, ARCH-12) settled because the same problem or topic was
+ * already a goal of a later week when it was carried. Dropped: settled otherwise. Open: never
+ * decided.
  */
-export async function weekHistory(
+export async function weekOutcomes(
   user: ScheduleUser,
-  weekStart: string,
-  weeks = 8,
+  from: string,
+  before: string,
 ) {
-  const from = shiftDay(weekStart, -7 * weeks);
   const rows = await db().weekGoal.findMany({
     where: {
       userId: user.id,
@@ -220,13 +222,19 @@ export async function weekHistory(
         },
       ],
     },
+    orderBy: [{ ordering: 'asc' }, { createdAt: 'asc' }],
     select: {
+      id: true,
+      title: true,
+      independent: true,
       weekStart: true,
       completedAt: true,
       settledAt: true,
       createdAt: true,
       dsaProblemId: true,
       roadmapItemId: true,
+      dsaProblem: { select: { title: true } },
+      roadmapItem: { select: { title: true } },
       carriedTo: { select: { id: true } },
       review: { select: { weekStart: true } },
     },
@@ -247,23 +255,97 @@ export async function weekHistory(
     );
   const byWeek = new Map<
     string,
-    { weekStart: string; total: number; done: number; carried: number }
+    {
+      weekStart: string;
+      goals: { id: string; title: string; outcome: GoalOutcome }[];
+    }
   >();
   for (const g of rows) {
     const week = weekOfRow(g);
-    if (week >= weekStart) continue;
-    const w = byWeek.get(week) ?? {
-      weekStart: week,
-      total: 0,
-      done: 0,
-      carried: 0,
-    };
-    w.total++;
-    if (g.completedAt) w.done++;
-    else if (g.carriedTo || continued(g, week)) w.carried++;
+    if (week < from || week >= before) continue;
+    const w = byWeek.get(week) ?? { weekStart: week, goals: [] };
+    w.goals.push({
+      id: g.id,
+      title: goalLabel({
+        title: g.dsaProblem?.title ?? g.roadmapItem?.title ?? g.title,
+        dsaProblemId: g.dsaProblemId,
+        independent: g.independent,
+      }),
+      outcome: g.completedAt
+        ? 'done'
+        : g.carriedTo || continued(g, week)
+          ? 'carried'
+          : g.settledAt
+            ? 'dropped'
+            : 'open',
+    });
     byWeek.set(week, w);
   }
-  return [...byWeek.values()].sort((a, b) =>
-    b.weekStart.localeCompare(a.weekStart),
+  return [...byWeek.values()]
+    .sort((a, b) => b.weekStart.localeCompare(a.weekStart))
+    .map((w) => {
+      const n = (o: GoalOutcome) =>
+        w.goals.filter((g) => g.outcome === o).length;
+      return {
+        ...w,
+        total: w.goals.length,
+        done: n('done'),
+        carried: n('carried'),
+        dropped: n('dropped'),
+      };
+    });
+}
+
+/**
+ * Earlier weeks' listed goals as counts (WI-152), newest first, for Progress: the eight weeks
+ * before `weekStart`, as `weekOutcomes` reads them.
+ */
+export async function weekHistory(
+  user: ScheduleUser,
+  weekStart: string,
+  weeks = 8,
+) {
+  const outcomes = await weekOutcomes(
+    user,
+    shiftDay(weekStart, -7 * weeks),
+    weekStart,
   );
+  return outcomes.map(({ weekStart, total, done, carried }) => ({
+    weekStart,
+    total,
+    done,
+    carried,
+  }));
+}
+
+/**
+ * Goals done per week since `since` (WI-157): the week each was listed for, by its recorded
+ * `completedAt`. For "most goals done in a week", one of the bests.
+ */
+export async function goalsDoneByWeek(user: ScheduleUser, since: string) {
+  const rows = await db().weekGoal.findMany({
+    where: {
+      userId: user.id,
+      listed: true,
+      completedAt: { not: null },
+      OR: [
+        { weekStart: { gte: date(weekOf(since)) } },
+        {
+          weekStart: null,
+          review: { weekStart: { gte: date(shiftDay(weekOf(since), -7)) } },
+        },
+      ],
+    },
+    select: { weekStart: true, review: { select: { weekStart: true } } },
+  });
+  const byWeek: Record<string, number> = {};
+  for (const g of rows) {
+    const week = g.weekStart
+      ? key(g.weekStart)
+      : g.review
+        ? shiftDay(key(g.review.weekStart), 7)
+        : null;
+    if (week) byWeek[week] = (byWeek[week] ?? 0) + 1;
+  }
+  return byWeek;
 }
