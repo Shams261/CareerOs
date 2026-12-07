@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { dateInput } from '@/features/schedule/domain';
 import { shiftDay } from '@/lib/day';
+import { dayKey, shortDate } from '@/lib/time';
+import { itemHref } from '@/lib/item-href';
 export { practiceStatus } from './follow';
 
 const text = (max: number) =>
@@ -494,20 +496,92 @@ export function goalLine(
   if (g.week.actual > 0) parts.push(`${duration(g.week.actual)} this week`);
   return parts.join(' · ');
 }
-/** The first live roadmap with something to continue; the overview's one primary. */
+/** When an item was last marked by the owner: done or revised. */
+const markedAt = (i: {
+  completedAt?: Date | null;
+  lastRevisedAt?: Date | null;
+}) => Math.max(+(i.completedAt ?? 0), +(i.lastRevisedAt ?? 0));
+
+/**
+ * The roadmap in use, opened on `/roadmap` (WI-158, PM-4): of the live roadmaps with something
+ * to continue, the one with the most recent mark, an item done or revised, or (`activity`) a
+ * week's goal, a session or an attempt on its items. With no mark anywhere, the first in the
+ * list. Its Continue item opens through `itemHref`.
+ */
 export function continueTarget<
   T extends {
     id: string;
     archivedAt: Date | null;
     next: { id: string; title: string; section: string } | null;
+    key?: string | null;
+    surface?: string | null;
+    items?: { completedAt?: Date | null; lastRevisedAt?: Date | null }[];
   },
->(roadmaps: T[]) {
-  const r = roadmaps.find((x) => !x.archivedAt && x.next);
+>(roadmaps: T[], activity: ReadonlyMap<string, Date> = new Map()) {
+  const at = (r: T) =>
+    Math.max(+(activity.get(r.id) ?? 0), ...(r.items ?? []).map(markedAt));
+  let r: T | undefined;
+  for (const x of roadmaps)
+    if (!x.archivedAt && x.next && (!r || at(x) > at(r))) r = x;
   return r && r.next
     ? {
         roadmapId: r.id,
         title: r.next.title,
-        href: `/roadmap/${r.id}?section=${encodeURIComponent(r.next.section)}#item-${r.next.id}`,
+        href: itemHref({
+          id: r.next.id,
+          roadmapId: r.id,
+          section: r.next.section,
+          roadmap: { key: r.key, surface: r.surface },
+        }),
       }
     : null;
+}
+
+/**
+ * The answer to Done (WI-158, ARCH-9): a reading is just done (ADR-038); an item that comes
+ * back says when, from the date it already had or the first step of the schedule.
+ */
+export function doneMessage(
+  item: {
+    practiceRole?: string | null;
+    dsaProblemId?: string | null;
+    nextRevisionAt: Date | null;
+  },
+  today: string,
+) {
+  if (!revisable(item.practiceRole) || item.dsaProblemId) return 'Done.';
+  if (item.nextRevisionAt) {
+    const day = revisionDay(item.nextRevisionAt);
+    return day > today ? `Done. Revision on ${shortDate(day)}.` : 'Done.';
+  }
+  return 'Done. Revision in 7 days.';
+}
+
+/**
+ * A row's state in words, for the line under its title (WI-158, UX-6): "Due today", "Due since
+ * 5 Dec", "Done 30 Oct", "Started"; nothing for an item not started. Never "overdue".
+ */
+export function rowState(
+  item: RevisionItem & { completedAt: Date | null },
+  today: string,
+  zone: string,
+): { text: string; due: boolean } | null {
+  const state = revisionState(item, today);
+  if (state === 'due' || state === 'overdue')
+    return {
+      text:
+        state === 'due'
+          ? 'Due today'
+          : `Due since ${shortDate(revisionDay(item.nextRevisionAt!))}`,
+      due: true,
+    };
+  if (item.status === 'DONE')
+    return {
+      text: item.completedAt
+        ? `Done ${shortDate(dayKey(item.completedAt, zone))}`
+        : 'Done',
+      due: false,
+    };
+  if (item.status === 'IN_PROGRESS') return { text: 'Started', due: false };
+  return null;
 }

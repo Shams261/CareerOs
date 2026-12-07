@@ -3,6 +3,8 @@ import {
   DEFAULT_SCENARIOS,
   continueTarget,
   daysUntil,
+  doneMessage,
+  rowState,
   goalLine,
   nextItem,
   nextStatus,
@@ -306,5 +308,149 @@ describe('overview lines (WI-023)', () => {
       href: '/roadmap/c?section=Week%201#item-i1',
     });
     expect(continueTarget([])).toBeNull();
+  });
+});
+
+describe('the roadmap in use (WI-158, PM-4)', () => {
+  const next = (id: string) => ({ id, title: `Item ${id}`, section: 'Week 1' });
+  const at = (iso: string) => new Date(iso);
+  const roadmaps = [
+    {
+      id: 'backend',
+      archivedAt: null,
+      next: next('b1'),
+      items: [{ completedAt: null, lastRevisedAt: null }],
+    },
+    {
+      id: 'pse',
+      archivedAt: null,
+      next: next('p5'),
+      key: 'practical-software-engineering',
+      surface: 'ROADMAP',
+      items: [
+        { completedAt: at('2026-12-04T15:00:00Z'), lastRevisedAt: null },
+        { completedAt: null, lastRevisedAt: at('2026-12-05T15:00:00Z') },
+      ],
+    },
+    {
+      id: 'design',
+      archivedAt: null,
+      next: next('d1'),
+      items: [{ completedAt: at('2026-11-01T15:00:00Z'), lastRevisedAt: null }],
+    },
+    {
+      id: 'old',
+      archivedAt: at('2026-12-06T00:00:00Z'),
+      next: next('o1'),
+      items: [{ completedAt: at('2026-12-06T15:00:00Z'), lastRevisedAt: null }],
+    },
+  ];
+  it('opens the roadmap with the latest mark, not the first in the list', () => {
+    expect(continueTarget(roadmaps)).toEqual({
+      roadmapId: 'pse',
+      title: 'Item p5',
+      href: '/roadmap/pse?section=Week%201#item-p5',
+    });
+  });
+  it("counts a week's goal, a session or an attempt on its items", () => {
+    expect(
+      continueTarget(
+        roadmaps,
+        new Map([['design', at('2026-12-06T09:00:00Z')]]),
+      )?.roadmapId,
+    ).toBe('design');
+  });
+  it('with no mark anywhere, keeps the list order; an archived or finished one never opens', () => {
+    const quiet = roadmaps.map((r) => ({
+      ...r,
+      items: r.items.map(() => ({ completedAt: null, lastRevisedAt: null })),
+    }));
+    expect(continueTarget(quiet)?.roadmapId).toBe('backend');
+    expect(
+      continueTarget([{ ...roadmaps[1], next: null }, roadmaps[3]]),
+    ).toBeNull();
+  });
+});
+
+describe('the answer to Done (WI-158, ARCH-9)', () => {
+  it('tells a reading just Done, and a revisable item when it comes back', () => {
+    const none = { nextRevisionAt: null };
+    expect(
+      doneMessage({ ...none, practiceRole: 'RESOURCE' }, '2026-12-07'),
+    ).toBe('Done.');
+    expect(doneMessage({ ...none, dsaProblemId: 'p1' }, '2026-12-07')).toBe(
+      'Done.',
+    );
+    expect(doneMessage(none, '2026-12-07')).toBe('Done. Revision in 7 days.');
+    expect(
+      doneMessage({ practiceRole: 'CONCEPT', ...none }, '2026-12-07'),
+    ).toBe('Done. Revision in 7 days.');
+    expect(
+      doneMessage({ nextRevisionAt: new Date('2026-12-20') }, '2026-12-07'),
+    ).toBe('Done. Revision on 20 Dec.');
+  });
+});
+
+describe("a row's state in words (WI-158, UX-6)", () => {
+  const zone = 'America/Toronto';
+  const base = {
+    status: 'DONE' as const,
+    completedAt: new Date('2026-10-30T16:00:00Z'),
+    nextRevisionAt: null as Date | null,
+  };
+  it('says Due today or Due since, never overdue', () => {
+    expect(
+      rowState(
+        { ...base, nextRevisionAt: new Date('2026-12-05') },
+        '2026-12-07',
+        zone,
+      ),
+    ).toEqual({ text: 'Due since 5 Dec', due: true });
+    expect(
+      rowState(
+        { ...base, nextRevisionAt: new Date('2026-12-07') },
+        '2026-12-07',
+        zone,
+      ),
+    ).toEqual({ text: 'Due today', due: true });
+  });
+  it('says Done with its day, Started, and nothing for an item not started', () => {
+    expect(rowState(base, '2026-12-07', zone)).toEqual({
+      text: 'Done 30 Oct',
+      due: false,
+    });
+    expect(
+      rowState(
+        { ...base, nextRevisionAt: new Date('2026-12-20') },
+        '2026-12-07',
+        zone,
+      ),
+    ).toEqual({ text: 'Done 30 Oct', due: false });
+    // A reading with a stored date is never due (ADR-038).
+    expect(
+      rowState(
+        {
+          ...base,
+          practiceRole: 'RESOURCE',
+          nextRevisionAt: new Date('2026-12-01'),
+        },
+        '2026-12-07',
+        zone,
+      ),
+    ).toEqual({ text: 'Done 30 Oct', due: false });
+    expect(
+      rowState(
+        { ...base, status: 'IN_PROGRESS', completedAt: null },
+        '2026-12-07',
+        zone,
+      ),
+    ).toEqual({ text: 'Started', due: false });
+    expect(
+      rowState(
+        { ...base, status: 'NOT_STARTED', completedAt: null },
+        '2026-12-07',
+        zone,
+      ),
+    ).toBeNull();
   });
 });

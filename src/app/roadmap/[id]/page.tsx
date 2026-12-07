@@ -4,11 +4,11 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { owner } from '@/server/db';
 import { PanelButton, SidePanel } from '@/components/side-panel';
-import { revisionContext } from '@/features/attention/domain';
-import { PageShortcuts } from '@/components/shortcuts';
+import { Suspense } from 'react';
+import { QuietBoundary } from '@/components/quiet-boundary';
 import { BulkItemsForm, RoadmapForm } from '@/features/roadmap/forms';
-import { LinkOptionsProvider } from '@/features/roadmap/item-form';
 import { WeekItems, type Row } from '@/features/roadmap/week-items';
+import { GrillState, WeekShortcuts } from '@/features/roadmap/grill';
 import {
   neighbourSections,
   nextSectionWithMatch,
@@ -17,22 +17,28 @@ import {
 import { ItemFilters } from '@/features/roadmap/filters';
 import { UtilityMenu } from '@/components/utility-menu';
 import { PendingRegion } from '@/components/pending-region';
-import { roadmapDetail } from '@/features/roadmap/service';
+import {
+  roadmapHead,
+  roadmapSection,
+  roadmapSummary,
+} from '@/features/roadmap/service';
 import {
   DEFAULT_SCENARIOS,
   revisionDay,
   revisionQueue,
   revisionState,
+  revisable,
+  rowState,
   type Scenario,
 } from '@/features/roadmap/domain';
 import { dayKey, shortDate } from '@/lib/time';
 import { sourcePlan } from '@/features/listen/domain';
 import { isTestNamed } from '@/lib/test-data';
-import { budgetLine } from '@/features/ai/domain';
-import { formatInTimeZone } from 'date-fns-tz';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
-import { weekPageReads } from '@/features/roadmap/page-data';
-import { DSA_ROADMAP_KEY } from '@/lib/item-href';
+import { grillState, weekPageReads } from '@/features/roadmap/page-data';
+import { DSA_ROADMAP_KEY, problemHref, weekHref } from '@/lib/item-href';
+import { areasOf, hrefShown } from '@/features/areas/domain';
+import type { ScheduleUser } from '@/server/lock';
 import { LegacyDsaRedirect } from '@/features/dsa/legacy-redirect';
 import { buttonProps, linkProps } from '@/components/ui/button-class';
 import {
@@ -49,6 +55,10 @@ import {
   WEEK_REGION,
   ui,
 } from '@/components/ui/classes';
+/** The DSA curriculum while it is shown in Practice: its old address leads there (WI-147). */
+const inPracticeNow = (r: { key: string | null; surface: string }) =>
+  r.key === DSA_ROADMAP_KEY && r.surface === 'PRACTICE';
+
 /** The tab names the week and the roadmap (WI-089), so open weeks can be told apart. */
 export async function generateMetadata({
   params,
@@ -62,16 +72,31 @@ export async function generateMetadata({
     params,
     searchParams,
   ]);
-  const roadmap = await roadmapDetail(user, id);
+  // The roadmap's own row first (WI-158, ARCH-7): one small statement, no items.
+  const roadmap = await roadmapHead(user, id);
   // Not the owner's, or gone: a 404 status, not a 200 with the not-found page (WI-090).
   if (!roadmap) notFound();
-  const section =
-    query.section && roadmap.sections.has(query.section) ? query.section : null;
-  return { title: section ? `${section} · ${roadmap.title}` : roadmap.title };
+  if (inPracticeNow(roadmap) || !query.section) return { title: roadmap.title };
+  const { sections } = await roadmapSummary(user, id);
+  return {
+    title: sections.has(query.section)
+      ? `${query.section} · ${roadmap.title}`
+      : roadmap.title,
+  };
 }
 
-const dateLabel = (d: Date) =>
-  formatInTimeZone(new Date(`${revisionDay(d)}T12:00:00Z`), 'UTC', 'd MMM');
+/** Grill Me's state, streamed on its own (WI-158, ARCH-6): the week never waits for it. */
+async function GrillLoader({
+  user,
+  studyAi,
+}: {
+  user: ScheduleUser;
+  studyAi: boolean;
+}) {
+  return <GrillState grill={await grillState(user, studyAi)} />;
+}
+
+const dateLabel = (d: Date) => shortDate(revisionDay(d));
 const shows = ['all', 'open', 'p0', 'revision', 'asked'] as const;
 type Show = (typeof shows)[number];
 
@@ -91,22 +116,17 @@ export default async function RoadmapDetail({
   const user = await owner(),
     { id } = await params,
     query = await searchParams,
-    roadmap = await roadmapDetail(user, id);
+    roadmap = await roadmapHead(user, id);
   if (!roadmap) notFound();
   // WI-147: while the DSA curriculum is presented in Practice, its old address leads there
-  // (and an `#item-` bookmark to that item); the rollback switch brings this page back.
-  if (roadmap.key === DSA_ROADMAP_KEY && roadmap.surface === 'PRACTICE')
-    return <LegacyDsaRedirect />;
+  // (and an `#item-` bookmark to that item); the rollback switch brings this page back. Decided
+  // before any item is read (WI-158, ARCH-7).
+  if (inPracticeNow(roadmap)) return <LegacyDsaRedirect />;
   const today = dayKey(new Date(), user.timezone);
-  const { links, goals, ai, cards } = await weekPageReads(user, roadmap);
-  // Grill Me (WI-031): offered when the server has a key, the owner left it on, the provider
-  // check holds, and this roadmap allows Study AI.
-  const grill =
-    ai && ai.configured && ai.enabled && !ai.blocked
-      ? { budget: budgetLine(ai.spent, ai.limit) }
-      : null;
-  const sectionNames = [...roadmap.sections.keys()];
-  const due = revisionQueue(roadmap.items, today).length;
+  // Every item in a few columns for the weeks, counts and filters; the open week's items whole.
+  const summary = await roadmapSummary(user, id);
+  const sectionNames = [...summary.sections.keys()];
+  const due = revisionQueue(summary.items, today).length;
   const scenarios = (roadmap.scenarios as Scenario[] | null)?.length
     ? (roadmap.scenarios as Scenario[])
     : DEFAULT_SCENARIOS;
@@ -116,7 +136,7 @@ export default async function RoadmapDetail({
   const q = (query.q ?? '').trim().toLowerCase();
   const doneToday = (item: { completedAt: Date | null }) =>
     !!item.completedAt && dayKey(item.completedAt, user.timezone) === today;
-  const shown = (item: (typeof roadmap.items)[number]) =>
+  const shown = (item: (typeof summary.items)[number]) =>
     // An item done today stays in the "not done" views until tomorrow (WI-048).
     (show === 'all' ||
       (show === 'open' && (item.status !== 'DONE' || doneToday(item))) ||
@@ -128,7 +148,7 @@ export default async function RoadmapDetail({
         (item.status !== 'DONE' || doneToday(item)))) &&
     (!q || item.title.toLowerCase().includes(q));
   const allRows = sectionNames
-    .flatMap((name) => roadmap.sections.get(name)!)
+    .flatMap((name) => summary.sections.get(name)!)
     .map((item) => ({
       id: item.id,
       section: item.section,
@@ -139,14 +159,19 @@ export default async function RoadmapDetail({
     asked: query.section ?? null,
     filtered: show !== 'all' || !!q,
     rows: allRows,
-    current: roadmap.next?.section ?? null,
+    current: summary.next?.section ?? null,
   });
-  const items = section ? (roadmap.sections.get(section) ?? []) : [];
+  const items = section ? await roadmapSection(user, id, section) : [];
+  const { goals, cards } = await weekPageReads(
+    user,
+    items.map((i) => i.id),
+  );
+  const areas = areasOf(user);
   const { prev, next } = neighbourSections(sectionNames, section);
   const sectionDone = items.filter((i) => i.status === 'DONE').length;
   const sectionNext =
-    roadmap.next?.section === section
-      ? roadmap.next
+    summary.next?.section === section
+      ? summary.next
       : (items.find((i) => i.status === 'IN_PROGRESS') ??
         items.find((i) => i.status === 'NOT_STARTED') ??
         null);
@@ -154,55 +179,70 @@ export default async function RoadmapDetail({
     (r) => r.shown && r.section !== section,
   ).length;
   const filterQuery = `${show !== 'all' ? `&show=${show}` : ''}${q ? `&q=${encodeURIComponent(query.q ?? '')}` : ''}`;
-  const weekHref = (name: string) =>
-    `/roadmap/${roadmap.id}?section=${encodeURIComponent(name)}`;
+  const toWeek = (name: string) => weekHref(roadmap.id, name);
+  // Back to the roadmap list with this roadmap's band open (WI-158, UX-9).
+  const back = `/roadmap?open=${encodeURIComponent(roadmap.id)}`;
   // "N more in other weeks" takes the owner to the next week with a match (WI-089).
   const nextMatch = nextSectionWithMatch(sectionNames, allRows, section);
-  const rows: Row[] = items.map((item) => ({
-    item,
-    revision: revisionState(item, today),
-    revisionLabel: item.nextRevisionAt ? dateLabel(item.nextRevisionAt) : null,
-    doneLabel: item.completedAt
-      ? shortDate(dayKey(item.completedAt, user.timezone))
-      : null,
-    revisionText:
-      item.status === 'DONE' && item.nextRevisionAt
-        ? revisionContext(revisionDay(item.nextRevisionAt), today)
+  const rows: Row[] = items.map((item) => {
+    const state = rowState(item, today, user.timezone);
+    const testNamed = isTestNamed(item.title, roadmap.title);
+    const practice = item.dsaProblem
+      ? problemHref({ id: item.id, dsaProblemId: item.dsaProblem.id })
+      : null;
+    return {
+      item,
+      revision: revisionState(item, today),
+      revisionLabel: item.nextRevisionAt
+        ? dateLabel(item.nextRevisionAt)
         : null,
-    links: {
-      learningTopic: item.learningTopic
-        ? {
-            id: item.learningTopic.id,
-            title: item.learningTopic.title,
-            subject: item.learningTopic.subject.name,
-          }
+      doneLabel: item.completedAt
+        ? shortDate(dayKey(item.completedAt, user.timezone))
         : null,
-      dsaProblem: item.dsaProblem
-        ? {
-            id: item.dsaProblem.id,
-            title: item.dsaProblem.title,
-            confidence: item.dsaProblem.confidence,
-            attemptsCount: item.dsaProblem.attemptsCount,
-            nextRevision: item.dsaProblem.nextRevisionAt
-              ? dateLabel(item.dsaProblem.nextRevisionAt)
-              : null,
-          }
-        : null,
-      dsaTopic: item.dsaTopic,
-    },
-    cards: cards.filter((c) => c.roadmapItemId === item.id),
-    grillable: !!grill && !isTestNamed(item.title, roadmap.title),
-    listenable:
-      !!grill &&
-      !isTestNamed(item.title, roadmap.title) &&
-      sourcePlan(item.references).fetch.length > 0,
-    shown: shown(item),
-  }));
+      // Due words in the warning tone, never "overdue" (WI-158, UX-6).
+      revisionText: state?.due ? state.text : null,
+      state: state?.text ?? null,
+      // Where a problem's item records its attempt, unless Practice is off (WI-158, ARCH-10).
+      practiceHref: practice && hrefShown(practice, areas) ? practice : null,
+      revises: revisable(item.practiceRole),
+      links: {
+        learningTopic: item.learningTopic
+          ? {
+              id: item.learningTopic.id,
+              title: item.learningTopic.title,
+              subject: item.learningTopic.subject.name,
+            }
+          : null,
+        dsaProblem: item.dsaProblem
+          ? {
+              id: item.dsaProblem.id,
+              title: item.dsaProblem.title,
+              confidence: item.dsaProblem.confidence,
+              attemptsCount: item.dsaProblem.attemptsCount,
+              nextRevision: item.dsaProblem.nextRevisionAt
+                ? dateLabel(item.dsaProblem.nextRevisionAt)
+                : null,
+            }
+          : null,
+        dsaTopic: item.dsaTopic,
+      },
+      cards: cards.filter((c) => c.roadmapItemId === item.id),
+      // Offered once Grill Me's state arrives (`useGrill`), never for a test record.
+      grillable: !testNamed,
+      listenable: !testNamed && sourcePlan(item.references).fetch.length > 0,
+      shown: shown(item),
+    };
+  });
   return (
     <>
-      <PageShortcuts
-        prev={prev ? weekHref(prev) : undefined}
-        next={next ? weekHref(next) : undefined}
+      <QuietBoundary name="Grill Me">
+        <Suspense fallback={null}>
+          <GrillLoader user={user} studyAi={roadmap.studyAi} />
+        </Suspense>
+      </QuietBoundary>
+      <WeekShortcuts
+        prev={prev ? toWeek(prev) : undefined}
+        next={next ? toWeek(next) : undefined}
         shortcuts={[
           { key: 'n', label: 'Add items', press: 'add-items' },
           { key: 'j', label: 'Next item', press: 'row-next' },
@@ -213,15 +253,6 @@ export default async function RoadmapDetail({
             press: 'row-done',
           },
           { key: 'c', label: 'Copy the study prompt', press: 'row-copy' },
-          ...(grill
-            ? [
-                {
-                  key: 'g',
-                  label: 'Grill me on the open item',
-                  press: 'row-grill',
-                },
-              ]
-            : []),
           { key: 'Escape', label: 'Close the open item', press: 'row-close' },
         ]}
       />
@@ -231,9 +262,9 @@ export default async function RoadmapDetail({
             <Link
               prefetch={false}
               {...linkProps(
-                'look:inline-flex look:items-center look:gap-1 look:text-[14px]',
+                'look:inline-flex look:min-h-11 look:items-center look:gap-1 look:text-[14px]',
               )}
-              href="/roadmap"
+              href={back}
             >
               <ArrowLeft size={14} aria-hidden="true" /> {roadmap.title}
               {roadmap.archivedAt ? ' · Archived' : ''}
@@ -241,7 +272,7 @@ export default async function RoadmapDetail({
           </div>
           <div className={ui(TODAY_HEAD_ACTIONS, 'look:phone:contents')}>
             {items.length > 8 && <ItemFilters q={query.q ?? ''} show={show} />}
-            <UtilityMenu>
+            <UtilityMenu label="Roadmap options">
               <PanelButton
                 panel="add-items"
                 {...buttonProps(
@@ -273,7 +304,7 @@ export default async function RoadmapDetail({
                   {due} due for revision
                 </Link>
               )}
-              {roadmap.progress.asked > 0 && show !== 'asked' && (
+              {summary.progress.asked > 0 && show !== 'asked' && (
                 <Link
                   prefetch={false}
                   {...buttonProps(
@@ -282,7 +313,7 @@ export default async function RoadmapDetail({
                   )}
                   href={`/roadmap/${roadmap.id}?show=asked`}
                 >
-                  {roadmap.progress.asked} asked in interviews
+                  {summary.progress.asked} asked in interviews
                 </Link>
               )}
             </UtilityMenu>
@@ -306,7 +337,7 @@ export default async function RoadmapDetail({
                       <Link
                         prefetch={false}
                         {...linkProps()}
-                        href={`${weekHref(nextMatch)}${filterQuery}`}
+                        href={`${toWeek(nextMatch)}${filterQuery}`}
                       >
                         {matchesElsewhere} more in other weeks{' '}
                         <ArrowRight size={13} aria-hidden="true" />
@@ -327,7 +358,10 @@ export default async function RoadmapDetail({
         />
       </SidePanel>
       <SidePanel id="roadmap-edit" title={`Edit ${roadmap.title}`}>
-        <RoadmapForm roadmap={roadmap} goals={goals} />
+        <RoadmapForm
+          roadmap={roadmap}
+          goals={goals.map((g) => ({ id: g.id, title: g.title }))}
+        />
         {/* The default curriculum is archived, never deleted (WI-064). */}
         {!roadmap.curriculum && (
           <div className={PANEL_DANGER}>
@@ -335,12 +369,12 @@ export default async function RoadmapDetail({
               action={deleteRoadmapAction}
               id={roadmap.id}
               label="Delete roadmap"
-              question={`Delete ${roadmap.title} and its ${roadmap.progress.total} item${roadmap.progress.total === 1 ? '' : 's'}? Archive keeps them; this cannot be undone.`}
+              question={`Delete ${roadmap.title} and its ${summary.progress.total} item${summary.progress.total === 1 ? '' : 's'}? Archive keeps them; this cannot be undone.`}
             />
           </div>
         )}
       </SidePanel>
-      {!roadmap.items.length || !section ? (
+      {!summary.items.length || !section ? (
         <section className={CARD}>
           <h1 className="mx-0 mt-0 mb-2 text-[24px]">{roadmap.title}</h1>
           <p className={EMPTY}>
@@ -350,41 +384,39 @@ export default async function RoadmapDetail({
         </section>
       ) : (
         <PendingRegion className={WEEK_REGION}>
-          <LinkOptionsProvider links={links}>
-            <WeekItems
-              key={`${section}:${q}:${show}`}
-              roadmap={{
-                id: roadmap.id,
-                title: roadmap.title,
-                promptTemplate: roadmap.promptTemplate,
-              }}
-              scenarios={scenarios}
-              sections={sectionNames}
-              rows={rows}
-              next={roadmap.next?.id ?? null}
-              section={section}
-              q={q}
-              grill={grill}
-              today={today}
-            />
-          </LinkOptionsProvider>
+          <WeekItems
+            key={`${section}:${q}:${show}`}
+            roadmap={{
+              id: roadmap.id,
+              title: roadmap.title,
+              promptTemplate: roadmap.promptTemplate,
+            }}
+            scenarios={scenarios}
+            sections={sectionNames}
+            rows={rows}
+            next={summary.next?.id ?? null}
+            section={section}
+            q={q}
+            today={today}
+          />
+          {/* Room at the foot so the last row clears the floating answer and Rumi's button. */}
           <nav
-            className="mt-[22px] flex justify-between gap-4 text-[14px] font-semibold"
+            className="mt-[22px] flex justify-between gap-4 pb-[72px] text-[14px] font-semibold"
             aria-label="Weeks"
           >
             {prev ? (
               <Link
                 prefetch={false}
-                {...linkProps('inline-flex items-center gap-1')}
-                href={weekHref(prev)}
+                {...linkProps('inline-flex min-h-11 items-center gap-1')}
+                href={toWeek(prev)}
               >
                 <ArrowLeft size={14} aria-hidden="true" /> {prev}
               </Link>
             ) : (
               <Link
                 prefetch={false}
-                {...linkProps('inline-flex items-center gap-1')}
-                href="/roadmap"
+                {...linkProps('inline-flex min-h-11 items-center gap-1')}
+                href={back}
               >
                 <ArrowLeft size={14} aria-hidden="true" /> {roadmap.title}
               </Link>
@@ -393,9 +425,9 @@ export default async function RoadmapDetail({
               <Link
                 prefetch={false}
                 {...linkProps(
-                  'ml-auto inline-flex items-center gap-1 text-right',
+                  'ml-auto inline-flex min-h-11 items-center gap-1 text-right',
                 )}
-                href={weekHref(next)}
+                href={toWeek(next)}
               >
                 {next} <ArrowRight size={14} aria-hidden="true" />
               </Link>

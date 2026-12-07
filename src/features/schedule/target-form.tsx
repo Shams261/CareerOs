@@ -62,9 +62,11 @@ export function ScheduleTargetForm({
         defaultKind={kind}
         defaultStart={defaultStart}
         defaultEnd={defaultEnd}
+        clock24
       />
       <OverlapCheck />
-      <Button className="mt-3">Add to the plan</Button>
+      {/* A planned block is a goal on screen (WI-152); the times are 24-hour (WI-158). */}
+      <Button className="mt-3">Add goal</Button>
     </ActionForm>
   );
 }

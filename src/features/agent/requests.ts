@@ -33,6 +33,7 @@ import {
 } from '@/features/jobs/domain';
 import { typeLabel } from '@/features/jobs/formats';
 import { applyItemOpIn, saveGoalIn } from '@/features/roadmap/service';
+import { itemStatePayload } from '@/features/roadmap/undo';
 import { goalInput } from '@/features/roadmap/domain';
 import { recordAttemptIn } from '@/features/dsa/service';
 import { categoryGroup } from '@/lib/categories';
@@ -473,27 +474,21 @@ async function applyIn(
       const a = requestArgs.mark_item.parse(c.args);
       const item = await tx.roadmapItem.findFirst({
         where: { id: a.itemId, userId: user.id },
-        select: {
-          id: true,
-          status: true,
-          completedAt: true,
-          nextRevisionAt: true,
-          revisionStage: true,
-          updatedAt: true,
-        },
       });
       if (!item || item.updatedAt.toISOString() !== c.snapshot.version)
         throw new Error(changed);
-      await applyItemOpIn(tx, user, { id: item.id, op: a.mark }, now);
+      const done = await applyItemOpIn(
+        tx,
+        user,
+        { id: item.id, op: a.mark },
+        now,
+      );
       return {
         kind: REQUEST_UNDO.mark_item,
+        // The item as it was, and the week's goals its Done finished (WI-158, ARCH-12).
         payload: {
-          id: item.id,
-          status: item.status,
-          completedAt: item.completedAt?.toISOString() ?? null,
-          nextRevisionAt:
-            item.nextRevisionAt?.toISOString().slice(0, 10) ?? null,
-          revisionStage: item.revisionStage,
+          ...itemStatePayload(item),
+          weekGoalIds: 'fulfilled' in done ? done.fulfilled : [],
         },
       };
     }

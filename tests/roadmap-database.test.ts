@@ -9,7 +9,6 @@ import {
   addItems,
   applyItemOp,
   chainDays,
-  goalsOverview,
   revisionDue,
   roadmapDetail,
   roadmapList,
@@ -94,8 +93,10 @@ describe.skipIf(!url)('roadmap and goals persistence', () => {
         })
       ).completedAt,
     ).toBeNull();
-    const overview = await goalsOverview(user, now);
-    expect(overview.find((g) => g.id === goal.id)?.roadmap).toEqual({
+    // WI-158: the Target overview is gone (its one reader took the memoized Targets); the
+    // goal's roadmap still counts the same, through the roadmap list.
+    const list = await roadmapList(user, now);
+    expect(list.find((r) => r.goalId === goal.id)?.progress).toEqual({
       total: 3,
       done: 0,
       inProgress: 2,

@@ -22,6 +22,8 @@ import {
 } from './week-items-domain';
 import { Button } from '@/components/ui/button';
 import { AGENT_NAME, studyWithRumi } from '@/lib/rumi';
+import { itemHref } from '@/lib/item-href';
+import { useGrill } from './grill';
 import { removeCardAction } from '@/features/ai/actions';
 import type { Row } from './week-items';
 import { StudyHint } from './study-hint';
@@ -85,8 +87,9 @@ const tone = { RED: 'danger', YELLOW: 'warning', GREEN: 'success' } as const;
  * the scope as bullets, the references as rows to study from, the three study tools as cards,
  * the note always present, and one foot with one primary action for the state (Mark done, Mark
  * revised, Record an attempt), the interview mark and ⋯. A problem-linked item shows the
- * problem card instead: its facts, Open on LeetCode, Record an attempt. The status is shown,
- * never chosen: copying the prompt or opening a reference starts an item by itself.
+ * problem card instead: its facts, Open on LeetCode, Record an attempt. Studying changes
+ * nothing by itself (WI-158): copying the prompt or opening a reference leaves the item as it
+ * is; Started comes only from the owner's own Mark started.
  */
 export function ItemBody({
   row,
@@ -94,7 +97,6 @@ export function ItemBody({
   roadmap,
   scenarios,
   sections,
-  grill,
   flip,
   settle,
   today,
@@ -104,13 +106,16 @@ export function ItemBody({
   roadmap: { id: string; title: string; promptTemplate: string | null };
   scenarios: Scenario[];
   sections: string[];
-  grill: { budget: string } | null;
   flip: (id: string, f: FormData) => void;
   settle: (id: string, ok: boolean | undefined) => void;
   /** The owner's day; with it the item can be scheduled from its menu (WI-148). */
   today?: string;
 }) {
-  const { item, revision, links, cards, grillable, listenable } = row;
+  const { item, revision, links, cards } = row;
+  // Grill Me's state streams in on its own (WI-158); until then the Ask Rumi tools wait.
+  const grill = useGrill();
+  const grillable = !!grill && row.grillable;
+  const listenable = !!grill && row.listenable;
   const references = (item.references as Reference[] | null) ?? [];
   // An item edited into another week is followed there, with the row open (WI-089).
   const router = useRouter();
@@ -121,23 +126,15 @@ export function ItemBody({
     if (!r.ok || !to || to === item.section) return;
     // The panel closes itself only on a path change; this is the same path, another week.
     closePanel();
-    router.push(
-      `/roadmap/${roadmap.id}?section=${encodeURIComponent(to)}#item-${item.id}`,
-    );
+    router.push(itemHref({ id: item.id, roadmapId: roadmap.id, section: to }));
   };
-  // A problem item follows Practice (WI-046): its marks come from attempts there.
-  const practice = links.dsaProblem
-    ? `/dsa/${links.dsaProblem.id}?from=${item.id}`
-    : null;
+  // A problem item follows Practice (WI-046): its marks come from attempts there. Its link is
+  // the page's (`itemHref`'s rule, and none while Practice is off).
+  const practice = !!links.dsaProblem;
   const due = revision === 'due' || revision === 'overdue';
-  const primary = primaryAction({ status, revision, practice: !!practice });
+  const primary = primaryAction({ status, revision, practice });
   const facts = practice ? problemFacts(item.scope) : null;
   const scope = practice ? [] : scopeLines(item.scope);
-  // Studying starts the item by itself: the prompt copied or a reference opened.
-  const startRef = useRef<HTMLButtonElement>(null);
-  const autoStart = () => {
-    if (status === 'NOT_STARTED' && !practice) startRef.current?.click();
-  };
   const promptItem = {
     title: item.title,
     section: item.section,
@@ -175,7 +172,9 @@ export function ItemBody({
     item.askedInInterview ? 'asked' : null,
     facts?.difficulty,
     estimate,
-    !practice && status !== 'DONE' ? 'Revision 7 days after done' : null,
+    row.revises && !practice && status !== 'DONE'
+      ? 'Revision 7 days after done'
+      : null,
   ].filter(Boolean);
   return (
     <div className="grid min-w-0 gap-4">
@@ -186,7 +185,8 @@ export function ItemBody({
           )}
           {facts?.difficulty && <span>{facts.difficulty}</span>}
           {estimate && <span>{estimate}</span>}
-          {!practice && status !== 'DONE' && (
+          {/* A reading has no revision (ADR-038, WI-158). */}
+          {row.revises && !practice && status !== 'DONE' && (
             <span className={MUTED}>Revision 7 days after done</span>
           )}
         </p>
@@ -286,7 +286,6 @@ export function ItemBody({
                   href={item.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={autoStart}
                 >
                   <span className={REF_KIND} aria-hidden="true">
                     {practice ? 'GO' : 'LINK'}
@@ -310,7 +309,6 @@ export function ItemBody({
                   href={r.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={autoStart}
                 >
                   <span className={REF_KIND} aria-hidden="true">
                     {kindBadge(r.kind)}
@@ -358,7 +356,6 @@ export function ItemBody({
             scenarios={scenarios}
             storageKey={`silsila-scenario:${roadmap.id}`}
             item={promptItem}
-            onCopy={autoStart}
           />
           {/* WI-144, the owner's choice: one way to study with help, Rumi. Grill me and
               Read it to me open in Rumi as a card; Explain it asks Rumi. */}
@@ -485,16 +482,6 @@ export function ItemBody({
           </ul>
         </section>
       )}
-      {/* Started by itself, quietly: the badge and the row icon are the only answer. */}
-      <ActionForm
-        action={itemOpAction}
-        className="hidden"
-        onPending={(f) => flip(item.id, f)}
-        onSettled={(r) => settle(item.id, r.ok)}
-      >
-        <input type="hidden" name="id" value={item.id} />
-        <button ref={startRef} name="op" value="start" tabIndex={-1} hidden />
-      </ActionForm>
       <ActionForm
         action={itemOpAction}
         broadcast="roadmap-items"
@@ -504,18 +491,18 @@ export function ItemBody({
       >
         <input type="hidden" name="id" value={item.id} />
         <div className={FOOT}>
-          {primary === 'attempt' && (
-            <Link prefetch={false} {...buttonProps({})} href={practice!}>
+          {primary === 'attempt' && row.practiceHref && (
+            <Link prefetch={false} {...buttonProps({})} href={row.practiceHref}>
               Record an attempt
             </Link>
           )}
           {primary === 'done' && (
-            <button {...buttonProps({})} name="op" value="done">
+            <button {...buttonProps({}, 'gap-1.5')} name="op" value="done">
               <Check size={15} aria-hidden="true" /> Mark done
             </button>
           )}
           {primary === 'revised' && (
-            <button {...buttonProps({})} name="op" value="revised">
+            <button {...buttonProps({}, 'gap-1.5')} name="op" value="revised">
               <Check size={15} aria-hidden="true" /> Mark revised
             </button>
           )}
@@ -552,6 +539,12 @@ export function ItemBody({
             {!practice && status === 'DONE' && (
               <button className={MENU_ITEM} name="op" value="reopen">
                 Reopen
+              </button>
+            )}
+            {/* Started only by the owner's own press (WI-158): studying marks nothing. */}
+            {!practice && status === 'NOT_STARTED' && (
+              <button className={MENU_ITEM} name="op" value="start">
+                Mark started
               </button>
             )}
             {!practice && status === 'IN_PROGRESS' && (

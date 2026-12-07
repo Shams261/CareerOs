@@ -2,6 +2,9 @@
 import { runAction } from '@/server/action';
 import { owner } from '@/server/db';
 import type { ActionState } from '@/lib/action-state';
+import { dayKey } from '@/lib/time';
+import { doneMessage } from './domain';
+import { itemStatePayload, removedItemPayload } from './undo';
 import {
   addItems,
   applyItemOp,
@@ -64,40 +67,17 @@ export async function askedNoteAction(_s: ActionState, f: FormData) {
 }
 export async function itemOpAction(_s: ActionState, f: FormData) {
   return perform(async () => {
-    const { op, item } = await applyItemOp(await owner(), {
-      id: f.get('id'),
-      op: f.get('op'),
-    });
-    if (op === 'remove')
+    const user = await owner();
+    const done = await applyItemOp(user, { id: f.get('id'), op: f.get('op') });
+    const { op, item } = done;
+    if (op === 'remove' && 'removed' in done)
       return {
         message: 'Removed.',
+        // The whole row and what pointed at it (WI-158, ARCH-4): Undo brings the item back
+        // with its id, role, dates, links and kept cards.
         undo: {
           kind: 'restore-roadmap-item',
-          payload: {
-            roadmapId: item.roadmapId,
-            section: item.section,
-            kind: item.kind,
-            title: item.title,
-            notes: item.notes,
-            url: item.url,
-            slug: item.slug,
-            scope: item.scope,
-            checkpoint: item.checkpoint,
-            priority: item.priority,
-            estimateMinutes: item.estimateMinutes,
-            references: item.references,
-            sourceRef: item.sourceRef,
-            nextRevisionAt:
-              item.nextRevisionAt?.toISOString().slice(0, 10) ?? null,
-            revisionStage: item.revisionStage,
-            status: item.status,
-            askedInInterview: item.askedInInterview,
-            askedNote: item.askedNote,
-            ordering: item.ordering,
-            learningTopicId: item.learningTopicId,
-            dsaProblemId: item.dsaProblemId,
-            dsaTopicId: item.dsaTopicId,
-          },
+          payload: removedItemPayload(item, done.removed),
         },
       };
     // Every change of state can be taken back (WI-089: Done and Revised too, since their
@@ -113,7 +93,7 @@ export async function itemOpAction(_s: ActionState, f: FormData) {
           op === 'unstart'
             ? 'Back to not started.'
             : op === 'done'
-              ? 'Done. Revision in 7 days.'
+              ? doneMessage(item, dayKey(new Date(), user.timezone))
               : op === 'revised'
                 ? 'Revision recorded; the next one is scheduled.'
                 : item.nextRevisionAt
@@ -122,12 +102,9 @@ export async function itemOpAction(_s: ActionState, f: FormData) {
         undo: {
           kind: 'restore-roadmap-state',
           payload: {
-            id: item.id,
-            status: item.status,
-            completedAt: item.completedAt?.toISOString() ?? null,
-            nextRevisionAt:
-              item.nextRevisionAt?.toISOString().slice(0, 10) ?? null,
-            revisionStage: item.revisionStage,
+            ...itemStatePayload(item),
+            // The week's goals this Done finished open again with its Undo (ARCH-12).
+            weekGoalIds: 'fulfilled' in done ? done.fulfilled : [],
           },
         },
       };

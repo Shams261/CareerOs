@@ -21,7 +21,9 @@ const STRIP = 'flex flex-wrap items-center gap-x-3 gap-y-1.5';
 // As a card the whole head is the button that copies: its title in teal, a line under it.
 const CARD_MAIN =
   'grid w-full cursor-pointer gap-1 px-3.5 pt-3 pb-2 text-left [background:none] [border:0] [font:inherit] text-primary';
-const SCENARIO_SELECT = 'min-h-8 py-[3px] pr-[26px] pl-[9px] text-[13px]';
+// A phone gives the choice a full touch target (WI-158, UX-11).
+const SCENARIO_SELECT =
+  'min-h-8 py-[3px] pr-[26px] pl-[9px] text-[13px] phone:min-h-11';
 
 const listeners = new Set<() => void>();
 function subscribeStorage(onChange: () => void) {
@@ -55,7 +57,6 @@ export function StudyPrompt({
   storageKey,
   card = false,
   title = 'Copy the study prompt',
-  onCopy,
 }: {
   roadmap: { title: string };
   template: string | null;
@@ -66,8 +67,6 @@ export function StudyPrompt({
   /** The tool-card look of the roadmap pane. */
   card?: boolean;
   title?: string;
-  /** Called once the text is copied (the pane starts the item by itself). */
-  onCopy?: () => void;
 }) {
   // The remembered choice lives in this browser; the server renders the first scenario.
   const remembered = useSyncExternalStore(
@@ -107,7 +106,6 @@ export function StudyPrompt({
     } catch {
       setState('manual');
     }
-    onCopy?.();
   }
   const controls = (
     <>

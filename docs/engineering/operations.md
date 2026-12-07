@@ -66,10 +66,10 @@ The five roadmaps (Backend engineering, System design, Technical mastery, DSA pa
 2. **Import** it for the single owner (the importer refuses when the database holds any other number of users):
 
    ```sh
-   DATABASE_URL=<session-pooler url> DATABASE_SSL=no-verify pnpm roadmap:import "<sources folder>/roadmap-bundle.json"
+   DATABASE_URL=<session-pooler url> DATABASE_SSL=no-verify pnpm roadmap:import "<sources folder>/roadmap-bundle.json" --confirm=<database name>
    ```
 
-   Idempotent: keyed by roadmap title, item slug, DSA topic name and problem URL. A re-run updates scope, checkpoint, priority, estimate, references, link, source, prompt template and scenarios, and never touches status, completion, "asked in interview", attempts, confidence, or an item's notes once the owner has written any (the report prints `notes_kept`). Items the owner adds by hand have no slug and are never touched. Re-run after editing a source or `scripts/lib/{dsa-curriculum,interview-research}.ts`.
+   It writes, so it needs `--confirm=<database name>` (the last part of `DATABASE_URL`, `postgres` on Supabase), like `dsa:reconcile`; it runs under the owner's row lock, so a note saved in the app meanwhile waits for it (WI-158). Idempotent: keyed by roadmap key, then the title of a curriculum roadmap, item slug, DSA topic name and problem URL. Since WI-158 a re-run never changes what the owner can change: status, completion, "asked in interview", attempts, confidence, notes, an item's links to a problem or a pattern (set when the item is created only), and any text the owner can edit (an item's title, section, kind, priority, estimate, scope, checkpoint, references and link; a roadmap's description, prompt template and scenarios). Such a field takes the bundle's text only while it is empty, so clear a field to take a new bundle text; the report prints `notes_kept` and "your own text kept". Only an item's order and its source follow the bundle. A roadmap the owner made with the same title is never taken over: the curriculum roadmap is made beside it as "<title> (curriculum)". Items the owner adds by hand have no slug and are never touched. Re-run after editing a source or `scripts/lib/{dsa-curriculum,interview-research}.ts`.
 
 3. **Publish** it as the default curriculum (WI-064, ADR-026), so every workspace gets it on its first sign-in and Settings can restore it:
 
@@ -87,7 +87,7 @@ The roadmap is defined in code and holds no personal text, so it needs no source
 
 ```sh
 pnpm pse:bundle                                    # writes output/pse-bundle.json (git-ignored)
-DATABASE_URL='<url>' DATABASE_SSL=no-verify pnpm roadmap:import output/pse-bundle.json
+DATABASE_URL='<url>' DATABASE_SSL=no-verify pnpm roadmap:import output/pse-bundle.json --confirm=<database name>
 ```
 
 The import adds the one roadmap (40 items) for the single owner and is safe to repeat: marks, notes, completion and revision dates stay, and a renamed roadmap is found by its key. Take a verified backup first on production. New workspaces get it once the default curriculum is rebuilt (`pnpm roadmap:bundle`) and published (`pnpm curriculum:publish`).

@@ -628,7 +628,8 @@ test('a roadmap item is studied with Rumi: Grill me as a card, Explain it as a q
   await week.click();
   // A roadmap the owner makes has Study AI off; the owner turns it on in Edit roadmap.
   await page.waitForLoadState('networkidle');
-  await page.getByRole('button', { name: 'More', exact: true }).click();
+  // The page's menu has its own name beside the tab bar's More (WI-158).
+  await page.getByRole('button', { name: 'More: Roadmap options' }).click();
   await page.getByRole('button', { name: 'Edit roadmap' }).click();
   const edit = page.getByRole('form', { name: 'Edit roadmap System design' });
   await edit.getByLabel(/Study AI/).check();
@@ -1500,6 +1501,16 @@ test('a practical engineering item: copy the exercise prompt, schedule, finish w
       .getByText('Copied. Paste it into Claude or ChatGPT.')
       .or(row.getByLabel(/Clipboard unavailable here/)),
   ).toBeVisible();
+  // Copying the prompt studies nothing by itself: the item is still not started (WI-158).
+  await expect(
+    page.locator('[data-week-item]', {
+      hasText: 'PSE-12 · Unfamiliar repository bug squash',
+    }),
+  ).toHaveAttribute('data-status', 'not_started');
+  // The way back opens this roadmap's band on the Roadmap page (WI-158).
+  await expect(
+    page.locator('[data-ui~="roadmap-head"] a[data-ui="link"]').first(),
+  ).toHaveAttribute('href', `/roadmap?open=${pse.id}`);
   await accessible(page);
 
   // Scheduled from the item through the plan's own block form.
@@ -1511,13 +1522,13 @@ test('a practical engineering item: copy the exercise prompt, schedule, finish w
   await page.getByRole('button', { name: 'Schedule', exact: true }).click();
   const schedule = page.getByRole('form', { name: 'Schedule' });
   await schedule.getByLabel('Start time').fill('06:30');
-  await schedule.getByRole('button', { name: 'Add to the plan' }).click();
+  await schedule.getByRole('button', { name: 'Add goal' }).click();
   // Run between 05:00 and 08:00 the slot meets the goals the earlier journeys started "now":
   // the form says so, and the overlap is taken on purpose.
   const allow = schedule.getByLabel('Allow this overlap');
   if (await allow.isVisible().catch(() => false)) {
     await allow.check();
-    await schedule.getByRole('button', { name: 'Add to the plan' }).click();
+    await schedule.getByRole('button', { name: 'Add goal' }).click();
   }
   await expect(schedule).toBeHidden();
   await page.goto('/today');

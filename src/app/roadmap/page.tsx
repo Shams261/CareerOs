@@ -12,10 +12,11 @@ import { PanelButton, SidePanel } from '@/components/side-panel';
 import { BulkItemsForm, RoadmapForm } from '@/features/roadmap/forms';
 import { RoadmapBands } from '@/features/roadmap/bands';
 import {
-  goalsOverview,
   revisionDue,
+  roadmapActivity,
   roadmapList,
 } from '@/features/roadmap/service';
+import { targets } from '@/features/goals/service';
 import { continueTarget, revisionQueue } from '@/features/roadmap/domain';
 import { roadmapRevisionRows } from '@/features/attention/domain';
 import { AttentionPages } from '@/features/today/attention-rows';
@@ -41,14 +42,22 @@ export const metadata = { title: 'Roadmap' };
  * their weeks; one button to add your own roadmap. Since WI-152 the Target and this week's
  * goals are on Goal: this page is what there is to study.
  */
-export default async function RoadmapPage() {
+export default async function RoadmapPage({
+  searchParams,
+}: {
+  /** `?open=<id>`: the band to open, as a week's back link asks (WI-158, UX-9). */
+  searchParams: Promise<{ open?: string }>;
+}) {
   const user = await owner(),
     now = new Date(),
-    today = dayKey(now, user.timezone);
-  const [goals, every, allDue] = await Promise.all([
-    goalsOverview(user, now),
+    today = dayKey(now, user.timezone),
+    { open } = await searchParams;
+  // The Target names for the form come from the memoized Targets (WI-158, ARCH-5).
+  const [{ goals }, every, allDue, activity] = await Promise.all([
+    targets(user, now),
     roadmapList(user, now),
     revisionDue(user, now),
+    roadmapActivity(user, now),
   ]);
   // WI-147: a roadmap presented in Practice is not listed here, and its revisions are due
   // there. Every other roadmap, the owner's own and the archived ones are untouched.
@@ -88,7 +97,7 @@ export default async function RoadmapPage() {
             <h1>Roadmap</h1>
           </div>
           <div className={TODAY_HEAD_ACTIONS}>
-            <UtilityMenu>
+            <UtilityMenu label="Roadmap options">
               <Link
                 {...buttonProps(
                   { variant: 'link', hook: 'today-util' },
@@ -145,7 +154,9 @@ export default async function RoadmapPage() {
           )}
           <RoadmapBands
             roadmaps={bands}
-            defaultOpen={continueTarget(roadmaps)?.roadmapId ?? null}
+            // The roadmap in use: the one with the latest mark (WI-158, PM-4).
+            defaultOpen={continueTarget(roadmaps, activity)?.roadmapId ?? null}
+            open={open && live.some((r) => r.id === open) ? open : null}
           />
           {live.map((r) => (
             <SidePanel
@@ -167,7 +178,9 @@ export default async function RoadmapPage() {
               shortcut="new-roadmap"
               draft="roadmap:new"
             >
-              <RoadmapForm goals={goals} />
+              <RoadmapForm
+                goals={goals.map((g) => ({ id: g.id, title: g.title }))}
+              />
             </Disclosure>
           </div>
           {archived.length > 0 && (

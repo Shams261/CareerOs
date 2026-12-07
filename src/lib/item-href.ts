@@ -25,10 +25,21 @@ export const inPractice = (i: Pick<HrefItem, 'practiceRole' | 'roadmap'>) =>
 export function itemHref(i: HrefItem, show?: 'revision' | 'all') {
   if (inPractice(i))
     return i.dsaProblemId
-      ? `/dsa/${i.dsaProblemId}?from=${i.id}`
-      : `/dsa/learn/${i.id}`;
-  return `/roadmap/${i.roadmapId}?section=${encodeURIComponent(i.section)}${show ? `&show=${show}` : ''}#item-${i.id}`;
+      ? problemHref({ id: i.id, dsaProblemId: i.dsaProblemId })
+      : lessonHref(i.id);
+  return `${weekHref(i.roadmapId, i.section)}${show ? `&show=${show}` : ''}#item-${i.id}`;
 }
+/** A roadmap week's own page (WI-158: one way to write it, beside the item's). */
+export const weekHref = (roadmapId: string, section: string) =>
+  `/roadmap/${roadmapId}?section=${encodeURIComponent(section)}`;
+/**
+ * Where a problem-linked roadmap item records its work: the problem in Practice, remembering
+ * the item it came from. The roadmap's own card offers it however the curriculum is shown.
+ */
+export const problemHref = (i: { id: string; dsaProblemId: string }) =>
+  `/dsa/${i.dsaProblemId}?from=${i.id}`;
+/** A Practice lesson's own page, while Practice presents the curriculum. */
+export const lessonHref = (id: string) => `/dsa/learn/${id}`;
 /** What to select so `itemHref` can decide. */
 export const HREF_SELECT = {
   practiceRole: true,

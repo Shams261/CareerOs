@@ -5,6 +5,9 @@ import { applyManifest, dsaRoadmap, setDsaSurface } from '../dsa/classify';
 import { DSA_ROADMAP_KEY, isDsaCurriculum } from '../dsa/manifest';
 import type { Bundle, BundleItem } from './bundle';
 
+/** The title a curriculum roadmap takes beside an owner's roadmap of the same name (WI-158). */
+export const curriculumTitle = (title: string) => `${title} (curriculum)`;
+
 export type CopyReport = {
   topics: number;
   problems: number;
@@ -114,8 +117,11 @@ export async function copyCurriculum(
     ).map((p) => [p.problemUrl, p.id]),
   );
 
-  // Roadmaps by title, marked as curriculum and never tied to a goal.
-  const titles = bundle.roadmaps.map((r) => r.title);
+  // Roadmaps by key, then by the title of a curriculum roadmap; never tied to a goal.
+  const titles = bundle.roadmaps.flatMap((r) => [
+    r.title,
+    curriculumTitle(r.title),
+  ]);
   const keys = bundle.roadmaps.flatMap((r) => r.key ?? []);
   const existingRoadmaps = await tx.roadmap.findMany({
     where: {
@@ -131,6 +137,7 @@ export async function copyCurriculum(
       key: true,
       curriculum: true,
       archivedAt: true,
+      goalId: true,
     },
   });
   let ordering = await tx.roadmap.count({ where: { userId } });
@@ -139,25 +146,40 @@ export async function copyCurriculum(
     // WI-147: the DSA curriculum is found by its key first, so a roadmap the owner renamed
     // is never copied a second time beside itself.
     // WI-148: any roadmap that names a key is found the same way.
+    // WI-158 (ARCH-2): by title only a curriculum roadmap is found. A roadmap the owner made
+    // with the same name is never taken over (it would become undeletable and lose its
+    // Target); the curriculum roadmap is made beside it, "<title> (curriculum)".
     const key = r.key ?? (isDsaCurriculum(r) ? DSA_ROADMAP_KEY : null);
     const found =
       (key ? existingRoadmaps.find((x) => x.key === key) : undefined) ??
-      existingRoadmaps.find((x) => x.title === r.title && !x.key);
+      existingRoadmaps.find(
+        (x) =>
+          x.curriculum &&
+          !x.key &&
+          (x.title === r.title || x.title === curriculumTitle(r.title)),
+      );
     if (found) {
       const keyed = r.key && !found.key ? { key: r.key } : {};
-      if (!found.curriculum || found.archivedAt || (r.key && !found.key))
+      if (
+        !found.curriculum ||
+        found.archivedAt ||
+        found.goalId ||
+        (r.key && !found.key)
+      )
         await tx.roadmap.update({
           where: { id: found.id },
-          data: { curriculum: true, archivedAt: null, ...keyed },
+          // A curriculum roadmap is never tied to a Target (ADR-026).
+          data: { curriculum: true, archivedAt: null, goalId: null, ...keyed },
         });
       if (found.archivedAt) report.unarchived += 1;
       roadmapIds.set(r.title, found.id);
       continue;
     }
+    const clash = existingRoadmaps.some((x) => x.title === r.title);
     const created = await tx.roadmap.create({
       data: {
         userId,
-        title: r.title,
+        title: clash ? curriculumTitle(r.title) : r.title,
         ...(r.key ? { key: r.key } : {}),
         description: r.description ?? null,
         promptTemplate: r.promptTemplate ?? null,

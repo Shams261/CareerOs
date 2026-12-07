@@ -141,6 +141,11 @@ export async function addLinkedGoal(
   user: ScheduleUser,
   raw: unknown,
   now = new Date(),
+  /**
+   * `answer` (WI-158, the item's Add to this week): a second press is answered, not refused;
+   * the goal already there is returned with `already`.
+   */
+  repeat: 'refuse' | 'answer' = 'refuse',
 ) {
   const input = linkedGoalInput.parse(raw);
   const week = weekAndDay(input, dayKey(now, user.timezone));
@@ -179,12 +184,12 @@ export async function addLinkedGoal(
           kind === 'problem' ? { dsaProblemId: id } : { roadmapItemId: id },
         ],
       },
-      select: { id: true },
     });
+    if (same && repeat === 'answer') return { ...same, already: true };
     if (same) throw new UserError('That is already one of this week’s goals.');
     const room = await checkRoom(tx, user.id, week);
     if (room.full) throw new UserError(FULL);
-    return tx.weekGoal.create({
+    const created = await tx.weekGoal.create({
       data: {
         userId: user.id,
         weekStart: date(week),
@@ -195,6 +200,7 @@ export async function addLinkedGoal(
         ordering: room.count,
       },
     });
+    return { ...created, already: false };
   });
 }
 
@@ -569,23 +575,71 @@ export async function fulfilFromAttemptIn(
   return met.length;
 }
 
-/** A roadmap item was marked done: this week's goal for it is fulfilled. */
+/**
+ * A roadmap item was marked done: this week's goal for it is fulfilled. The ids of the goals
+ * it finished, so an Undo of that Done can reopen them (WI-158, ARCH-12).
+ */
 export async function fulfilFromItemIn(
   tx: Tx,
   user: ScheduleUser,
   itemId: string,
   now: Date,
 ) {
-  const done = await tx.weekGoal.updateMany({
+  const open = await tx.weekGoal.findMany({
     where: {
       AND: [
         inWeek(user.id, thisWeek(user, now)),
         { roadmapItemId: itemId, completedAt: null, settledAt: null },
       ],
     },
+    select: { id: true },
+  });
+  if (!open.length) return [];
+  const ids = open.map((g) => g.id);
+  await tx.weekGoal.updateMany({
+    where: { id: { in: ids } },
     data: { completedAt: now },
   });
-  return done.count;
+  return ids;
+}
+
+/**
+ * The Done on a roadmap item was undone (WI-158, ARCH-12): the goals that Done finished open
+ * again, by the WI-156 rule only (the day they were finished, a week still on, never carried
+ * or dropped); a goal the rule keeps done stays done. Only goals of this item, under the owner.
+ */
+export async function reopenFromItemIn(
+  tx: Tx,
+  user: ScheduleUser,
+  itemId: string,
+  goalIds: string[],
+  now: Date,
+) {
+  if (!goalIds.length) return 0;
+  const goals = await tx.weekGoal.findMany({
+    where: {
+      id: { in: goalIds },
+      userId: user.id,
+      roadmapItemId: itemId,
+      completedAt: { not: null },
+    },
+    include: WITH_WEEK,
+  });
+  const today = dayKey(now, user.timezone);
+  const open = goals.filter((g) => {
+    const week = weekOfRow(g);
+    return !goalChangeRefused(g, 'undo', {
+      over: !!week && weekOver(week, today),
+      today,
+      zone: user.timezone,
+    });
+  });
+  if (!open.length) return 0;
+  await tx.weekGoal.updateMany({
+    where: { id: { in: open.map((g) => g.id) } },
+    data: { completedAt: null },
+  });
+  return open.length;
 }
 
 /**

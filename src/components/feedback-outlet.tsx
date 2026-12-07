@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Check } from 'lucide-react';
 import { subscribeFeedback, type Feedback } from './feedback-channel';
+import { clearToasts, onToast } from './toast';
 import { SUCCESS_VISIBLE_MS, UNDO_VISIBLE_MS, UndoButton } from './action-form';
 import { linkProps } from '@/components/ui/button-class';
 import { FORM_SUCCESS, ui } from '@/components/ui/classes';
@@ -14,12 +15,29 @@ import { FORM_SUCCESS, ui } from '@/components/ui/classes';
 export function FeedbackOutlet({
   channel,
   className = '',
+  floating = false,
 }: {
   channel: string;
   className?: string;
+  /**
+   * The answer floats at the foot of the screen where toasts show (WI-158, UX-7): one message
+   * there at a time, so it clears the toasts when it shows and steps aside for a new toast.
+   */
+  floating?: boolean;
 }) {
   const [shown, setShown] = useState<Feedback | null>(null);
-  useEffect(() => subscribeFeedback(channel, setShown), [channel]);
+  useEffect(
+    () =>
+      subscribeFeedback(channel, (f) => {
+        if (floating) clearToasts();
+        setShown(f);
+      }),
+    [channel, floating],
+  );
+  useEffect(
+    () => (floating ? onToast(() => setShown(null)) : undefined),
+    [floating],
+  );
   useEffect(() => {
     if (!shown) return;
     const timer = setTimeout(

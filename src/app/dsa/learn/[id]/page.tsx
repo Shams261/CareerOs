@@ -6,10 +6,14 @@ import { PageShortcuts } from '@/components/shortcuts';
 import { BAR_TITLE } from '@/components/bar-title';
 import { StartTarget } from '@/features/quicklog/start-button';
 import { runningSession } from '@/features/execution/page-data';
-import { ItemForm, LinkOptionsProvider } from '@/features/roadmap/item-form';
+import { ItemForm } from '@/features/roadmap/item-form';
 import { StudyPrompt } from '@/features/roadmap/study-prompt';
-import { roadmapDetail } from '@/features/roadmap/service';
-import { weekPageReads } from '@/features/roadmap/page-data';
+import {
+  patternLessons,
+  roadmapHead,
+  roadmapSectionNames,
+} from '@/features/roadmap/service';
+import { grillState } from '@/features/roadmap/page-data';
 import {
   DEFAULT_SCENARIOS,
   revisionState,
@@ -28,18 +32,24 @@ import {
   type LessonView,
 } from '@/features/dsa/lesson-list';
 import { sourcePlan } from '@/features/listen/domain';
-import { budgetLine } from '@/features/ai/domain';
 import { isTestNamed } from '@/lib/test-data';
 import { dayKey } from '@/lib/time';
 import { linkProps } from '@/components/ui/button-class';
 
+/**
+ * The lesson, its roadmap's own row and the pattern's lessons only (WI-158, ARCH-7: the page
+ * read every item of the DSA roadmap, with its text, for one pattern).
+ */
 async function load(user: AreaOwner, id: string) {
   const lesson = await lessonPage(user, id);
   // Not the owner's, not a lesson of the DSA curriculum, or gone: a 404 (WI-090).
   if (!lesson) notFound();
-  const roadmap = await roadmapDetail(user, lesson.roadmapId);
+  const [roadmap, items] = await Promise.all([
+    roadmapHead(user, lesson.roadmapId),
+    patternLessons(user, lesson.roadmapId, lesson),
+  ]);
   if (!roadmap) notFound();
-  return { user, lesson, roadmap };
+  return { user, lesson, roadmap, items };
 }
 
 export async function generateMetadata({
@@ -51,8 +61,8 @@ export async function generateMetadata({
   const gate = await areaGate('practice');
   if (gate.off) return areaOffTitle('practice');
   const { id } = await params;
-  const { lesson, roadmap } = await load(gate.user, id);
-  const item = roadmap.items.find((i) => i.id === lesson.id);
+  const { lesson, items } = await load(gate.user, id);
+  const item = items.find((i) => i.id === lesson.id);
   const topic = item?.dsaTopic ? patternLabel(item.dsaTopic.name) : null;
   return { title: `${topic ?? item?.title ?? 'Lesson'} · Practice` };
 }
@@ -84,33 +94,25 @@ export default async function Lesson({
   if (gate.off) return gate.off;
   const { id } = await params;
   const { block } = await searchParams;
-  const { user, lesson, roadmap } = await load(gate.user, id);
+  const {
+    user,
+    lesson,
+    roadmap,
+    items: lessonsOfPattern,
+  } = await load(gate.user, id);
   const today = dayKey(new Date(), user.timezone);
-  const [{ links, ai }, running, ended] = await Promise.all([
-    weekPageReads(user, roadmap),
+  const [grill, sections, running, ended] = await Promise.all([
+    grillState(user, roadmap.studyAi),
+    roadmapSectionNames(user, roadmap.id),
     runningSession(user),
     lessonSessionEnded(user, block, lesson.id),
   ]);
-  const grill =
-    ai && ai.configured && ai.enabled && !ai.blocked
-      ? { budget: budgetLine(ai.spent, ai.limit) }
-      : null;
   const scenarios = (roadmap.scenarios as Scenario[] | null)?.length
     ? (roadmap.scenarios as Scenario[])
     : DEFAULT_SCENARIOS;
-  const items = roadmap.items
-    .filter(
-      (i) =>
-        i.practiceRole &&
-        i.practiceRole !== 'QUESTION' &&
-        (lesson.dsaTopicId
-          ? i.dsaTopicId === lesson.dsaTopicId
-          : i.id === lesson.id),
-    )
-    .sort(
-      (a, b) =>
-        lessonOrder(a.slug, a.ordering) - lessonOrder(b.slug, b.ordering),
-    );
+  const items = [...lessonsOfPattern].sort(
+    (a, b) => lessonOrder(a.slug, a.ordering) - lessonOrder(b.slug, b.ordering),
+  );
   const current = items.find((i) => i.id === lesson.id) ?? null;
   const topic = current?.dsaTopic ?? null;
   const done = items.filter((i) => i.status === 'DONE').length;
@@ -120,7 +122,6 @@ export default async function Lesson({
   const home = topic
     ? `/dsa?phase=${phase}&p=${topic.id}#p-${topic.id}`
     : '/dsa';
-  const sections = [...roadmap.sections.keys()];
   const lessons: LessonView[] = items.map((item) => {
     const references = (item.references as Reference[] | null) ?? [];
     const revision = revisionState(item, today);
@@ -178,11 +179,7 @@ export default async function Lesson({
             }}
           />
         ),
-        edit: (
-          <LinkOptionsProvider links={links}>
-            <ItemForm item={item} sections={sections} />
-          </LinkOptionsProvider>
-        ),
+        edit: <ItemForm item={item} sections={sections} />,
       },
     ]),
   );

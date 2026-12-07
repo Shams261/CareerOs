@@ -99,6 +99,7 @@ export const practiceLessons = (user: ScheduleUser) =>
             id: true,
             slug: true,
             title: true,
+            section: true,
             status: true,
             practiceRole: true,
             dsaTopicId: true,
@@ -161,18 +162,19 @@ export async function itemDestination(user: ScheduleUser, id: string) {
 }
 
 /** One pattern's lessons for the lesson page; null when the item is not a Practice lesson. */
-export async function lessonPage(user: ScheduleUser, id: string) {
-  const item = await db().roadmapItem.findFirst({
-    where: {
-      id,
-      userId: user.id,
-      practiceRole: { not: null, notIn: ['QUESTION'] },
-      roadmap: { key: DSA_ROADMAP_KEY },
-    },
-    select: { id: true, roadmapId: true, dsaTopicId: true, section: true },
-  });
-  return item;
-}
+/** A lesson of the DSA curriculum; memoized, so the tab title and the page read it once (WI-158). */
+export const lessonPage = (user: ScheduleUser, id: string) =>
+  memo(user.id, `lesson:${id}`, () =>
+    db().roadmapItem.findFirst({
+      where: {
+        id,
+        userId: user.id,
+        practiceRole: { not: null, notIn: ['QUESTION'] },
+        roadmap: { key: DSA_ROADMAP_KEY },
+      },
+      select: { id: true, roadmapId: true, dsaTopicId: true, section: true },
+    }),
+  );
 
 /**
  * The session just finished for this problem (WI-149): the block Focus came from, when it is
