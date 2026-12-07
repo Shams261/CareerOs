@@ -1,4 +1,5 @@
 import { MAX_WEEK_GOALS } from '@/features/week/domain';
+import { revisionIsDue } from '@/features/dsa/domain';
 import { z } from 'zod';
 
 import { dayKey, minutes, repeatedInstant } from '../../lib/time';
@@ -252,6 +253,8 @@ export function dsaWeek(
     attemptsCount: number;
     nextRevisionAt: Date | null;
     revisionOutcomes?: string[];
+    /** The ladder's first day: its steps are due until the owner completes them (ADR-038). */
+    revisionStartedOn?: Date | null;
   }[],
   today: string,
 ) {
@@ -279,12 +282,13 @@ export function dsaWeek(
       YELLOW: tried.filter((p) => p.confidence === 'YELLOW').length,
       GREEN: tried.filter((p) => p.confidence === 'GREEN').length,
     },
-    overdue: tried.filter(
-      (p) =>
-        p.nextRevisionAt && p.nextRevisionAt.toISOString().slice(0, 10) < today,
+    // Practice's one rule for due (ADR-038): a step whose day is today or gone, not completed.
+    due: tried.filter((p) =>
+      revisionIsDue(
+        { ...p, revisionOutcomes: p.revisionOutcomes ?? [] },
+        today,
+      ),
     ).length,
-    // Steps of the revision ladder that passed unrevised (WI-094).
-    missed: tried.filter((p) => p.revisionOutcomes?.includes('missed')).length,
   };
 }
 

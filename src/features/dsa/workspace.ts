@@ -1,20 +1,16 @@
-import {
-  PHASES,
-  PHASE_LABEL,
-  patternLabel,
-  patternMeta,
-  type Phase,
-} from './manifest';
+import { PHASES, patternLabel, patternMeta, type Phase } from './manifest';
 import type { StatusFilter } from './words';
+import { ladderState, revisionIsDue } from './domain';
+import { revisable } from '@/features/roadmap/domain';
 
 /**
  * The Practice workspace as one view model (WI-147). Pure: the page's loader gives it the
- * owner's problems, the DSA curriculum's lessons and the ids solved independently, and it
- * answers with the phases' counts, the pattern groups of the chosen view, the one next action
- * and what is due today. A filter narrows the rows it lists and never a count: progress is
- * always counted over every active, classified problem of a phase.
+ * owner's problems and the DSA curriculum's lessons, and it answers with the phases' counts,
+ * the pattern groups of the chosen view and what is due today. A filter narrows the rows it
+ * lists and never a count: progress is always counted over every active, classified problem of
+ * a phase. A problem is solved once it has any attempt (ADR-038, WI-155).
  */
-export const VIEWS = ['essentials', 'variations', 'advanced', 'all'] as const;
+const VIEWS = ['essentials', 'variations', 'advanced', 'all'] as const;
 export type View = (typeof VIEWS)[number];
 const VIEW_PHASE: Record<Exclude<View, 'all'>, Phase> = {
   essentials: 'ESSENTIALS',
@@ -23,12 +19,6 @@ const VIEW_PHASE: Record<Exclude<View, 'all'>, Phase> = {
 };
 const viewOf = (phase: Phase): View =>
   phase.toLowerCase() as Exclude<View, 'all'>;
-export const VIEW_LABEL: Record<View, string> = {
-  essentials: PHASE_LABEL.ESSENTIALS,
-  variations: PHASE_LABEL.VARIATIONS,
-  advanced: PHASE_LABEL.ADVANCED,
-  all: 'All problems',
-};
 const isView = (v: string | undefined): v is View =>
   !!v && (VIEWS as readonly string[]).includes(v);
 
@@ -49,10 +39,11 @@ export function chooseView(
 }
 
 /**
- * Reference readings and the orientation guide are read once (WI-152): marking one done never
- * brings it back as recall. Explanations, concepts, exercises and drills do come back.
+ * Reference readings and the orientation guide are read once (WI-152, ADR-038): marking one
+ * done never brings it back for revision, and one is never Next. Explanations, concepts,
+ * exercises and drills do come back. The roadmap reads the same rule.
  */
-export const recalls = (role: string | null | undefined) => role !== 'RESOURCE';
+export const recalls = revisable;
 
 /** The view a problem or a lesson is listed in: its phase, or every problem when it has none. */
 export function viewOfTarget(
@@ -76,7 +67,6 @@ export function viewOfTarget(
 
 export const LEVELS = ['EASY', 'MEDIUM', 'HARD'] as const;
 export type Level = (typeof LEVELS)[number];
-const LEVEL_RANK: Record<string, number> = { EASY: 0, MEDIUM: 1, HARD: 2 };
 
 export type WorkProblem = {
   id: string;
@@ -89,7 +79,7 @@ export type WorkProblem = {
   attemptsCount: number;
   nextRevisionAt: Date | null;
   revisionOutcomes: string[];
-  /** The ladder's first day (WI-094); a problem with one is due only on its step's own day. */
+  /** The ladder's first day (WI-094): the first solve's. */
   revisionStartedOn?: Date | null;
 };
 export type WorkLesson = {
@@ -106,14 +96,11 @@ export type WorkLesson = {
 export type WorkTopic = { id: string; name: string };
 
 const label = (d: Date) => d.toISOString().slice(0, 10);
-// A ladder step whose day has passed is missed, never due (WI-154), even before a write has
-// settled it; an older revision date without a ladder stays due until it is done.
-const problemDue = (p: WorkProblem, day: string) =>
-  p.attemptsCount > 0 &&
-  !!p.nextRevisionAt &&
-  (p.revisionStartedOn
-    ? label(p.nextRevisionAt) === day
-    : label(p.nextRevisionAt) <= day);
+// One rule for due (ADR-038): a ladder step whose day is today or gone and that the owner has
+// not completed. An older revision date without a ladder stays due until it is done.
+const problemDue = (p: WorkProblem, day: string) => revisionIsDue(p, day);
+/** Solved (ADR-038, WI-155): any attempt, whatever its answer. */
+const isSolved = (p: { attemptsCount: number }) => p.attemptsCount > 0;
 const lessonDue = (l: WorkLesson, day: string) =>
   recalls(l.role) &&
   l.status === 'DONE' &&
@@ -123,15 +110,245 @@ const lessonDue = (l: WorkLesson, day: string) =>
 /** The phase a pattern's own lessons are shown in. */
 const lessonPhase = (topicName: string): Phase =>
   patternMeta(topicName)?.lessons ?? 'ESSENTIALS';
+const LEVEL_ORDER: Record<string, number> = { EASY: 0, MEDIUM: 1, HARD: 2 };
+/** Problems in curriculum order: the manifest's order, then Easy → Hard, then title. */
+const inCurriculumOrder = <P extends WorkProblem>(rows: P[]) =>
+  [...rows].sort(
+    (a, b) =>
+      (a.curriculumOrder ?? 1e9) - (b.curriculumOrder ?? 1e9) ||
+      (LEVEL_ORDER[a.difficulty] ?? 3) - (LEVEL_ORDER[b.difficulty] ?? 3) ||
+      a.title.localeCompare(b.title),
+  );
+/** Topics in the taxonomy's order, then the owner's own in theirs. */
+const inPatternOrder = <T extends WorkTopic>(topics: T[]) => {
+  const rank = (t: WorkTopic) => patternMeta(t.name)?.order ?? 1000;
+  return topics
+    .map((t, i) => ({ t, i }))
+    .sort((a, b) => rank(a.t) - rank(b.t) || a.i - b.i)
+    .map(({ t }) => t);
+};
+
+/** What the current study names next, with its pattern and one line of why. */
+export type NextStep = {
+  kind: 'problem' | 'lesson';
+  id: string;
+  title: string;
+  topic: WorkTopic;
+  /** "Next untried in Arrays & Hashing", "Next lesson in Foundations". */
+  reason: string;
+};
+
+/** What the owner is studying now (WI-155, ADR-038): Practice's banner and its Next. */
+export type CurrentStudy = {
+  topic: WorkTopic;
+  label: string;
+  /** The phase its next item is in (null for problems not in a phase). */
+  phase: Phase | null;
+  /** `lessons`: a pattern of lessons alone (Foundations), counted as lessons done. */
+  kind: 'problems' | 'lessons';
+  /** Problems solved of the pattern's problems in that phase, or lessons done of its lessons. */
+  done: number;
+  total: number;
+  /** The owner pressed Start on it (`User.currentDsaTopicId`). */
+  chosen: boolean;
+  /** The first problem with no attempt, or the first lesson not done that is not a reading. */
+  next: NextStep | null;
+  /** When nothing is left in it (or it is marked complete): the pattern to offer next. */
+  then: { topic: WorkTopic; label: string } | null;
+};
+
+/**
+ * The current study (WI-155, ADR-038). Pure; the one rule for Practice's banner, Home's and
+ * Rumi's next item and the Goal page's suggestion.
+ *
+ * - The current pattern is the one the owner pressed Start on (`currentTopicId`), else the first
+ *   pattern in curriculum order that is not marked complete and has something left, walking
+ *   the phases in order (every pattern's Essentials before Variations). A new person gets
+ *   Foundations.
+ * - Next in it is the first problem in curriculum order with no attempt; for a pattern of
+ *   lessons alone, the first lesson not done that is not a reading.
+ * - A chosen pattern with nothing left, or marked complete, offers the next pattern by the same
+ *   walk (`then`).
+ * - `skip` leaves a pattern out, as if it were complete (Rumi's "a different pattern").
+ */
+export function currentStudy<
+  P extends WorkProblem,
+  L extends WorkLesson,
+>(input: {
+  problems: P[];
+  topics: WorkTopic[];
+  lessons: L[];
+  currentTopicId: string | null;
+  /** The patterns the owner marked complete. */
+  completed?: ReadonlySet<string>;
+  skip?: string | null;
+}): CurrentStudy | null {
+  const { problems, lessons } = input;
+  const completed = input.completed ?? new Set<string>();
+  const phased = problems.some((p) => p.phase) || lessons.length > 0;
+  const phases: (Phase | null)[] = phased ? [...PHASES, null] : [null];
+  const used = new Set([
+    ...problems.map((p) => p.topicId),
+    ...lessons.flatMap((l) => (l.topicId ? [l.topicId] : [])),
+  ]);
+  const order = inPatternOrder(input.topics).filter(
+    (t) => used.has(t.id) && t.id !== input.skip,
+  );
+  const lessonsOnly = (t: WorkTopic) =>
+    !problems.some((p) => p.topicId === t.id);
+  const lessonsOf = (t: WorkTopic) =>
+    lessons
+      .filter((l) => l.topicId === t.id)
+      .sort((a, b) => a.ordering - b.ordering);
+  const inPhase = (t: WorkTopic, ph: Phase | null) =>
+    problems.filter((p) => p.topicId === t.id && (p.phase ?? null) === ph);
+  const left = (t: WorkTopic, ph: Phase | null): NextStep | null => {
+    const name = patternLabel(t.name);
+    if (lessonsOnly(t)) {
+      if (ph !== (phased ? lessonPhase(t.name) : null)) return null;
+      const l = lessonsOf(t).find(
+        (x) => x.status !== 'DONE' && recalls(x.role),
+      );
+      return l
+        ? {
+            kind: 'lesson',
+            id: l.id,
+            title: l.title,
+            topic: t,
+            reason: `Next lesson in ${name}`,
+          }
+        : null;
+    }
+    const p = inCurriculumOrder(inPhase(t, ph)).find((x) => !isSolved(x));
+    return p
+      ? {
+          kind: 'problem',
+          id: p.id,
+          title: p.title,
+          topic: t,
+          reason: `Next untried in ${name}`,
+        }
+      : null;
+  };
+  const study = (
+    t: WorkTopic,
+    ph: Phase | null,
+    next: NextStep | null,
+    chosen: boolean,
+    then: CurrentStudy['then'] = null,
+  ): CurrentStudy => {
+    const only = lessonsOnly(t);
+    const own = only ? lessonsOf(t) : inPhase(t, ph);
+    return {
+      topic: t,
+      label: patternLabel(t.name),
+      phase: only ? (phased ? lessonPhase(t.name) : null) : ph,
+      kind: only ? 'lessons' : 'problems',
+      done: only
+        ? lessonsOf(t).filter((l) => l.status === 'DONE').length
+        : (own as P[]).filter(isSolved).length,
+      total: own.length,
+      chosen,
+      next,
+      then,
+    };
+  };
+  // The default walk: phases in order, every pattern of a phase before the next phase.
+  const walk = (except: string | null) => {
+    for (const ph of phases)
+      for (const t of order) {
+        if (t.id === except || completed.has(t.id)) continue;
+        const next = left(t, ph);
+        if (next) return { t, ph, next };
+      }
+    return null;
+  };
+  const chosen = order.find((t) => t.id === input.currentTopicId);
+  if (chosen) {
+    if (!completed.has(chosen.id))
+      for (const ph of phases) {
+        const next = left(chosen, ph);
+        if (next) return study(chosen, ph, next, true);
+      }
+    // Nothing left in it: its first phase with problems, and the next pattern on offer.
+    const ph =
+      phases.find((x) => inPhase(chosen, x).length) ?? phases[0] ?? null;
+    const then = walk(chosen.id);
+    return study(
+      chosen,
+      ph,
+      null,
+      true,
+      then ? { topic: then.t, label: patternLabel(then.t.name) } : null,
+    );
+  }
+  const found = walk(null);
+  return found ? study(found.t, found.ph, found.next, false) : null;
+}
+
+/**
+ * The next lesson or problem (ADR-038): the current study's, or, when nothing is left in it,
+ * the first of the pattern it offers next. The one rule for Home's, Rumi's and the Goal page's
+ * next item.
+ */
+export function curriculumNext<P extends WorkProblem, L extends WorkLesson>(
+  input: Parameters<typeof currentStudy<P, L>>[0],
+): NextStep | null {
+  const study = currentStudy(input);
+  if (!study) return null;
+  if (study.next || !study.then) return study.next;
+  return (
+    currentStudy({ ...input, currentTopicId: study.then.topic.id })?.next ??
+    null
+  );
+}
+
+type DueProblem = Parameters<typeof revisionIsDue>[0] & {
+  id: string;
+  confidence: 'RED' | 'YELLOW' | 'GREEN';
+};
+const CONF_RANK = { RED: 0, YELLOW: 1, GREEN: 2 } as const;
+/** The day the problem's first due step fell on (or its older revision date). */
+const dueSince = (p: DueProblem, day: string) => {
+  if (!p.revisionStartedOn) return label(p.nextRevisionAt!);
+  const l = ladderState({ ...p, revisionStartedOn: p.revisionStartedOn }, day);
+  return l.steps.find((s) => s.due)?.day ?? day;
+};
+/**
+ * What is due for revision, in the order it is offered (ADR-038): the one rule Practice, the
+ * bell and the reminder read. Problems: those whose day has gone before today's, each the
+ * shakiest first, then the longest waiting. Lessons: oldest first; a reading never comes due.
+ */
+export function dueQueue<
+  P extends DueProblem,
+  L extends WorkLesson = WorkLesson,
+>(input: { problems: P[]; lessons?: L[] }, day: string) {
+  return {
+    problems: input.problems
+      .filter((p) => revisionIsDue(p, day))
+      .map((p) => ({ p, since: dueSince(p, day) }))
+      .sort(
+        (a, b) =>
+          Number(b.since < day) - Number(a.since < day) ||
+          CONF_RANK[a.p.confidence] - CONF_RANK[b.p.confidence] ||
+          a.since.localeCompare(b.since) ||
+          a.p.id.localeCompare(b.p.id),
+      )
+      .map(({ p }) => p),
+    lessons: (input.lessons ?? [])
+      .filter((l) => lessonDue(l, day))
+      .sort(
+        (a, b) =>
+          +a.nextRevisionAt! - +b.nextRevisionAt! || a.id.localeCompare(b.id),
+      ),
+  };
+}
 
 export type PhaseCount = {
   /** Active, classified problems of the phase: the denominator, whatever the filters. */
   total: number;
-  /** Distinct problems with at least one attempt solved on the owner's own. */
+  /** Problems with at least one attempt (ADR-038, WI-155). */
   solved: number;
-  attempted: number;
-  /** Attempted and Solid now. */
-  solid: number;
   lessons: number;
   lessonsDone: number;
 };
@@ -143,9 +360,6 @@ export function practiceWorkspace<
   problems: P[];
   topics: WorkTopic[];
   lessons: L[];
-  /** Ids of the problems with at least one attempt solved independently. */
-  solved: ReadonlySet<string>;
-  currentTopicId: string | null;
   day: string;
   view: View;
   q?: string;
@@ -154,7 +368,7 @@ export function practiceWorkspace<
   status?: StatusFilter;
   level?: Level | '';
 }) {
-  const { problems, lessons, solved, day, view } = input;
+  const { problems, lessons, day, view } = input;
   const q = (input.q ?? '').trim().toLowerCase();
   const status = input.status ?? '';
   const level = input.level ?? '';
@@ -164,21 +378,11 @@ export function practiceWorkspace<
   const phased = problems.some((p) => p.phase) || lessons.length > 0;
 
   // Topics in the taxonomy's order, then the owner's own in theirs.
-  const rank = (t: WorkTopic) => patternMeta(t.name)?.order ?? 1000;
-  const topics = input.topics
-    .map((t, i) => ({ t, i }))
-    .sort((a, b) => rank(a.t) - rank(b.t) || a.i - b.i)
-    .map(({ t }) => t);
+  const topics = inPatternOrder(input.topics);
   const topicByName = new Map(topics.map((t) => [t.name, t]));
   const topicById = new Map(topics.map((t) => [t.id, t]));
 
-  const inOrder = (rows: P[]) =>
-    [...rows].sort(
-      (a, b) =>
-        (a.curriculumOrder ?? 1e9) - (b.curriculumOrder ?? 1e9) ||
-        (LEVEL_RANK[a.difficulty] ?? 3) - (LEVEL_RANK[b.difficulty] ?? 3) ||
-        a.title.localeCompare(b.title),
-    );
+  const inOrder = (rows: P[]) => inCurriculumOrder(rows);
   const lessonsOf = (topicId: string) =>
     lessons
       .filter((l) => l.topicId === topicId)
@@ -192,10 +396,7 @@ export function practiceWorkspace<
     });
     return {
       total: mine.length,
-      solved: mine.filter((p) => solved.has(p.id)).length,
-      attempted: mine.filter((p) => p.attemptsCount > 0).length,
-      solid: mine.filter((p) => p.attemptsCount > 0 && p.confidence === 'GREEN')
-        .length,
+      solved: mine.filter(isSolved).length,
       lessons: ls.length,
       lessonsDone: ls.filter((l) => l.status === 'DONE').length,
     };
@@ -206,11 +407,7 @@ export function practiceWorkspace<
   >;
   const totals = {
     problems: problems.length,
-    solved: problems.filter((p) => solved.has(p.id)).length,
-    attempted: problems.filter((p) => p.attemptsCount > 0).length,
-    solid: problems.filter(
-      (p) => p.attemptsCount > 0 && p.confidence === 'GREEN',
-    ).length,
+    solved: problems.filter(isSolved).length,
     unclassified: problems.filter((p) => !p.phase).length,
     lessons: lessons.length,
     lessonsDone: lessons.filter((l) => l.status === 'DONE').length,
@@ -219,12 +416,9 @@ export function practiceWorkspace<
   const matches = (p: P) =>
     (!level || p.difficulty === level) &&
     (status === '' ||
-      (status === 'unattempted' && !p.attemptsCount) ||
-      (status === 'due' && problemDue(p, day)) ||
-      (status === 'missed' && p.revisionOutcomes.includes('missed')) ||
-      (['RED', 'YELLOW', 'GREEN'].includes(status) &&
-        p.attemptsCount > 0 &&
-        p.confidence === status)) &&
+      (status === 'unattempted' && !isSolved(p)) ||
+      (status === 'solved' && isSolved(p)) ||
+      (status === 'due' && problemDue(p, day))) &&
     (!q || p.title.toLowerCase().includes(q));
   // What the view lists before filters: one phase, or the whole bank.
   const listed = (p: P) => (whole ? true : p.phase === phase);
@@ -275,8 +469,7 @@ export function practiceWorkspace<
         rows,
         /** The pattern's problems in this view before filters. */
         total: pool.length,
-        solved: pool.filter((p) => solved.has(p.id)).length,
-        attempted: pool.filter((p) => p.attemptsCount > 0).length,
+        solved: pool.filter(isSolved).length,
         due:
           pool.filter((p) => problemDue(p, day)).length +
           (here ? own.filter((l) => lessonDue(l, day)).length : 0),
@@ -285,63 +478,8 @@ export function practiceWorkspace<
     // Empty sections are hidden: nothing to learn and nothing to practise in this view.
     .filter((g) => g.rows.length > 0 || g.learn.length > 0);
 
-  // The one next action: in the working pattern, the next lesson not done, then the next
-  // problem not tried, in curriculum order. The working pattern is the current topic while
-  // it has something left, else the first pattern in order that does.
-  const nextIn = (ph: Phase | null) => {
-    const left = (t: WorkTopic) => {
-      const l =
-        ph === null || lessonPhase(t.name) === ph
-          ? lessonsOf(t.id).find((x) => x.status !== 'DONE')
-          : undefined;
-      if (l)
-        return { kind: 'lesson' as const, id: l.id, title: l.title, topic: t };
-      const p = inOrder(
-        problems.filter(
-          (x) =>
-            x.topicId === t.id &&
-            !x.attemptsCount &&
-            (ph === null ? true : x.phase === ph),
-        ),
-      )[0];
-      return p
-        ? { kind: 'problem' as const, id: p.id, title: p.title, topic: t }
-        : null;
-    };
-    const current = input.currentTopicId
-      ? topicById.get(input.currentTopicId)
-      : undefined;
-    for (const t of [...(current ? [current] : []), ...topics]) {
-      const found = left(t);
-      if (found) return found;
-    }
-    return null;
-  };
-  // Over the whole bank the phases are walked in order (WI-152): the curriculum's next lesson
-  // or problem comes before a problem of the owner's that has no phase yet.
-  const next =
-    phased && view === 'all'
-      ? (PHASES.map((p) => nextIn(p)).find(Boolean) ?? nextIn(null))
-      : nextIn(phased ? phase : null);
-
-  // Due today, across every phase: it never depends on the open view or a filter.
-  const confRank = { RED: 0, YELLOW: 1, GREEN: 2 };
-  const due = {
-    problems: problems
-      .filter((p) => problemDue(p, day))
-      .sort(
-        (a, b) =>
-          confRank[a.confidence] - confRank[b.confidence] ||
-          +a.nextRevisionAt! - +b.nextRevisionAt! ||
-          a.id.localeCompare(b.id),
-      ),
-    lessons: lessons
-      .filter((l) => lessonDue(l, day))
-      .sort(
-        (a, b) =>
-          +a.nextRevisionAt! - +b.nextRevisionAt! || a.id.localeCompare(b.id),
-      ),
-  };
+  // What is due (ADR-038) never depends on the open view or a filter.
+  const due = dueQueue({ problems, lessons }, day);
 
   const needs = inOrder(unclassified.filter(matches));
   return {
@@ -355,7 +493,6 @@ export function practiceWorkspace<
     groups,
     /** Unclassified problems, listed only in the whole-bank view. */
     needsClassification: needs,
-    next,
     due,
     shown: groups.reduce((n, g) => n + g.rows.length, 0) + needs.length,
     listed: problems.filter(listed).length,

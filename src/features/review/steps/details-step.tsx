@@ -142,7 +142,7 @@ export function DetailsStep({
                 ['Revisions', w.dsa.revisionAttempts],
                 ['Shaky to Okay', w.dsa.redToYellow],
                 ['Okay to Solid', w.dsa.yellowToGreen],
-                ['Revisions missed', w.dsa.missed],
+                ['Revisions due', w.dsa.due],
               ]}
             />
             {w.dsa.attempts > 0 && (
@@ -230,7 +230,7 @@ export function DetailsStep({
           <ul className={PLAIN_LIST}>
             {carry.dsa.length > 0 && (
               <li>
-                DSA revisions missed, ladder still on: {carry.dsa.length}{' '}
+                DSA revisions due: {carry.dsa.length}{' '}
                 {carry.dsa.slice(0, 3).map((p) => (
                   <Link
                     prefetch={false}

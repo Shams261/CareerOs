@@ -4,7 +4,10 @@ import { dayKey, minutes } from '@/lib/time';
 import { memo } from '@/server/memo';
 import type { ScheduleUser } from '@/server/lock';
 import { DSA_ROADMAP_KEY, HREF_SELECT, itemHref } from '@/lib/item-href';
-import { SESSION_FOR_SELECT, settleLadder } from './domain';
+import { SESSION_FOR_SELECT } from './domain';
+import { lessonOrder } from './manifest';
+import { nextAction } from './recommend';
+import { dsaSnapshot } from './service';
 
 /** The tab's name for a problem; null when it is not the owner's (WI-090). */
 export const problemName = (user: ScheduleUser, id: string) =>
@@ -15,28 +18,17 @@ export const problemName = (user: ScheduleUser, id: string) =>
     }),
   );
 
-/**
- * A problem page's reads; null when the problem is not the owner's (WI-129). The problem is
- * shown with its ladder settled (WI-154): a step whose day has passed reads as missed, and
- * the revision date offered is the open step's, never a day already gone.
- */
+/** A problem page's reads; null when the problem is not the owner's (WI-129). */
 export async function problemPage(
   user: ScheduleUser,
   id: string,
   from: string | undefined,
-  now = new Date(),
 ) {
-  const stored = await db().dsaProblem.findFirst({
+  const p = await db().dsaProblem.findFirst({
     where: { id, userId: user.id },
-    include: {
-      topic: true,
-      resources: true,
-      attempts: { orderBy: [{ attemptedAt: 'desc' }, { id: 'desc' }] },
-    },
+    include: { topic: true, resources: true },
   });
-  if (!stored) return null;
-  const settled = settleLadder(stored, dayKey(now, user.timezone));
-  const p = settled ? { ...stored, ...settled } : stored;
+  if (!p) return null;
   const [topics, origin, running, imported] = await Promise.all([
     db().dsaTopic.findMany({ orderBy: [{ ordering: 'asc' }, { name: 'asc' }] }),
     // The roadmap item this problem stands for: the one the owner came from, else the first.
@@ -67,6 +59,8 @@ export async function problemPage(
             scenarios: true,
             key: true,
             surface: true,
+            // Ask Rumi in the problem's ⋯ follows the roadmap's Study AI (WI-155).
+            studyAi: true,
           },
         },
       },
@@ -119,17 +113,33 @@ export const practiceLessons = (user: ScheduleUser) =>
     return roadmap;
   });
 
-/** Ids of the problems the owner has solved on their own at least once (WI-147). */
-export const solvedIndependently = (user: ScheduleUser) =>
-  memo(user.id, 'dsa-solved', async () =>
-    (
-      await db().dsaAttempt.findMany({
-        where: { userId: user.id, solvedIndependently: 'YES' },
-        distinct: ['problemId'],
-        select: { problemId: true },
-      })
-    ).map((a) => a.problemId),
-  );
+/** The curriculum's lessons as the workspace and the next rule read them (WI-147). */
+export const lessonRows = (
+  curriculum: Awaited<ReturnType<typeof practiceLessons>>,
+) =>
+  (curriculum?.items ?? []).map((l) => ({
+    ...l,
+    role: l.practiceRole!,
+    topicId: l.dsaTopicId,
+    ordering: lessonOrder(l.slug, l.ordering),
+  }));
+
+/**
+ * What Practice offers next without today's goals (ADR-038): due revision, then the current
+ * study's next lesson or problem. The Goal page's suggestion reads it.
+ */
+export async function practiceNext(user: ScheduleUser, now = new Date()) {
+  const [{ problems, topics, currentTopic, completed }, curriculum] =
+    await Promise.all([dsaSnapshot(user), practiceLessons(user)]);
+  return nextAction({
+    problems,
+    topics,
+    lessons: lessonRows(curriculum),
+    currentTopicId: currentTopic?.id ?? null,
+    completed,
+    day: dayKey(now, user.timezone),
+  });
+}
 
 /**
  * Where a roadmap item lives now (WI-147): a question reference is its canonical problem, a
@@ -284,4 +294,26 @@ export async function practiceDay(user: ScheduleUser, now: Date) {
     blocks: timed,
     untimed: goals.map(target).filter((t) => !onList.has(`${t.kind}:${t.id}`)),
   };
+}
+
+/**
+ * A lesson's session just ended (WI-155): the block Focus came from is the owner's, was for
+ * this lesson and has a finished session, so the lesson asks "Done with this lesson?". A
+ * made-up or foreign block id asks nothing.
+ */
+export async function lessonSessionEnded(
+  user: ScheduleUser,
+  blockId: string | undefined,
+  lessonId: string,
+) {
+  if (!blockId) return false;
+  const found = await db().timeBlock.count({
+    where: {
+      id: blockId,
+      dailyPlan: { userId: user.id },
+      roadmapItemId: lessonId,
+      sessions: { some: { endedAt: { not: null } } },
+    },
+  });
+  return found > 0;
 }

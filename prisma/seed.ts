@@ -4,7 +4,7 @@ import { seedReview } from './seed-review';
 import 'dotenv/config';
 import { PrismaClient } from '../src/generated/prisma/client';
 import { createPgAdapter } from '../src/lib/database';
-import { markRevised, startLadder } from '../src/features/dsa/domain';
+import { startLadder, withStep } from '../src/features/dsa/domain';
 import { dayKey, localInstant } from '../src/lib/time';
 import { resourceUrl } from '../src/lib/validation';
 import { routineOccurrence } from '../src/features/schedule/domain';
@@ -97,8 +97,8 @@ async function main() {
               difficulty: e.difficulty,
             },
           });
-          // The revision ladder (WI-094): the first attempt starts it, a later one revises
-          // the open step; a finished ladder starts again.
+          // The revision ladder (ADR-038): the first attempt starts it; the example marks one
+          // revision completed for each later attempt, as the owner would with the select.
           type Ladder = {
             revisionStartedOn: Date;
             revisionOutcomes: string[];
@@ -110,10 +110,16 @@ async function main() {
           let previous: 'RED' | 'YELLOW' | 'GREEN' | null = null;
           for (const [offset, confidenceAfter] of e.history) {
             const attemptedDay = shiftDay(day, offset);
-            const state: Ladder =
-              ladder && ladder.nextRevisionAt
-                ? { ...ladder, ...markRevised({ attemptsCount: 1, ...ladder }) }
-                : startLadder(attemptedDay);
+            const state: Ladder = ladder
+              ? {
+                  ...ladder,
+                  ...withStep(
+                    { attemptsCount: 1, ...ladder },
+                    Math.min(3, ladder.revisionStage + 1),
+                    true,
+                  ),
+                }
+              : startLadder(attemptedDay);
             const attemptedAt = localInstant(attemptedDay, '08:30', zone);
             await tx.dsaAttempt.create({
               data: {

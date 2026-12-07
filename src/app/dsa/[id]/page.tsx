@@ -1,36 +1,27 @@
 import Link from 'next/link';
-import { confidenceWord } from '@/features/dsa/words';
 import { MoreMenu } from '@/components/more-menu';
 import { PanelButton, SidePanel } from '@/components/side-panel';
 import { ActionForm } from '@/components/action-form';
+import { FeedbackOutlet } from '@/components/feedback-outlet';
 import { Button } from '@/components/ui/button';
+import { BAR_TITLE } from '@/components/bar-title';
 import {
   removeProblemAction,
   unhideProblemAction,
 } from '@/features/deletes/actions';
 import { notFound } from 'next/navigation';
 import { randomUUID } from 'node:crypto';
-import { formatInTimeZone } from 'date-fns-tz';
-import { ExternalLink, ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowUpRight, ArrowLeft } from 'lucide-react';
 import { areaGate, areaOffTitle } from '@/features/areas/gate';
 import { areasOf } from '@/features/areas/domain';
 import { InterviewMentions } from '@/features/jobs/summary';
-import {
-  ProblemForm,
-  RemoveProblemForm,
-  RevisionForm,
-} from '@/features/dsa/forms';
-import { AttemptForm } from '@/features/dsa/attempt-form';
-import {
-  ladderLine,
-  ladderState,
-  problemNoteLine,
-  sessionServes,
-  solvedText,
-} from '@/features/dsa/domain';
-import { RevisionLadder } from '@/features/dsa/ladder';
+import { ProblemForm, RemoveProblemForm } from '@/features/dsa/forms';
+import { ladderState, ownNote } from '@/features/dsa/domain';
+import { RevisionTable } from '@/features/dsa/ladder';
+import { HowDidItGo, WhatILearned } from '@/features/dsa/problem-lead';
+import { RumiItems } from '@/features/dsa/rumi-items';
 import { resourceUrl } from '@/lib/validation';
-import { dayKey, shortDate } from '@/lib/time';
+import { dayKey } from '@/lib/time';
 import { traceForTopic } from '@/features/drills/trace';
 import { WatchItRun } from '@/features/drills/watch-it-run';
 import { StudyPrompt } from '@/features/roadmap/study-prompt';
@@ -44,34 +35,28 @@ import {
   problemName,
   problemPage,
 } from '@/features/dsa/page-data';
-import { QuickAttempt } from '@/features/quicklog/quick-attempt';
 import { StartTarget } from '@/features/quicklog/start-button';
-import { AddToWeek } from '@/features/week/add-form';
-import { Disclosure } from '@/components/disclosure';
-import { PHASE_LABEL, patternLabel } from '@/features/dsa/manifest';
-import { PRACTICE_PILL } from '@/features/dsa/classes';
+import { addLinkedGoalAction } from '@/features/week/actions';
+import { aiState } from '@/features/ai/service';
+import { budgetLine } from '@/features/ai/domain';
+import { isTestNamed } from '@/lib/test-data';
+import {
+  PHASE_LABEL,
+  leetcodeSlug,
+  manifestProblem,
+  patternLabel,
+  patternMeta,
+} from '@/features/dsa/manifest';
 import { inPractice } from '@/lib/item-href';
-import { ScheduleTargetForm } from '@/features/schedule/target-form';
 import { buttonProps, linkProps } from '@/components/ui/button-class';
 import {
-  CARD,
-  CARD_FLAT,
-  EYEBROW,
   ITEM_LINKS,
-  JOB_FACTS,
   MENU_ITEM,
   MENU_ITEM_DANGER,
-  MUTED,
-  PAGE_HEAD_ACTIONS,
-  PAGE_HEAD_PROBLEM,
-  PLAIN_LIST,
-  SECTION_HEAD,
   STATUS_LINE,
-  pillClass,
   ui,
 } from '@/components/ui/classes';
-import { PAGE_HEAD_BUTTONS } from '@/components/ui/classes';
-import { cn } from '@/lib/utils';
+
 /** The tab names the problem; an id that is not the owner's answers 404 (WI-090). */
 export async function generateMetadata({
   params,
@@ -88,13 +73,6 @@ export async function generateMetadata({
   return { title: `${p.title} · Practice` };
 }
 
-const tone = { RED: 'danger', YELLOW: 'warning', GREEN: 'success' } as const;
-
-// An attempt: when, then what happened; on a phone the date sits over it.
-const ATTEMPT_ROW =
-  'grid grid-cols-[160px_minmax(0,1fr)] gap-x-5 gap-y-0.5 border-t border-t-divider px-0 py-3 text-[14px] first:[border-top:0] phone:grid-cols-[1fr]';
-const ATTEMPT_NOTE = ui(MUTED, 'mt-0.5 block');
-
 export default async function Problem({
   params,
   searchParams,
@@ -109,74 +87,68 @@ export default async function Problem({
     { id } = await params,
     { from, block: finishedBlock } = await searchParams,
     now = new Date();
-  const page = await problemPage(user, id, from, now);
+  const page = await problemPage(user, id, from);
   if (!page) notFound();
-  // Focus sends the owner here after a session for this problem (WI-149).
-  const finished = await finishedSession(user, finishedBlock, id);
   const { p, topics, origin, running, imported } = page;
-  const date = (d: Date | null) =>
-    d ? formatInTimeZone(d, user.timezone, 'd MMM yyyy · HH:mm') : 'Not yet';
-  const legacy = p.attemptsCount - p.attempts.length;
-  // The running session's minutes only when it is this problem's time (WI-154).
-  const defaultMinutes =
-    running && sessionServes(running, p.id)
-      ? Math.max(1, Math.round((+now - +running.startedAt) / 60000))
+  const today = dayKey(now, user.timezone);
+  // Focus sends the owner here after a session for this problem (WI-149); Rumi only where the
+  // roadmap has Study AI on.
+  const [finished, ai] = await Promise.all([
+    finishedSession(user, finishedBlock, id),
+    origin?.roadmap.studyAi ? aiState(user) : null,
+  ]);
+  const grill =
+    origin &&
+    ai &&
+    ai.configured &&
+    ai.enabled &&
+    !ai.blocked &&
+    !isTestNamed(origin.title, origin.roadmap.title)
+      ? { budget: budgetLine(ai.spent, ai.limit) }
       : null;
   const validUrl = resourceUrl.safeParse(p.problemUrl).success;
-  // The revision fact is the ladder's line (WI-094): "Revision 1 of 3 · Due today",
-  // "2 of 3 · Nov 7 · missed 1", "Revised 3 of 3", or Not started.
-  const today = dayKey(now, user.timezone);
   const ladder = ladderState(p, today);
-  const revisionFact = ladderLine(ladder, shortDate) ?? 'Not started';
-  const note = problemNoteLine(p.notes);
+  const number = manifestProblem(leetcodeSlug(p.problemUrl))?.p[1];
+  const platform = p.platform.trim() || 'the web';
   // While the DSA curriculum is shown in Practice (WI-147) there is no roadmap week to go
-  // back to: the way back is the problem's phase and pattern in Practice.
+  // back to: the way back is the problem's phase with its pattern open (WI-155).
   const back =
     origin && !inPractice(origin)
       ? `/roadmap/${origin.roadmapId}?section=${encodeURIComponent(origin.section)}&show=all#item-${origin.id}`
       : null;
   const home = p.phase
-    ? `/dsa?phase=${p.phase.toLowerCase()}#p-${p.topicId}`
+    ? `/dsa?phase=${p.phase.toLowerCase()}&p=${p.topicId}#p-${p.topicId}`
     : '/dsa';
-  const attempt = (
-    <section className={CARD} aria-labelledby="attempt-heading">
-      <h2 id="attempt-heading">How did it go?</h2>
-      {/* One press saves the attempt (WI-149); the detailed form stays one link away. */}
-      <QuickAttempt
-        problemId={p.id}
-        requestId={randomUUID()}
-        finished={finished}
-      />
-      <Disclosure variant="link" label="Add details" className="mt-3">
-        <AttemptForm
-          problemId={p.id}
-          requestId={randomUUID()}
-          defaultMinutes={defaultMinutes}
-        />
-      </Disclosure>
-      {origin && from && back && (
-        <p className={ui(STATUS_LINE, 'mt-4')}>
-          <Link prefetch={false} {...linkProps()} href={back!}>
-            <ArrowLeft size={14} aria-hidden="true" /> Back to {origin.title}
-          </Link>
-        </p>
-      )}
-    </section>
-  );
+  const prompt = origin
+    ? {
+        template: origin.roadmap.promptTemplate,
+        scenarios: (origin.roadmap.scenarios as Scenario[] | null)?.length
+          ? (origin.roadmap.scenarios as Scenario[])
+          : DEFAULT_SCENARIOS,
+      }
+    : null;
+  // Patterns that hold problems, by their labels, and the problem's own (WI-155).
+  const patterns = topics
+    .filter((t) => !patternMeta(t.name)?.lessons || t.id === p.topicId)
+    .map((t) => ({ ...t, name: patternLabel(t.name) }));
   return (
     <>
-      {origin && from && back ? (
-        <Link prefetch={false} {...linkProps()} href={back}>
-          <ArrowLeft size={14} aria-hidden="true" /> Back to {origin.title} on
-          the roadmap
+      <header className={BAR_TITLE}>
+        <Link
+          prefetch={false}
+          {...linkProps(
+            'inline-flex min-h-10 items-center gap-1 text-[14px] no-underline hover:underline',
+          )}
+          href={back && from ? back : home}
+        >
+          <ArrowLeft size={14} aria-hidden="true" />{' '}
+          {back && from && origin
+            ? `Back to ${origin.title} on the roadmap`
+            : 'Practice'}
         </Link>
-      ) : (
-        <Link prefetch={false} {...linkProps()} href={home}>
-          <ArrowLeft size={14} aria-hidden="true" /> Practice
-        </Link>
-      )}
+      </header>
       {p.hiddenAt && (
-        <div className={ui(STATUS_LINE, 'mt-4')} role="status">
+        <div className={ui(STATUS_LINE, 'mb-4')} role="status">
           <span>Hidden from Practice and revisions.</span>
           <ActionForm
             action={unhideProblemAction}
@@ -189,185 +161,101 @@ export default async function Problem({
           </ActionForm>
         </div>
       )}
-      <p className={ui(EYEBROW, 'mt-4')} data-ui="eyebrow">
-        {p.phase ? `${PHASE_LABEL[p.phase]} · ` : ''}
-        {patternLabel(p.topic.name)} · {p.platform} ·{' '}
-        {p.difficulty.toLowerCase()}
-        {p.techniques.map((t) => ` · ${t}`).join('')}
-        {!p.phase && note.list === 'core' && ' · core'}
-        {!p.phase && note.list === 'more' && ' · more practice'}
-      </p>
-      <div
-        className={ui(PAGE_HEAD_PROBLEM, PAGE_HEAD_BUTTONS)}
-        data-ui="page-head"
+      <p
+        className="m-0 text-[0.72rem] font-bold tracking-[0.1em] text-meta uppercase"
+        data-ui="eyebrow"
       >
-        <h1>{p.title}</h1>
-        {/* The less-used actions in one ⋯ beside the link (WI-093): Edit problem, Change
-            revision date, Hide or Delete, each in a modal. */}
-        <div className={PAGE_HEAD_ACTIONS}>
-          {!p.hiddenAt && !running && (
-            <StartTarget target={`problem:${p.id}`} title={p.title} />
-          )}
-          {validUrl && (
-            <a
-              {...buttonProps({ variant: 'secondary' })}
-              href={p.problemUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <ExternalLink size={16} aria-hidden="true" /> Open on {p.platform}
-            </a>
-          )}
-          {/* One of this week's goals in one press (WI-152): to practise, or to solve alone. */}
-          {!p.hiddenAt && (
-            <AddToWeek target={`problem:${p.id}`} title={p.title} problem />
-          )}
-          <MoreMenu label={`More for ${p.title}`}>
-            {!p.hiddenAt && (
-              <PanelButton panel="problem-schedule" className={MENU_ITEM}>
-                Schedule
-              </PanelButton>
+        {[
+          p.phase ? PHASE_LABEL[p.phase] : null,
+          patternLabel(p.topic.name),
+          number ? `${platform} ${number}` : null,
+          p.difficulty.toLowerCase(),
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </p>
+      <h1 className="m-0 mt-1.5 font-display text-[32px] leading-[1.15] font-semibold tracking-[-0.01em] [overflow-wrap:anywhere] phone:text-[28px]">
+        {p.title}
+      </h1>
+      <FeedbackOutlet channel="problem" className="mt-3" />
+      {/* One action row (WI-155): the length and Start, Open on LeetCode, and ⋯, all one
+          height (40px, 44px for a finger) on one line. */}
+      <div className="mt-5 mb-6 flex flex-wrap items-center gap-2">
+        {!p.hiddenAt && !running && (
+          <StartTarget target={`problem:${p.id}`} title={p.title} />
+        )}
+        {validUrl && (
+          <a
+            {...buttonProps(
+              { variant: 'secondary' },
+              'min-h-10 py-0 pointer-coarse:min-h-11',
             )}
-            <PanelButton panel="problem-edit" className={MENU_ITEM}>
-              Edit problem
+            href={p.problemUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Open on {platform}
+            <ArrowUpRight size={16} aria-hidden="true" className="ml-1" />
+          </a>
+        )}
+        <MoreMenu
+          label={`More for ${p.title}`}
+          className="size-10 min-h-10 px-0 pointer-coarse:size-11 pointer-coarse:min-h-11"
+        >
+          {prompt && (
+            <PanelButton panel="problem-prompt" className={MENU_ITEM}>
+              Copy the study prompt
             </PanelButton>
-            {ladder.step && (
-              <PanelButton panel="problem-revision" className={MENU_ITEM}>
-                Change revision date
-              </PanelButton>
-            )}
-            {!p.hiddenAt && (
-              <PanelButton panel="problem-remove" className={MENU_ITEM_DANGER}>
-                {imported ? 'Hide problem' : 'Delete problem'}
-              </PanelButton>
-            )}
-          </MoreMenu>
-        </div>
+          )}
+          {grill && origin && (
+            <RumiItems
+              item={{
+                id: origin.id,
+                title: origin.title,
+                scope: origin.scope,
+                checkpoint: origin.checkpoint,
+                references: origin.references,
+              }}
+              budget={grill.budget}
+              status={p.attemptsCount ? 'IN_PROGRESS' : 'NOT_STARTED'}
+              due={ladder.dueStep !== null}
+            />
+          )}
+          {!p.hiddenAt && (
+            <ActionForm
+              action={addLinkedGoalAction}
+              label={`Add ${p.title} to this week`}
+              broadcast="problem"
+              toast
+            >
+              <input type="hidden" name="target" value={`problem:${p.id}`} />
+              <input type="hidden" name="independent" value="false" />
+              <button className={MENU_ITEM}>Add to this week</button>
+            </ActionForm>
+          )}
+          <PanelButton panel="problem-edit" className={MENU_ITEM}>
+            Edit
+          </PanelButton>
+          {!p.hiddenAt && (
+            <PanelButton panel="problem-remove" className={MENU_ITEM_DANGER}>
+              Delete
+            </PanelButton>
+          )}
+        </MoreMenu>
       </div>
       {!p.hiddenAt && (
-        <SidePanel
-          id="problem-schedule"
-          title={`Schedule ${p.title}`}
-          variant="modal"
-        >
-          <ScheduleTargetForm
-            target={`problem:${p.id}`}
-            title={p.title}
-            day={today}
-          />
-        </SidePanel>
+        <HowDidItGo
+          problemId={p.id}
+          requestId={randomUUID()}
+          finished={finished}
+        />
       )}
-      <SidePanel id="problem-edit" title="Edit problem" variant="modal">
-        <ProblemForm problem={p} topics={topics} inPanel />
-      </SidePanel>
-      {ladder.step && (
-        <SidePanel
-          id="problem-revision"
-          title="Change revision date"
-          variant="modal"
-        >
-          <RevisionForm problem={p} inPanel today={today} />
-        </SidePanel>
-      )}
-      {!p.hiddenAt && (
-        <SidePanel
-          id="problem-remove"
-          title={imported ? 'Hide problem' : 'Delete problem'}
-          variant="modal"
-        >
-          <RemoveProblemForm
-            action={removeProblemAction}
-            id={p.id}
-            label={imported ? 'Hide problem' : 'Delete problem'}
-            question={
-              imported
-                ? `Hide ${p.title} from Practice and revisions? Its attempts stay, and Show again brings it back.`
-                : `Delete ${p.title} and its ${p.attemptsCount} attempt${p.attemptsCount === 1 ? '' : 's'}? This cannot be undone.`
-            }
-          />
-        </SidePanel>
-      )}
-      <dl data-facts className={ui(JOB_FACTS, 'mb-3 pb-1 [border-bottom:0]')}>
-        <div>
-          <dt className={MUTED}>Confidence</dt>
-          <dd>
-            <span
-              className={pillClass(
-                p.attemptsCount ? tone[p.confidence] : null,
-                PRACTICE_PILL,
-              )}
-            >
-              {p.attemptsCount ? confidenceWord(p.confidence) : 'Unattempted'}
-            </span>
-          </dd>
-        </div>
-        <div>
-          <dt className={MUTED}>Revision</dt>
-          <dd
-            className={
-              ladder.state === 'due' ? 'font-semibold text-warning-text' : ''
-            }
-          >
-            {revisionFact}
-            {p.revisionManual ? ' (set by hand)' : ''}
-          </dd>
-        </div>
-        <div>
-          <dt className={MUTED}>Attempts</dt>
-          <dd>{p.attemptsCount}</dd>
-        </div>
-        <div>
-          <dt className={MUTED}>Last attempt</dt>
-          <dd>{date(p.lastAttemptedAt)}</dd>
-        </div>
-      </dl>
-      {p.attemptsCount > 0 && (
-        <RevisionLadder problemId={p.id} ladder={ladder} today={today} />
-      )}
-      {/* The attempts sit under their ladder (WI-141): the revision steps and what happened
-          at each are read together; with none yet the form below says enough. */}
-      {p.attemptsCount > 0 && (
-        <section className={CARD_FLAT} aria-labelledby="history-heading">
-          <div className={SECTION_HEAD} data-ui="section-head">
-            <h2 id="history-heading">
-              Attempts <span className={MUTED}>· {p.attemptsCount}</span>
-            </h2>
-          </div>
-          {legacy > 0 && (
-            <p className={MUTED}>
-              {legacy} earlier attempt{legacy === 1 ? '' : 's'} without details.
-            </p>
-          )}
-          {!p.attempts.length && <p className={MUTED}>No attempts yet.</p>}
-          <ol className={PLAIN_LIST}>
-            {p.attempts.map((a) => (
-              <li className={ATTEMPT_ROW} key={a.id}>
-                <span className="text-[13px] text-meta tabular-nums">
-                  {date(a.attemptedAt)}
-                </span>
-                <span>
-                  <span
-                    className={pillClass(
-                      tone[a.confidenceAfter],
-                      PRACTICE_PILL,
-                    )}
-                  >
-                    {confidenceWord(a.confidenceAfter)}
-                  </span>{' '}
-                  {solvedText[a.solvedIndependently]}
-                  {a.durationMinutes ? ` · ${a.durationMinutes} min` : ''}
-                  {a.actualSessionId ? ' · during a recorded session' : ''}
-                  {a.mistake && (
-                    <span className={ATTEMPT_NOTE}>Missed: {a.mistake}</span>
-                  )}
-                  {a.notes && <span className={ATTEMPT_NOTE}>{a.notes}</span>}
-                </span>
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
-      {note.line && <p className={ui(MUTED, 'mb-5')}>{note.line}</p>}
+      <WhatILearned problemId={p.id} notes={ownNote(p.notes)} />
+      <RevisionTable
+        problemId={p.id}
+        ladder={ladder}
+        attempted={p.attemptsCount > 0}
+      />
       {p.resources.length > 0 && (
         <p className={ui(ITEM_LINKS, 'mb-5')}>
           {p.resources.map((r) => (
@@ -379,43 +267,30 @@ export default async function Problem({
               rel="noopener noreferrer"
             >
               {r.title}
-              <ExternalLink size={12} aria-hidden="true" />
+              <ArrowUpRight size={12} aria-hidden="true" />
             </a>
           ))}
         </p>
       )}
-      {/* From the roadmap the owner comes to study first, so Study leads and the form
-          follows; from the list the form leads (WI-091). */}
-      {!(origin && from) && attempt}
-      {origin && (
-        <section
-          // The roadmap's tool card keeps to a column's width here (WI-095).
-          className={ui(
-            CARD_FLAT,
-            '[&_[data-ui~=pane-tool][data-ui~=is-prompt]]:mt-1 [&_[data-ui~=pane-tool][data-ui~=is-prompt]]:max-w-[480px]',
-          )}
-          aria-labelledby="study-heading"
+      {traceForTopic(p.topic.name) && (
+        <WatchItRun kind={traceForTopic(p.topic.name)!} />
+      )}
+      {/* Jobs off (WI-154): its mentions are neither read nor linked to. */}
+      {areasOf(user).jobs && (
+        <InterviewMentions userId={user.id} dsaProblemId={p.id} />
+      )}
+      {prompt && origin && (
+        <SidePanel
+          id="problem-prompt"
+          title="Copy the study prompt"
+          variant="modal"
         >
-          <div className={SECTION_HEAD} data-ui="section-head">
-            <h2 id="study-heading">Study</h2>
-            {back && (
-              <Link prefetch={false} {...linkProps()} href={back}>
-                Open in the roadmap <ArrowRight size={14} aria-hidden="true" />
-              </Link>
-            )}
-          </div>
-          {/* The roadmap's tool card, here too (WI-095): copying is the card's action, the
-              scenario a setting under it. */}
           <StudyPrompt
             card
             title="Copy the study prompt"
             roadmap={{ title: origin.roadmap.title }}
-            template={origin.roadmap.promptTemplate}
-            scenarios={
-              (origin.roadmap.scenarios as Scenario[] | null)?.length
-                ? (origin.roadmap.scenarios as Scenario[])
-                : DEFAULT_SCENARIOS
-            }
+            template={prompt.template}
+            scenarios={prompt.scenarios}
             storageKey={`silsila-scenario:${origin.roadmapId}`}
             item={{
               title: origin.title,
@@ -429,15 +304,25 @@ export default async function Problem({
               url: origin.url,
             }}
           />
-        </section>
+        </SidePanel>
       )}
-      {origin && from && attempt}
-      {traceForTopic(p.topic.name) && (
-        <WatchItRun kind={traceForTopic(p.topic.name)!} />
-      )}
-      {/* Jobs off (WI-154): its mentions are neither read nor linked to. */}
-      {areasOf(user).jobs && (
-        <InterviewMentions userId={user.id} dsaProblemId={p.id} />
+      <SidePanel id="problem-edit" title="Edit problem" variant="modal">
+        <ProblemForm problem={p} topics={patterns} inPanel />
+      </SidePanel>
+      {!p.hiddenAt && (
+        <SidePanel id="problem-remove" title="Delete problem" variant="modal">
+          {/* One from the curriculum is hidden, not deleted: an import would bring it back. */}
+          <RemoveProblemForm
+            action={removeProblemAction}
+            id={p.id}
+            label="Delete problem"
+            question={
+              imported
+                ? `Delete ${p.title} from Practice? It came with the curriculum, so its attempts are kept and Show again brings it back.`
+                : `Delete ${p.title} and its ${p.attemptsCount} attempt${p.attemptsCount === 1 ? '' : 's'}? This cannot be undone.`
+            }
+          />
+        </SidePanel>
       )}
     </>
   );

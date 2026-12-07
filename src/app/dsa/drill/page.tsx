@@ -8,12 +8,10 @@ import { WhichPattern } from '@/features/drills/which-pattern';
 import { buttonProps, linkProps } from '@/components/ui/button-class';
 import {
   CARD,
-  EYEBROW,
   PAGE_HEAD,
   PAGE_HEAD_BUTTONS,
   ui,
 } from '@/components/ui/classes';
-import { cn } from '@/lib/utils';
 
 export const metadata = { title: 'Pattern quiz' };
 
@@ -50,8 +48,10 @@ export default async function Drill({
       <Link {...linkProps()} href="/dsa" prefetch={false}>
         <ArrowLeft size={14} aria-hidden="true" /> Practice
       </Link>
-      <p className={ui(EYEBROW, 'mt-4')}>Practice</p>
-      <div className={ui(PAGE_HEAD, PAGE_HEAD_BUTTONS)} data-ui="page-head">
+      <div
+        className={ui(PAGE_HEAD, PAGE_HEAD_BUTTONS, 'mt-4')}
+        data-ui="page-head"
+      >
         <h1>Pattern quiz</h1>
       </div>
       {deck ? (

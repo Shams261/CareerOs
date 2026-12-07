@@ -222,10 +222,23 @@ model User {
   prepDocs           InterviewPrepDoc[]
   noticedAnswers     NoticedAnswer[]
   streakRepairs      StreakRepair[]
+  patternCompletions PatternCompletion[]
 }
 
 /// WI-150 (ADR-035): one day without counted work that the owner bridged with a saved point and
 /// a stated reason. Append-only; `day` is the owner's calendar label of the bridged day.
+/// WI-155 (ADR-038): a Practice pattern the owner marked complete. Their mark only: it changes no
+/// problem, attempt or lesson, and Not done deletes the row.
+model PatternCompletion {
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topicId     String
+  topic       DsaTopic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  completedAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@id([userId, topicId])
+}
+
 model StreakRepair {
   id        String   @id @default(cuid())
   userId    String
@@ -361,6 +374,7 @@ model DsaTopic {
   prepItems    InterviewPrepItem[]
   roadmapItems RoadmapItem[]
   currentFor   User[]
+  completions  PatternCompletion[]
   id           String              @id @default(cuid())
   name         String              @unique
   description  String?
@@ -393,7 +407,8 @@ model DsaProblem {
   nextRevisionAt    DateTime?           @db.Date
   /// The day the revision ladder started, the attempt that began it (WI-094). Null: no ladder.
   revisionStartedOn DateTime?           @db.Date
-  /// The ladder's settled steps in order, "revised" or "missed" (WI-094); three at most.
+  /// The three steps' status set by the owner, "done" or "" (WI-155, ADR-038). Rows from before
+  /// WI-155 may hold "revised" (read as done) or "missed" (read as not done); never rewritten.
   revisionOutcomes  String[]            @default([])
   attemptsCount     Int                 @default(0)
   /// Hidden by the owner (WI-060): an imported problem leaves every list but stays for the import.

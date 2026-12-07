@@ -411,9 +411,9 @@ describe.skipIf(!url)('logging in one tap (WI-149)', () => {
       day(0),
     );
     // B's detailed form offers no minutes from A's session; A's own page does.
-    const onB = await problemPage(user, b.id, undefined, day(20));
+    const onB = await problemPage(user, b.id, undefined);
     expect(onB?.running && sessionServes(onB.running, b.id)).toBe(false);
-    const onA = await problemPage(user, a.id, undefined, day(20));
+    const onA = await problemPage(user, a.id, undefined);
     expect(onA?.running && sessionServes(onA.running, a.id)).toBe(true);
     // One tap on B, and a detailed attempt on B: neither is linked to A's session, and
     // neither takes its minutes.

@@ -14,6 +14,7 @@ import {
   nextItem,
   parseBulkLines,
   practiceItemOps,
+  revisable,
   revisionQueue,
   roadmapInput,
   roadmapProgress,
@@ -200,8 +201,11 @@ export async function saveItem(user: ScheduleUser, raw: unknown) {
         askedNote: input.askedNote,
         // A typed date overrides the schedule; clearing it stops revision for this item. A
         // problem item's revision lives in Practice (ADR-025).
+        // A reading never has a revision (ADR-038).
         nextRevisionAt:
-          input.nextRevisionAt && !links.dsaProblemId
+          input.nextRevisionAt &&
+          !links.dsaProblemId &&
+          revisable(item.practiceRole)
             ? new Date(input.nextRevisionAt)
             : null,
         ...links,
@@ -267,6 +271,8 @@ export async function applyItemOpIn(
       'This item follows Practice. Record an attempt on the problem instead.',
     );
   if (op === 'revised') {
+    if (!revisable(item.practiceRole))
+      throw new Error('A reading is read once; it has no revision.');
     if (item.status !== 'DONE')
       throw new Error('Mark the item done before recording a revision.');
     // One revision a day (WI-145): a second press, or a double submit, moves nothing further.
@@ -297,8 +303,9 @@ export async function applyItemOpIn(
   }
   const status = nextStatus(op as ItemOp, item.status);
   // Done starts spaced revision (7 days); reopening stops it until the item is done again.
+  // A reading is read once and never gets a revision (ADR-038).
   const revision =
-    status === 'DONE'
+    status === 'DONE' && revisable(item.practiceRole)
       ? item.nextRevisionAt
         ? {}
         : scheduleRevision(0, today)
@@ -442,6 +449,7 @@ const itemSummary = {
   ordering: true,
   createdAt: true,
   nextRevisionAt: true,
+  practiceRole: true,
 } satisfies Prisma.RoadmapItemSelect;
 
 async function loadRoadmapList(user: ScheduleUser, now: Date) {

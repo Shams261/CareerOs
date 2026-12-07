@@ -13,23 +13,18 @@ const LEVELS = {
 };
 
 /**
- * Search, a status filter and a difficulty filter; all apply as you type or choose, through
- * the URL, so Back and refresh keep them. Since WI-147 the search covers the open phase, and
- * "Search all phases" widens it to the whole bank (`scope=all`), which the owner chooses.
+ * Find a problem (WI-155): search, a status filter and a difficulty filter; all apply as you
+ * type or choose, through the URL, so Back and refresh keep them. The search covers every phase
+ * (UX-14): a name typed is found wherever it lives.
  */
 export function LibraryFilters({
   q,
   status,
   level = '',
-  scope = 'phase',
-  phaseName = null,
 }: {
   q: string;
   status: string;
   level?: string;
-  scope?: 'phase' | 'all';
-  /** The open phase's name; null where there is one list only (no checkbox then). */
-  phaseName?: string | null;
 }) {
   const router = useRouter();
   const { start } = usePendingRegion();
@@ -40,19 +35,7 @@ export function LibraryFilters({
     setSeen(q);
     setText(q);
   }
-  // The box answers the press at once; the address follows a moment later.
-  const [wide, setWide] = useState(scope === 'all');
-  const [seenScope, setSeenScope] = useState(scope);
-  if (scope !== seenScope) {
-    setSeenScope(scope);
-    setWide(scope === 'all');
-  }
-  const apply = (next: {
-    q?: string;
-    status?: string;
-    level?: string;
-    scope?: string;
-  }) => {
+  const apply = (next: { q?: string; status?: string; level?: string }) => {
     const p = new URLSearchParams(params.toString());
     const set = (key: string, value: string) => {
       if (value) p.set(key, value);
@@ -61,7 +44,8 @@ export function LibraryFilters({
     set('q', next.q ?? text);
     set('status', next.status ?? status);
     set('level', next.level ?? level);
-    set('scope', (next.scope ?? scope) === 'all' ? 'all' : '');
+    // The old "Search all phases" switch: every search covers them now.
+    p.delete('scope');
     start(() => router.replace(`?${p.toString()}#library`, { scroll: false }));
   };
   useEffect(() => {
@@ -80,34 +64,14 @@ export function LibraryFilters({
       }}
     >
       <label>
-        <span className="sr-only">
-          {phaseName && scope !== 'all'
-            ? `Search ${phaseName}`
-            : 'Search problems'}
-        </span>
+        <span className="sr-only">Search problems</span>
         <input
           type="search"
-          placeholder={
-            phaseName && scope !== 'all' ? `Search ${phaseName}` : 'Search'
-          }
+          placeholder="Search every phase"
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
       </label>
-      {phaseName && (
-        <label className="flex min-h-9 items-center gap-2 text-[0.88rem] whitespace-nowrap text-ink-2">
-          <input
-            type="checkbox"
-            className="size-4 min-h-0 p-0"
-            checked={wide}
-            onChange={(e) => {
-              setWide(e.target.checked);
-              apply({ scope: e.target.checked ? 'all' : '' });
-            }}
-          />
-          Search all phases
-        </label>
-      )}
       <label>
         <span className="sr-only">Status</span>
         <select

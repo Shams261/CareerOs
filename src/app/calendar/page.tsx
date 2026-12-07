@@ -46,7 +46,9 @@ import {
   lastWeekLine,
   unsettled,
   weekFact,
+  weekSuggestions,
 } from '@/features/week/domain';
+import { practiceNext } from '@/features/dsa/page-data';
 import { WeekSuggestions } from '@/features/week/add-form';
 import { areasOf } from '@/features/areas/domain';
 import { DSA_ROADMAP_KEY } from '@/lib/item-href';
@@ -81,15 +83,19 @@ export default async function Calendar({
   const thisWeekShown = days[0] === thisWeek[0];
   // Goal (WI-152): the Target, the week's goals with what is recorded on them, and for this
   // week what last week left open and what the roadmaps offer next.
-  const [page, weekRows, lastRows, targetSet, roadmaps] = await Promise.all([
-    planPage(user, today, days),
-    weekGoals(user, days[0], now),
-    thisWeekShown
-      ? weekGoals(user, shiftDay(thisWeek[0], -7), now)
-      : Promise.resolve([]),
-    targets(user, now),
-    thisWeekShown ? roadmapList(user, now) : Promise.resolve([]),
-  ]);
+  // WI-153: with Practice off, the curriculum shown in Practice offers nothing here.
+  const { practice } = areasOf(user);
+  const [page, weekRows, lastRows, targetSet, roadmaps, practiceNextStep] =
+    await Promise.all([
+      planPage(user, today, days),
+      weekGoals(user, days[0], now),
+      thisWeekShown
+        ? weekGoals(user, shiftDay(thisWeek[0], -7), now)
+        : Promise.resolve([]),
+      targets(user, now),
+      thisWeekShown ? roadmapList(user, now) : Promise.resolve([]),
+      thisWeekShown && practice ? practiceNext(user, now) : null,
+    ]);
   const {
     routines,
     plans,
@@ -105,21 +111,14 @@ export default async function Calendar({
   const left = unsettled(lastRows);
   const lastLine = lastWeekLine(lastRows);
   const taken = new Set(weekRows.map((g) => g.target));
-  // WI-153: with Practice off, the curriculum shown in Practice offers nothing here.
-  const { practice } = areasOf(user);
-  const suggestions = roadmaps
-    .filter((r) => !r.archivedAt && r.next)
-    .filter(
-      (r) =>
-        practice || !(r.key === DSA_ROADMAP_KEY && r.surface === 'PRACTICE'),
-    )
-    .map((r) => ({
-      target: `lesson:${r.next!.id}`,
-      title: r.next!.title,
-      source: r.title,
-    }))
-    .filter((x) => !taken.has(x.target))
-    .slice(0, 5);
+  // The DSA curriculum offers Practice's own next action (ADR-038), the others their next item.
+  const suggestions = weekSuggestions({
+    roadmaps,
+    practice: practiceNextStep,
+    practiceOn: practice,
+    dsaKey: DSA_ROADMAP_KEY,
+    taken,
+  });
   // The days a goal of this week can still go on: today to its Sunday.
   const openDays = days
     .filter((d) => d >= today)

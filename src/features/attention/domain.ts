@@ -215,7 +215,7 @@ export function practiceRevisionRows(
             id: `practice:${p.id}`,
             source: 'practice' as const,
             label: 'Practice',
-            title: `Review ${p.title}`,
+            title: `Revise ${p.title}`,
             // The confidence in the owner's words (Shaky / Okay / Solid), never the colour.
             context: `${p.line ?? `${revisionContext(dateLabel(p.nextRevisionAt), today)}${p.step ? ` · ${p.step} of 3` : ''}`} · ${confidenceWord(p.confidence as ConfidenceValue)}`,
             href: `/dsa/${p.id}`,

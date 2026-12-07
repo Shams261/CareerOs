@@ -94,8 +94,14 @@ export type NoticedInput = {
   }[];
   /** WI-106: roadmap items in progress, with the day they last changed. */
   items?: { id: string; title: string; href: string; since: string }[];
-  /** WI-106: for a topic, the next problem outside it (`nextProblemFor`), if any. */
-  nextOutside?: Record<string, { id: string; title: string } | null>;
+  /**
+   * WI-106: for a topic, the next lesson or problem outside it, by Practice's one rule
+   * (`curriculumNext`, ADR-038), if any. With no kind it is a problem.
+   */
+  nextOutside?: Record<
+    string,
+    { kind?: 'problem' | 'lesson'; id: string; title: string } | null
+  >;
 };
 
 const mins = (a: Date, b: Date) => Math.max(0, Math.round((+b - +a) / 60_000));
@@ -318,7 +324,13 @@ function stuckCards(i: NoticedInput, today: string): NoticedCard[] {
           : `${days} days on ${topic}; confidence has not moved`,
         context: 'A different topic for a day often helps a pattern settle',
         action: next
-          ? { label: 'Next topic', href: `/dsa/${next.id}` }
+          ? {
+              label: 'Next topic',
+              href:
+                next.kind === 'lesson'
+                  ? `/dsa/learn/${next.id}`
+                  : `/dsa/${next.id}`,
+            }
           : { label: 'Open Practice', href: '/dsa' },
         alt:
           lastTopics.length > 1

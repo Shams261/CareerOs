@@ -15,6 +15,7 @@ const domainTables = [
   'Roadmap',
   'InterviewPrepItem',
   'Resource',
+  'PatternCompletion',
   'DsaAttempt',
   'LearningActivity',
   'JobActivity',
@@ -52,6 +53,7 @@ const fixture = `
   INSERT INTO "DsaTopic" (id,name,"updatedAt") VALUES ('t','Sliding Window',now());
   INSERT INTO "DsaProblem" (id,"userId",title,platform,"problemUrl",difficulty,"topicId","updatedAt") VALUES ('pr','u','Two Sum','LeetCode','https://leetcode.com/problems/two-sum/','EASY','t',now());
   INSERT INTO "DsaAttempt" (id,"userId","problemId","requestId","attemptedAt","confidenceAfter","solvedIndependently") VALUES ('at','u','pr','r1',now(),'GREEN','YES');
+  INSERT INTO "PatternCompletion" ("userId","topicId") VALUES ('u','t');
   INSERT INTO "LearningSubject" (id,"userId",name,"updatedAt") VALUES ('ls','u','PostgreSQL',now());
   INSERT INTO "LearningTopic" (id,"subjectId","userId",title,"updatedAt") VALUES ('lt','ls','u','Indexes',now());
   INSERT INTO "LearningActivity" (id,"userId","topicId","requestId","activityType","performedAt","statusBefore","statusAfter") VALUES ('la','u','lt','r2','LEARN',now(),'NOT_STARTED','LEARNING');

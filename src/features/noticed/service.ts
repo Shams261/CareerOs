@@ -14,7 +14,9 @@ import type { ScheduleUser } from '@/server/lock';
 import { isStudyCategory } from '@/lib/categories';
 import { studyKinds } from '@/features/agent/tools';
 import { dsaSnapshot } from '@/features/dsa/service';
-import { curriculumOrder, nextProblemFor } from '@/features/dsa/domain';
+import { lessonRows, practiceLessons } from '@/features/dsa/page-data';
+import { dueWhere, ladderState } from '@/features/dsa/domain';
+import { curriculumNext } from '@/features/dsa/workspace';
 import {
   cleanCopy,
   hiddenUntil,
@@ -42,6 +44,7 @@ async function loadNoticed(user: ScheduleUser, now: Date) {
     revisions,
     items,
     dsa,
+    curriculum,
   ] = await Promise.all([
     db().actualSession.findMany({
       where: { userId: user.id, startedAt: { gte: start, lte: now } },
@@ -108,21 +111,21 @@ async function loadNoticed(user: ScheduleUser, now: Date) {
         },
       },
     }),
+    // Due now (a step's day today or gone and not completed: ADR-038) or tomorrow.
     db().dsaProblem.findMany({
       where: {
         userId: user.id,
         hiddenAt: null,
-        attemptsCount: { gt: 0 },
-        nextRevisionAt: {
-          gte: new Date(today),
-          lte: new Date(shiftDay(today, 1)),
-        },
+        ...dueWhere(shiftDay(today, 1)),
       },
       select: {
         id: true,
         title: true,
         topicId: true,
+        attemptsCount: true,
         nextRevisionAt: true,
+        revisionStartedOn: true,
+        revisionOutcomes: true,
         topic: { select: { name: true } },
       },
     }),
@@ -143,21 +146,26 @@ async function loadNoticed(user: ScheduleUser, now: Date) {
         roadmap: { select: { title: true, key: true, surface: true } },
       },
     }),
-    dsaSnapshot(user, now),
+    dsaSnapshot(user),
+    practiceLessons(user),
   ]);
   const mine = attempts.filter(
     (a) => !a.problem.hiddenAt && !isTestNamed(a.problem.title),
   );
-  const ordered = curriculumOrder(dsa.problems, dsa.topics);
-  // For each topic practised lately, the next problem outside it, as Practice would pick.
+  // For each pattern practised lately, the next lesson or problem outside it, by Practice's
+  // one rule (ADR-038): the walk goes on from that pattern as if it were finished.
+  const lessons = lessonRows(curriculum);
   const nextOutside = Object.fromEntries(
     [...new Set(mine.map((a) => a.problem.topicId))].map((topicId) => {
-      const p = nextProblemFor(
-        ordered.filter((x) => x.topicId !== topicId),
-        dsa.topics.filter((t) => t.id !== topicId),
-        null,
-      );
-      return [topicId, p ? { id: p.id, title: p.title } : null];
+      const n = curriculumNext({
+        problems: dsa.problems,
+        topics: dsa.topics,
+        lessons,
+        currentTopicId: null,
+        completed: dsa.completed,
+        skip: topicId,
+      });
+      return [topicId, n ? { kind: n.kind, id: n.id, title: n.title } : null];
     }),
   );
   return noticed({
@@ -199,15 +207,28 @@ async function loadNoticed(user: ScheduleUser, now: Date) {
       day: dayKey(a.attemptedAt, user.timezone),
       confidence: a.confidenceAfter,
     })),
+    // The first step not completed, as the ladder reads it: due today when its day is today
+    // or gone (ADR-038), else on its own day.
     revisions: revisions
       .filter((p) => !isTestNamed(p.title))
-      .map((p) => ({
-        problemId: p.id,
-        title: p.title,
-        topicId: p.topicId,
-        topic: p.topic.name,
-        dueOn: label(p.nextRevisionAt!),
-      })),
+      .flatMap((p) => {
+        const l = ladderState(p, today);
+        const open = p.revisionStartedOn
+          ? l.steps.find((s) => !s.done)?.day
+          : p.nextRevisionAt && label(p.nextRevisionAt);
+        const dueOn = open && open < today ? today : open;
+        return dueOn
+          ? [
+              {
+                problemId: p.id,
+                title: p.title,
+                topicId: p.topicId,
+                topic: p.topic.name,
+                dueOn,
+              },
+            ]
+          : [];
+      }),
     items: items
       .filter((i) => !isTestNamed(i.title, i.roadmap.title))
       .map((i) => ({

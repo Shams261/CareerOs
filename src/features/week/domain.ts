@@ -165,3 +165,55 @@ export function weekFactsLine(
     .map((g) => `“${g.title}”`);
   return `This week’s goals: ${line}.${open.length ? ` Still open: ${open.join(', ')}.` : ''}`;
 }
+
+/** Suggestions offered under "Next from your roadmaps", at most five. */
+const SUGGESTIONS = 5;
+/**
+ * "Next from your roadmaps" on the Goal page (ADR-038, PM-10): the DSA curriculum offers
+ * Practice's own next action, never the roadmap's next item, so Practice and Goal name the same
+ * work; every other live roadmap offers its next item. A target already among the week's goals
+ * is not offered again. With Practice off, the curriculum offers nothing while it is shown in
+ * Practice (WI-153).
+ */
+export function weekSuggestions(input: {
+  roadmaps: {
+    title: string;
+    archivedAt: Date | null;
+    key: string | null;
+    surface: string | null;
+    next: { id: string; title: string } | null;
+  }[];
+  /** Practice's next action (`nextAction`), or null when Practice is off or offers nothing. */
+  practice: { kind: 'problem' | 'lesson'; id: string; title: string } | null;
+  practiceOn: boolean;
+  dsaKey: string;
+  /** "problem:<id>" / "lesson:<id>" targets already among the week's goals. */
+  taken: ReadonlySet<string | null>;
+}) {
+  const dsa = (r: { key: string | null }) => r.key === input.dsaKey;
+  const fromPractice =
+    input.practiceOn && input.practice
+      ? [
+          {
+            target: `${input.practice.kind}:${input.practice.id}`,
+            title: input.practice.title,
+            source: 'Practice',
+          },
+        ]
+      : [];
+  const fromRoadmaps = input.roadmaps
+    .filter((r) => !r.archivedAt && r.next)
+    .filter((r) =>
+      // The curriculum's suggestion is Practice's while Practice is on; off, it is the
+      // roadmap's own only when the curriculum is shown on the Roadmap page.
+      dsa(r) ? !input.practiceOn && r.surface !== 'PRACTICE' : true,
+    )
+    .map((r) => ({
+      target: `lesson:${r.next!.id}`,
+      title: r.next!.title,
+      source: r.title,
+    }));
+  return [...fromPractice, ...fromRoadmaps]
+    .filter((x) => !input.taken.has(x.target))
+    .slice(0, SUGGESTIONS);
+}

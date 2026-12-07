@@ -6,7 +6,7 @@ import { locked, type ScheduleUser } from '@/server/lock';
 import { dayBounds, dayKey, minutes } from '@/lib/time';
 import { shiftDay, weekDays, weekOf } from '@/lib/day';
 import { UserError } from '@/lib/action-error';
-import { type DayFact, streakState } from './domain';
+import { type DayFact, isPracticeLesson, streakState } from './domain';
 
 /** How far back the run is counted. Longer than any run the points rule can tell apart. */
 const WINDOW_DAYS = 400;
@@ -28,15 +28,16 @@ async function read(user: ScheduleUser, now: Date) {
       }),
       db().dsaAttempt.findMany({
         where: { userId: user.id, attemptedAt: { gte: since } },
-        select: {
-          attemptedAt: true,
-          solvedIndependently: true,
-          problemId: true,
-        },
+        select: { attemptedAt: true, problemId: true },
       }),
       db().roadmapItem.findMany({
         where: { userId: user.id, completedAt: { gte: since } },
-        select: { completedAt: true },
+        select: {
+          completedAt: true,
+          dsaProblemId: true,
+          practiceRole: true,
+          roadmap: { select: { key: true } },
+        },
       }),
       db().streakRepair.findMany({
         where: { userId: user.id },
@@ -118,14 +119,14 @@ async function read(user: ScheduleUser, now: Date) {
         .filter((s) => inWeek(s.startedAt))
         .reduce((n, s) => n + minutes(s.startedAt, s.endedAt!), 0),
       attempts: attempts.filter((a) => inWeek(a.attemptedAt)).length,
+      // Solved: problems with an attempt this week, whatever its answer (ADR-038, WI-155).
       solved: new Set(
-        attempts
-          .filter(
-            (a) => inWeek(a.attemptedAt) && a.solvedIndependently === 'YES',
-          )
-          .map((a) => a.problemId),
+        attempts.filter((a) => inWeek(a.attemptedAt)).map((a) => a.problemId),
       ).size,
-      lessons: items.filter((i) => inWeek(i.completedAt!)).length,
+      /** DSA lessons done this week, as Practice counts them; never a problem's item. */
+      lessons: items.filter(
+        (i) => inWeek(i.completedAt!) && isPracticeLesson(i),
+      ).length,
     },
     bests: {
       streak: state.best,

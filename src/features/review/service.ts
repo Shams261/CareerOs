@@ -5,6 +5,7 @@ import { dayKey } from '@/lib/time';
 import { localTime } from '@/lib/validation';
 import { shiftDay } from '@/lib/day';
 import { generatePlan } from '@/features/schedule/service';
+import { dueWhere, revisionIsDue } from '@/features/dsa/domain';
 import {
   addOwnGoalIn,
   inWeek,
@@ -98,6 +99,7 @@ async function loadWeekReview(
         attemptsCount: true,
         nextRevisionAt: true,
         revisionOutcomes: true,
+        revisionStartedOn: true,
       },
     }),
     db().learningActivity.findMany({
@@ -224,17 +226,18 @@ async function loadWeekReview(
 export async function carryForward(user: ScheduleUser, now = new Date()) {
   const today = dayKey(now, user.timezone);
   const [problems, topics, apps] = await Promise.all([
-    // Problems with a missed revision and a step still to come (WI-094): the ladder goes on.
+    // Problems with a revision due (ADR-038): a step whose day is today or gone, not completed.
     db().dsaProblem.findMany({
-      where: {
-        userId: user.id,
-        hiddenAt: null,
-        attemptsCount: { gt: 0 },
-        revisionOutcomes: { has: 'missed' },
-        nextRevisionAt: { not: null },
-      },
+      where: { userId: user.id, hiddenAt: null, ...dueWhere(today) },
       orderBy: { nextRevisionAt: 'asc' },
-      select: { id: true, title: true, nextRevisionAt: true },
+      select: {
+        id: true,
+        title: true,
+        attemptsCount: true,
+        nextRevisionAt: true,
+        revisionStartedOn: true,
+        revisionOutcomes: true,
+      },
     }),
     db().learningTopic.findMany({
       where: { userId: user.id, nextReviewDate: { lt: date(today) } },
@@ -257,7 +260,7 @@ export async function carryForward(user: ScheduleUser, now = new Date()) {
     }),
   ]);
   return {
-    dsa: problems,
+    dsa: problems.filter((p) => revisionIsDue(p, today)),
     learning: topics.filter((t) => learningEligible(t)),
     jobs: apps,
   };

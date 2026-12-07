@@ -18,6 +18,7 @@ import {
 } from '../src/features/dsa/reconcile';
 import {
   chooseView,
+  currentStudy,
   practiceWorkspace,
   type WorkLesson,
   type WorkProblem,
@@ -397,8 +398,6 @@ describe('the Practice view model', () => {
       problems,
       topics,
       lessons,
-      solved: new Set(['e1', 'a1']),
-      currentTopicId: null,
       day,
       view: 'essentials',
       ...over,
@@ -411,23 +410,23 @@ describe('the Practice view model', () => {
     // A workspace with nothing classified has one list.
     expect(chooseView('advanced', 'variations', false)).toBe('all');
   });
-  it('counts X of Y solved independently over the whole phase, whatever the filters', () => {
+  // WI-155 (ADR-038): solved is any attempt, so the count is the attempted problems.
+  it('counts X of Y solved (any attempt) over the whole phase, whatever the filters', () => {
     const plain = view();
     expect(plain.phases.ESSENTIALS).toMatchObject({
       total: 3,
       solved: 1,
-      attempted: 1,
-      solid: 1,
       lessons: 3,
       lessonsDone: 1,
     });
+    expect(plain.phases.ADVANCED).toMatchObject({ total: 1, solved: 1 });
     const filtered = view({ q: 'e2', status: 'unattempted', level: 'HARD' });
     expect(filtered.shown).toBe(1);
     // A filter narrows the rows and never the progress.
     expect(filtered.phases).toEqual(plain.phases);
     expect(filtered.totals).toEqual(plain.totals);
-    // A Solid problem that missed all three revisions is still solved and still Solid.
-    expect(view({ status: 'missed' }).groups[0].rows.map((p) => p.id)).toEqual([
+    // Find a problem's filter (WI-155): solved, whatever its revisions.
+    expect(view({ status: 'solved' }).groups[0].rows.map((p) => p.id)).toEqual([
       'e1',
     ]);
   });
@@ -459,8 +458,10 @@ describe('the Practice view model', () => {
       expect(w.due.lessons.map((l) => l.id)).toEqual(['l1']);
     }
   });
-  it('never lists a ladder step whose day has passed as due (WI-154)', () => {
-    // Step 1 of a ladder started on 26 Nov was due on 29 Nov; nothing settled it yet.
+  // WI-155 (ADR-038) changed this on purpose: the ladder is the owner's, so a step whose day
+  // has passed is never settled as missed; it stays due until the owner completes it.
+  it('lists a ladder step whose day has passed as due until the owner completes it', () => {
+    // Step 1 of a ladder started on 26 Nov was due on 29 Nov and is not completed.
     const lapsed = problem({
       id: 'lapsed',
       attemptsCount: 1,
@@ -479,21 +480,44 @@ describe('the Practice view model', () => {
       revisionStartedOn: new Date('2026-11-28'),
       nextRevisionAt: new Date(day),
     });
-    const w = view({ problems: [lapsed, legacy, today] });
-    expect(w.due.problems.map((p) => p.id).sort()).toEqual(['legacy', 'today']);
+    const completed = problem({
+      id: 'completed',
+      attemptsCount: 1,
+      revisionStartedOn: new Date('2026-11-26'),
+      revisionOutcomes: ['done', '', ''],
+      nextRevisionAt: new Date('2026-12-03'),
+    });
+    const w = view({ problems: [lapsed, legacy, today, completed] });
+    expect(w.due.problems.map((p) => p.id).sort()).toEqual([
+      'lapsed',
+      'legacy',
+      'today',
+    ]);
   });
-  it('offers one next action: the next lesson not done, then the next problem not tried', () => {
-    expect(view().next).toMatchObject({ kind: 'lesson', id: 'f1' });
+  // WI-155 (ADR-038): the next action left the workspace for the current study.
+  it('names the current study: Foundations first, then the next problem not tried', () => {
+    const study = (over: Partial<Parameters<typeof currentStudy>[0]> = {}) =>
+      currentStudy({
+        problems,
+        topics,
+        lessons,
+        currentTopicId: null,
+        ...over,
+      });
+    expect(study()).toMatchObject({
+      label: 'Foundations',
+      kind: 'lessons',
+      next: { kind: 'lesson', id: 'f1' },
+    });
     const done = lessons.map((l) => ({ ...l, status: 'DONE' as const }));
-    expect(view({ lessons: done }).next).toMatchObject({
+    expect(study({ lessons: done })?.next).toMatchObject({
       kind: 'problem',
       id: 'e2',
     });
-    // The current topic leads while it has something left.
-    expect(view({ currentTopicId: 'tT', lessons: done }).next).toMatchObject({
+    // The pattern the owner pressed Start on leads while it has something left.
+    expect(study({ currentTopicId: 'tT', lessons: done })?.next).toMatchObject({
       id: 'e3',
     });
-    expect(view({ view: 'variations' }).next).toMatchObject({ id: 'v1' });
   });
   it('lists an unclassified problem only under All problems, as Needs classification', () => {
     expect(view().needsClassification).toEqual([]);

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { curriculumOrder } from '../src/features/dsa/domain';
 import { nearLimit } from '../src/features/ai/domain';
 import { lastSentText } from '../src/features/settings/domain';
 import { goalLine } from '../src/features/roadmap/domain';
@@ -7,39 +6,6 @@ import { systemPrompt } from '../src/features/agent/domain';
 import { isDeleted } from '../src/features/deletes/domain';
 
 describe('WI-060 rules', () => {
-  it('orders problems as the curriculum does, so a pick is the list’s first', () => {
-    const topics = [{ id: 'arrays' }, { id: 'pointers' }];
-    const p = (
-      title: string,
-      topicId: string,
-      difficulty: string,
-      notes = '',
-    ) => ({
-      title,
-      topicId,
-      difficulty,
-      notes,
-    });
-    expect(
-      curriculumOrder(
-        [
-          p('3Sum', 'pointers', 'MEDIUM'),
-          p('Valid Palindrome', 'pointers', 'EASY'),
-          p('Two Sum', 'arrays', 'EASY'),
-          p('Contains Duplicate', 'arrays', 'EASY', 'More practice'),
-          p('Group Anagrams', 'arrays', 'MEDIUM'),
-        ],
-        topics,
-      ).map((x) => x.title),
-    ).toEqual([
-      'Two Sum',
-      'Contains Duplicate',
-      'Group Anagrams',
-      'Valid Palindrome',
-      '3Sum',
-    ]);
-  });
-
   it('shows the month’s spend beside Rumi only near a limit the owner set', () => {
     expect(nearLimit(10_000, 10_000_000)).toBe(false);
     expect(nearLimit(8_000_000, 10_000_000)).toBe(true);

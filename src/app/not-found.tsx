@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { buttonProps } from '@/components/ui/button-class';
 import { CARD, EYEBROW, MUTED, ui } from '@/components/ui/classes';
-import { cn } from '@/lib/utils';
 
 export const metadata = { title: 'Not found' };
 export default function NotFound() {
@@ -17,7 +16,7 @@ export default function NotFound() {
         {...buttonProps({ variant: 'secondary' })}
         href="/today"
       >
-        Back to Today
+        Back to Home
       </Link>
     </section>
   );

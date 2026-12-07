@@ -630,7 +630,7 @@ The owner's decisions (2026-10-26) and the R5 spike (2026-10-27, `scripts/r5-spi
 
 ## ADR-029 — The revision ladder: three fixed revisions from the solve day, missed when passed
 
-**Status:** Accepted (2026-10-31, WI-094). Replaces the confidence-driven revision dates of WI-003 for Practice problems.
+**Status:** Accepted (2026-10-31, WI-094). Replaces the confidence-driven revision dates of WI-003 for Practice problems. Amended by ADR-038 (2026-12-06, WI-155): the ladder is manual. The owner sets each step Completed or Not completed; nothing is missed, settled or moved, and an attempt never completes a step.
 
 **Context:** Since WI-003 an attempt set the next revision from its confidence (Shaky tomorrow, Okay in three days, Solid in 7 / 14 / 30), so revisions appeared on Practice without the owner choosing them and a passed date stayed "overdue" for weeks. The owner wants what works for memory: solve a problem, revise it on the third day, the seventh and the fourteenth, and when a revision is skipped, see that it was missed rather than carry it.
 
@@ -702,7 +702,7 @@ Persona, banned words, the never-read fields, the write classes and the model ar
 
 ## ADR-032 — Practice presents the DSA curriculum; a versioned manifest classifies it
 
-**Status:** Accepted (2026-12-01, the owner's request for one DSA workspace; WI-147).
+**Status:** Accepted (2026-12-01, the owner's request for one DSA workspace; WI-147). Amended by ADR-038 (2026-12-06, WI-155): a problem is solved once it has any attempt, so phase progress counts the problems with any attempt.
 
 **Context.** The DSA curriculum lived in two places. Practice held the 219 problems, their attempts and the 3/7/14 ladder. The "DSA patterns" roadmap held 304 items: 47 lessons and 257 question items that pointed back at those problems. The owner studied a pattern in one place and practised it in the other, with two progress counts and a list that gave no order beyond difficulty.
 
@@ -721,7 +721,7 @@ Persona, banned words, the never-read fields, the write classes and the model ar
 - ADR-016 and ADR-018 hold: the roadmap never writes to Practice, and a lesson's mark changes the item only. A completed lesson never creates an attempt.
 - ADR-025 holds: a question item still takes its status from Practice.
 - ADR-026 holds: the curriculum is never deleted and never tied to a goal. A new workspace starts with the DSA curriculum in Practice; Restore keeps the owner's switch.
-- Progress in a phase is distinct problems solved independently over every active, classified problem of the phase. It is a count, never a score, a pace or a streak.
+- Progress in a phase is distinct problems solved over every active, classified problem of the phase (solved independently until ADR-038; any attempt since). It is a count, never a score, a pace or a streak.
 - Silsila still teaches nothing itself: Copy topic for ChatGPT copies a prompt on a press, and no new AI call or provider was added.
 
 ## ADR-033 — Practice material is generated on demand from a prompt, never stored
@@ -852,3 +852,31 @@ Persona, banned words, the never-read fields, the write classes and the model ar
 - A goal that is a problem keeps its link to Practice; with Practice off, Home's Done finishes it in place.
 - The Google calendar's own timezone does not follow a change; event times are exact instants either way.
 - Deleting what WI-152 hid waits for two weeks of use (`docs/WI-152-HANDOFF.md`, section 5).
+
+## ADR-038 — Practice as the owner studies: a current study, solved as any attempt, a ladder the owner sets
+
+**Status:** Accepted (2026-12-06, the owner's brief of that evening after walking through WI-155's first version; WI-155). Amends ADR-029 (the ladder settled itself: a step past its day was missed, an attempt on its day revised it), ADR-032 (phase progress counted problems solved independently) and ADR-036 (Practice's own order of recommendation). The first version of this record (a step that moved a day before it was missed, Revise again, Next from the latest attempt) was never merged and is replaced here.
+
+**Context.** The Practice review of 2026-12-06 (`output/review-4`) found too much on the page, a ladder that dropped the riskiest problems, and a different "next" and "due" in every reader. WI-155's first version answered with a ladder that held a missed step for a day, a Revise again state and a Next that followed the latest attempt. The owner then used it and asked for something simpler and in their own hands: Practice should say what they are studying now; a problem is solved when they have tried it; the three revisions are dates they tick off themselves; a pattern is complete when they say so.
+
+**Decision.**
+
+- **Solved is any attempt.** Any answer to "How did it go?" (on my own, with hints, needed the solution), and an attempt from Rumi or the detailed form, makes a problem solved. "X of Y solved" on Practice, the phases, the banner, Progress and Rumi's summary counts problems with at least one attempt. A week goal to solve a problem on one's own keeps its `YES` rule (ADR-036).
+- **The ladder is the owner's.**
+  - The first attempt starts it: `revisionStartedOn` is that day and the three steps fall on +3, +7 and +14 days. No later attempt restarts, moves or completes it.
+  - The owner alone sets each step Completed or Not completed, with a select on the problem page, in any order, and can take it back (`setRevisionStep`, a Server Action through `runAction`, under the owner lock, the problem looked up under the owner's id). It records no attempt and counts for nothing else (not the streak, not a week goal).
+  - A step whose day has passed stays Not completed. Nothing is missed, settled, slid or revised again.
+- **One rule for due.** A step is due when its day is today or gone and it is not completed (`revisionIsDue`; `dueQueue` orders them; `dueWhere` is the database filter that finds them). Practice, the bell, the revision reminder (`DSA_REVISION`), the command bar, Rumi and the weekly review read it.
+- **Storage without a migration for the ladder.** `revisionOutcomes` holds three slots of `"done"` or `""`; `revisionStage` is the number done; `nextRevisionAt` is the earliest step not completed (null when all are), so `@@index([userId, nextRevisionAt])` and the readers that filter on it still work. Rows written before this decision hold `"revised"` (read as completed) and `"missed"` (read as not completed); they are read that way and rewritten only by the owner's next change to that problem, never by a migration or a data fix. `dueWhere` also matches `"missed"`, because such a row's stored date can be a later step's. A date set before ladders existed (no `revisionStartedOn`) stays due until it is done.
+- **The current study.** Practice's banner says what the owner is studying now: "Current study" (or "Let's start" before the owner has chosen), the phase, the pattern and its progress ("Essentials › Arrays & Hashing · 9 of 17 solved"; Foundations counts lessons done), and its next item with the length and Start. The current pattern is the one the owner pressed Start on (`User.currentDsaTopicId`, `makeCurrentAction`); else the first pattern in curriculum order (every pattern's Essentials before Variations) that is not marked complete and has something left, which is Foundations for a new person. Its next item is the first problem in curriculum order with no attempt, or for a pattern of lessons alone the first lesson not done that is not a reading. A chosen pattern with nothing left, or marked complete, offers the next pattern by the same walk (`currentStudy`, `curriculumNext`).
+- **A pattern is complete when the owner says so.** `PatternCompletion { userId, topicId, completedAt }`, one row per owner and pattern (topics are shared, so the mark cannot live on `DsaTopic`), removed by Not done. Completing a pattern changes no problem, attempt or lesson; a complete pattern is skipped by the banner's default.
+- **The recommendation** that Home, Rumi and the Goal page read (`nextAction`) is, in order: an unfinished or paused session, today's planned goal, revision that is due (the current pattern's first), then the current study's next item. Practice itself shows only the first rung (Resume) and otherwise its banner.
+- **A reading never has a revision**, as before: an item of role `RESOURCE` gets no revision when done and a stored date on one reads as none (`revisable`).
+
+**Consequences.**
+
+- One additive migration, `20261207000000_pattern_completion`: the new table with its two cascading relations. Nothing is dropped or rewritten, so the previous release runs against the migrated database.
+- A problem the owner answered "Needed the solution" counts as solved. That is the owner's rule; the week's "Solve independently" goals still need an answer of "On my own".
+- A missed revision is never named any more: the weekly review's "Revisions missed" and "overdue" became one count, "Revisions due". A step left Not completed stays due, so the revision reminder comes on every day until the owner completes it.
+- The confidence (Shaky, Okay, Solid) is still recorded with each answer and still read by Rumi and the weekly review; Practice no longer shows it.
+- Change revision date, Revised without solving, Start revision, Set a time and Hide left a problem's ⋯; Delete still hides a problem that came with the curriculum, because an import would bring it back.

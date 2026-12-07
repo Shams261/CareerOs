@@ -30,10 +30,13 @@ const LIST_INSIDE =
 export function MoreMenu({
   label,
   children,
+  className,
 }: {
   /** The button's accessible name, e.g. "More for Consistent hashing". */
   label: string;
   children: ReactNode;
+  /** The caller's own utilities for the button (`size-10`, to match a row of actions). */
+  className?: string;
 }) {
   const [open, setOpen] = useState(false);
   const id = useId();
@@ -77,6 +80,7 @@ export function MoreMenu({
         {...buttonProps(
           { variant: 'secondary', size: 'small', hook: 'more-menu-toggle' },
           'min-w-9',
+          className,
         )}
         aria-label={label}
         aria-expanded={open}

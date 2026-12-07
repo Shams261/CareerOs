@@ -236,6 +236,20 @@ describe.skipIf(!url)('weekly review loop (PostgreSQL)', () => {
         nextRevisionAt: new Date('2026-09-20'),
       },
     });
+    await prisma.dsaProblem.create({
+      data: {
+        userId: user.id,
+        title: 'Valid Anagram',
+        platform: 'LC',
+        problemUrl: 'https://example.com',
+        difficulty: 'EASY',
+        topicId: topic.id,
+        confidence: 'GREEN',
+        attemptsCount: 1,
+        // A revision date from before the ladder (WI-094): it stays due until done.
+        nextRevisionAt: new Date('2026-09-20'),
+      },
+    });
     for (const [before, after, day] of [
       [null, 'RED', '2026-09-21'],
       ['RED', 'YELLOW', '2026-09-23'],
@@ -287,12 +301,14 @@ describe.skipIf(!url)('weekly review loop (PostgreSQL)', () => {
       planned: 2,
       completed: 1,
     });
+    // WI-155 (ADR-038, the owner's brief of 2026-12-06): "overdue" and "missed" became one
+    // count, the revisions due by Practice's rule. Two Sum's step 1, stored as "missed", is
+    // not completed and so due; Valid Anagram's date from before the ladder is due too.
     expect(w.dsa).toMatchObject({
       attempts: 2,
       newProblems: 1,
       redToYellow: 1,
-      overdue: 1,
-      missed: 1,
+      due: 2,
     });
     expect(w.jobs).toMatchObject({
       submitted: 1,
@@ -307,7 +323,11 @@ describe.skipIf(!url)('weekly review loop (PostgreSQL)', () => {
       }),
     ]);
     const carry = await carryForward(user, NOW);
-    expect(carry.dsa.map((p) => p.title)).toEqual(['Two Sum']);
+    // Still open: the revisions due (WI-155), the old "missed" step and the older date alike.
+    expect(carry.dsa.map((p) => p.title).sort()).toEqual([
+      'Two Sum',
+      'Valid Anagram',
+    ]);
     expect(carry.jobs.map((a) => a.company)).toEqual(['Acme']);
     // LIVE metrics: a session logged later changes the past week's facts.
     await prisma.actualSession.create({

@@ -13,7 +13,8 @@ import {
 } from '@/features/dsa/workspace';
 
 /**
- * WI-152: Practice makes one recommendation, in a fixed order. An unfinished session comes
+ * WI-152: Practice makes one recommendation, in a fixed order. WI-155 renamed the rung from
+ * `reason` to `why`: `reason` is now the line of plain English that says why (ADR-038). An unfinished session comes
  * before what is planned today, that before recall that is due, and that before the next
  * lesson or problem. Guides are never recalled, and the page opens on the phase of the work.
  */
@@ -52,14 +53,14 @@ describe('the Practice recommendation (WI-152)', () => {
     expect(
       recommend({ blocks: [planned, paused, running], untimed: [], due, next }),
     ).toMatchObject({
-      reason: 'unfinished',
+      why: 'unfinished',
       id: 'running',
       running: true,
       blockId: 'b-running',
     });
     expect(
       recommend({ blocks: [planned, paused], untimed: [], due, next }),
-    ).toMatchObject({ reason: 'unfinished', id: 'paused', recorded: 12 });
+    ).toMatchObject({ why: 'unfinished', id: 'paused', recorded: 12 });
   });
 
   it('a session paused under a minute is still paused: Resume, never "Planned today · Start" (WI-154)', () => {
@@ -69,7 +70,7 @@ describe('the Practice recommendation (WI-152)', () => {
     expect(
       recommend({ blocks: [paused, later], untimed: [], due, next }),
     ).toMatchObject({
-      reason: 'unfinished',
+      why: 'unfinished',
       id: 'paused',
       blockId: 'b-paused',
       running: false,
@@ -84,7 +85,7 @@ describe('the Practice recommendation (WI-152)', () => {
         due,
         next,
       }),
-    ).toMatchObject({ reason: 'planned', paused: false });
+    ).toMatchObject({ why: 'planned', paused: false });
   });
 
   it('then offers what is planned for today: the earliest goal, then one without a time', () => {
@@ -97,11 +98,11 @@ describe('the Practice recommendation (WI-152)', () => {
         due,
         next,
       }),
-    ).toMatchObject({ reason: 'planned', id: 'first', blockId: 'b-first' });
+    ).toMatchObject({ why: 'planned', id: 'first', blockId: 'b-first' });
     expect(
       recommend({ blocks: [], untimed: [lesson('any')], due, next }),
     ).toMatchObject({
-      reason: 'planned',
+      why: 'planned',
       id: 'any',
       kind: 'lesson',
       blockId: null,
@@ -111,12 +112,12 @@ describe('the Practice recommendation (WI-152)', () => {
 
   it('then recall that is due, then the next lesson or problem, then nothing', () => {
     expect(recommend({ blocks: [], untimed: [], due, next })).toMatchObject({
-      reason: 'due',
+      why: 'due',
       id: 'due',
     });
     expect(recommend({ blocks: [], untimed: [], due: [], next })).toMatchObject(
       {
-        reason: 'next',
+        why: 'next',
         id: 'next',
       },
     );
@@ -176,8 +177,6 @@ describe('guides and the open phase (WI-152)', () => {
         role: 'EXPLANATION',
       },
     ],
-    solved: new Set<string>(),
-    currentTopicId: null,
     day: '2026-12-04',
     view: 'essentials',
   });

@@ -26,6 +26,8 @@ import {
   type ToolName,
 } from './domain';
 import { FIND_LIMIT } from './write-domain';
+import { revisionIsDue } from '@/features/dsa/domain';
+import { revisionState } from '@/features/roadmap/domain';
 
 const label = (d: Date) => d.toISOString().slice(0, 10);
 const span = (s: Date, e: Date, zone: string) =>
@@ -280,6 +282,7 @@ async function getRoadmaps(user: ScheduleUser, now: Date) {
           priority: true,
           ordering: true,
           nextRevisionAt: true,
+          practiceRole: true,
         },
         orderBy: [{ section: 'asc' }, { ordering: 'asc' }],
       },
@@ -297,13 +300,9 @@ async function getRoadmaps(user: ScheduleUser, now: Date) {
         [...items]
           .filter((i) => i.status === 'NOT_STARTED')
           .sort((a, b) => a.priority - b.priority)[0];
+      // A reading never has a revision (ADR-038).
       const due = items
-        .filter(
-          (i) =>
-            i.status === 'DONE' &&
-            i.nextRevisionAt &&
-            label(i.nextRevisionAt) <= today,
-        )
+        .filter((i) => ['due', 'overdue'].includes(revisionState(i, today)))
         .sort((a, b) => +a.nextRevisionAt! - +b.nextRevisionAt!);
       return {
         title: r.title,
@@ -331,14 +330,17 @@ async function getRoadmaps(user: ScheduleUser, now: Date) {
 
 async function getPractice(user: ScheduleUser, now: Date) {
   const today = dayKey(now, user.timezone);
-  const [problems, attempts, solvedRows] = await Promise.all([
+  const [problems, attempts] = await Promise.all([
     db().dsaProblem.findMany({
       where: { userId: user.id, hiddenAt: null },
       select: {
         id: true,
         title: true,
         confidence: true,
+        attemptsCount: true,
         nextRevisionAt: true,
+        revisionStartedOn: true,
+        revisionOutcomes: true,
         phase: true,
       },
     }),
@@ -361,21 +363,15 @@ async function getPractice(user: ScheduleUser, now: Date) {
         },
       },
     }),
-    // Distinct problems solved on the owner's own at least once (WI-147).
-    db().dsaAttempt.findMany({
-      where: { userId: user.id, solvedIndependently: 'YES' },
-      distinct: ['problemId'],
-      select: { problemId: true },
-    }),
   ]);
   const mine = problems.filter((p) => !isTestNamed(p.title));
   const count = (c: string) => mine.filter((p) => p.confidence === c).length;
-  const solved = new Set(solvedRows.map((a) => a.problemId));
   const phase = (ph: 'ESSENTIALS' | 'VARIATIONS' | 'ADVANCED') => {
     const rows = mine.filter((p) => p.phase === ph);
     return {
       problems: rows.length,
-      solvedIndependently: rows.filter((p) => solved.has(p.id)).length,
+      // Solved: any attempt, as Practice counts it (ADR-038, WI-155).
+      solved: rows.filter((p) => p.attemptsCount > 0).length,
     };
   };
   return {
@@ -393,9 +389,8 @@ async function getPractice(user: ScheduleUser, now: Date) {
       yellow: count('YELLOW'),
       green: count('GREEN'),
     },
-    dueForRevision: mine.filter(
-      (p) => p.nextRevisionAt && label(p.nextRevisionAt) <= today,
-    ).length,
+    // Practice's one rule for due (ADR-038).
+    dueForRevision: mine.filter((p) => revisionIsDue(p, today)).length,
     lastAttempts: attempts
       .filter((a) => !isTestNamed(a.problem.title))
       .slice(0, 10)
