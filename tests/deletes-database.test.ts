@@ -136,14 +136,27 @@ describe.skipIf(!url)('Deletes on every record (WI-060)', () => {
         plannedEnd: at('2026-10-31T12:00:00Z'),
       },
     });
-    // A block with recorded time goes with its time, in one step (WI-070).
-    const recorded = await prisma.timeBlock.create({
+    // A finished goal keeps its time (WI-156, the owner's rule of 2026-12-07).
+    const finished = await prisma.timeBlock.create({
       data: {
         dailyPlanId: day.id,
         title: 'Done already',
         category: 'DSA',
         status: 'COMPLETED',
-        completedAt: at('2026-10-31T16:00:00Z'),
+        completedAt: at('2026-10-31T13:00:00Z'),
+        plannedStart: at('2026-10-31T12:00:00Z'),
+        plannedEnd: at('2026-10-31T13:00:00Z'),
+      },
+    });
+    await expect(deleteBlock(user, finished.id)).rejects.toThrow(
+      'A finished goal keeps its time',
+    );
+    // A goal not done, with recorded time, goes with its time in one step (WI-070).
+    const recorded = await prisma.timeBlock.create({
+      data: {
+        dailyPlanId: day.id,
+        title: 'Recorded already',
+        category: 'DSA',
         plannedStart: at('2026-10-31T15:00:00Z'),
         plannedEnd: at('2026-10-31T16:00:00Z'),
         sessions: {
@@ -157,13 +170,13 @@ describe.skipIf(!url)('Deletes on every record (WI-060)', () => {
       },
     });
     const gone = await deleteBlock(user, recorded.id);
-    expect(gone.title).toBe('Done already');
+    expect(gone.title).toBe('Recorded already');
     expect(gone.sessions).toHaveLength(1);
-    expect(gone.completedAt?.toISOString()).toBe('2026-10-31T16:00:00.000Z');
+    expect(gone.completedAt).toBeNull();
     expect(
       await prisma.actualSession.count({ where: { taskId: recorded.id } }),
     ).toBe(0);
-    // Undo brings the block back done, with its time.
+    // Undo brings the block back, with its time.
     await restore(user, 'restore-block', {
       id: recorded.id,
       completedAt: gone.completedAt?.toISOString() ?? null,
@@ -171,7 +184,7 @@ describe.skipIf(!url)('Deletes on every record (WI-060)', () => {
     });
     expect(
       await prisma.timeBlock.findUniqueOrThrow({ where: { id: recorded.id } }),
-    ).toMatchObject({ status: 'COMPLETED', skipReason: null });
+    ).toMatchObject({ status: 'PLANNED', skipReason: null });
     expect(
       await prisma.actualSession.count({ where: { taskId: recorded.id } }),
     ).toBe(1);

@@ -489,7 +489,9 @@ export async function restore(
           startLocal: p.start,
           endLocal: p.end,
         },
-        false,
+        // Undo puts the goal back where it was, beside whatever was there with it: an overlap
+        // never stops it (2026-12-07, found when a goal moved off a busy slot couldn't come back).
+        true,
         p.version,
       );
       return 'Goal back in its slot.';

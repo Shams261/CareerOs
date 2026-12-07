@@ -606,15 +606,19 @@ export function closeWeekLine(input: {
     );
   return parts.join(' · ');
 }
-/** "Completed · 2 of 3 priorities done" / "Draft · 0 of 1 priority done" for last week's card. */
+/**
+ * "Completed · 2 of 3 goals done" / "Draft · 0 of 1 goal done" for the card of the review a
+ * week earlier: its own week's goals, the week the card names (WI-156, PM-4), so it says what
+ * Progress says of that week.
+ */
 export function lastReviewLine(r: {
   completedAt: Date | null;
-  priorities: { completedAt: Date | null }[];
+  goals: { completedAt: Date | null }[];
 }) {
-  const done = r.priorities.filter((p) => p.completedAt).length;
+  const done = r.goals.filter((p) => p.completedAt).length;
   const state = r.completedAt ? 'Completed' : 'Draft';
-  return r.priorities.length
-    ? `${state} · ${done} of ${plural(r.priorities.length, 'priority', 'priorities')} done`
+  return r.goals.length
+    ? `${state} · ${done} of ${plural(r.goals.length, 'goal')} done`
     : state;
 }
 /** The first thing written last week, in this order: the change, the blocker, the lesson, the win. */

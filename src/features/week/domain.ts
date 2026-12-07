@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import type { Prisma } from '@/generated/prisma/client';
 import { plural } from '@/lib/copy';
+import { dayKey, weekdayDate } from '@/lib/time';
 import { shiftDay, weekDays, weekOf } from '@/lib/day';
 
 /**
@@ -81,6 +83,67 @@ export const isWeekStart = (d: string) => weekOf(d) === d;
 export const inWeekDays = (weekStart: string, d: string) =>
   d >= weekStart && d < shiftDay(weekStart, 7);
 
+/**
+ * The rows of one week: its own, and those a release before WI-152 wrote through a review
+ * (no `weekStart`; such a row is for the week after its review's). A query filter, pure
+ * (WI-156: moved here from the service, so the page loaders read it without the writes).
+ */
+export const inWeek = (userId: string, weekStart: string) =>
+  ({
+    userId,
+    OR: [
+      { weekStart: new Date(weekStart) },
+      {
+        weekStart: null,
+        review: { weekStart: new Date(shiftDay(weekStart, -7)) },
+      },
+    ],
+  }) satisfies Prisma.WeekGoalWhereInput;
+
+/** The week a stored goal is for: its own Monday, or the week after its review's (before WI-152). */
+export const goalWeek = (g: {
+  weekStart: Date | null;
+  review?: { weekStart: Date } | null;
+}) =>
+  g.weekStart
+    ? g.weekStart.toISOString().slice(0, 10)
+    : g.review
+      ? shiftDay(g.review.weekStart.toISOString().slice(0, 10), 7)
+      : null;
+
+/** A week has ended once its Sunday is behind the owner's today. */
+export const weekOver = (weekStart: string, today: string) =>
+  today >= shiftDay(weekStart, 7);
+
+export type GoalChange = 'done' | 'undo' | 'remove';
+/**
+ * A finished goal is a fixed fact (WI-156, the owner's rule of 2026-12-07, ADR-036). Done and
+ * Not done are refused on a goal whose week has ended and on one that was carried or dropped;
+ * Not done only on the owner's day it was finished; a finished goal is never removed. The
+ * server asks this before every change and the pages hide what it refuses. The owner's words
+ * for the refusal, or null when the change may be made.
+ */
+export function goalChangeRefused(
+  g: { completedAt: Date | null; settledAt: Date | null },
+  change: GoalChange,
+  at: { over: boolean; today: string; zone: string },
+): string | null {
+  if (change === 'remove')
+    return g.completedAt ? 'A finished goal can’t be removed.' : null;
+  if (at.over)
+    return change === 'done'
+      ? 'That week is over. Carry the goal to this week to finish it there.'
+      : 'That week is over; its goals stay as they were.';
+  if (g.settledAt)
+    return 'This goal was carried or dropped; it stays as it was.';
+  if (change === 'undo' && g.completedAt) {
+    const day = dayKey(g.completedAt, at.zone);
+    if (day !== at.today)
+      return `This goal was finished on ${weekdayDate(day)}; it stays done.`;
+  }
+  return null;
+}
+
 /** A counted goal's progress: what is done, of how many, and what is left. */
 export function goalProgress(
   g: { target: number | null; startCount: number },
@@ -100,6 +163,39 @@ export const progressWords = (
 /** Days of the week still to come, today included; none once the week is over. */
 export const daysLeft = (weekStart: string, today: string) =>
   weekDays(weekStart).filter((d) => d >= today).length;
+
+/**
+ * The done times on a day whose Not done the server refuses (WI-156): a time that finished
+ * the owner's own goal, when that goal stays done (finished on an earlier day, its week over,
+ * or carried or dropped). Another done time of the same goal leaves the goal as it is, so its
+ * reset is not refused.
+ */
+export function keepDoneTimes(
+  blocks: { id: string; status: string; weekGoalId: string | null }[],
+  goals: {
+    id: string;
+    kind: GoalKind;
+    progress: unknown;
+    done: boolean;
+    completedAt: Date | null;
+    settledAt: Date | null;
+    occurrences: { blockId: string; status: string }[];
+  }[],
+  at: { over: boolean; today: string; zone: string },
+) {
+  const keep = new Set<string>();
+  for (const b of blocks) {
+    if (b.status !== 'COMPLETED' || !b.weekGoalId) continue;
+    const g = goals.find((x) => x.id === b.weekGoalId);
+    if (!g || g.kind !== 'own' || g.progress || !g.done) continue;
+    if (
+      g.occurrences.some((o) => o.blockId !== b.id && o.status === 'COMPLETED')
+    )
+      continue;
+    if (goalChangeRefused(g, 'undo', at)) keep.add(b.id);
+  }
+  return keep;
+}
 
 /**
  * The week in two numbers: how many listed goals, how many done. A goal scheduled on three

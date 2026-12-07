@@ -3,7 +3,8 @@ import { Flame } from 'lucide-react';
 import { owner } from '@/server/db';
 import { cn } from '@/lib/utils';
 import { areasOf } from '@/features/areas/domain';
-import { streakFor } from './service';
+import { dayRule } from './domain';
+import { streakOrNull } from './service';
 
 /**
  * The streak, in the header of every page (WI-150; Home too since 2026-12-05): the days in a
@@ -11,14 +12,16 @@ import { streakFor } from './service';
  */
 export async function StreakChip() {
   const user = await owner();
-  const s = await streakFor(user);
+  // A failed read leaves the header without the chip, never the page without the header.
+  const s = await streakOrNull(user);
+  if (!s) return null;
   // The visible number is part of the name a screen reader hears ("Streak: day 6, today open").
   const after = s.todayCounts
     ? ', today counts'
     : s.current
       ? ', today still open'
-      : // WI-153: with Practice off a problem is not the way in; a goal is.
-        `. 25 minutes or one ${areasOf(user).practice ? 'problem' : 'goal'} starts it`;
+      : // WI-153, WI-156: the written rule; a problem or lesson only while Practice is on.
+        `. ${dayRule(areasOf(user).practice)} starts it`;
   return (
     <Link
       href="/progress"

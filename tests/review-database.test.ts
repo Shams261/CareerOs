@@ -370,9 +370,11 @@ describe.skipIf(!url)('weekly review loop (PostgreSQL)', () => {
         where: { userId: user.id, date: { gte: new Date(next) } },
       }),
     ).toBe(0);
-    const first = await prepareNextWeek(user, next);
+    // WI-156 (ARCH-10): Prepare takes next week only, so the clock is in the week before it.
+    const week = at('2026-10-05', '12:00');
+    const first = await prepareNextWeek(user, next, week);
     expect(first).toEqual({ generated: 7, blocks: 5 });
-    const again = await prepareNextWeek(user, next);
+    const again = await prepareNextWeek(user, next, week);
     expect(again).toEqual({ generated: 0, blocks: 5 });
     const blocks = await prisma.timeBlock.findMany({
       where: { dailyPlan: { userId: user.id, date: { gte: new Date(next) } } },

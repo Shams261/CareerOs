@@ -55,6 +55,8 @@ import {
 
 type Block = TimeBlock & { sessions: ActualSession[] };
 type Props = {
+  /** Done times whose goal stays done (WI-156): their row offers no Not done. */
+  keepDone?: ReadonlySet<string>;
   /** Counted goals with units left, by the id of their time today: the row keeps "+1 done". */
   counted?: Record<
     string,
@@ -469,6 +471,7 @@ function BlockRow({
               more
               canDelete={!block.sessions.length}
               resume={resolution === 'paused'}
+              keepDone={props.keepDone?.has(block.id)}
               extra={
                 resolution === 'not-recorded' ? (
                   <PanelButton
@@ -561,8 +564,9 @@ function BlockRow({
           ]}
         />
         {/* One Delete for the block and its time (WI-070). Recorded time asks once, in
-            place; either way the modal closes and the Undo above the list brings both back. */}
-        {allEnded && (
+            place; either way the modal closes and the Undo above the list brings both back.
+            A finished goal keeps its time and has no Delete (WI-156). */}
+        {allEnded && block.status !== 'COMPLETED' && (
           <div className="mt-3 border-t border-divider pt-2.5">
             {block.sessions.length ? (
               <ConfirmDelete

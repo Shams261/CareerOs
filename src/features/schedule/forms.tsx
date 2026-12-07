@@ -366,6 +366,7 @@ export function ExecutionControls({
   primaryOnly = false,
   canDelete = false,
   resume = false,
+  keepDone = false,
   extra = null,
 }: {
   block: TimeBlock;
@@ -381,6 +382,11 @@ export function ExecutionControls({
   canDelete?: boolean;
   /** Paused (WI-067): recorded time and no running session; Start reads Resume. */
   resume?: boolean;
+  /**
+   * Done stays done (WI-156): the goal this time finished was finished on an earlier day, or
+   * its week ended, so the server refuses Not done and the row does not offer it.
+   */
+  keepDone?: boolean;
   /** More entries for the row's menu (Add time, Details), before its own. */
   extra?: ReactNode;
 }) {
@@ -501,21 +507,27 @@ export function ExecutionControls({
             )}
           </>
         ) : more ? (
-          <SecondaryActions title={block.title} always>
-            <Button
-              variant="secondary"
-              size="small"
-              name="action"
-              value="reset"
-            >
+          (!keepDone || deleteButton) && (
+            <SecondaryActions title={block.title} always>
+              {!keepDone && (
+                <Button
+                  variant="secondary"
+                  size="small"
+                  name="action"
+                  value="reset"
+                >
+                  Not done<span className="sr-only">: {block.title}</span>
+                </Button>
+              )}
+              {deleteButton}
+            </SecondaryActions>
+          )
+        ) : (
+          !keepDone && (
+            <Button variant="secondary" name="action" value="reset">
               Not done<span className="sr-only">: {block.title}</span>
             </Button>
-            {deleteButton}
-          </SecondaryActions>
-        ) : (
-          <Button variant="secondary" name="action" value="reset">
-            Not done<span className="sr-only">: {block.title}</span>
-          </Button>
+          )
         )}
       </div>
     </ActionForm>

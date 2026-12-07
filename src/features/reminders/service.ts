@@ -7,7 +7,7 @@ import { isTestNamed } from '@/lib/test-data';
 import { dailyQuote, dayPart } from '@/features/today/daily-line';
 import { isDeleted } from '@/features/deletes/domain';
 import { weekFact } from '@/features/week/domain';
-import { inWeek } from '@/features/week/service';
+import { inWeek } from '@/features/week/domain';
 import {
   momentOn,
   remindersDue,

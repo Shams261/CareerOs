@@ -126,10 +126,12 @@ export async function executeIn(
     });
     // The block is an occurrence of one of the week's goals (WI-152): completing it completes
     // an uncounted goal of the owner's own, and resetting that occurrence reopens it.
+    // Only the time that was completed reopens it: resetting a skipped time leaves a goal
+    // finished another way as it is (WI-156).
     if (b.weekGoalId && action === 'complete')
-      await fulfilFromBlockIn(tx, user.id, b.weekGoalId, now);
-    if (b.weekGoalId && action === 'reset')
-      await reopenFromBlockIn(tx, user.id, b.weekGoalId, b.id);
+      await fulfilFromBlockIn(tx, user, b.weekGoalId, now);
+    if (b.weekGoalId && action === 'reset' && b.status === 'COMPLETED')
+      await reopenFromBlockIn(tx, user, b.weekGoalId, b.id, now);
   }
   await clearBlockReminders(tx, user.id, id);
 }

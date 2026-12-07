@@ -4,8 +4,13 @@ import type { ScheduleUser } from '@/server/lock';
 import { dayKey } from '@/lib/time';
 import { shiftDay } from '@/lib/day';
 import { HREF_SELECT, itemHref } from '@/lib/item-href';
-import { goalKind, goalLabel, goalProgress, type GoalKind } from './domain';
-import { inWeek } from './service';
+import {
+  goalKind,
+  goalLabel,
+  goalProgress,
+  inWeek,
+  type GoalKind,
+} from './domain';
 
 const date = (d: string) => new Date(d);
 const key = (d: Date) => d.toISOString().slice(0, 10);
@@ -189,6 +194,11 @@ export async function weekGoals(
  * done by the `completedAt` recorded when it was fulfilled, so reopening a topic later or
  * carrying a goal forward never changes what an earlier week shows. A week with no goals is
  * left out. One statement.
+ *
+ * Carried: continued in a later week as its own row, or (WI-156, ARCH-12) settled because the
+ * same problem or topic was already a goal of a later week when it was carried; that goal is
+ * read in this one statement too (the weeks after these are in it), so it never reads as
+ * dropped.
  */
 export async function weekHistory(
   user: ScheduleUser,
@@ -201,34 +211,47 @@ export async function weekHistory(
       userId: user.id,
       listed: true,
       OR: [
-        { weekStart: { gte: date(from), lt: date(weekStart) } },
+        // From the earliest week shown on: the later weeks tell what a goal was carried to.
+        { weekStart: { gte: date(from) } },
         // Written by a release before WI-152: for the week after its review's.
         {
           weekStart: null,
-          review: {
-            weekStart: {
-              gte: date(shiftDay(from, -7)),
-              lt: date(shiftDay(weekStart, -7)),
-            },
-          },
+          review: { weekStart: { gte: date(shiftDay(from, -7)) } },
         },
       ],
     },
     select: {
       weekStart: true,
       completedAt: true,
+      settledAt: true,
+      createdAt: true,
+      dsaProblemId: true,
+      roadmapItemId: true,
       carriedTo: { select: { id: true } },
       review: { select: { weekStart: true } },
     },
   });
+  const weekOfRow = (g: (typeof rows)[number]) =>
+    g.weekStart ? key(g.weekStart) : shiftDay(key(g.review!.weekStart), 7);
+  /** The same target was already a goal of a later week when this one was settled. */
+  const continued = (g: (typeof rows)[number], week: string) =>
+    !!g.settledAt &&
+    (!!g.dsaProblemId || !!g.roadmapItemId) &&
+    rows.some(
+      (o) =>
+        weekOfRow(o) > week &&
+        +o.createdAt <= +g.settledAt! &&
+        (g.dsaProblemId
+          ? o.dsaProblemId === g.dsaProblemId
+          : o.roadmapItemId === g.roadmapItemId),
+    );
   const byWeek = new Map<
     string,
     { weekStart: string; total: number; done: number; carried: number }
   >();
   for (const g of rows) {
-    const week = g.weekStart
-      ? key(g.weekStart)
-      : shiftDay(key(g.review!.weekStart), 7);
+    const week = weekOfRow(g);
+    if (week >= weekStart) continue;
     const w = byWeek.get(week) ?? {
       weekStart: week,
       total: 0,
@@ -237,7 +260,7 @@ export async function weekHistory(
     };
     w.total++;
     if (g.completedAt) w.done++;
-    else if (g.carriedTo) w.carried++;
+    else if (g.carriedTo || continued(g, week)) w.carried++;
     byWeek.set(week, w);
   }
   return [...byWeek.values()].sort((a, b) =>

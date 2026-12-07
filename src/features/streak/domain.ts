@@ -1,4 +1,6 @@
 import { shiftDay, weekDays } from '@/lib/day';
+import { plural } from '@/lib/copy';
+import { weekdayDate } from '@/lib/time';
 import { DSA_ROADMAP_KEY } from '@/lib/item-href';
 
 /**
@@ -12,7 +14,7 @@ import { DSA_ROADMAP_KEY } from '@/lib/item-href';
  *
  * Nothing here is stored except the bridges; the run is counted from the records each time.
  */
-export const DAY_MINUTES = 25;
+const DAY_MINUTES = 25;
 export const MAX_POINTS = 2;
 export const POINT_EVERY = 7;
 
@@ -115,6 +117,10 @@ export function streakState(input: {
     todayMinutes: facts.get(today)?.minutes ?? 0,
     /** The run that ended yesterday and can still be brought back today. */
     broke: open,
+    /** What that day held, in minutes (WI-156): the bridge's question says it. */
+    brokeMinutes: open ? (facts.get(open.day)?.minutes ?? 0) : 0,
+    /** The first day with anything recorded in the window: what the bests cover. */
+    since: [...facts.keys()].sort()[0] ?? null,
     /** The bridge can be made now: today counts and a point is saved. */
     canBridge: !!open && todayCounts && points > 0,
     week,
@@ -148,4 +154,60 @@ export function streakFacts(
     ? 'today counts'
     : `today still open (${Math.min(s.todayMinutes, DAY_MINUTES)} of ${DAY_MINUTES} min)`;
   return `${day}, ${today}. ${s.commitment.done} of ${s.commitment.target} sessions this week. ${s.points} of ${MAX_POINTS} points saved.`;
+}
+
+/**
+ * What the day that ended the run held, in words (WI-156, PM-7): "Wed 25 Nov had 20 of 25
+ * min" when something was recorded, "Nothing was recorded on Wed 25 Nov" when nothing was.
+ */
+export function brokeFact(day: string, minutes: number) {
+  return minutes > 0
+    ? `${weekdayDate(day)} had ${Math.min(minutes, DAY_MINUTES)} of ${DAY_MINUTES} min`
+    : `Nothing was recorded on ${weekdayDate(day)}`;
+}
+/** The bridge's question, from the records (WI-156): never "Why was yesterday empty?". */
+export const bridgeQuestion = (day: string, minutes: number) =>
+  `${brokeFact(day, minutes)}. What got in the way?`;
+
+/**
+ * The written rule (WI-156, PM-10): a goal done or logged counts (ADR-036); a problem or a
+ * lesson is named only while Practice is on.
+ */
+const oneOf = (practice: boolean) =>
+  `one ${practice ? 'goal, problem or lesson' : 'goal'} done or logged`;
+export const dayRule = (practice: boolean) =>
+  `${DAY_MINUTES} minutes, or ${oneOf(practice)}`;
+
+/**
+ * The run's one headline (WI-156, ARCH-12): the day in a row; the run that ended yesterday,
+ * said once; "No streak yet" only before any day ever counted.
+ */
+export function runHeadline(s: {
+  current: number;
+  broke: { was: number } | null;
+  lastCounted: string | null;
+}) {
+  if (s.current) return `Day ${s.current}`;
+  if (s.broke) return `Your ${plural(s.broke.was, 'day')} in a row ended`;
+  return s.lastCounted ? 'A new run starts today' : 'No streak yet';
+}
+
+/**
+ * Where today stands (WI-156): counted, or the minutes so far with a running session's own
+ * minutes in them, and what else would count. A running session counts once it ends.
+ */
+export function openDayLine(
+  s: { todayCounts: boolean; todayMinutes: number; runningSince: Date | null },
+  practice: boolean,
+  now: Date,
+) {
+  if (s.todayCounts) return 'Today counts.';
+  const running = s.runningSince
+    ? Math.max(0, Math.floor((+now - +s.runningSince) / 60_000))
+    : 0;
+  const total = s.todayMinutes + running;
+  if (s.runningSince && total >= DAY_MINUTES)
+    return 'A session is running: today counts once it ends.';
+  const so = `${Math.min(total, DAY_MINUTES)} of ${DAY_MINUTES} min`;
+  return `Today is open: ${so}${s.runningSince ? ' with a session running' : ''}, or ${oneOf(practice)}.`;
 }

@@ -22,7 +22,8 @@ import { StreakChip } from '@/features/streak/chip';
 import { AttentionBell, AttentionSkeleton } from '@/features/today/attention';
 import { AttentionBoundary } from '@/features/today/attention-boundary';
 import { streakFacts } from '@/features/streak/domain';
-import { streakFor } from '@/features/streak/service';
+import { streakOrNull } from '@/features/streak/service';
+import { QuietBoundary } from '@/components/quiet-boundary';
 import { linkProps } from '@/components/ui/button-class';
 import { MUTED, ui } from '@/components/ui/classes';
 import { cn } from '@/lib/utils';
@@ -159,9 +160,12 @@ export default async function RootLayout({
             aria-label="Streak and notifications"
           >
             <div className={APP_BAR_IN}>
-              <Suspense fallback={null}>
-                <StreakChip />
-              </Suspense>
+              {/* WI-156: a failed streak read hides the chip; the page stays. */}
+              <QuietBoundary name="Streak">
+                <Suspense fallback={null}>
+                  <StreakChip />
+                </Suspense>
+              </QuietBoundary>
               <AttentionBoundary>
                 <Suspense fallback={<AttentionSkeleton />}>
                   <AttentionBell />
@@ -177,9 +181,11 @@ export default async function RootLayout({
           <ToastHost />
           {/* Rumi from any page (WI-060), only where the server has AI. */}
           {aiConfig() && (
-            <Suspense fallback={null}>
-              <RumiWithBrief button={rumiButton} />
-            </Suspense>
+            <QuietBoundary name="Rumi">
+              <Suspense fallback={null}>
+                <RumiWithBrief button={rumiButton} />
+              </Suspense>
+            </QuietBoundary>
           )}
         </div>
       </body>
@@ -187,14 +193,18 @@ export default async function RootLayout({
   );
 }
 
-/** Rumi's drawer with the streak and the week it opens on (WI-150); a memoized read. */
+/**
+ * Rumi's drawer with the streak and the week it opens on (WI-150); a memoized read. Without
+ * the streak (a failed read, WI-156) Rumi still opens, with no brief.
+ */
 async function RumiWithBrief({
   button,
 }: {
   button: Awaited<ReturnType<typeof savedRumiButton>>;
 }) {
   const session = await currentSession();
-  const brief = session ? streakFacts(await streakFor(session.user)) : null;
+  const s = session ? await streakOrNull(session.user) : null;
+  const brief = s ? streakFacts(s) : null;
   return (
     <RumiDrawer
       button={button}

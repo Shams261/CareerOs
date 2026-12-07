@@ -12,7 +12,7 @@ import {
 } from '@/features/schedule/row';
 import { formatMinutes } from '../domain';
 import { WeekSummary } from '@/features/agent/summary-card';
-import { weekday } from '../labels';
+import { kindName, weekday } from '../labels';
 import type { ReviewView } from '../page-data';
 import { cn } from '@/lib/utils';
 import { KINDS, KINDS_ROW, PATTERNS, STEP_FOOT } from './parts';
@@ -171,7 +171,7 @@ export function WeekStep({ v }: { v: ReviewView }) {
                 <ul className={ui(PLAIN_LIST, KINDS, 'mt-2.5')}>
                   {s.rows.map((r) => (
                     <li key={r.label} className={KINDS_ROW}>
-                      <span>{r.label}</span>
+                      <span>{kindName(r.label)}</span>
                       <span className={MUTED}>
                         {formatMinutes(r.actual)} recorded of{' '}
                         {formatMinutes(r.planned)} planned

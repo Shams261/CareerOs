@@ -570,20 +570,21 @@ describe('the week parameter and the Close the week lines (WI-097)', () => {
     expect(
       lastReviewLine({
         completedAt: done,
-        priorities: [
+        goals: [
           { completedAt: done },
           { completedAt: null },
           { completedAt: done },
         ],
       }),
-    ).toBe('Completed · 2 of 3 priorities done');
+    ).toBe('Completed · 2 of 3 goals done');
+    // WI-156 (PM-4): the card counts its own week's goals, so it says "goals".
     expect(
       lastReviewLine({
         completedAt: null,
-        priorities: [{ completedAt: null }],
+        goals: [{ completedAt: null }],
       }),
-    ).toBe('Draft · 0 of 1 priority done');
-    expect(lastReviewLine({ completedAt: null, priorities: [] })).toBe('Draft');
+    ).toBe('Draft · 0 of 1 goal done');
+    expect(lastReviewLine({ completedAt: null, goals: [] })).toBe('Draft');
     const text = {
       biggestWin: 'Four mornings',
       biggestBlocker: 'Late starts',

@@ -1,4 +1,5 @@
 import 'server-only';
+import { UserError } from '@/lib/action-error';
 import type { Prisma } from '@/generated/prisma/client';
 import { clearBlockReminders } from '@/features/schedule/service';
 import { locked, type ScheduleUser } from '@/server/lock';
@@ -67,6 +68,21 @@ export async function deleteBlockIn(
     include: { sessions: { orderBy: { startedAt: 'asc' } } },
   });
   if (!block) throw new Error('This goal is no longer on your plan.');
+  // A finished goal keeps its time (WI-156, the owner's rule of 2026-12-07): deleting it would
+  // leave the goal done on Goal but gone from Home, and take its recorded minutes out of the
+  // day and the week. Only a goal that is not done can be deleted.
+  const finishedGoal =
+    block.weekGoalId &&
+    (await tx.weekGoal.findFirst({
+      where: {
+        id: block.weekGoalId,
+        userId: user.id,
+        completedAt: { not: null },
+      },
+      select: { id: true },
+    }));
+  if (block.status === 'COMPLETED' || finishedGoal)
+    throw new UserError('A finished goal keeps its time. It can’t be deleted.');
   // Its recorded time goes with it in the same step (WI-070); Undo brings both back.
   if (block.sessions.some((s) => !s.endedAt))
     throw new Error('Pause the running session before deleting its goal.');
@@ -78,7 +94,8 @@ export async function deleteBlockIn(
   await clearBlockReminders(tx, user.id, id);
   // The owner's own goal of the week goes with its last time (2026-12-05: a deleted goal
   // stayed on Home and Goal as a "done" line, or came back under Any day). Kept when work is
-  // logged on it in units, or another time of it is still on the plan.
+  // logged on it in units, or another time of it is still on the plan. A finished goal is
+  // never removed (WI-156): its time goes, the goal stays done.
   if (block.weekGoalId) {
     const [entries, others] = await Promise.all([
       tx.weekGoalEntry.count({ where: { weekGoalId: block.weekGoalId } }),
@@ -97,12 +114,14 @@ export async function deleteBlockIn(
           userId: user.id,
           dsaProblemId: null,
           roadmapItemId: null,
+          completedAt: null,
         },
       });
   }
   return {
     title: block.title,
-    completedAt: block.status === 'COMPLETED' ? block.completedAt : null,
+    // A finished goal is never deleted (above), so Undo brings back a goal that was not done.
+    completedAt: null as Date | null,
     sessions,
   };
 }
