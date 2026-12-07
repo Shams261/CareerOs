@@ -1344,7 +1344,22 @@ test('Practice holds the DSA curriculum: three phases, lessons, due today and th
   ).toBeVisible();
   await rec.getByRole('button', { name: 'Start', exact: true }).click();
   await page.waitForURL(/\/focus\?block=/);
-  await page.getByRole('button', { name: /^Done/ }).click();
+  // WI-154: paused at once, under a minute, it is still paused. Practice says so and offers
+  // Resume, never a second Start, and paused Focus offers Done beside Resume.
+  await page
+    .getByRole('region', { name: 'Focus session', exact: true })
+    .getByRole('button', { name: /^Pause/ })
+    .click();
+  const pausedCard = page.getByRole('region', {
+    name: 'Paused focus session',
+  });
+  await expect(pausedCard).toBeVisible();
+  await page.goto('/dsa');
+  await expect(rec).toContainText(/Paused · (under a minute|\d+ min) so far/);
+  await expect(rec.getByRole('button', { name: 'Start' })).toHaveCount(0);
+  await rec.getByRole('link', { name: 'Resume' }).click();
+  await page.waitForURL(/\/focus\?block=/);
+  await pausedCard.getByRole('button', { name: /^Done/ }).click();
   await page.waitForURL(/\/dsa\/[a-z0-9]+\?block=/);
   await page.getByRole('button', { name: /^On my own/ }).click();
   await expect(page.getByText(/Saved as Solid/)).toBeVisible();

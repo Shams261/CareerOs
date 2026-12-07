@@ -20,10 +20,16 @@ export function TopicForm({
   topic,
   currentId,
   compact = false,
+  curriculum = false,
 }: {
   topic?: DsaTopic;
   currentId?: string;
   compact?: boolean;
+  /**
+   * A pattern of the curriculum (WI-154): the manifest finds it by its name, so the name is
+   * not offered; status and order still are.
+   */
+  curriculum?: boolean;
 }) {
   if (compact)
     return (
@@ -48,15 +54,19 @@ export function TopicForm({
       resetOnSuccess={!topic}
     >
       <input type="hidden" name="id" value={topic?.id ?? ''} />
-      <label>
-        Name
-        <input
-          name="name"
-          required
-          maxLength={100}
-          defaultValue={topic?.name}
-        />
-      </label>
+      {topic && curriculum ? (
+        <input type="hidden" name="name" value={topic.name} />
+      ) : (
+        <label>
+          Name
+          <input
+            name="name"
+            required
+            maxLength={100}
+            defaultValue={topic?.name}
+          />
+        </label>
+      )}
       <label>
         Description
         <textarea

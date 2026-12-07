@@ -351,13 +351,16 @@ export async function quickAttempt(
               id: true,
               startedAt: true,
               endedAt: true,
-              _count: { select: { dsaAttempts: true } },
+              _count: {
+                select: { dsaAttempts: { where: { problemId: problem.id } } },
+              },
             },
           },
         },
       });
-      // A session is spent by the first attempt logged with it: a stale page saves the
-      // attempt alone, and the same minutes are never given to two attempts.
+      // A session is spent by the first attempt on this problem logged with it: a stale page
+      // saves the attempt alone, and the same minutes are never given to two attempts. An
+      // attempt on another problem never spends them (WI-154).
       if (
         block?.sessions.length &&
         !block.sessions.some((s) => s._count.dsaAttempts)

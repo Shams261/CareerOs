@@ -15,6 +15,7 @@ import { publishToast } from './toast';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import type { ActionState } from '@/lib/action-state';
+import { callAction } from './action-call';
 import { undoAction } from '@/features/undo/actions';
 import { publishFeedback } from './feedback-channel';
 import { Button } from '@/components/ui/button';
@@ -98,7 +99,8 @@ export function ActionForm({
   const disclosure = useDisclosure();
   const [state, dispatch, pending] = useActionState(
     async (previous: ActionState, form: FormData) => {
-      const result = await action(previous, form);
+      // A press that never reaches the server says so here, never on the error page (WI-154).
+      const result = await callAction(action, previous, form);
       // Published before React commits the refreshed page, which may unmount this form.
       if (broadcast && result.ok && result.message && !result.preview)
         publishFeedback(broadcast, result);
@@ -182,6 +184,9 @@ export function ActionForm({
   return (
     <form
       ref={formRef}
+      // Before hydration a press would send the form natively: as a POST its fields never
+      // land in the address, and the page only reloads with nothing saved (WI-154).
+      method="post"
       aria-label={label}
       className={ui(INVALID, className)}
       onSubmit={(event) => {

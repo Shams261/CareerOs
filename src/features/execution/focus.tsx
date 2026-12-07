@@ -274,13 +274,15 @@ export function FocusView({
           after={after}
         />
       ) : block ? (
-        <Begin block={block} />
+        <Begin block={block} after={after} />
       ) : null}
     </div>
   );
 }
 
-function Begin({ block }: { block: FocusBlock }) {
+function Begin({ block, after }: { block: FocusBlock; after: string }) {
+  const router = useRouter();
+  const pressed = useRef('');
   if (!block.canStart)
     return (
       <section className={CARD} data-ui="focus-card">
@@ -320,15 +322,27 @@ function Begin({ block }: { block: FocusBlock }) {
           {Math.max(1, Math.round(done / 60_000))} min so far · Resume when you
           are ready.
         </p>
+        {/* Resume, or Done as it stands (WI-154): the same two as the running card, and Done
+            goes where a finished session goes, to "How did it go?" for a problem. */}
         <ActionForm
           action={executionAction}
           label={`Resume ${block.title}`}
           className={FORM}
+          broadcast="blocks"
+          onPending={(form) => {
+            pressed.current = String(form.get('action') ?? '');
+          }}
+          onSettled={(result) => {
+            if (result.ok && pressed.current === 'complete') router.push(after);
+          }}
         >
           <input type="hidden" name="id" value={block.id} />
-          <div className={FOCUS_ACTIONS}>
+          <div className={`${FOCUS_ACTIONS} flex-row-reverse`}>
             <Button name="action" value="start">
               Resume<span className="sr-only">: {block.title}</span>
+            </Button>
+            <Button variant="secondary" name="action" value="complete">
+              Done<span className="sr-only">: {block.title}</span>
             </Button>
           </div>
         </ActionForm>

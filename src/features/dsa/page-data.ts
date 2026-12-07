@@ -4,6 +4,7 @@ import { dayKey, minutes } from '@/lib/time';
 import { memo } from '@/server/memo';
 import type { ScheduleUser } from '@/server/lock';
 import { DSA_ROADMAP_KEY, HREF_SELECT, itemHref } from '@/lib/item-href';
+import { SESSION_FOR_SELECT, settleLadder } from './domain';
 
 /** The tab's name for a problem; null when it is not the owner's (WI-090). */
 export const problemName = (user: ScheduleUser, id: string) =>
@@ -14,13 +15,18 @@ export const problemName = (user: ScheduleUser, id: string) =>
     }),
   );
 
-/** A problem page's reads; null when the problem is not the owner's (WI-129). */
+/**
+ * A problem page's reads; null when the problem is not the owner's (WI-129). The problem is
+ * shown with its ladder settled (WI-154): a step whose day has passed reads as missed, and
+ * the revision date offered is the open step's, never a day already gone.
+ */
 export async function problemPage(
   user: ScheduleUser,
   id: string,
   from: string | undefined,
+  now = new Date(),
 ) {
-  const p = await db().dsaProblem.findFirst({
+  const stored = await db().dsaProblem.findFirst({
     where: { id, userId: user.id },
     include: {
       topic: true,
@@ -28,7 +34,9 @@ export async function problemPage(
       attempts: { orderBy: [{ attemptedAt: 'desc' }, { id: 'desc' }] },
     },
   });
-  if (!p) return null;
+  if (!stored) return null;
+  const settled = settleLadder(stored, dayKey(now, user.timezone));
+  const p = settled ? { ...stored, ...settled } : stored;
   const [topics, origin, running, imported] = await Promise.all([
     db().dsaTopic.findMany({ orderBy: [{ ordering: 'asc' }, { name: 'asc' }] }),
     // The roadmap item this problem stands for: the one the owner came from, else the first.
@@ -63,9 +71,11 @@ export async function problemPage(
         },
       },
     }),
+    // The running session with what its block is for (WI-154): its minutes are offered here
+    // only when it is this problem's time.
     db().actualSession.findFirst({
       where: { userId: user.id, endedAt: null },
-      select: { startedAt: true, category: true },
+      select: { startedAt: true, ...SESSION_FOR_SELECT },
     }),
     // From the imported curriculum: Hide, not Delete, since an import brings it back (WI-060).
     db().roadmapItem.count({
@@ -157,8 +167,9 @@ export async function lessonPage(user: ScheduleUser, id: string) {
 /**
  * The session just finished for this problem (WI-149): the block Focus came from, when it is
  * the owner's and was for this problem, with the minutes it recorded. Null otherwise, so a
- * made-up or foreign block id shows nothing; null too once an attempt is logged with it, so a
- * reload of the address never offers the same minutes twice.
+ * made-up or foreign block id shows nothing; null too once an attempt on this problem is
+ * logged with it, so a reload of the address never offers the same minutes twice. An attempt
+ * on another problem never spends them (WI-154).
  */
 export async function finishedSession(
   user: ScheduleUser,
@@ -179,7 +190,7 @@ export async function finishedSession(
         select: {
           startedAt: true,
           endedAt: true,
-          _count: { select: { dsaAttempts: true } },
+          _count: { select: { dsaAttempts: { where: { problemId } } } },
         },
       },
     },
@@ -260,6 +271,8 @@ export async function practiceDay(user: ScheduleUser, now: Date) {
     blockId: b.id,
     start: b.plannedStart,
     running: b.sessions.some((x) => !x.endedAt),
+    // Paused (WI-154): a session recorded and none running, even one shorter than a minute.
+    paused: b.sessions.length > 0 && b.sessions.every((x) => x.endedAt),
     recorded: b.sessions.reduce(
       (n, x) => n + (x.endedAt ? minutes(x.startedAt, x.endedAt) : 0),
       0,

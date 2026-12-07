@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { dayKey } from '@/lib/time';
 import { shiftDay } from '@/lib/day';
+import { isDsa } from '@/lib/categories';
 export { confidenceWord } from './words';
 const confidence = z.enum(['RED', 'YELLOW', 'GREEN']);
 export const attemptInput = z
@@ -27,6 +28,40 @@ export const attemptInput = z
       path: ['confidenceAfter'],
     },
   );
+/** A session with what its block is for, as an attempt reads it (WI-154). */
+export type SessionFor = {
+  category: string;
+  task: {
+    dsaProblemId: string | null;
+    roadmapItemId: string | null;
+    interviewRoundId: string | null;
+    weekGoalId: string | null;
+  } | null;
+};
+/** What a session's block is for, selected with the session. */
+export const SESSION_FOR_SELECT = {
+  category: true,
+  task: {
+    select: {
+      dsaProblemId: true,
+      roadmapItemId: true,
+      interviewRoundId: true,
+      weekGoalId: true,
+    },
+  },
+} as const;
+/**
+ * Whether a session's time belongs to an attempt on this problem (WI-154): its block is for
+ * this problem, or is for nothing at all and is DSA work. A session for another problem, a
+ * lesson, an interview round or a goal of the owner's own is never this problem's time.
+ */
+export function sessionServes(s: SessionFor, problemId: string) {
+  if (s.task?.dsaProblemId) return s.task.dsaProblemId === problemId;
+  const forNothing =
+    !s.task ||
+    (!s.task.roadmapItemId && !s.task.interviewRoundId && !s.task.weekGoalId);
+  return forNothing && isDsa(s.category);
+}
 /** How an attempt was solved, in the owner's words. */
 export const solvedText = {
   YES: 'on my own',
@@ -110,7 +145,11 @@ export type LadderState = {
   /** Every step with its day and what became of it, for the strip on the problem page. */
   steps: { n: number; due: string; outcome: Outcome | 'due' | 'upcoming' }[];
 };
-export function ladderState(p: LadderProblem, today: string): LadderState {
+export function ladderState(stored: LadderProblem, today: string): LadderState {
+  // Every reader sees the settled ladder (WI-154): a step whose day has passed is missed,
+  // never due, whether or not a write has settled it yet. Only today's step is due.
+  const settled = settleLadder(stored, today);
+  const p = settled ? { ...stored, ...settled } : stored;
   const outcomes = p.revisionOutcomes.filter(
     (o): o is Outcome => o === 'revised' || o === 'missed',
   );
@@ -137,11 +176,11 @@ export function ladderState(p: LadderProblem, today: string): LadderState {
     const n = i + 1;
     const day = n === live && due ? due : stepDue(start, n);
     const outcome: Outcome | 'due' | 'upcoming' =
-      outcomes[i] ?? (n === live && day <= today ? 'due' : 'upcoming');
+      outcomes[i] ?? (n === live && day === today ? 'due' : 'upcoming');
     return { n, due: day, outcome };
   });
   return {
-    state: !live ? 'finished' : due && due <= today ? 'due' : 'upcoming',
+    state: !live ? 'finished' : due === today ? 'due' : 'upcoming',
     step: live,
     due,
     outcomes,

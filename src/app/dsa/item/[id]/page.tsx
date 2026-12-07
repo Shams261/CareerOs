@@ -1,5 +1,5 @@
 import { notFound, redirect } from 'next/navigation';
-import { owner } from '@/server/db';
+import { areaGate } from '@/features/areas/gate';
 import { itemDestination } from '@/features/dsa/page-data';
 
 /**
@@ -12,7 +12,11 @@ export default async function ItemRedirect({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const [user, { id }] = await Promise.all([owner(), params]);
+  // Practice off (WI-154): decided before any loader.
+  const gate = await areaGate('practice');
+  if (gate.off) return gate.off;
+  const user = gate.user,
+    { id } = await params;
   const href = await itemDestination(user, id);
   if (!href) notFound();
   redirect(href);

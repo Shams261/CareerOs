@@ -2,7 +2,7 @@
  * The one recommendation Practice makes (WI-152, ADR-036). Pure. In order:
  *
  * 1. an unfinished session: one running now on a Practice problem or lesson, else one paused
- *    today with time recorded on it;
+ *    today (a session recorded on it and none running, however short: WI-154);
  * 2. what the owner planned for today: a goal on today's list that names a problem or a
  *    lesson, the earliest first, then today's goals without a time;
  * 3. recall that is due, the working pattern's first;
@@ -22,8 +22,10 @@ export type DayBlock = PracticeTarget & {
   start: Date;
   /** A session is running on it now. */
   running: boolean;
-  /** Minutes already recorded on it; above zero with no session running, it is paused. */
+  /** Minutes already recorded on it. */
   recorded: number;
+  /** A session was recorded on it and none is running: the owner paused it (WI-154). */
+  paused: boolean;
 };
 
 export type Recommendation = PracticeTarget & {
@@ -31,6 +33,8 @@ export type Recommendation = PracticeTarget & {
   /** The goal on today's list it belongs to, when there is one. */
   blockId: string | null;
   running: boolean;
+  /** Paused: Resume continues it, and Practice offers no second Start (WI-154). */
+  paused: boolean;
   recorded: number;
   /** When it is planned for, for a goal with a time. */
   start: Date | null;
@@ -57,12 +61,13 @@ export function recommend(input: {
     reason,
     blockId: block?.blockId ?? null,
     running: block?.running ?? false,
+    paused: block?.paused ?? false,
     recorded: block?.recorded ?? 0,
     start: block?.start ?? null,
   });
   const unfinished =
     input.blocks.find((b) => b.running) ??
-    input.blocks.find((b) => b.recorded > 0);
+    input.blocks.find((b) => b.paused || b.recorded > 0);
   if (unfinished) return of(unfinished, 'unfinished', unfinished);
   if (input.blocks[0]) return of(input.blocks[0], 'planned', input.blocks[0]);
   if (input.untimed[0]) return of(input.untimed[0], 'planned');

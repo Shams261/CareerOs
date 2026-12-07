@@ -85,21 +85,25 @@ export async function AttentionBell() {
         : [],
     practice:
       practice.status === 'fulfilled' && practice.value
-        ? revisionQueue(
-            practice.value.problems,
-            dayKey(now, user.timezone),
-          ).map((p) => ({
-            id: p.id,
-            title: p.title,
-            confidence: p.confidence,
-            nextRevisionAt: p.nextRevisionAt,
-            step: p.revisionStartedOn
-              ? Math.min(3, p.revisionOutcomes.length + 1)
-              : null,
-            line: ladderLine(ladderState(p, dayKey(now, user.timezone)), (d) =>
-              formatInTimeZone(new Date(`${d}T12:00:00Z`), 'UTC', 'd MMM'),
-            ),
-          }))
+        ? revisionQueue(practice.value.problems, today)
+            // A ladder step whose day has passed is missed, not due (WI-154), even when the
+            // snapshot was read before midnight.
+            .filter(
+              (p) =>
+                !p.revisionStartedOn || ladderState(p, today).state === 'due',
+            )
+            .map((p) => ({
+              id: p.id,
+              title: p.title,
+              confidence: p.confidence,
+              nextRevisionAt: p.nextRevisionAt,
+              step: p.revisionStartedOn
+                ? Math.min(3, p.revisionOutcomes.length + 1)
+                : null,
+              line: ladderLine(ladderState(p, today), (d) =>
+                formatInTimeZone(new Date(`${d}T12:00:00Z`), 'UTC', 'd MMM'),
+              ),
+            }))
         : [],
     // Notifications have their own list; a to-do is never a reminder's row.
     notifications: [],

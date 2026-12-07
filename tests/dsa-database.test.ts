@@ -124,6 +124,59 @@ describe.skipIf(!url)('DSA PostgreSQL integrity', () => {
     await expect(setCurrentTopic(user, t.id)).rejects.toThrow('current topic');
     await setCurrentTopic(user, topicId);
   });
+  it('never renames a pattern the manifest finds by name; a custom topic still can be (WI-154)', async () => {
+    // A curriculum pattern is a shared row: found or made here, and left as it was.
+    const existing = await prisma.dsaTopic.findUnique({
+      where: { name: 'Two Pointers' },
+    });
+    const pattern =
+      existing ??
+      (await prisma.dsaTopic.create({ data: { name: 'Two Pointers' } }));
+    if (!existing) topicIds.push(pattern.id);
+    await expect(
+      saveTopic(user, {
+        id: pattern.id,
+        name: 'Two pointers (mine)',
+        status: pattern.status,
+        ordering: pattern.ordering,
+        current: false,
+      }),
+    ).rejects.toThrow(
+      "This pattern's name comes from the curriculum and can't be changed.",
+    );
+    const after = await prisma.dsaTopic.findUniqueOrThrow({
+      where: { id: pattern.id },
+    });
+    expect(after.name).toBe('Two Pointers');
+    expect(after.updatedAt).toEqual(pattern.updatedAt);
+    // Its form sends the name unchanged with Status and order: that is still saved.
+    await expect(
+      saveTopic(user, {
+        id: pattern.id,
+        name: 'Two Pointers',
+        status: pattern.status,
+        ordering: pattern.ordering,
+        current: false,
+      }),
+    ).resolves.toMatchObject({ name: 'Two Pointers' });
+    // The owner's own topic is theirs to rename.
+    const own = await saveTopic(user, {
+      name: `${user.id}-own`,
+      status: 'LEARNING',
+      ordering: 7,
+      current: false,
+    });
+    topicIds.push(own.id);
+    await expect(
+      saveTopic(user, {
+        id: own.id,
+        name: `${user.id}-renamed`,
+        status: 'LEARNING',
+        ordering: 7,
+        current: false,
+      }),
+    ).resolves.toMatchObject({ name: `${user.id}-renamed` });
+  });
   it('saves a problem without a platform or a link (WI-091)', async () => {
     const p = await saveProblem(user, {
       title: 'From a book',
@@ -201,16 +254,18 @@ describe.skipIf(!url)('DSA PostgreSQL integrity', () => {
         orderBy: { id: 'asc' },
       }),
     ).toEqual(history);
-    // Mark revised closes step 2; step 3 waits on day 14 from the start.
-    await markRevised(user, p.id);
+    // Mark revised closes step 2; step 3 waits on day 14 from the start. On the test's own
+    // clock: Mark revised settles a passed step first since WI-154, and with the real clock
+    // these September days are long gone.
+    await markRevised(user, p.id, undefined, now);
     state = await prisma.dsaProblem.findUniqueOrThrow({ where: { id: p.id } });
     expect(state.revisionOutcomes).toEqual(['revised', 'revised']);
     expect(state.revisionManual).toBe(false);
     expect(day(state.nextRevisionAt)).toBe('2026-10-08');
-    await markRevised(user, p.id);
+    await markRevised(user, p.id, undefined, now);
     state = await prisma.dsaProblem.findUniqueOrThrow({ where: { id: p.id } });
     expect(state.nextRevisionAt).toBeNull();
-    await expect(markRevised(user, p.id)).rejects.toThrow(
+    await expect(markRevised(user, p.id, undefined, now)).rejects.toThrow(
       'No revision is open',
     );
     await expect(
@@ -265,6 +320,48 @@ describe.skipIf(!url)('DSA PostgreSQL integrity', () => {
       'first attempt',
     );
   });
+  it('settles a passed step as missed before a late attempt or Mark revised decides (WI-154)', async () => {
+    const day = (d: Date | null) => d?.toISOString().slice(0, 10) ?? null;
+    const p = await fresh();
+    await recordAttempt(user, input(p.id), now);
+    // Step 1 was due on 27 Sep. Nothing read Practice since; the attempt comes on 29 Sep.
+    await recordAttempt(
+      user,
+      input(p.id, 'YELLOW', 'PARTIAL'),
+      new Date('2026-09-29T14:00:00Z'),
+    );
+    let state = await prisma.dsaProblem.findUniqueOrThrow({
+      where: { id: p.id },
+    });
+    // Step 1 stays missed (never revised late); step 2 keeps its own day, 1 Oct.
+    expect(state.revisionOutcomes).toEqual(['missed']);
+    expect(state.revisionStage).toBe(1);
+    expect(day(state.revisionStartedOn)).toBe('2026-09-24');
+    expect(day(state.nextRevisionAt)).toBe('2026-10-01');
+    expect(state.attemptsCount).toBe(2);
+    // On step 2's own day an attempt still counts as that revision.
+    await recordAttempt(
+      user,
+      input(p.id, 'GREEN', 'YES'),
+      new Date('2026-10-01T14:00:00Z'),
+    );
+    state = await prisma.dsaProblem.findUniqueOrThrow({ where: { id: p.id } });
+    expect(state.revisionOutcomes).toEqual(['missed', 'revised']);
+    expect(day(state.nextRevisionAt)).toBe('2026-10-08');
+    // Mark revised on step 3 after its day: refused as missed, and nothing is marked.
+    await expect(
+      markRevised(user, p.id, 3, new Date('2026-10-10T14:00:00Z')),
+    ).rejects.toThrow('Revision 3 was missed');
+    // Without a named step, the passed one is settled as missed, never marked revised.
+    const q = await fresh();
+    await recordAttempt(user, input(q.id), now);
+    await expect(
+      markRevised(user, q.id, undefined, new Date('2026-09-28T14:00:00Z')),
+    ).resolves.toMatchObject({ revised: [2], missed: [1] });
+    state = await prisma.dsaProblem.findUniqueOrThrow({ where: { id: q.id } });
+    expect(state.revisionOutcomes).toEqual(['missed', 'revised']);
+    expect(day(state.nextRevisionAt)).toBe('2026-10-08');
+  });
   it('deduplicates concurrent retries and serializes separate attempts', async () => {
     const p = await fresh(),
       raw = input(p.id, 'GREEN', 'YES');
@@ -315,7 +412,10 @@ describe.skipIf(!url)('DSA PostgreSQL integrity', () => {
         .attemptsCount,
     ).toBe(0);
   });
-  it('links only an active owned DSA session without requiring a timer', async () => {
+  // WI-154 (ARCH-1) changed this rule on purpose: before it, any running DSA session was
+  // linked, whatever problem its block was for. Now the running session is linked only when
+  // its block is for this problem, or is for nothing and is DSA work.
+  it('links a running session only when it is this problem’s time (WI-154)', async () => {
     const p = await fresh();
     const session = await prisma.actualSession.create({
       data: {
@@ -324,6 +424,7 @@ describe.skipIf(!url)('DSA PostgreSQL integrity', () => {
         startedAt: new Date(+now - 60000),
       },
     });
+    // A DSA session with no block, or a block for nothing: it may be this problem's time.
     const a = await recordAttempt(user, input(p.id), now);
     expect(a.actualSessionId).toBe(session.id);
     await prisma.actualSession.update({
@@ -343,6 +444,52 @@ describe.skipIf(!url)('DSA PostgreSQL integrity', () => {
       where: { id: work.id },
       data: { endedAt: new Date(+now + 1000) },
     });
+    // A DSA session whose block is for another problem is that problem's time, never this
+    // one's; a session whose block is for this problem is, whatever its category.
+    const q = await fresh();
+    const plan = await prisma.dailyPlan.create({
+      data: { userId: user.id, date: new Date('2026-09-24') },
+    });
+    const blockFor = (dsaProblemId: string | null, category: string) =>
+      prisma.timeBlock.create({
+        data: {
+          dailyPlanId: plan.id,
+          title: 'Block',
+          category,
+          plannedStart: new Date(+now + 2000),
+          plannedEnd: new Date(+now + 3_600_000),
+          dsaProblemId,
+        },
+      });
+    const run = async (taskId: string, category: string, at: number) =>
+      prisma.actualSession.create({
+        data: {
+          userId: user.id,
+          taskId,
+          category,
+          startedAt: new Date(+now + at),
+        },
+      });
+    const stop = (id: string, at: number) =>
+      prisma.actualSession.update({
+        where: { id },
+        data: { endedAt: new Date(+now + at) },
+      });
+    const later = new Date(+now + 10_000);
+    const forQ = await run((await blockFor(q.id, 'DSA')).id, 'DSA', 2000);
+    expect(
+      (await recordAttempt(user, input(p.id), later)).actualSessionId,
+    ).toBeNull();
+    expect(
+      (await recordAttempt(user, input(q.id), later)).actualSessionId,
+    ).toBe(forQ.id);
+    await stop(forQ.id, 20_000);
+    const forP = await run((await blockFor(p.id, 'GYM')).id, 'GYM', 30_000);
+    expect(
+      (await recordAttempt(user, input(p.id), new Date(+now + 40_000)))
+        .actualSessionId,
+    ).toBe(forP.id);
+    await stop(forP.id, 50_000);
   });
   it('leaves unattempted problems unscheduled, preserving legacy counts', async () => {
     const p = await fresh();
