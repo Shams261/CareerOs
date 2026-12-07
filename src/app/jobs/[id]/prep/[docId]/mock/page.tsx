@@ -2,7 +2,7 @@ import { RumiPose } from '@/features/agent/pose';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
-import { owner } from '@/server/db';
+import { areaGate } from '@/features/areas/gate';
 import { aiConfig } from '@/lib/env';
 import { AGENT_NAME } from '@/features/agent/constants';
 import { agentSetting } from '@/features/agent/memory-service';
@@ -27,7 +27,10 @@ export default async function MockPage({
 }: {
   params: Promise<{ id: string; docId: string }>;
 }) {
-  const user = await owner();
+  // Jobs off (WI-154): decided before any loader, so nothing is read or sent.
+  const gate = await areaGate('jobs');
+  if (gate.off) return gate.off;
+  const user = gate.user;
   const { id, docId } = await params;
   const [mock, setting] = await Promise.all([
     mockFor(user, docId),

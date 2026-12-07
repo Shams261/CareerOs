@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
-import { owner } from '@/server/db';
+import { areaGate, areaOffTitle, type AreaOwner } from '@/features/areas/gate';
 import { PageShortcuts } from '@/components/shortcuts';
 import { PendingRegion } from '@/components/pending-region';
 import { PanelButton, SidePanel } from '@/components/side-panel';
@@ -45,8 +45,7 @@ import {
 const dateLabel = (d: Date) =>
   formatInTimeZone(new Date(`${revisionDay(d)}T12:00:00Z`), 'UTC', 'd MMM');
 
-async function load(id: string) {
-  const user = await owner();
+async function load(user: AreaOwner, id: string) {
   const lesson = await lessonPage(user, id);
   // Not the owner's, not a lesson of the DSA curriculum, or gone: a 404 (WI-090).
   if (!lesson) notFound();
@@ -60,8 +59,11 @@ export async function generateMetadata({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  // Practice off (WI-154): the tab says so, and nothing is read.
+  const gate = await areaGate('practice');
+  if (gate.off) return areaOffTitle('practice');
   const { id } = await params;
-  const { lesson, roadmap } = await load(id);
+  const { lesson, roadmap } = await load(gate.user, id);
   const item = roadmap.items.find((i) => i.id === lesson.id);
   return { title: `${item?.title ?? 'Lesson'} · Practice` };
 }
@@ -77,8 +79,11 @@ export default async function Lesson({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  // Practice off (WI-154): decided before any loader, so nothing is read or sent.
+  const gate = await areaGate('practice');
+  if (gate.off) return gate.off;
   const { id } = await params;
-  const { user, lesson, roadmap } = await load(id);
+  const { user, lesson, roadmap } = await load(gate.user, id);
   const today = dayKey(new Date(), user.timezone);
   const { links, ai, cards } = await weekPageReads(user, roadmap);
   const grill =

@@ -12,8 +12,13 @@ import {
 } from '../src/features/quicklog/service';
 import { execute } from '../src/features/execution/service';
 import { saveBlock } from '../src/features/schedule/editing';
-import { saveProblem, saveTopic } from '../src/features/dsa/service';
-import { finishedSession } from '../src/features/dsa/page-data';
+import {
+  recordAttempt,
+  saveProblem,
+  saveTopic,
+} from '../src/features/dsa/service';
+import { finishedSession, problemPage } from '../src/features/dsa/page-data';
+import { sessionServes } from '../src/features/dsa/domain';
 
 const url = process.env.TEST_DATABASE_URL;
 describe.skipIf(!url)('logging in one tap (WI-149)', () => {
@@ -381,5 +386,136 @@ describe.skipIf(!url)('logging in one tap (WI-149)', () => {
       ),
     ).rejects.toThrow('overlaps time already recorded until 08:30');
     expect(await blocks(other.id)).toHaveLength(1);
+  });
+
+  it('an attempt on another problem never takes the running session or its minutes (WI-154)', async () => {
+    // The next day, 10:00: Start on A, then an answer on B while A runs.
+    const day = (m: number) => at(24 * 60 + m);
+    const a = await saveProblem(user, {
+      title: 'Add Two Numbers',
+      platform: 'LeetCode',
+      problemUrl: '',
+      difficulty: 'MEDIUM',
+      topicId,
+    });
+    const b = await saveProblem(user, {
+      title: '3Sum Closest',
+      platform: 'LeetCode',
+      problemUrl: '',
+      difficulty: 'MEDIUM',
+      topicId,
+    });
+    const run = await startTarget(
+      user,
+      { target: `problem:${a.id}`, minutes: '25' },
+      day(0),
+    );
+    // B's detailed form offers no minutes from A's session; A's own page does.
+    const onB = await problemPage(user, b.id, undefined, day(20));
+    expect(onB?.running && sessionServes(onB.running, b.id)).toBe(false);
+    const onA = await problemPage(user, a.id, undefined, day(20));
+    expect(onA?.running && sessionServes(onA.running, a.id)).toBe(true);
+    // One tap on B, and a detailed attempt on B: neither is linked to A's session, and
+    // neither takes its minutes.
+    const quick = await quickAttempt(
+      user,
+      { problemId: b.id, requestId: randomUUID(), result: 'YES' },
+      day(20),
+    );
+    expect(quick).toMatchObject({
+      problemId: b.id,
+      actualSessionId: null,
+      durationMinutes: null,
+    });
+    const detailed = await recordAttempt(
+      user,
+      {
+        problemId: b.id,
+        requestId: randomUUID(),
+        confidenceAfter: 'YELLOW',
+        solvedIndependently: 'PARTIAL',
+      },
+      day(21),
+    );
+    expect(detailed.actualSessionId).toBeNull();
+    // Done on A: its "How did it go?" still offers A's own 22 minutes, and one tap takes them.
+    await execute(user, run.blockId, 'complete', '', day(22));
+    expect(await finishedSession(user, run.blockId, a.id)).toEqual({
+      blockId: run.blockId,
+      minutes: 22,
+    });
+    const onA2 = await quickAttempt(
+      user,
+      {
+        problemId: a.id,
+        requestId: randomUUID(),
+        result: 'PARTIAL',
+        blockId: run.blockId,
+      },
+      day(23),
+    );
+    const session = await prisma.actualSession.findFirstOrThrow({
+      where: { taskId: run.blockId },
+    });
+    expect(onA2).toMatchObject({
+      problemId: a.id,
+      durationMinutes: 22,
+      actualSessionId: session.id,
+    });
+    expect(
+      await prisma.dsaAttempt.findMany({
+        where: { actualSessionId: session.id },
+        select: { problemId: true },
+      }),
+    ).toEqual([{ problemId: a.id }]);
+    expect(await finishedSession(user, run.blockId, a.id)).toBeNull();
+  });
+
+  it('a session already linked to another problem’s attempt still offers its minutes to its own (WI-154)', async () => {
+    // An attempt saved before WI-154 may carry another problem's running session.
+    const day = (m: number) => at(2 * 24 * 60 + m);
+    const a = await saveProblem(user, {
+      title: 'Valid Anagram',
+      platform: 'LeetCode',
+      problemUrl: '',
+      difficulty: 'EASY',
+      topicId,
+    });
+    const run = await startTarget(
+      user,
+      { target: `problem:${a.id}`, minutes: '25' },
+      day(0),
+    );
+    await execute(user, run.blockId, 'complete', '', day(15));
+    const session = await prisma.actualSession.findFirstOrThrow({
+      where: { taskId: run.blockId },
+    });
+    await prisma.dsaAttempt.create({
+      data: {
+        userId: user.id,
+        problemId,
+        requestId: randomUUID(),
+        confidenceAfter: 'GREEN',
+        solvedIndependently: 'YES',
+        attemptedAt: day(10),
+        actualSessionId: session.id,
+      },
+    });
+    expect(await finishedSession(user, run.blockId, a.id)).toEqual({
+      blockId: run.blockId,
+      minutes: 15,
+    });
+    await expect(
+      quickAttempt(
+        user,
+        {
+          problemId: a.id,
+          requestId: randomUUID(),
+          result: 'YES',
+          blockId: run.blockId,
+        },
+        day(16),
+      ),
+    ).resolves.toMatchObject({ durationMinutes: 15 });
   });
 });

@@ -152,10 +152,12 @@ describe.skipIf(!url)('practice owner scoping', () => {
     await expect(
       scheduleRevision(a, problemA, '2026-10-31', now),
     ).resolves.not.toThrow();
-    await markRevised(a, problemA);
-    await markRevised(a, problemA);
-    await markRevised(a, problemA);
-    await expect(markRevised(a, problemA)).rejects.toThrow(
+    // On the test's own clock (WI-154): Mark revised settles a passed step first, and with
+    // the real clock these days are gone.
+    await markRevised(a, problemA, undefined, now);
+    await markRevised(a, problemA, undefined, now);
+    await markRevised(a, problemA, undefined, now);
+    await expect(markRevised(a, problemA, undefined, now)).rejects.toThrow(
       'No revision is open',
     );
     // On the test's own clock, like the calls above: with the real clock this date passed on
@@ -173,9 +175,10 @@ describe.skipIf(!url)('practice owner scoping', () => {
       topicId,
     });
     await recordAttempt(a, attempt(p.id), now);
+    // On the test's own clock (WI-154), like the attempt above.
     const results = await Promise.allSettled([
-      markRevised(a, p.id, 1),
-      markRevised(a, p.id, 1),
+      markRevised(a, p.id, 1, now),
+      markRevised(a, p.id, 1, now),
     ]);
     const state = await prisma.dsaProblem.findUniqueOrThrow({
       where: { id: p.id },

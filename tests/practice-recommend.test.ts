@@ -37,6 +37,7 @@ const block = (
   start: new Date(Date.UTC(2026, 11, 4, hour)),
   running: false,
   recorded: 0,
+  paused: false,
   ...over,
 });
 
@@ -46,7 +47,7 @@ describe('the Practice recommendation (WI-152)', () => {
 
   it('puts a running session first, then a paused one, before anything planned', () => {
     const planned = block(problem('planned'), 9);
-    const paused = block(problem('paused'), 11, { recorded: 12 });
+    const paused = block(problem('paused'), 11, { recorded: 12, paused: true });
     const running = block(lesson('running'), 15, { running: true });
     expect(
       recommend({ blocks: [planned, paused, running], untimed: [], due, next }),
@@ -59,6 +60,31 @@ describe('the Practice recommendation (WI-152)', () => {
     expect(
       recommend({ blocks: [planned, paused], untimed: [], due, next }),
     ).toMatchObject({ reason: 'unfinished', id: 'paused', recorded: 12 });
+  });
+
+  it('a session paused under a minute is still paused: Resume, never "Planned today · Start" (WI-154)', () => {
+    // The audit paused at once: no whole minute recorded, and Practice offered Start.
+    const paused = block(problem('paused'), 9, { recorded: 0, paused: true });
+    const later = block(problem('later'), 11);
+    expect(
+      recommend({ blocks: [paused, later], untimed: [], due, next }),
+    ).toMatchObject({
+      reason: 'unfinished',
+      id: 'paused',
+      blockId: 'b-paused',
+      running: false,
+      paused: true,
+      recorded: 0,
+    });
+    // Before it was paused, the same goal is only planned.
+    expect(
+      recommend({
+        blocks: [block(problem('paused'), 9)],
+        untimed: [],
+        due,
+        next,
+      }),
+    ).toMatchObject({ reason: 'planned', paused: false });
   });
 
   it('then offers what is planned for today: the earliest goal, then one without a time', () => {

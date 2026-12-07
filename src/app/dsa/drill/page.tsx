@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
-import { owner } from '@/server/db';
+import { areaGate } from '@/features/areas/gate';
 import { dayKey } from '@/lib/time';
 import { dsaSnapshot } from '@/features/dsa/service';
 import { drillDeck } from '@/features/drills/deck';
@@ -26,7 +26,10 @@ export default async function Drill({
 }: {
   searchParams: Promise<{ topics?: string }>;
 }) {
-  const user = await owner();
+  // Practice off (WI-154): decided before any loader.
+  const gate = await areaGate('practice');
+  if (gate.off) return gate.off;
+  const user = gate.user;
   const { problems, topics } = await dsaSnapshot(user);
   const day = dayKey(new Date(), user.timezone);
   // A mixed set from the pattern coach (WI-106): the owner's last topics only, when they hold

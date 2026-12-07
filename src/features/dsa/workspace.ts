@@ -89,6 +89,8 @@ export type WorkProblem = {
   attemptsCount: number;
   nextRevisionAt: Date | null;
   revisionOutcomes: string[];
+  /** The ladder's first day (WI-094); a problem with one is due only on its step's own day. */
+  revisionStartedOn?: Date | null;
 };
 export type WorkLesson = {
   id: string;
@@ -104,8 +106,14 @@ export type WorkLesson = {
 export type WorkTopic = { id: string; name: string };
 
 const label = (d: Date) => d.toISOString().slice(0, 10);
+// A ladder step whose day has passed is missed, never due (WI-154), even before a write has
+// settled it; an older revision date without a ladder stays due until it is done.
 const problemDue = (p: WorkProblem, day: string) =>
-  p.attemptsCount > 0 && !!p.nextRevisionAt && label(p.nextRevisionAt) <= day;
+  p.attemptsCount > 0 &&
+  !!p.nextRevisionAt &&
+  (p.revisionStartedOn
+    ? label(p.nextRevisionAt) === day
+    : label(p.nextRevisionAt) <= day);
 const lessonDue = (l: WorkLesson, day: string) =>
   recalls(l.role) &&
   l.status === 'DONE' &&

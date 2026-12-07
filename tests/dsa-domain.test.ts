@@ -168,6 +168,47 @@ describe('The revision ladder (WI-094)', () => {
       ),
     ).toBe('unscheduled');
   });
+  it('never reads a passed step as due, even before a write has settled it (WI-154)', () => {
+    // Step 1 was due on 3 Nov and nothing settled it; it is read on 5 Nov.
+    const l = ladderState(started(), '2026-11-05');
+    expect(l.state).toBe('upcoming');
+    expect(l.step).toBe(2);
+    expect(l.due).toBe('2026-11-07');
+    expect(l.missed).toEqual([1]);
+    expect(l.steps.map((s) => s.outcome)).toEqual([
+      'missed',
+      'upcoming',
+      'upcoming',
+    ]);
+    expect(ladderLine(l, label)).toBe('2 of 3 · 11-07 · missed 1');
+    // The unsettled read and the settled one agree, day by day, and only a step's own day
+    // is ever due.
+    for (const day of [
+      '2026-11-02',
+      '2026-11-03',
+      '2026-11-04',
+      '2026-11-07',
+      '2026-11-08',
+      '2026-11-14',
+      '2026-11-15',
+      '2026-12-01',
+    ]) {
+      const raw = ladderState(started(), day);
+      const settled = ladderState(
+        { ...started(), ...(settleLadder(started(), day) ?? {}) },
+        day,
+      );
+      expect(raw).toEqual(settled);
+      expect(raw.steps.some((s) => s.outcome === 'due' && s.due < day)).toBe(
+        false,
+      );
+      if (raw.state === 'due') expect(raw.due).toBe(day);
+    }
+    // Every step gone by: the ladder is finished, all missed, and nothing is due.
+    const late = ladderState(started(), '2026-11-20');
+    expect(late.state).toBe('finished');
+    expect(ladderLine(late, label)).toBe('Missed 3 of 3');
+  });
   it('a problem attempted before the ladder, or never, has no steps', () => {
     expect(
       ladderState(

@@ -459,6 +459,29 @@ describe('the Practice view model', () => {
       expect(w.due.lessons.map((l) => l.id)).toEqual(['l1']);
     }
   });
+  it('never lists a ladder step whose day has passed as due (WI-154)', () => {
+    // Step 1 of a ladder started on 26 Nov was due on 29 Nov; nothing settled it yet.
+    const lapsed = problem({
+      id: 'lapsed',
+      attemptsCount: 1,
+      revisionStartedOn: new Date('2026-11-26'),
+      nextRevisionAt: new Date('2026-11-29'),
+    });
+    // A revision date set before the ladder existed stays due until it is done.
+    const legacy = problem({
+      id: 'legacy',
+      attemptsCount: 1,
+      nextRevisionAt: new Date('2026-11-29'),
+    });
+    const today = problem({
+      id: 'today',
+      attemptsCount: 1,
+      revisionStartedOn: new Date('2026-11-28'),
+      nextRevisionAt: new Date(day),
+    });
+    const w = view({ problems: [lapsed, legacy, today] });
+    expect(w.due.problems.map((p) => p.id).sort()).toEqual(['legacy', 'today']);
+  });
   it('offers one next action: the next lesson not done, then the next problem not tried', () => {
     expect(view().next).toMatchObject({ kind: 'lesson', id: 'f1' });
     const done = lessons.map((l) => ({ ...l, status: 'DONE' as const }));

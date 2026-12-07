@@ -1,7 +1,7 @@
 import { RumiPose } from '@/features/agent/pose';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
-import { owner } from '@/server/db';
+import { areaGate } from '@/features/areas/gate';
 import { dsaSnapshot } from '@/features/dsa/service';
 import {
   ladderLine,
@@ -27,6 +27,7 @@ import {
   PHASE_PURPOSE,
   lessonOrder,
   patternLabel,
+  patternMeta,
   type Phase,
 } from '@/features/dsa/manifest';
 import {
@@ -47,6 +48,7 @@ import { Disclosure } from '@/components/disclosure';
 import { PanelButton, SidePanel } from '@/components/side-panel';
 import { UtilityMenu } from '@/components/utility-menu';
 import { dayKey, hhmm } from '@/lib/time';
+import { recordedText } from '@/features/schedule/row';
 import { cn } from '@/lib/utils';
 import { resourceUrl } from '@/lib/validation';
 import { formatInTimeZone } from 'date-fns-tz';
@@ -110,7 +112,10 @@ export default async function Dsa({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
-  const user = await owner(),
+  // Practice off (WI-154): decided before any loader, so nothing is read or sent.
+  const gate = await areaGate('practice');
+  if (gate.off) return gate.off;
+  const user = gate.user,
     query = await searchParams,
     now = new Date(),
     day = dayKey(now, user.timezone);
@@ -318,7 +323,8 @@ export default async function Dsa({
     : rec.reason === 'unfinished'
       ? rec.running
         ? 'Continue · session running'
-        : `Continue · ${rec.recorded} min so far`
+        : // Paused, as the running card says it (WI-154), even under a minute.
+          `Paused · ${recordedText(rec.recorded)} so far`
       : rec.reason === 'planned'
         ? rec.start
           ? `Planned today · ${hhmm(rec.start, user.timezone)}`
@@ -650,7 +656,12 @@ export default async function Dsa({
                         </ActionForm>
                       }
                       <Disclosure variant="link" label="Edit">
-                        <TopicForm topic={t} currentId={currentTopic?.id} />
+                        {/* A curriculum pattern keeps its name (WI-154). */}
+                        <TopicForm
+                          topic={t}
+                          currentId={currentTopic?.id}
+                          curriculum={!!patternMeta(t.name)}
+                        />
                       </Disclosure>
                     </span>
                   </li>

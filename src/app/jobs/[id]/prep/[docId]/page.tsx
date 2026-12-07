@@ -3,7 +3,7 @@ import { RumiPose } from '@/features/agent/pose';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
-import { owner } from '@/server/db';
+import { areaGate } from '@/features/areas/gate';
 import { dayKey, shortDate } from '@/lib/time';
 import { Disclosure } from '@/components/disclosure';
 import { ActionForm } from '@/components/action-form';
@@ -64,7 +64,10 @@ export default async function PrepDocPage({
 }: {
   params: Promise<{ id: string; docId: string }>;
 }) {
-  const user = await owner();
+  // Jobs off (WI-154): decided before any loader, so nothing is read or sent.
+  const gate = await areaGate('jobs');
+  if (gate.off) return gate.off;
+  const user = gate.user;
   const { id, docId } = await params;
   const row = await prepDoc(user, docId);
   if (!row || row.applicationId !== id) notFound();

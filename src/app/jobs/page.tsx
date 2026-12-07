@@ -1,7 +1,7 @@
 import { RumiPose } from '@/features/agent/pose';
 import Link from 'next/link';
 import { groupLabel } from '@/features/schedule/block-row';
-import { owner } from '@/server/db';
+import { areaGate } from '@/features/areas/gate';
 import { dayKey, hhmm, shortDate, weekdayDate } from '@/lib/time';
 import { funnelSnapshot, jobSnapshot } from '@/features/jobs/service';
 import { FUNNEL_STEPS } from '@/features/jobs/funnel';
@@ -87,7 +87,10 @@ export default async function Jobs({
     funnel?: string;
   }>;
 }) {
-  const user = await owner(),
+  // Jobs off (WI-154): decided before any loader, so nothing is read or sent.
+  const gate = await areaGate('jobs');
+  if (gate.off) return gate.off;
+  const user = gate.user,
     now = new Date(),
     zone = user.timezone,
     today = dayKey(now, zone),

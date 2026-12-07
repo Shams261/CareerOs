@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { owner } from '@/server/db';
+import { areaGate, areaOffTitle } from '@/features/areas/gate';
 import { applicationDetail } from '@/features/jobs/service';
 import { applicationPage } from '@/features/jobs/page-data';
 import { ApplicationHead } from '@/features/jobs/application/head';
@@ -14,7 +14,11 @@ export async function generateMetadata({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const [user, { id }] = await Promise.all([owner(), params]);
+  // Jobs off (WI-154): the tab says so, and nothing is read.
+  const gate = await areaGate('jobs');
+  if (gate.off) return areaOffTitle('jobs');
+  const user = gate.user,
+    { id } = await params;
   const app = await applicationDetail(user, id);
   if (!app) notFound();
   return { title: `${app.company} · Jobs` };
@@ -26,7 +30,10 @@ export default async function Application({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const user = await owner(),
+  // Jobs off (WI-154): decided before any loader, so nothing is read or sent.
+  const gate = await areaGate('jobs');
+  if (gate.off) return gate.off;
+  const user = gate.user,
     { id } = await params;
   const v = await applicationPage(user, id, new Date());
   if (!v) notFound();

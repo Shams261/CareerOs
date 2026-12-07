@@ -12,7 +12,8 @@ import { notFound } from 'next/navigation';
 import { randomUUID } from 'node:crypto';
 import { formatInTimeZone } from 'date-fns-tz';
 import { ExternalLink, ArrowLeft, ArrowRight } from 'lucide-react';
-import { owner } from '@/server/db';
+import { areaGate, areaOffTitle } from '@/features/areas/gate';
+import { areasOf } from '@/features/areas/domain';
 import { InterviewMentions } from '@/features/jobs/summary';
 import {
   ProblemForm,
@@ -24,9 +25,9 @@ import {
   ladderLine,
   ladderState,
   problemNoteLine,
+  sessionServes,
   solvedText,
 } from '@/features/dsa/domain';
-import { isDsa } from '@/lib/categories';
 import { RevisionLadder } from '@/features/dsa/ladder';
 import { resourceUrl } from '@/lib/validation';
 import { dayKey, shortDate } from '@/lib/time';
@@ -77,7 +78,11 @@ export async function generateMetadata({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const [user, { id }] = await Promise.all([owner(), params]);
+  // Practice off (WI-154): the tab says so, and nothing is read.
+  const gate = await areaGate('practice');
+  if (gate.off) return areaOffTitle('practice');
+  const user = gate.user,
+    { id } = await params;
   const p = await problemName(user, id);
   if (!p) notFound();
   return { title: `${p.title} · Practice` };
@@ -97,11 +102,14 @@ export default async function Problem({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ from?: string; block?: string }>;
 }) {
-  const user = await owner(),
+  // Practice off (WI-154): decided before any loader, so nothing is read or sent.
+  const gate = await areaGate('practice');
+  if (gate.off) return gate.off;
+  const user = gate.user,
     { id } = await params,
     { from, block: finishedBlock } = await searchParams,
     now = new Date();
-  const page = await problemPage(user, id, from);
+  const page = await problemPage(user, id, from, now);
   if (!page) notFound();
   // Focus sends the owner here after a session for this problem (WI-149).
   const finished = await finishedSession(user, finishedBlock, id);
@@ -109,8 +117,9 @@ export default async function Problem({
   const date = (d: Date | null) =>
     d ? formatInTimeZone(d, user.timezone, 'd MMM yyyy · HH:mm') : 'Not yet';
   const legacy = p.attemptsCount - p.attempts.length;
+  // The running session's minutes only when it is this problem's time (WI-154).
   const defaultMinutes =
-    running && isDsa(running.category)
+    running && sessionServes(running, p.id)
       ? Math.max(1, Math.round((+now - +running.startedAt) / 60000))
       : null;
   const validUrl = resourceUrl.safeParse(p.problemUrl).success;
@@ -426,7 +435,10 @@ export default async function Problem({
       {traceForTopic(p.topic.name) && (
         <WatchItRun kind={traceForTopic(p.topic.name)!} />
       )}
-      <InterviewMentions userId={user.id} dsaProblemId={p.id} />
+      {/* Jobs off (WI-154): its mentions are neither read nor linked to. */}
+      {areasOf(user).jobs && (
+        <InterviewMentions userId={user.id} dsaProblemId={p.id} />
+      )}
     </>
   );
 }

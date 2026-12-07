@@ -10,13 +10,18 @@ import {
   attemptInput,
   ladderState,
   markRevised as revisedData,
+  SESSION_FOR_SELECT,
+  sessionServes,
   settleLadder,
   startLadder,
 } from './domain';
-import { isDsa } from '@/lib/categories';
 import { followPractice } from '@/features/roadmap/follow';
 import { fulfilFromAttemptIn } from '@/features/week/service';
 import type { Prisma } from '@/generated/prisma/client';
+import { UserError } from '@/lib/action-error';
+import { patternMeta } from './manifest';
+/** Whether a topic is one of the curriculum's patterns, which the manifest finds by name. */
+const curriculumPattern = (name: string) => !!patternMeta(name);
 async function ownedProblem(
   tx: Prisma.TransactionClient,
   userId: string,
@@ -52,8 +57,14 @@ export async function saveTopic(user: ScheduleUser, raw: unknown) {
     );
   return locked(user.id, async (tx) => {
     const { id, current, ...fields } = data;
-    if (id && !(await tx.dsaTopic.findUnique({ where: { id } })))
-      throw new Error('Topic not found.');
+    const found = id ? await tx.dsaTopic.findUnique({ where: { id } }) : null;
+    if (id && !found) throw new Error('Topic not found.');
+    // A pattern of the curriculum is found by its name (ADR-032): a shared row is never
+    // renamed, or the manifest would lose it (WI-154). Its label comes from the manifest.
+    if (found && fields.name !== found.name && curriculumPattern(found.name))
+      throw new UserError(
+        "This pattern's name comes from the curriculum and can't be changed.",
+      );
     const topic = id
       ? await tx.dsaTopic.update({ where: { id }, data: fields })
       : await tx.dsaTopic.create({ data: fields });
@@ -166,13 +177,17 @@ export async function recordAttemptIn(
       );
     return prior;
   }
-  // The session the attempt names when it is the owner's; else a DSA session running now.
+  // The session the attempt names when it is the owner's; else the session running now. Its
+  // time is this problem's only when its block is for this problem, or for nothing and DSA
+  // work (WI-154): an attempt on one problem never takes the session running for another.
   const session = sessionId
     ? await tx.actualSession.findFirst({
         where: { id: sessionId, userId: user.id },
+        select: { id: true, ...SESSION_FOR_SELECT },
       })
     : await tx.actualSession.findFirst({
         where: { userId: user.id, endedAt: null, startedAt: { lte: now } },
+        select: { id: true, ...SESSION_FOR_SELECT },
       });
   const attempt = await tx.dsaAttempt.create({
     data: {
@@ -180,15 +195,20 @@ export async function recordAttemptIn(
       userId: user.id,
       attemptedAt: now,
       confidenceBefore: problem.attemptsCount ? problem.confidence : null,
-      actualSessionId: session && isDsa(session.category) ? session.id : null,
+      actualSessionId:
+        session && sessionServes(session, problem.id) ? session.id : null,
     },
   });
   // The ladder (WI-094, WI-095): an attempt on a step's day counts as that revision; before
   // the day it is only an attempt and the ladder keeps its days; with no ladder, or a
-  // finished one, it starts one from today. The confidence sets no date.
+  // finished one, it starts one from today. The confidence sets no date. A step whose day
+  // has passed is settled as missed first, here under the lock (WI-154), so a late attempt
+  // never counts as a revision that was missed.
   const today = dayKey(now, user.timezone);
+  const settled = settleLadder(problem, today);
+  const current = settled ? { ...problem, ...settled } : problem;
   const ladder = ladderState(
-    { ...problem, attemptsCount: problem.attemptsCount + 1 },
+    { ...current, attemptsCount: problem.attemptsCount + 1 },
     today,
   );
   await tx.dsaProblem.update({
@@ -197,8 +217,9 @@ export async function recordAttemptIn(
       confidence: input.confidenceAfter,
       lastAttemptedAt: now,
       attemptsCount: { increment: 1 },
+      ...settled,
       ...(ladder.state === 'due'
-        ? revisedData(problem)
+        ? revisedData(current)
         : ladder.state === 'upcoming'
           ? {}
           : startLadder(today)),
@@ -264,19 +285,31 @@ export async function markRevised(
   user: ScheduleUser,
   id: string,
   step?: number,
+  now = new Date(),
 ) {
+  const today = dayKey(now, user.timezone);
   return locked(user.id, async (tx) => {
-    const p = await ownedProblem(tx, user.id, id);
+    const stored = await ownedProblem(tx, user.id, id);
+    // A step whose day has passed is missed, settled here under the lock (WI-154): it is
+    // never marked revised late, and the open step is the one after it.
+    const settled = settleLadder(stored, today);
+    const p = settled ? { ...stored, ...settled } : stored;
     if (step !== undefined && p.revisionOutcomes.length !== step - 1)
       throw new Error(
-        p.revisionOutcomes.length >= step
-          ? `Revision ${step} is already marked.`
-          : 'That revision is not open yet.',
+        p.revisionOutcomes[step - 1] === 'missed' &&
+          stored.revisionOutcomes.length < step
+          ? `Revision ${step} was missed: its day has passed.`
+          : p.revisionOutcomes.length >= step
+            ? `Revision ${step} is already marked.`
+            : 'That revision is not open yet.',
       );
-    await tx.dsaProblem.update({ where: { id }, data: revisedData(p) });
+    await tx.dsaProblem.update({
+      where: { id },
+      data: { ...settled, ...revisedData(p) },
+    });
     return ladderState(
       await tx.dsaProblem.findUniqueOrThrow({ where: { id } }),
-      dayKey(new Date(), user.timezone),
+      today,
     );
   });
 }
