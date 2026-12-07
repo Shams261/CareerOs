@@ -31,9 +31,6 @@ const ALLOWED: Record<string, string> = {
   // Practice's own pages: they exist only while Practice presents the curriculum.
   'app/dsa/page.tsx': 'Practice links to its own lessons',
   'features/dsa/practice-view.ts': 'Practice links to its own lessons',
-  'features/dsa/lesson-list.tsx': 'a lesson page replaces its own address',
-  // A command's `press` names the row on the page, not an address.
-  'features/command/service.ts': 'DOM selectors of an open item',
 };
 
 describe('roadmap item links (WI-158, ARCH-10)', () => {

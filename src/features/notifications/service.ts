@@ -1,4 +1,5 @@
 import 'server-only';
+import { dueItemWhere } from '@/features/roadmap/ladder';
 import { db } from '@/server/db';
 import { dayKey, hhmm, repeatedInstant, weekdayDate } from '@/lib/time';
 import { reminderKey } from './domain';
@@ -133,12 +134,17 @@ export async function processNotifications(now = new Date()) {
             tx.roadmapItem.count({
               where: {
                 userId: user.id,
-                status: 'DONE',
-                nextRevisionAt: { lte: new Date(reviewDay) },
-                roadmap: {
-                  archivedAt: null,
-                  ...(user.practiceOn ? {} : { surface: 'ROADMAP' as const }),
-                },
+                // The one rule (WI-159, ADR-040): nothing on a roadmap whose revision is off.
+                ...dueItemWhere(reviewDay),
+                AND: [
+                  {
+                    roadmap: {
+                      ...(user.practiceOn
+                        ? {}
+                        : { surface: 'ROADMAP' as const }),
+                    },
+                  },
+                ],
               },
             }),
             tx.learningTopic.count({

@@ -44,8 +44,7 @@ const RATING_CLEAR = ui(
   'look:font-medium look:text-ink-2 look:has-[input:checked]:border-border look:has-[input:checked]:bg-subtle look:has-[input:checked]:text-ink',
 );
 /** A goal's form: its fields close together. */
-export const BLOCK_FORM =
-  'look:[&>[data-ui~=form-grid]]:mb-0.5 look:[&>label]:mb-0.5';
+const BLOCK_FORM = 'look:[&>[data-ui~=form-grid]]:mb-0.5 look:[&>label]:mb-0.5';
 export type GoalOption = { id: string; title: string };
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 /**

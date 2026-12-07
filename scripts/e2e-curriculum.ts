@@ -1,4 +1,4 @@
-import { PrismaClient } from '../src/generated/prisma/client';
+import { Prisma, PrismaClient } from '../src/generated/prisma/client';
 import { createPgAdapter } from '../src/lib/database';
 import { E2E_DATABASE_URL } from '../e2e/env';
 import { importBundle } from './lib/roadmap-import';
@@ -30,6 +30,47 @@ async function main() {
     await importBundle(prisma, {
       ...practiceBundle,
       roadmaps: [...practiceBundle.roadmaps, PSE_ROADMAP],
+    });
+    // WI-159: the published curriculum, so Roadmap can offer the one roadmap the workspace
+    // does not have yet ("Add a ready roadmap"); the others are here already.
+    const published = {
+      ...practiceBundle,
+      roadmaps: [
+        ...practiceBundle.roadmaps,
+        PSE_ROADMAP,
+        {
+          title: 'Interview stories',
+          description: 'A story for each common behavioural question.',
+          sections: [
+            {
+              name: 'Stories',
+              items: [
+                {
+                  slug: 'story-conflict',
+                  title: 'A disagreement with a teammate',
+                  kind: 'CONCEPT' as const,
+                  priority: 2 as const,
+                },
+                {
+                  slug: 'story-failure',
+                  title: 'A project that failed',
+                  kind: 'CONCEPT' as const,
+                  priority: 2 as const,
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    await prisma.curriculumBundle.upsert({
+      where: { id: 'default' },
+      create: {
+        id: 'default',
+        builtAt: new Date(published.builtAt),
+        payload: published as unknown as Prisma.InputJsonValue,
+      },
+      update: { payload: published as unknown as Prisma.InputJsonValue },
     });
     const owner = await prisma.user.findFirstOrThrow({ select: { id: true } });
     const cut = await prisma.$transaction(

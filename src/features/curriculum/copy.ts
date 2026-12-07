@@ -33,8 +33,30 @@ const STUDY_AI_OFF = new Set(['Behavioural and resume']);
 export async function copyCurriculum(
   tx: Prisma.TransactionClient,
   userId: string,
-  bundle: Bundle,
+  whole: Bundle,
+  /**
+   * WI-159 (the owner's decision 5): one ready roadmap, by its title in the bundle. Only that
+   * roadmap and its items are copied; the DSA topics and problems come only with the DSA
+   * curriculum. Absent (Restore): everything.
+   */
+  only?: string,
 ): Promise<CopyReport> {
+  const roadmapsWanted = only
+    ? whole.roadmaps.filter((r) => r.title === only)
+    : whole.roadmaps;
+  if (only && !roadmapsWanted.length)
+    throw new Error('That roadmap is not in the published curriculum.');
+  // The DSA curriculum's own steps (the manifest, Practice) run only with it; a roadmap whose
+  // items name a pattern or a problem brings those along so its links hold.
+  const withDsa = !only || roadmapsWanted.some((r) => isDsaCurriculum(r));
+  const linked = roadmapsWanted.some((r) =>
+    r.sections.some((s) => s.items.some((i) => i.dsaTopic || i.problemUrl)),
+  );
+  const bundle: Bundle = {
+    ...whole,
+    roadmaps: roadmapsWanted,
+    dsa: withDsa || linked ? whole.dsa : { topics: [], problems: [] },
+  };
   const report: CopyReport = {
     topics: 0,
     problems: 0,
@@ -222,6 +244,7 @@ export async function copyCurriculum(
 
   // Problem items take their status from Practice (WI-046, ADR-025).
   await followPractice(tx, userId);
+  if (!withDsa) return report;
   // WI-147: the Practice manifest fills what is empty (phases, lesson roles, the roadmap's
   // key). A workspace that had no DSA curriculum before this copy starts with it in Practice;
   // one that had it keeps whatever the owner's switch says, so Restore never undoes a

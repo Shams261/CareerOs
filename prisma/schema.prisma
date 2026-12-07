@@ -1061,6 +1061,9 @@ model Roadmap {
   key            String?
   /// WI-147: PRACTICE presents this roadmap's items inside Practice and hides it from Roadmap.
   surface        RoadmapSurface @default(ROADMAP)
+  /// WI-159 (ADR-040): the owner's switch "Revise items after Done". Off: nothing on this
+  /// roadmap is due anywhere. On: Done starts the ladder of +3, +7 and +14 days.
+  revisionOn     Boolean        @default(false)
   createdAt      DateTime       @default(now()) @db.Timestamptz(3)
   updatedAt      DateTime       @updatedAt @db.Timestamptz(3)
   items          RoadmapItem[]
@@ -1070,49 +1073,54 @@ model Roadmap {
 }
 
 model RoadmapItem {
-  weekGoals        WeekGoal[]
-  id               String            @id @default(cuid())
-  userId           String
-  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  roadmapId        String
-  roadmap          Roadmap           @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
-  section          String
-  kind             RoadmapItemKind   @default(CONCEPT)
-  title            String
+  weekGoals         WeekGoal[]
+  id                String            @id @default(cuid())
+  userId            String
+  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  roadmapId         String
+  roadmap           Roadmap           @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
+  section           String
+  kind              RoadmapItemKind   @default(CONCEPT)
+  title             String
   /// Import key within a roadmap (bundle slug); owner-added items have none.
-  slug             String?
+  slug              String?
   /// What to cover; the owner's revision notes live in `notes`.
-  scope            String?           @db.Text
+  scope             String?           @db.Text
   /// What "done" means for this item.
-  checkpoint       String?           @db.Text
+  checkpoint        String?           @db.Text
   /// 1 = P0, 2 = P1, 3 = P2.
-  priority         Int               @default(2)
-  estimateMinutes  Int?
+  priority          Int               @default(2)
+  estimateMinutes   Int?
   /// Curated starting points `[{ label, url, kind? }]`; read-only in the app.
-  references       Json?
+  references        Json?
   /// Where the item came from ("Backend week 3", "DSA Pattern Bible ch. 5").
-  sourceRef        String?
-  notes            String?           @db.Text
-  url              String?
-  status           RoadmapItemStatus @default(NOT_STARTED)
-  completedAt      DateTime?         @db.Timestamptz(3)
-  /// Spaced revision after Done: stage 1 → 7 days, 2 → 14, 3 → 30, then 60. A calendar label.
-  nextRevisionAt   DateTime?         @db.Date
-  revisionStage    Int               @default(0)
-  lastRevisedAt    DateTime?         @db.Timestamptz(3)
-  askedInInterview Boolean           @default(false)
-  askedNote        String?
-  ordering         Int               @default(0)
-  learningTopicId  String?
-  learningTopic    LearningTopic?    @relation(fields: [learningTopicId], references: [id], onDelete: SetNull)
-  dsaProblemId     String?
-  dsaProblem       DsaProblem?       @relation(fields: [dsaProblemId], references: [id], onDelete: SetNull)
-  dsaTopicId       String?
-  dsaTopic         DsaTopic?         @relation(fields: [dsaTopicId], references: [id], onDelete: SetNull)
+  sourceRef         String?
+  notes             String?           @db.Text
+  url               String?
+  status            RoadmapItemStatus @default(NOT_STARTED)
+  completedAt       DateTime?         @db.Timestamptz(3)
+  /// The earliest revision step not completed, a calendar label (WI-159: the ladder keeps it in
+  /// step, so the index and its readers still work). Before WI-159: the 7/14/30/60 schedule.
+  nextRevisionAt    DateTime?         @db.Date
+  revisionStage     Int               @default(0)
+  lastRevisedAt     DateTime?         @db.Timestamptz(3)
+  /// WI-159 (ADR-040): the day the revision ladder started (the day of Done). Null: no ladder.
+  revisionStartedOn DateTime?         @db.Date
+  /// WI-159: the three steps' status set by the owner, "done" or "", as Practice's problems.
+  revisionOutcomes  String[]          @default([])
+  askedInInterview  Boolean           @default(false)
+  askedNote         String?
+  ordering          Int               @default(0)
+  learningTopicId   String?
+  learningTopic     LearningTopic?    @relation(fields: [learningTopicId], references: [id], onDelete: SetNull)
+  dsaProblemId      String?
+  dsaProblem        DsaProblem?       @relation(fields: [dsaProblemId], references: [id], onDelete: SetNull)
+  dsaTopicId        String?
+  dsaTopic          DsaTopic?         @relation(fields: [dsaTopicId], references: [id], onDelete: SetNull)
   /// WI-147: the item's role inside Practice; null outside the DSA curriculum.
-  practiceRole     PracticeRole?
-  createdAt        DateTime          @default(now()) @db.Timestamptz(3)
-  updatedAt        DateTime          @updatedAt @db.Timestamptz(3)
+  practiceRole      PracticeRole?
+  createdAt         DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime          @updatedAt @db.Timestamptz(3)
 
   revisionCards RevisionCard[]
   timeBlocks    TimeBlock[]
@@ -1374,7 +1382,7 @@ model NoticedAnswer {
 }
 
 /// The default curriculum (WI-064): the owner's roadmap bundle, published once with
-/// `pnpm curriculum:publish` and copied into a workspace on its first sign-in or on Restore.
+/// `pnpm curriculum:publish`; a workspace adds its roadmaps one by one (WI-159) or all on Restore.
 /// One row (`id = "default"`); the material lives here, never in the public repository.
 model CurriculumBundle {
   id          String   @id

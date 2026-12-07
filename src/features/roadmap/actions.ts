@@ -1,8 +1,8 @@
 'use server';
+import { redirect } from 'next/navigation';
 import { runAction } from '@/server/action';
 import { owner } from '@/server/db';
 import type { ActionState } from '@/lib/action-state';
-import { dayKey } from '@/lib/time';
 import { doneMessage } from './domain';
 import { itemStatePayload, removedItemPayload } from './undo';
 import {
@@ -13,6 +13,8 @@ import {
   saveItemAskedNote,
   saveItemNotes,
   saveRoadmap,
+  setItemRevisionStep,
+  setRoadmapRevision,
 } from './service';
 
 type Done = string | { message: string; undo?: ActionState['undo'] };
@@ -25,14 +27,42 @@ export async function goalAction(_s: ActionState, f: FormData) {
   });
 }
 export async function roadmapAction(_s: ActionState, f: FormData) {
-  return perform(async () => {
-    await saveRoadmap(await owner(), {
+  let made = '';
+  const saved = await perform(async () => {
+    const roadmap = await saveRoadmap(await owner(), {
       ...Object.fromEntries(f),
       archived: f.get('archived') === 'on',
       // The switch is on the edit form only; a new roadmap starts with Study AI off.
       studyAi: f.get('id') ? f.get('studyAi') === 'on' : undefined,
+      // "Revise items after Done" is on both forms (WI-159, ADR-040).
+      revisionOn: f.get('revisionOn') === 'on',
     });
+    if (!f.get('id')) made = roadmap.id;
     return f.get('id') ? 'Roadmap saved.' : 'Roadmap added.';
+  });
+  // A new roadmap opens as its own page with Add items open (WI-159, Y). The redirect stays
+  // outside `perform`, which would catch it.
+  if (!saved.ok || !made) return saved;
+  redirect(`/roadmap/${made}#add-items`);
+}
+/** The roadmap's ⋯: "Revise items after Done" on or off (WI-159, ADR-040). */
+export async function roadmapRevisionAction(_s: ActionState, f: FormData) {
+  return perform(async () => {
+    const on = f.get('on') === 'true';
+    const r = await setRoadmapRevision(await owner(), { id: f.get('id'), on });
+    if (!on) return 'Revision is off for this roadmap.';
+    return r.started
+      ? `Revision is on. ${r.started} done item${r.started === 1 ? '' : 's'} got revision dates.`
+      : 'Revision is on: Done starts revision dates.';
+  });
+}
+/** One revision step set Completed or Not completed (WI-159): the owner's select. */
+export async function itemRevisionStepAction(_s: ActionState, f: FormData) {
+  return perform(async () => {
+    const r = await setItemRevisionStep(await owner(), Object.fromEntries(f));
+    return r.done
+      ? `Revision ${r.step} completed.`
+      : `Revision ${r.step} not completed.`;
   });
 }
 export async function bulkItemsAction(_s: ActionState, f: FormData) {
@@ -93,12 +123,14 @@ export async function itemOpAction(_s: ActionState, f: FormData) {
           op === 'unstart'
             ? 'Back to not started.'
             : op === 'done'
-              ? doneMessage(item, dayKey(new Date(), user.timezone))
+              ? doneMessage('ladderFrom' in done ? done.ladderFrom : null)
               : op === 'revised'
-                ? 'Revision recorded; the next one is scheduled.'
-                : item.nextRevisionAt
-                  ? 'Reopened; the revision schedule is cleared.'
-                  : 'Reopened.',
+                ? 'step' in done && done.step
+                  ? `Revision ${done.step} completed.`
+                  : 'Nothing is due for revision on this item today.'
+                : item.revisionStartedOn || item.nextRevisionAt
+                  ? 'Not done; its revision dates are cleared.'
+                  : 'Not done.',
         undo: {
           kind: 'restore-roadmap-state',
           payload: {

@@ -8,7 +8,8 @@ vi.mock('@/server/db', () => ({ db: () => client.value }));
 import type { Bundle } from '../src/features/curriculum/bundle';
 import { copyCurriculum } from '../src/features/curriculum/copy';
 import {
-  ensureCurriculum,
+  addReadyRoadmap,
+  readyRoadmaps,
   restoreCurriculum,
 } from '../src/features/curriculum/service';
 import { deleteRoadmap } from '../src/features/deletes/service';
@@ -169,8 +170,8 @@ describe.skipIf(!url)('Default curriculum (WI-064)', () => {
       where: { roadmapId: design.id, slug: 'caching' },
     });
     expect([kept.status, kept.notes]).toEqual(['DONE', 'mine']);
-    // A workspace that already has the curriculum is not copied again on sign-in.
-    expect(await ensureCurriculum(user.id)).toBeNull();
+    // A workspace that has the curriculum is offered none of it again (WI-159).
+    expect(await readyRoadmaps(user)).toEqual([]);
   });
 
   it('archives a default roadmap but never deletes it', async () => {
@@ -182,21 +183,73 @@ describe.skipIf(!url)('Default curriculum (WI-064)', () => {
     );
   });
 
-  it('copies the published curriculum into a new workspace on its first sign-in', async () => {
+  // WI-159 (the owner's decision 5): sign-in no longer copies the curriculum. A new workspace
+  // starts with no roadmaps and adds the ready ones it wants, one at a time.
+  it('offers the published roadmaps to a new workspace and adds one on Add, once, for that owner only', async () => {
     const fresh = { id: `cur-${randomUUID()}`, timezone: 'America/Toronto' };
-    await prisma.user.create({
-      data: { id: fresh.id, email: `${fresh.id}@example.com`, name: 'F' },
-    });
-    try {
-      expect(await ensureCurriculum(fresh.id)).toMatchObject({
-        roadmaps: 2,
-        items: 3,
-        problems: 1,
+    const other = { id: `cur-${randomUUID()}`, timezone: 'America/Toronto' };
+    for (const u of [fresh, other])
+      await prisma.user.create({
+        data: { id: u.id, email: `${u.id}@example.com`, name: 'F' },
       });
-      expect(await ensureCurriculum(fresh.id)).toBeNull();
+    try {
+      expect(await prisma.roadmap.count({ where: { userId: fresh.id } })).toBe(
+        0,
+      );
+      expect(await readyRoadmaps(fresh)).toEqual([
+        {
+          title: `DSA patterns ${tag}`,
+          description: null,
+          items: 2,
+          dsa: false,
+        },
+        {
+          title: `System design ${tag}`,
+          description: null,
+          items: 1,
+          dsa: false,
+        },
+      ]);
+      expect(
+        await addReadyRoadmap(fresh, { title: `System design ${tag}` }),
+      ).toMatchObject({ roadmaps: 1, items: 1, problems: 0 });
+      // A second press, or a double submit, adds nothing.
+      const twice = await Promise.all([
+        addReadyRoadmap(fresh, { title: `System design ${tag}` }),
+        addReadyRoadmap(fresh, { title: `System design ${tag}` }),
+      ]);
+      expect(twice.map((r) => [r.roadmaps, r.items])).toEqual([
+        [0, 0],
+        [0, 0],
+      ]);
+      expect(
+        await prisma.roadmap.findMany({
+          where: { userId: fresh.id },
+          select: { title: true, curriculum: true, goalId: true },
+        }),
+      ).toEqual([
+        { title: `System design ${tag}`, curriculum: true, goalId: null },
+      ]);
+      expect((await readyRoadmaps(fresh)).map((r) => r.title)).toEqual([
+        `DSA patterns ${tag}`,
+      ]);
+      // A roadmap whose items name a problem brings the problem with it.
+      expect(
+        await addReadyRoadmap(fresh, { title: `DSA patterns ${tag}` }),
+      ).toMatchObject({ roadmaps: 1, items: 2, problems: 1 });
+      // The other owner is untouched, and still offered both.
+      expect(await prisma.roadmap.count({ where: { userId: other.id } })).toBe(
+        0,
+      );
+      expect(await readyRoadmaps(other)).toHaveLength(2);
+      await expect(
+        addReadyRoadmap(fresh, { title: 'Not in the bundle' }),
+      ).rejects.toThrow('not in the published curriculum');
     } finally {
-      await prisma.dsaProblem.deleteMany({ where: { userId: fresh.id } });
-      await prisma.user.delete({ where: { id: fresh.id } });
+      for (const u of [fresh, other]) {
+        await prisma.dsaProblem.deleteMany({ where: { userId: u.id } });
+        await prisma.user.delete({ where: { id: u.id } });
+      }
     }
   });
 

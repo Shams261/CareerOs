@@ -8,6 +8,10 @@ import type { RoadmapItem } from '@/generated/prisma/client';
 const iso = (d: Date | null) => d?.toISOString() ?? null;
 const day = (d: Date | null) => d?.toISOString().slice(0, 10) ?? null;
 
+/** The stored slots as the restore takes them: "done" or "", three at most. */
+const ladderOutcomes = (o: string[]) =>
+  o.slice(0, 3).map((x) => (x === 'done' ? 'done' : ''));
+
 /** An item's marks and schedule as they were before a change of state. */
 export const itemStatePayload = (item: RoadmapItem) => ({
   id: item.id,
@@ -16,6 +20,9 @@ export const itemStatePayload = (item: RoadmapItem) => ({
   nextRevisionAt: day(item.nextRevisionAt),
   revisionStage: item.revisionStage,
   lastRevisedAt: iso(item.lastRevisedAt),
+  // The ladder as it was (WI-159): Undo of a Reopen brings back its steps.
+  revisionStartedOn: day(item.revisionStartedOn),
+  revisionOutcomes: ladderOutcomes(item.revisionOutcomes),
 });
 
 /**
@@ -54,6 +61,8 @@ export function removedItemPayload(
     nextRevisionAt: day(item.nextRevisionAt),
     revisionStage: item.revisionStage,
     lastRevisedAt: iso(item.lastRevisedAt),
+    revisionStartedOn: day(item.revisionStartedOn),
+    revisionOutcomes: ladderOutcomes(item.revisionOutcomes),
     status: item.status,
     completedAt: iso(item.completedAt),
     askedInInterview: item.askedInInterview,

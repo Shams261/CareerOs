@@ -14,7 +14,7 @@ import { buttonProps } from '@/components/ui/button-class';
 
 /** The list under the ⋯: a floating card of rows, against the button's right edge. */
 const LIST =
-  'look:absolute look:top-[calc(100%+6px)] look:right-0 look:z-[25] look:flex look:min-w-[220px] look:flex-col look:items-stretch look:rounded-[12px] look:border look:border-border look:bg-surface look:p-1.5 look:[box-shadow:var(--shadow-md)] look:data-[align=start]:right-auto look:data-[align=start]:left-0';
+  'look:scroll-mt-[72px] look:absolute look:top-[calc(100%+6px)] look:right-0 look:z-[25] look:flex look:min-w-[220px] look:flex-col look:items-stretch look:rounded-[12px] look:border look:border-border look:bg-surface look:p-1.5 look:[box-shadow:var(--shadow-md)] look:data-[align=start]:right-auto look:data-[align=start]:left-0';
 /** A form in the list adds no box of its own; a button in it reads as a row, like an item. */
 const LIST_INSIDE =
   'look:[&_form]:contents look:[&_[data-ui~=button]]:block look:[&_[data-ui~=button]]:min-h-10 look:[&_[data-ui~=button]]:w-full look:[&_[data-ui~=button]]:cursor-pointer look:[&_[data-ui~=button]]:rounded-[8px] look:[&_[data-ui~=button]]:[border:0] look:[&_[data-ui~=button]]:bg-transparent look:[&_[data-ui~=button]]:px-3 look:[&_[data-ui~=button]]:py-2 look:[&_[data-ui~=button]]:text-left look:[&_[data-ui~=button]]:text-[15px] look:[&_[data-ui~=button]]:font-medium look:[&_[data-ui~=button]]:text-ink look:[&_[data-ui~=button]]:[box-shadow:none] look:[&_[data-ui~=button]:hover]:bg-subtle look:[&_[data-ui~=button]:focus-visible]:[outline-offset:-2px] look:[&_[data-ui~=button]:focus-visible]:[outline:2px_solid_var(--focus-ring)]';
@@ -31,17 +31,22 @@ export function MoreMenu({
   label,
   children,
   className,
+  icon,
 }: {
   /** The button's accessible name, e.g. "More for Consistent hashing". */
   label: string;
   children: ReactNode;
   /** The caller's own utilities for the button (`size-10`, to match a row of actions). */
   className?: string;
+  /** The button's icon: "⋯" unless a caller gives its own (a split button's caret, WI-159). */
+  icon?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const [start, setStart] = useState(false);
   const [up, setUp] = useState(false);
+  // A list too wide for either edge on a narrow screen moves just enough to fit (WI-159).
+  const [shift, setShift] = useState(0);
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -49,8 +54,18 @@ export function MoreMenu({
   useLayoutEffect(() => {
     if (!open || !list.current || !button.current) return;
     const width = list.current.offsetWidth;
-    const right = button.current.getBoundingClientRect().right;
-    setStart(right - width < 8);
+    const b = button.current.getBoundingClientRect();
+    const alignStart = b.right - width < 8;
+    setStart(alignStart);
+    const left = alignStart ? b.left : b.right - width;
+    const room = document.documentElement.clientWidth - 8;
+    setShift(
+      left + width > room
+        ? Math.max(8 - left, room - (left + width))
+        : left < 8
+          ? 8 - left
+          : 0,
+    );
     setUp(opensUp(button.current, list.current));
   }, [open]);
   useEffect(() => {
@@ -87,7 +102,7 @@ export function MoreMenu({
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}
       >
-        <Ellipsis size={16} aria-hidden="true" />
+        {icon ?? <Ellipsis size={16} aria-hidden="true" />}
       </button>
       <div
         ref={list}
@@ -100,6 +115,7 @@ export function MoreMenu({
         data-ui="more-menu-items"
         data-align={start ? 'start' : undefined}
         data-up={up ? '' : undefined}
+        style={shift ? { transform: `translateX(${shift}px)` } : undefined}
         hidden={!open}
         onClick={(e) => {
           const hit = (e.target as HTMLElement).closest('button, a');

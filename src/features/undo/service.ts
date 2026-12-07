@@ -134,6 +134,12 @@ const kinds = {
     sourceRef: z.string().max(200).nullable().optional(),
     nextRevisionAt: z.string().nullable().optional(),
     revisionStage: z.number().int().optional(),
+    // WI-159: the ladder comes back with the item; a payload from before it has none.
+    revisionStartedOn: z.iso.date().nullable().optional(),
+    revisionOutcomes: z
+      .array(z.enum(['done', '']))
+      .max(3)
+      .optional(),
     status: z.enum(['NOT_STARTED', 'IN_PROGRESS', 'DONE']),
     askedInInterview: z.boolean(),
     askedNote: z.string().max(200).nullable().optional(),
@@ -176,6 +182,12 @@ const kinds = {
     nextRevisionAt: z.string().nullable().optional(),
     revisionStage: z.number().int().min(0),
     lastRevisedAt: z.iso.datetime().nullable().optional(),
+    // WI-159: the ladder as it was (absent in a payload from before it: left as it is).
+    revisionStartedOn: z.iso.date().nullable().optional(),
+    revisionOutcomes: z
+      .array(z.enum(['done', '']))
+      .max(3)
+      .optional(),
     weekGoalIds: z.array(z.string().min(1)).max(20).optional(),
   }),
   /** A rest day just marked (WI-028): undo makes it an ordinary day again. */
@@ -324,6 +336,10 @@ async function restoreItemIn(
       nextRevisionAt: p.nextRevisionAt ? new Date(p.nextRevisionAt) : null,
       revisionStage: p.revisionStage ?? 0,
       lastRevisedAt: p.lastRevisedAt ? new Date(p.lastRevisedAt) : null,
+      revisionStartedOn: p.revisionStartedOn
+        ? new Date(p.revisionStartedOn)
+        : null,
+      revisionOutcomes: p.revisionOutcomes ?? [],
       status: p.status,
       // Its own done day; a payload from before WI-158 has none and takes now.
       completedAt:
@@ -583,6 +599,14 @@ export async function restore(
                   lastRevisedAt: p.lastRevisedAt
                     ? new Date(p.lastRevisedAt)
                     : null,
+                }),
+            ...(p.revisionStartedOn === undefined
+              ? {}
+              : {
+                  revisionStartedOn: p.revisionStartedOn
+                    ? new Date(p.revisionStartedOn)
+                    : null,
+                  revisionOutcomes: p.revisionOutcomes ?? [],
                 }),
           },
         });

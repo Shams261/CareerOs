@@ -18,12 +18,20 @@ import {
   revisionQueue,
   roadmapInput,
   roadmapProgress,
-  scheduleRevision,
   sectionSummary,
   type ItemOp,
 } from './domain';
 import { z } from 'zod';
 import { followPractice } from './follow';
+import {
+  CLEARED_LADDER,
+  dueItemWhere,
+  itemIsDue,
+  itemLadder,
+  itemLadderStart,
+  itemStepData,
+  revises,
+} from './ladder';
 import { fulfilFromItemIn } from '@/features/week/service';
 import { isTestNamed } from '@/lib/test-data';
 import { closedStages } from '@/features/jobs/domain';
@@ -108,17 +116,122 @@ export async function saveRoadmap(user: ScheduleUser, raw: unknown) {
       if (!existing)
         throw new Error('Roadmap no longer exists. Reload the page.');
       // A default roadmap keeps its name (Restore finds it by name) and no goal (WI-064).
-      return tx.roadmap.update({
+      const saved = await tx.roadmap.update({
         where: { id: existing.id },
         data: existing.curriculum
           ? { ...data, title: existing.title, goalId: null }
           : data,
       });
+      if (input.revisionOn !== undefined)
+        await setRevisionIn(tx, user, existing.id, input.revisionOn);
+      return saved;
     }
     const count = await tx.roadmap.count({ where: { userId: user.id } });
     return tx.roadmap.create({
-      data: { ...data, userId: user.id, ordering: count },
+      data: {
+        ...data,
+        userId: user.id,
+        ordering: count,
+        revisionOn: input.revisionOn ?? false,
+      },
     });
+  });
+}
+
+/**
+ * "Revise items after Done" (WI-159, ADR-040), from the roadmap's Edit form or its ⋯. Turned
+ * on, every done item without a ladder gets one from the day it was done; a step already past
+ * is simply due. Turned off, nothing is written to the items: their ladders wait, and nothing
+ * on the roadmap is due anywhere while it is off.
+ */
+export async function setRoadmapRevision(
+  user: ScheduleUser,
+  raw: unknown,
+  now = new Date(),
+) {
+  const input = z.object({ id: z.string().min(1), on: z.boolean() }).parse(raw);
+  return locked(user.id, (tx) =>
+    setRevisionIn(tx, user, input.id, input.on, now),
+  );
+}
+async function setRevisionIn(
+  tx: Prisma.TransactionClient,
+  user: ScheduleUser,
+  id: string,
+  on: boolean,
+  now = new Date(),
+) {
+  const roadmap = await tx.roadmap.findFirst({
+    where: { id, userId: user.id },
+    select: { id: true, revisionOn: true },
+  });
+  if (!roadmap) throw new Error('Roadmap no longer exists. Reload the page.');
+  if (roadmap.revisionOn !== on)
+    await tx.roadmap.update({
+      where: { id: roadmap.id },
+      data: { revisionOn: on },
+    });
+  if (!on) return { on, started: 0 };
+  const waiting = await tx.roadmapItem.findMany({
+    where: {
+      roadmapId: roadmap.id,
+      userId: user.id,
+      status: 'DONE',
+      dsaProblemId: null,
+      revisionStartedOn: null,
+      OR: [{ practiceRole: null }, { practiceRole: { not: 'RESOURCE' } }],
+    },
+    select: { id: true, completedAt: true },
+  });
+  const today = dayKey(now, user.timezone);
+  for (const item of waiting)
+    await tx.roadmapItem.update({
+      where: { id: item.id },
+      data: itemLadderStart(
+        item.completedAt ? dayKey(item.completedAt, user.timezone) : today,
+      ),
+    });
+  return { on, started: waiting.length };
+}
+
+/**
+ * One step of an item's ladder set Completed or Not completed by the owner (WI-159): any step,
+ * in any order, and back. It records nothing else: no session, no attempt, no goal.
+ */
+export async function setItemRevisionStep(user: ScheduleUser, raw: unknown) {
+  const input = z
+    .object({
+      id: z.string().min(1),
+      step: z.coerce.number().int().min(1).max(3),
+      status: z.enum(['done', 'open']),
+    })
+    .parse(raw);
+  return locked(user.id, async (tx) => {
+    const item = await tx.roadmapItem.findFirst({
+      where: { id: input.id, userId: user.id },
+      include: {
+        roadmap: { select: { revisionOn: true, key: true, surface: true } },
+      },
+    });
+    if (!item) throw new Error('This item no longer exists. Reload the page.');
+    if (!revisable(item.practiceRole))
+      throw new Error('A reading is read once; it has no revision.');
+    if (item.dsaProblemId)
+      throw new Error(
+        'This item follows Practice. Its revisions are on the problem.',
+      );
+    if (!revises(item.roadmap))
+      throw new Error(
+        'Turn on "Revise items after Done" for this roadmap first.',
+      );
+    const data = itemStepData(
+      item,
+      input.step,
+      input.status === 'done',
+      user.timezone,
+    );
+    await tx.roadmapItem.update({ where: { id: item.id }, data });
+    return { item, step: input.step, done: input.status === 'done' };
   });
 }
 
@@ -199,15 +312,9 @@ export async function saveItem(user: ScheduleUser, raw: unknown) {
         notes: input.notes,
         url: input.url,
         askedNote: input.askedNote,
-        // A typed date overrides the schedule; clearing it stops revision for this item. A
-        // problem item's revision lives in Practice (ADR-025).
-        // A reading never has a revision (ADR-038).
-        nextRevisionAt:
-          input.nextRevisionAt &&
-          !links.dsaProblemId &&
-          revisable(item.practiceRole)
-            ? new Date(input.nextRevisionAt)
-            : null,
+        // The revision is the ladder's alone (WI-159, ADR-040): Edit never moves it. A problem
+        // item's revision lives in Practice (ADR-025), so linking one clears the item's.
+        ...(links.dsaProblemId ? CLEARED_LADDER : {}),
         ...links,
       },
     });
@@ -271,24 +378,23 @@ export async function applyItemOpIn(
       'This item follows Practice. Record an attempt on the problem instead.',
     );
   if (op === 'revised') {
+    // Rumi's study card and the D key (WI-159): the first step that is due is completed. A day
+    // with nothing due changes nothing, so a second press or a double submit moves nothing.
     if (!revisable(item.practiceRole))
       throw new Error('A reading is read once; it has no revision.');
     if (item.status !== 'DONE')
       throw new Error('Mark the item done before recording a revision.');
-    // One revision a day (WI-145): a second press, or a double submit, moves nothing further.
-    if (
-      item.lastRevisedAt &&
-      dayKey(item.lastRevisedAt, user.timezone) === today
-    )
-      return { op, item };
-    await tx.roadmapItem.update({
-      where: { id: item.id },
-      data: {
-        ...scheduleRevision(item.revisionStage, today),
-        lastRevisedAt: now,
-      },
+    const roadmap = await tx.roadmap.findUniqueOrThrow({
+      where: { id: item.roadmapId },
+      select: { revisionOn: true, key: true, surface: true },
     });
-    return { op, item };
+    const ladder = itemLadder(item, roadmap, today, user.timezone);
+    if (ladder?.dueStep)
+      await tx.roadmapItem.update({
+        where: { id: item.id },
+        data: itemStepData(item, ladder.dueStep, true, user.timezone),
+      });
+    return { op, item, step: ladder?.dueStep ?? null };
   }
   if (op === 'remove') {
     // Everything an exact Undo needs (WI-158, ARCH-4): the week's goals and the planned
@@ -328,14 +434,27 @@ export async function applyItemOpIn(
     return { op, item };
   }
   const status = nextStatus(op as ItemOp, item.status);
-  // Done starts spaced revision (7 days); reopening stops it until the item is done again.
-  // A reading is read once and never gets a revision (ADR-038).
+  // Done starts the ladder when the roadmap revises (WI-159, ADR-040): three steps from today.
+  // A Done on a done item keeps its ladder. Reopening clears it; its Undo brings it back. A
+  // reading never revises, and a problem's item revises in Practice.
+  const roadmap = await tx.roadmap.findUniqueOrThrow({
+    where: { id: item.roadmapId },
+    select: { revisionOn: true, key: true, surface: true },
+  });
+  const ladderFrom =
+    status === 'DONE' &&
+    item.status !== 'DONE' &&
+    revisable(item.practiceRole) &&
+    !item.dsaProblemId &&
+    revises(roadmap)
+      ? today
+      : null;
   const revision =
-    status === 'DONE' && revisable(item.practiceRole)
-      ? item.nextRevisionAt
-        ? {}
-        : scheduleRevision(0, today)
-      : { nextRevisionAt: null, revisionStage: 0 };
+    status === 'DONE'
+      ? ladderFrom
+        ? itemLadderStart(ladderFrom)
+        : {}
+      : CLEARED_LADDER;
   await tx.roadmapItem.update({
     where: { id: item.id },
     data: {
@@ -350,7 +469,7 @@ export async function applyItemOpIn(
     status === 'DONE' && item.status !== 'DONE'
       ? await fulfilFromItemIn(tx, user, item.id, now)
       : [];
-  return { op, item, fulfilled };
+  return { op, item, fulfilled, ladderFrom };
 }
 
 /** Enough of an item to count it, find the next one and name it. */
@@ -365,6 +484,9 @@ const itemSummary = {
   createdAt: true,
   nextRevisionAt: true,
   practiceRole: true,
+  dsaProblemId: true,
+  // Start's length on the Current study banner (WI-159).
+  estimateMinutes: true,
   // When the owner last marked it (WI-158): /roadmap opens the roadmap in use.
   completedAt: true,
   lastRevisedAt: true,
@@ -381,7 +503,11 @@ async function loadRoadmapList(user: ScheduleUser, now: Date) {
     orderBy: { ordering: 'asc' },
   });
   return roadmaps.map((r) => {
-    const dueItems = revisionQueue(r.items, today);
+    // Nothing is due on a roadmap whose revision is off (WI-159, ADR-040).
+    const dueItems = revisionQueue(
+      r.items.map((i) => ({ ...i, roadmap: r })),
+      today,
+    );
     return {
       ...r,
       progress: roadmapProgress(r.items),
@@ -407,30 +533,42 @@ export const roadmapList = (user: ScheduleUser, now = new Date()) =>
 async function loadRevisionDue(user: ScheduleUser, now = new Date()) {
   const today = dayKey(now, user.timezone);
   const items = await db().roadmapItem.findMany({
-    where: {
-      userId: user.id,
-      status: 'DONE',
-      nextRevisionAt: { lte: new Date(today) },
-      roadmap: { archivedAt: null },
-      // A reference reading or the orientation guide is read once; it never comes due as
-      // recall (WI-152). Other roadmaps' items have no role.
-      OR: [{ practiceRole: null }, { practiceRole: { not: 'RESOURCE' } }],
-    },
+    // The one rule (WI-159, ADR-040): a roadmap whose revision is off has nothing due, a
+    // reading never comes due, and a problem's item revises in Practice.
+    where: { userId: user.id, ...dueItemWhere(today) },
     select: {
       id: true,
       title: true,
       section: true,
       status: true,
+      completedAt: true,
       nextRevisionAt: true,
+      revisionStartedOn: true,
+      revisionOutcomes: true,
       dsaProblemId: true,
       practiceRole: true,
-      roadmap: { select: { id: true, title: true, key: true, surface: true } },
-      // Kept Grill Me cards make the revision deck (WI-032).
+      scope: true,
+      checkpoint: true,
+      references: true,
+      roadmap: {
+        select: {
+          id: true,
+          title: true,
+          key: true,
+          surface: true,
+          revisionOn: true,
+          studyAi: true,
+        },
+      },
+      // Kept Grill Me cards (WI-032): the bell's row counts them.
       _count: { select: { revisionCards: true } },
     },
     orderBy: { nextRevisionAt: 'asc' },
   });
-  return revisionQueue(items, today);
+  return revisionQueue(
+    items.filter((i) => itemIsDue(i, today)),
+    today,
+  );
 }
 export const revisionDue = (user: ScheduleUser, now = new Date()) =>
   memo(user.id, `roadmap-revision:${dayKey(now, user.timezone)}`, () =>

@@ -133,6 +133,11 @@ export function GoalForm({
   );
 }
 
+/**
+ * A roadmap's own form (WI-159, Y): its title, a description and "Revise items after Done"
+ * (ADR-040). Everything else waits under Advanced: the Target, the study prompt's template and
+ * its scenarios with their syntax, Study AI and Archived; it still submits.
+ */
 export function RoadmapForm({
   roadmap,
   goals,
@@ -149,18 +154,35 @@ export function RoadmapForm({
       draft={roadmap ? undefined : 'roadmap:new'}
     >
       <input type="hidden" name="id" value={roadmap?.id ?? ''} />
-      <div className={FORM_GRID} data-ui="form-grid">
-        <label>
-          Title
-          <input
-            name="title"
-            required
-            maxLength={160}
-            defaultValue={roadmap?.title}
-            placeholder="Technical interview roadmap"
-            readOnly={roadmap?.curriculum}
-          />
-        </label>
+      <label>
+        Title
+        <input
+          name="title"
+          required
+          maxLength={160}
+          defaultValue={roadmap?.title}
+          placeholder="Technical interview roadmap"
+          readOnly={roadmap?.curriculum}
+        />
+      </label>
+      <label>
+        Description
+        <textarea
+          name="description"
+          maxLength={1000}
+          rows={2}
+          defaultValue={roadmap?.description ?? ''}
+        />
+      </label>
+      <label className={CHECK} data-ui="check">
+        <input
+          type="checkbox"
+          name="revisionOn"
+          defaultChecked={roadmap?.revisionOn ?? false}
+        />
+        Revise items after Done
+      </label>
+      <FormMore label="Advanced">
         {/* A default roadmap belongs to no goal (WI-064). */}
         {!roadmap?.curriculum && (
           <label>
@@ -175,68 +197,64 @@ export function RoadmapForm({
             </select>
           </label>
         )}
-      </div>
-      <label>
-        Description
-        <textarea
-          name="description"
-          maxLength={1000}
-          defaultValue={roadmap?.description ?? ''}
-        />
-      </label>
-      {roadmap && (
-        <>
-          <label>
-            Study prompt template (empty = built-in; placeholders{' '}
-            {
-              '{{topic}} {{section}} {{scope}} {{checkpoint}} {{priority}} {{references}} {{notes}} {{scenario}} {{extra}}'
-            }
-            )
-            <textarea
-              name="promptTemplate"
-              rows={8}
-              maxLength={20000}
-              defaultValue={roadmap.promptTemplate ?? ''}
-              placeholder={DEFAULT_PROMPT_TEMPLATE.slice(0, 160) + '…'}
-            />
-          </label>
-          <label>
-            Scenarios, one per line as <code>id | Name | instruction</code>{' '}
-            (empty = built-in)
-            <textarea
-              name="scenarios"
-              rows={5}
-              maxLength={20000}
-              defaultValue={scenarioLines(
-                (roadmap.scenarios as Scenario[] | null) ?? [],
-              )}
-              placeholder="start | Start or continue | Teach this topic directly…"
-            />
-          </label>
-          <label className={CHECK} data-ui="check">
-            <input
-              type="checkbox"
-              name="studyAi"
-              defaultChecked={roadmap.studyAi}
-            />
-            Study AI: allow Grill Me on this roadmap&rsquo;s items
-          </label>
-          <label className={CHECK} data-ui="check">
-            <input
-              type="checkbox"
-              name="archived"
-              defaultChecked={!!roadmap.archivedAt}
-            />
-            Archived
-          </label>
-        </>
-      )}
+        {roadmap && (
+          <>
+            <label>
+              Study prompt template (empty = built-in; placeholders{' '}
+              {
+                '{{topic}} {{section}} {{scope}} {{checkpoint}} {{priority}} {{references}} {{notes}} {{scenario}} {{extra}}'
+              }
+              )
+              <textarea
+                name="promptTemplate"
+                rows={8}
+                maxLength={20000}
+                defaultValue={roadmap.promptTemplate ?? ''}
+                placeholder={DEFAULT_PROMPT_TEMPLATE.slice(0, 160) + '…'}
+              />
+            </label>
+            <label>
+              Scenarios, one per line as <code>id | Name | instruction</code>{' '}
+              (empty = built-in). The first is the item&rsquo;s &ldquo;Copy the
+              study prompt&rdquo;; three more are offered beside it.
+              <textarea
+                name="scenarios"
+                rows={5}
+                maxLength={20000}
+                defaultValue={scenarioLines(
+                  (roadmap.scenarios as Scenario[] | null) ?? [],
+                )}
+                placeholder="start | Start or continue | Teach this topic directly…"
+              />
+            </label>
+            <label className={CHECK} data-ui="check">
+              <input
+                type="checkbox"
+                name="studyAi"
+                defaultChecked={roadmap.studyAi}
+              />
+              Study AI: allow Grill Me on this roadmap&rsquo;s items
+            </label>
+            <label className={CHECK} data-ui="check">
+              <input
+                type="checkbox"
+                name="archived"
+                defaultChecked={!!roadmap.archivedAt}
+              />
+              Archived
+            </label>
+          </>
+        )}
+      </FormMore>
       <Button>{roadmap ? 'Save roadmap' : 'Create roadmap'}</Button>
     </ActionForm>
   );
 }
 
-/** Paste an outline: one item per line, `?` marks a question. */
+/**
+ * Paste an outline: one item per line. A line that starts or ends with ? is a question (the
+ * syntax still works; since WI-159 the form shows no hint for it).
+ */
 export function BulkItemsForm({
   roadmapId,
   sections,
@@ -256,14 +274,14 @@ export function BulkItemsForm({
     >
       <input type="hidden" name="roadmapId" value={roadmapId} />
       <label>
-        Section
+        Part
         <input
           name="section"
           required
           maxLength={120}
           list={`sections-${roadmapId}`}
           defaultValue={section ?? ''}
-          placeholder="System design"
+          placeholder="Building blocks"
         />
       </label>
       <datalist id={`sections-${roadmapId}`}>
@@ -272,7 +290,7 @@ export function BulkItemsForm({
         ))}
       </datalist>
       <label>
-        Items, one per line (start a line with ? for a question)
+        Items, one per line
         <textarea
           name="lines"
           required

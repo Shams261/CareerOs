@@ -4,10 +4,7 @@ import { ArrowLeft } from 'lucide-react';
 import { areaGate, areaOffTitle, type AreaOwner } from '@/features/areas/gate';
 import { PageShortcuts } from '@/components/shortcuts';
 import { BAR_TITLE } from '@/components/bar-title';
-import { StartTarget } from '@/features/quicklog/start-button';
 import { runningSession } from '@/features/execution/page-data';
-import { ItemForm } from '@/features/roadmap/item-form';
-import { StudyPrompt } from '@/features/roadmap/study-prompt';
 import {
   patternLessons,
   roadmapHead,
@@ -16,23 +13,22 @@ import {
 import { grillState } from '@/features/roadmap/page-data';
 import {
   DEFAULT_SCENARIOS,
-  revisionState,
-  type Reference,
+  promptChoices,
   type Scenario,
-} from '@/features/roadmap/domain';
+} from '@/features/roadmap/prompt';
+import {
+  itemCards,
+  itemRows,
+  itemWeekGoals,
+  weekChoices,
+} from '@/features/roadmap/rows';
+import { ItemList } from '@/features/roadmap/item-list';
 import { lessonPage, lessonSessionEnded } from '@/features/dsa/page-data';
 import {
   lessonOrder,
   patternLabel,
   patternMeta,
 } from '@/features/dsa/manifest';
-import {
-  LessonList,
-  type LessonSlots,
-  type LessonView,
-} from '@/features/dsa/lesson-list';
-import { sourcePlan } from '@/features/listen/domain';
-import { isTestNamed } from '@/lib/test-data';
 import { dayKey } from '@/lib/time';
 import { linkProps } from '@/components/ui/button-class';
 
@@ -67,14 +63,6 @@ export async function generateMetadata({
   return { title: `${topic ?? item?.title ?? 'Lesson'} · Practice` };
 }
 
-/** A scope as one short paragraph: its bullet lines joined. */
-const paragraph = (scope: string | null) =>
-  scope
-    ?.split(/\n+/)
-    .map((line) => line.replace(/^\s*[-•*]\s*/, '').trim())
-    .filter(Boolean)
-    .join(' ') || null;
-
 /**
  * A pattern's lessons inside Practice (WI-147), as one calm checklist since WI-155: the page is
  * titled by the pattern (Foundations holds all its topics here) and each lesson opens in place
@@ -101,11 +89,14 @@ export default async function Lesson({
     items: lessonsOfPattern,
   } = await load(gate.user, id);
   const today = dayKey(new Date(), user.timezone);
-  const [grill, sections, running, ended] = await Promise.all([
+  const ids = lessonsOfPattern.map((i) => i.id);
+  const [grill, sections, running, ended, week, cards] = await Promise.all([
     grillState(user, roadmap.studyAi),
     roadmapSectionNames(user, roadmap.id),
     runningSession(user),
     lessonSessionEnded(user, block, lesson.id),
+    itemWeekGoals(user, ids),
+    itemCards(user, ids),
   ]);
   const scenarios = (roadmap.scenarios as Scenario[] | null)?.length
     ? (roadmap.scenarios as Scenario[])
@@ -122,67 +113,16 @@ export default async function Lesson({
   const home = topic
     ? `/dsa?phase=${phase}&p=${topic.id}#p-${topic.id}`
     : '/dsa';
-  const lessons: LessonView[] = items.map((item) => {
-    const references = (item.references as Reference[] | null) ?? [];
-    const revision = revisionState(item, today);
-    const offered = !!grill && !isTestNamed(item.title, roadmap.title);
-    return {
-      id: item.id,
-      title: item.title,
-      status: item.status,
-      reading: item.practiceRole === 'RESOURCE',
-      readHref: item.url ?? references[0]?.url ?? null,
-      checkpoint: item.checkpoint,
-      scope: paragraph(item.scope),
-      notes: item.notes,
-      asked: item.askedInInterview,
-      askedNote: item.askedNote,
-      revise: revision === 'due' || revision === 'overdue',
-      study: {
-        id: item.id,
-        title: item.title,
-        scope: item.scope,
-        checkpoint: item.checkpoint,
-        references: item.references,
-      },
-      grillable: offered,
-      listenable: offered && sourcePlan(item.references).fetch.length > 0,
-    };
+  // One row for a lesson and a roadmap item (WI-159): the same builder and the same list.
+  const rows = itemRows({
+    user,
+    items,
+    roadmap,
+    today,
+    grill: !!grill,
+    week,
+    cards,
   });
-  // The server draws each lesson's Start, prompt and edit form; the list only places them.
-  const slots: Record<string, LessonSlots> = Object.fromEntries(
-    items.map((item) => [
-      item.id,
-      {
-        // A session running elsewhere: no Start that would only be refused (ARCH-10).
-        start: running ? null : (
-          <StartTarget target={`lesson:${item.id}`} title={item.title} />
-        ),
-        prompt: (
-          <StudyPrompt
-            card
-            title="Copy the study prompt"
-            roadmap={{ title: roadmap.title }}
-            template={roadmap.promptTemplate}
-            scenarios={scenarios}
-            storageKey={`silsila-scenario:${roadmap.id}`}
-            item={{
-              title: item.title,
-              section: item.section,
-              scope: item.scope,
-              checkpoint: item.checkpoint,
-              priority: item.priority,
-              estimateMinutes: item.estimateMinutes,
-              references: (item.references as Reference[] | null) ?? [],
-              notes: item.notes,
-              url: item.url,
-            }}
-          />
-        ),
-        edit: <ItemForm item={item} sections={sections} />,
-      },
-    ]),
-  );
   const name = topic ? patternLabel(topic.name) : (current?.title ?? 'Lesson');
   return (
     <>
@@ -190,11 +130,8 @@ export default async function Lesson({
         shortcuts={[
           { key: 'j', label: 'Next lesson', press: 'row-next' },
           { key: 'k', label: 'Previous lesson', press: 'row-prev' },
-          {
-            key: 'd',
-            label: 'Mark the open lesson done (or revised)',
-            press: 'row-done',
-          },
+          { key: 'd', label: 'Mark the open lesson done', press: 'row-done' },
+          { key: 'c', label: 'Copy the study prompt', press: 'row-copy' },
           { key: 'Escape', label: 'Close the open lesson', press: 'row-close' },
         ]}
       />
@@ -217,13 +154,22 @@ export default async function Lesson({
           {done} of {items.length} done
         </p>
       </div>
-      <LessonList
+      <ItemList
         key={lesson.id}
-        lessons={lessons}
-        slots={slots}
+        rows={rows}
         openId={lesson.id}
         asking={ended ? lesson.id : null}
         grill={grill}
+        prompt={{
+          roadmap: roadmap.title,
+          template: roadmap.promptTemplate,
+          ...promptChoices(scenarios),
+        }}
+        channel="practice-lessons"
+        canStart={!running}
+        days={weekChoices(today)}
+        sections={sections}
+        roadmapId={null}
       />
     </>
   );

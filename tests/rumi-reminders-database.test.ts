@@ -402,7 +402,13 @@ describe.skipIf(!url)('Rumi’s reminders in the reminder job (WI-150)', () => {
       // One done item due on the Roadmap page, and one lesson due in Practice.
       for (const surface of ['ROADMAP', 'PRACTICE'] as const) {
         const roadmap = await prisma.roadmap.create({
-          data: { userId: id, title: `Due on ${surface}`, surface },
+          // Both revise (WI-159): only Practice being off leaves the second out.
+          data: {
+            userId: id,
+            title: `Due on ${surface}`,
+            surface,
+            revisionOn: true,
+          },
         });
         await prisma.roadmapItem.create({
           data: {

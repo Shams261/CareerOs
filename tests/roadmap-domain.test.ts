@@ -4,7 +4,6 @@ import {
   continueTarget,
   daysUntil,
   doneMessage,
-  rowState,
   goalLine,
   nextItem,
   nextStatus,
@@ -17,10 +16,14 @@ import {
   revisionState,
   roadmapProgress,
   scenarioLines,
-  scheduleRevision,
   sectionSummary,
   targetLabel,
 } from '../src/features/roadmap/domain';
+import {
+  itemLadder,
+  itemLadderStart,
+  itemStateText,
+} from '../src/features/roadmap/ladder';
 
 describe('parseBulkLines', () => {
   it('turns an outline into items and marks questions', () => {
@@ -214,23 +217,31 @@ describe('WI-012 tracker helpers', () => {
 });
 
 describe('roadmap revision', () => {
-  it('schedules 7, 14, 30 then 60 days and caps the stage', () => {
-    expect(scheduleRevision(0, '2026-10-21')).toEqual({
-      revisionStage: 1,
-      nextRevisionAt: new Date('2026-10-28'),
+  it('starts the ladder on Done: +3, +7 and +14 days, none completed (WI-159, ADR-040)', () => {
+    // Replaces the 7/14/30/60 schedule: the ladder is Practice's, and the stored date is its
+    // earliest open step, so the readers that filter on it still find what is due.
+    expect(itemLadderStart('2026-10-21')).toEqual({
+      revisionStartedOn: new Date('2026-10-21'),
+      revisionOutcomes: ['', '', ''],
+      revisionStage: 0,
+      nextRevisionAt: new Date('2026-10-24'),
     });
-    expect(scheduleRevision(1, '2026-10-28')).toEqual({
-      revisionStage: 2,
-      nextRevisionAt: new Date('2026-11-11'),
-    });
-    expect(scheduleRevision(2, '2026-11-11').nextRevisionAt).toEqual(
-      new Date('2026-12-11'),
-    );
-    expect(scheduleRevision(3, '2026-12-11')).toEqual({
-      revisionStage: 4,
-      nextRevisionAt: new Date('2027-02-09'),
-    });
-    expect(scheduleRevision(9, '2026-12-11').revisionStage).toBe(4);
+    const ladder = itemLadder(
+      {
+        status: 'DONE',
+        completedAt: new Date('2026-10-21T16:00:00Z'),
+        ...itemLadderStart('2026-10-21'),
+      },
+      { revisionOn: true },
+      '2026-10-28',
+      'America/Toronto',
+    )!;
+    expect(ladder.steps.map((s) => [s.day, s.due])).toEqual([
+      ['2026-10-24', true],
+      ['2026-10-28', true],
+      ['2026-11-04', false],
+    ]);
+    expect(ladder.dueStep).toBe(1);
   });
   it('classifies due dates as labels and queues the most overdue first', () => {
     const at = (d: string) => new Date(d);
@@ -256,6 +267,26 @@ describe('roadmap revision', () => {
       'b',
       'a',
     ]);
+    // A roadmap whose revision is off has nothing due, whatever is stored (WI-159).
+    expect(
+      revisionState(
+        { ...items[0], roadmap: { revisionOn: false } },
+        '2026-10-21',
+      ),
+    ).toBe('none');
+    expect(
+      revisionState(
+        { ...items[0], roadmap: { revisionOn: true } },
+        '2026-10-21',
+      ),
+    ).toBe('due');
+    // The DSA curriculum in Practice revises its lessons without a switch (ADR-038).
+    expect(
+      revisionState(
+        { ...items[0], roadmap: { key: 'dsa-patterns', surface: 'PRACTICE' } },
+        '2026-10-21',
+      ),
+    ).toBe('due');
   });
 });
 
@@ -372,85 +403,58 @@ describe('the roadmap in use (WI-158, PM-4)', () => {
   });
 });
 
-describe('the answer to Done (WI-158, ARCH-9)', () => {
-  it('tells a reading just Done, and a revisable item when it comes back', () => {
-    const none = { nextRevisionAt: null };
-    expect(
-      doneMessage({ ...none, practiceRole: 'RESOURCE' }, '2026-12-07'),
-    ).toBe('Done.');
-    expect(doneMessage({ ...none, dsaProblemId: 'p1' }, '2026-12-07')).toBe(
-      'Done.',
-    );
-    expect(doneMessage(none, '2026-12-07')).toBe('Done. Revision in 7 days.');
-    expect(
-      doneMessage({ practiceRole: 'CONCEPT', ...none }, '2026-12-07'),
-    ).toBe('Done. Revision in 7 days.');
-    expect(
-      doneMessage({ nextRevisionAt: new Date('2026-12-20') }, '2026-12-07'),
-    ).toBe('Done. Revision on 20 Dec.');
+describe('the answer to Done (WI-158, ARCH-9; WI-159)', () => {
+  it('names the first revision only when Done started a ladder', () => {
+    // A reading, a problem's item and a roadmap whose revision is off start none.
+    expect(doneMessage(null)).toBe('Done.');
+    expect(doneMessage('2026-12-07')).toBe('Done. Revision 1 on Thu 10 Dec.');
   });
 });
 
-describe("a row's state in words (WI-158, UX-6)", () => {
+describe("a row's state in words (WI-158, UX-6; WI-159)", () => {
   const zone = 'America/Toronto';
+  const on = { revisionOn: true };
   const base = {
-    status: 'DONE' as const,
-    completedAt: new Date('2026-10-30T16:00:00Z'),
+    status: 'DONE' as string,
+    completedAt: new Date('2026-10-30T16:00:00Z') as Date | null,
     nextRevisionAt: null as Date | null,
+    revisionStartedOn: null as Date | null,
+    revisionOutcomes: [] as string[],
   };
+  const text = (i: typeof base & { practiceRole?: string }, r = on) =>
+    itemStateText(i, itemLadder(i, r, '2026-12-07', zone), '2026-12-07', zone);
   it('says Due today or Due since, never overdue', () => {
-    expect(
-      rowState(
-        { ...base, nextRevisionAt: new Date('2026-12-05') },
-        '2026-12-07',
-        zone,
-      ),
-    ).toEqual({ text: 'Due since 5 Dec', due: true });
-    expect(
-      rowState(
-        { ...base, nextRevisionAt: new Date('2026-12-07') },
-        '2026-12-07',
-        zone,
-      ),
-    ).toEqual({ text: 'Due today', due: true });
-  });
-  it('says Done with its day, Started, and nothing for an item not started', () => {
-    expect(rowState(base, '2026-12-07', zone)).toEqual({
+    const since = { ...base, ...itemLadderStart('2026-12-02') };
+    expect(text(since)).toEqual({ text: 'Due since 5 Dec', due: true });
+    const today = { ...base, ...itemLadderStart('2026-12-04') };
+    expect(text(today)).toEqual({ text: 'Due today', due: true });
+    // The same ladder on a roadmap whose revision is off: just done.
+    expect(text(since, { revisionOn: false })).toEqual({
       text: 'Done 30 Oct',
       due: false,
     });
-    expect(
-      rowState(
-        { ...base, nextRevisionAt: new Date('2026-12-20') },
-        '2026-12-07',
-        zone,
-      ),
-    ).toEqual({ text: 'Done 30 Oct', due: false });
+  });
+  it('says Done with its day, Started, and nothing for an item not started', () => {
+    expect(text({ ...base, ...itemLadderStart('2026-12-06') })).toEqual({
+      text: 'Done 30 Oct',
+      due: false,
+    });
     // A reading with a stored date is never due (ADR-038).
     expect(
-      rowState(
-        {
-          ...base,
-          practiceRole: 'RESOURCE',
-          nextRevisionAt: new Date('2026-12-01'),
-        },
-        '2026-12-07',
-        zone,
-      ),
+      text({
+        ...base,
+        practiceRole: 'RESOURCE',
+        nextRevisionAt: new Date('2026-12-01'),
+      }),
     ).toEqual({ text: 'Done 30 Oct', due: false });
+    expect(text({ ...base, status: 'IN_PROGRESS', completedAt: null })).toEqual(
+      {
+        text: 'Started',
+        due: false,
+      },
+    );
     expect(
-      rowState(
-        { ...base, status: 'IN_PROGRESS', completedAt: null },
-        '2026-12-07',
-        zone,
-      ),
-    ).toEqual({ text: 'Started', due: false });
-    expect(
-      rowState(
-        { ...base, status: 'NOT_STARTED', completedAt: null },
-        '2026-12-07',
-        zone,
-      ),
+      text({ ...base, status: 'NOT_STARTED', completedAt: null }),
     ).toBeNull();
   });
 });

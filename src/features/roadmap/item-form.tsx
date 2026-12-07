@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { ActionForm } from '@/components/action-form';
 import type { RoadmapItem } from '@/generated/prisma/client';
-import { referenceLines, type Reference } from './domain';
+import { referenceLines, type Reference } from './prompt';
 import { itemAction } from './actions';
 import type { LinkOption } from './forms';
 import { Button } from '@/components/ui/button';
@@ -38,13 +38,35 @@ function useLinkOptions() {
  * link picker) made the roadmap page tens of megabytes. It mounts only when its panel opens.
  */
 
+/** What the form edits: the item's own fields (a full row fits, and so does a row view's). */
+export type ItemFormItem = Pick<
+  RoadmapItem,
+  | 'id'
+  | 'roadmapId'
+  | 'title'
+  | 'section'
+  | 'kind'
+  | 'priority'
+  | 'estimateMinutes'
+  | 'url'
+  | 'askedNote'
+  | 'scope'
+  | 'checkpoint'
+  | 'references'
+  | 'notes'
+  | 'sourceRef'
+  | 'learningTopicId'
+  | 'dsaTopicId'
+  | 'dsaProblemId'
+>;
+
 export function ItemForm({
   item,
   sections,
   onPending,
   onSettled,
 }: {
-  item: RoadmapItem;
+  item: ItemFormItem;
   sections: string[];
   /** Passed through to the form, so the page can follow an item moved to another week (WI-089). */
   onPending?: (form: FormData) => void;
@@ -77,8 +99,9 @@ export function ItemForm({
             defaultValue={item.title}
           />
         </label>
+        {/* A roadmap's groups are its parts on screen (WI-159, U); the field keeps its name. */}
         <label>
-          Section
+          Part
           <input
             name="section"
             required
@@ -117,9 +140,9 @@ export function ItemForm({
         <label>
           Priority
           <select name="priority" defaultValue={item.priority}>
-            <option value={1}>P0 · first</option>
-            <option value={2}>P1 · important</option>
-            <option value={3}>P2 · later</option>
+            <option value={1}>First</option>
+            <option value={2}>Important</option>
+            <option value={3}>Later</option>
           </select>
         </label>
         <label>
@@ -145,19 +168,6 @@ export function ItemForm({
             placeholder="Amazon phone screen"
           />
         </label>
-        {/* A problem item's revision date is the problem's, set in Practice (WI-046). */}
-        {!item.dsaProblemId && (
-          <label>
-            Revise on (clear to stop)
-            <input
-              name="nextRevisionAt"
-              type="date"
-              defaultValue={
-                item.nextRevisionAt?.toISOString().slice(0, 10) ?? ''
-              }
-            />
-          </label>
-        )}
       </div>
       <datalist id={`sections-edit-${item.roadmapId}`}>
         {sections.map((s) => (

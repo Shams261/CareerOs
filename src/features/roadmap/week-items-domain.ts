@@ -154,6 +154,47 @@ export function scopeLines(scope: string | null | undefined): string[] {
   return lines;
 }
 
+/** A scope line longer than this shows its first part and a quiet "more" (WI-159). */
+export const COVERS_MAX = 160;
+/**
+ * An item's scope as the one line its row shows after "Covers:" (WI-159, the owner's polish):
+ * the points joined with " · ", a point's closing full stop left out. A line longer than
+ * `COVERS_MAX` also has a `short` form: the whole points that fit, else the first clauses or words,
+ * then "…". No points, no line.
+ */
+export function coversLine(
+  points: string[],
+  max = COVERS_MAX,
+): { text: string; short: string | null } | null {
+  const clean = points
+    .map((p) => p.trim().replace(/\.$/, '').trim())
+    .filter(Boolean);
+  if (!clean.length) return null;
+  const text = clean.join(' · ');
+  if (text.length <= max) return { text, short: null };
+  let short = '';
+  for (const p of clean) {
+    const next = short ? `${short} · ${p}` : p;
+    if (next.length > max) break;
+    short = next;
+  }
+  if (!short) {
+    // One long point: cut after its last clause that fits ("; " or ", "), else its last word.
+    const cut = clean[0].slice(0, max);
+    const clause = Math.max(cut.lastIndexOf('; '), cut.lastIndexOf(', '));
+    const space = cut.lastIndexOf(' ');
+    short = (
+      clause > max / 2
+        ? cut.slice(0, clause)
+        : space > max / 2
+          ? cut.slice(0, space)
+          : cut
+    ).replace(/[\s,;:·-]+$/, '');
+  }
+  // A no-break space: the "…" never starts a line of its own.
+  return { text, short: `${short}\u00a0…` };
+}
+
 /**
  * The facts a problem item's scope carries, written by the import as
  * "Easy · pattern: Arrays & Hashing", "Lists: NeetCode 150, Blind 75", "Asked at (Prashad): Google, Amazon".
@@ -254,4 +295,58 @@ export function primaryAction(i: {
   return i.revision === 'due' || i.revision === 'overdue'
     ? 'revised'
     : 'is-done';
+}
+
+/** The lengths Start offers (WI-149); an item's estimate that is one of them is chosen (WI-159). */
+const START_LENGTHS = [15, 25, 45, 60, 90] as const;
+export const startLength = (estimate: number | null | undefined) =>
+  estimate && (START_LENGTHS as readonly number[]).includes(estimate)
+    ? estimate
+    : 25;
+
+/**
+ * A part's own name (WI-159, U): a roadmap's groups are "Part" on screen, so a stored "Week 1 ·",
+ * "Section 2:" or "03 ·" before the name is left out; the stored section keeps it.
+ */
+export const partName = (name: string) =>
+  name.replace(/^\s*(?:week|section|part)?\s*\d+\s*[·:.\-–]\s*/i, '').trim() ||
+  name;
+/** "Part 01", by the part's place in its roadmap. */
+export const partLabel = (index: number) =>
+  `Part ${String(index + 1).padStart(2, '0')}`;
+
+/** A part shows this many rows at first (WI-159): its 250-item part was about 1.4 MB. */
+const PAGE_SIZE = 50;
+/**
+ * How many of a part's rows the page draws (WI-159): all of a part of about fifty (up to ten
+ * over, so a part is never cut for a handful); otherwise the first fifty, fifty more for each
+ * "Show more" (`?shown=100`), every one for `?shown=all`, and always far enough to hold the
+ * row that must open (Continue, or the one a link names).
+ */
+export function shownRows(
+  total: number,
+  asked: string | null | undefined,
+  mustShow = -1,
+) {
+  if (total <= PAGE_SIZE + 10 || asked === 'all') return total;
+  const askedN = Number(asked);
+  const want = Math.max(
+    PAGE_SIZE,
+    Number.isInteger(askedN) && askedN > 0 ? askedN : 0,
+    mustShow >= 0 ? Math.ceil((mustShow + 1) / PAGE_SIZE) * PAGE_SIZE : 0,
+  );
+  return Math.min(total, want);
+}
+
+/**
+ * An item that is one of this week's goals (WI-159, the owner's decision 4): "This week · Tue ✓"
+ * when the goal has a day (its own, or the day of its first time), else "This week ✓".
+ */
+export function weekLabel(day: string | null) {
+  if (!day) return 'This week ✓';
+  const weekday = new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', {
+    weekday: 'short',
+    timeZone: 'UTC',
+  });
+  return `This week · ${weekday} ✓`;
 }

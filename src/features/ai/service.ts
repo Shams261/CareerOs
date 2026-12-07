@@ -1,5 +1,4 @@
 import 'server-only';
-import { itemHref } from '@/lib/item-href';
 import { UserError } from '@/lib/action-error';
 import { streamReader, type StreamEvent } from './stream';
 import { z } from 'zod';
@@ -10,7 +9,6 @@ import { dayKey, shortDate } from '@/lib/time';
 import { isTestNamed } from '@/lib/test-data';
 import { recordRun } from '@/server/jobs';
 import { locked, type ScheduleUser } from '@/server/lock';
-import { revisionDue } from '@/features/roadmap/service';
 import {
   CHECK_MAX_AGE_MS,
   costMicros,
@@ -587,39 +585,4 @@ export async function removeCard(user: ScheduleUser, id: string) {
   if (!card) throw new Error('This card was already removed.');
   await db().revisionCard.delete({ where: { id: card.id } });
   return card;
-}
-
-/**
- * Today's revision deck (WI-032): the cards the owner kept, on roadmap items due for revision
- * today or overdue, in the items' due order. Only kept cards; nothing is generated here.
- */
-export async function revisionDeck(user: ScheduleUser, now = new Date()) {
-  const due = (await revisionDue(user, now)).filter(
-    (i) => i._count.revisionCards > 0,
-  );
-  if (!due.length) return { items: [], cards: [] };
-  const order = new Map(due.map((i, n) => [i.id, n]));
-  const cards = await db().revisionCard.findMany({
-    where: { userId: user.id, roadmapItemId: { in: due.map((i) => i.id) } },
-    orderBy: { createdAt: 'asc' },
-    select: {
-      id: true,
-      roadmapItemId: true,
-      question: true,
-      change: true,
-      points: true,
-    },
-  });
-  cards.sort(
-    (a, b) => order.get(a.roadmapItemId)! - order.get(b.roadmapItemId)!,
-  );
-  return {
-    items: due.map((i) => ({
-      id: i.id,
-      title: i.title,
-      href: itemHref({ ...i, roadmapId: i.roadmap.id }, 'revision'),
-      roadmap: i.roadmap.title,
-    })),
-    cards,
-  };
 }

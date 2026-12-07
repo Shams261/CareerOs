@@ -35,7 +35,7 @@ export function DataGroup({ v }: { v: SettingsView }) {
             icon={<Library size={22} />}
             label="Default curriculum"
             title={`${curriculum.roadmaps} roadmaps · ${curriculum.problems} practice problems`}
-            context={`Published ${shortDate(dayKey(curriculum.publishedAt, user.timezone))} · in every workspace`}
+            context={`Published ${shortDate(dayKey(curriculum.publishedAt, user.timezone))} · ready to add in Roadmap and Practice`}
             panel="curriculum"
           />
         )}

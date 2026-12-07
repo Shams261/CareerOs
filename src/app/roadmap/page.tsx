@@ -1,74 +1,85 @@
-import { inPractice } from '@/lib/item-href';
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Search } from 'lucide-react';
 import { owner } from '@/server/db';
-import { dayKey } from '@/lib/time';
+import { dayKey, shortDate } from '@/lib/time';
+import { inPractice, itemHref, shownTitle, weekHref } from '@/lib/item-href';
+import { BAR_TITLE } from '@/components/bar-title';
 import { Disclosure } from '@/components/disclosure';
 import { PageShortcuts } from '@/components/shortcuts';
-import { UtilityMenu } from '@/components/utility-menu';
-import { RoadmapIllustration } from '@/components/illustrations';
+import { ActionForm } from '@/components/action-form';
+import { Button } from '@/components/ui/button';
 import { FeedbackOutlet } from '@/components/feedback-outlet';
 import { PanelButton, SidePanel } from '@/components/side-panel';
-import { BulkItemsForm, RoadmapForm } from '@/features/roadmap/forms';
-import { RoadmapBands } from '@/features/roadmap/bands';
+import { buttonProps, linkProps } from '@/components/ui/button-class';
+import { StudyBanner, StudyLink } from '@/features/dsa/study-banner';
+import { StartTarget } from '@/features/quicklog/start-button';
+import { runningSession } from '@/features/execution/page-data';
+import { RoadmapForm } from '@/features/roadmap/forms';
+import { RoadmapSections } from '@/features/roadmap/sections';
+import { DueList } from '@/features/roadmap/due-list';
 import {
   revisionDue,
   roadmapActivity,
   roadmapList,
 } from '@/features/roadmap/service';
+import { findItems } from '@/features/roadmap/rows';
+import { grillState } from '@/features/roadmap/page-data';
 import { targets } from '@/features/goals/service';
-import { continueTarget, revisionQueue } from '@/features/roadmap/domain';
-import { roadmapRevisionRows } from '@/features/attention/domain';
-import { AttentionPages } from '@/features/today/attention-rows';
-import { buttonProps, linkProps } from '@/components/ui/button-class';
 import {
-  AGENDA_HEAD,
-  AGENDA_HEADING,
-  ATTENTION_EMPTY,
-  EMPTY,
-  MUTED,
-  TODAY_HEAD,
-  TODAY_HEAD_ACTIONS,
-  TODAY_HEAD_ROW,
-  TODAY_TITLE,
-  TODAY_UTIL,
-  ui,
-} from '@/components/ui/classes';
-import { cn } from '@/lib/utils';
+  currentStudy,
+  revisionDay,
+  revisionQueue,
+} from '@/features/roadmap/domain';
+import {
+  partLabel,
+  partName,
+  startLength,
+} from '@/features/roadmap/week-items-domain';
+import { readyRoadmaps } from '@/features/curriculum/service';
+import { addReadyRoadmapAction } from '@/features/curriculum/actions';
 export const metadata = { title: 'Roadmap' };
 
 /**
- * The Roadmap page (WI-088): one line to the revision queue; the roadmaps as bands that open to
- * their weeks; one button to add your own roadmap. Since WI-152 the Target and this week's
- * goals are on Goal: this page is what there is to study.
+ * The Roadmap page (WI-088, redrawn in WI-159): the title in the header's band with Add a
+ * roadmap; the Current study banner (the roadmap in use, its part and next item with Start);
+ * Find an item over every roadmap; the roadmaps as sections that open to their parts, one at a
+ * time; what is due in a panel with Quiz me; and the ready roadmaps the workspace can add.
  */
 export default async function RoadmapPage({
   searchParams,
 }: {
-  /** `?open=<id>`: the band to open, as a week's back link asks (WI-158, UX-9). */
-  searchParams: Promise<{ open?: string }>;
+  /** `?open=<id>`: the roadmap open; `?q=`: Find an item. */
+  searchParams: Promise<{ open?: string; q?: string }>;
 }) {
   const user = await owner(),
     now = new Date(),
     today = dayKey(now, user.timezone),
-    { open } = await searchParams;
-  // The Target names for the form come from the memoized Targets (WI-158, ARCH-5).
-  const [{ goals }, every, allDue, activity] = await Promise.all([
-    targets(user, now),
-    roadmapList(user, now),
-    revisionDue(user, now),
-    roadmapActivity(user, now),
-  ]);
+    { open, q: asked } = await searchParams;
+  const q = (asked ?? '').trim().slice(0, 80);
+  const [{ goals }, every, allDue, activity, ready, running, grill, found] =
+    await Promise.all([
+      targets(user, now),
+      roadmapList(user, now),
+      revisionDue(user, now),
+      roadmapActivity(user, now),
+      readyRoadmaps(user),
+      runningSession(user),
+      grillState(user, true),
+      q ? findItems(user, q) : Promise.resolve([]),
+    ]);
   // WI-147: a roadmap presented in Practice is not listed here, and its revisions are due
   // there. Every other roadmap, the owner's own and the archived ones are untouched.
   const roadmaps = every.filter((r) => r.surface !== 'PRACTICE');
-  const due = allDue.filter((i) => !inPractice(i));
   const live = roadmaps.filter((r) => !r.archivedAt),
-    archived = roadmaps.filter((r) => r.archivedAt),
-    dueRows = roadmapRevisionRows(due, now, user.timezone);
-  const bands = live.map((r) => {
+    archived = roadmaps.filter((r) => r.archivedAt);
+  const due = allDue.filter((i) => !inPractice(i));
+  const study = currentStudy(live, activity);
+  const sections = live.map((r) => {
     const dueBySection = new Map<string, number>();
-    for (const item of revisionQueue(r.items, today))
+    for (const item of revisionQueue(
+      r.items.map((i) => ({ ...i, roadmap: r })),
+      today,
+    ))
       dueBySection.set(item.section, (dueBySection.get(item.section) ?? 0) + 1);
     return {
       id: r.id,
@@ -77,140 +88,308 @@ export default async function RoadmapPage({
       total: r.progress.total,
       due: r.due,
       current: r.next?.section ?? null,
-      nextTitle: r.next?.title ?? null,
-      sections: r.sections.map((s) => ({
-        ...s,
+      nextTitle: r.next ? shownTitle(r.next.title) : null,
+      parts: r.sections.map((s, i) => ({
+        name: partName(s.name),
+        label: partLabel(i),
+        total: s.total,
+        done: s.done,
         due: dueBySection.get(s.name) ?? 0,
+        href: weekHref(r.id, s.name),
       })),
     };
   });
+  // The parts' names by roadmap, for the Due list's "Backend › Part 02".
+  const partOf = new Map(
+    roadmaps.map((r) => [r.id, r.sections.map((s) => s.name)]),
+  );
+  const dueRows = due.map((i) => {
+    const at = partOf.get(i.roadmap.id)?.indexOf(i.section) ?? -1;
+    const since = i.nextRevisionAt ? revisionDay(i.nextRevisionAt) : today;
+    return {
+      id: i.id,
+      title: shownTitle(i.title),
+      href: itemHref({ ...i, roadmapId: i.roadmap.id }, 'revision'),
+      context: `${i.roadmap.title} › ${at >= 0 ? partLabel(at) : partName(i.section)} · ${since >= today ? 'Due today' : `Due since ${shortDate(since)}`}`,
+      quiz: i.roadmap.studyAi
+        ? {
+            id: i.id,
+            title: i.title,
+            scope: i.scope,
+            checkpoint: i.checkpoint,
+            references: i.references,
+          }
+        : null,
+    };
+  });
+  const studyRoadmap = study && live.find((r) => r.id === study.roadmapId);
+  const nextEstimate = studyRoadmap?.items.find(
+    (i) => i.id === study?.next.id,
+  )?.estimateMinutes;
+  const openId =
+    open && live.some((r) => r.id === open)
+      ? open
+      : (study?.roadmapId ?? live[0]?.id ?? null);
+  const goalOptions = goals.map((g) => ({ id: g.id, title: g.title }));
   return (
     <>
       <PageShortcuts
-        shortcuts={[
-          { key: 'n', label: 'Add your own roadmap', press: 'new-roadmap' },
-        ]}
+        shortcuts={[{ key: 'n', label: 'Add a roadmap', press: 'new-roadmap' }]}
       />
-      <header className={TODAY_HEAD} data-ui="today-head">
-        <div className={TODAY_HEAD_ROW}>
-          <div className={TODAY_TITLE}>
-            <h1>Roadmap</h1>
-          </div>
-          <div className={TODAY_HEAD_ACTIONS}>
-            <UtilityMenu label="Roadmap options">
-              <Link
-                {...buttonProps(
-                  { variant: 'link', hook: 'today-util' },
-                  TODAY_UTIL,
-                )}
-                href="/calendar"
-                prefetch={false}
-              >
-                Target and this week
-              </Link>
-            </UtilityMenu>
-          </div>
-        </div>
+      <header className={BAR_TITLE}>
+        <h1 className="m-0 font-display text-[32px] leading-none font-semibold tracking-[-0.01em] phone:text-[28px]">
+          Roadmap
+        </h1>
+        <PanelButton
+          panel="new-roadmap"
+          data-shortcut="new-roadmap"
+          {...buttonProps({ variant: 'secondary', size: 'small' })}
+        >
+          Add a roadmap
+        </PanelButton>
       </header>
-      <div className="mt-2 max-w-[1040px] min-[1600px]:mx-auto min-[1600px]:max-w-[1180px]">
-        {/* The Target and this week's goals are on Goal since WI-152; here is what to study. */}
-        {dueRows.length > 0 && (
-          <p className="mx-0 mt-3.5 mb-1.5 flex flex-wrap gap-x-5 gap-y-1.5 text-[15px]">
-            <PanelButton
-              panel="revision"
-              {...buttonProps({ variant: 'link' }, '[&_svg]:align-[-0.12em]')}
-            >
-              {dueRows.length} due for revision{' '}
-              <ArrowRight size={14} aria-hidden="true" />
-            </PanelButton>
-          </p>
-        )}
-        <section aria-labelledby="roadmaps-heading" className="mt-[34px]">
-          <div className={AGENDA_HEAD} data-ui="agenda-head">
-            <h2 id="roadmaps-heading" className={AGENDA_HEADING}>
-              Roadmaps{' '}
-              {live.length > 0 && (
-                <span
-                  data-part="count"
-                  className={ui(MUTED, 'text-[15px] font-medium')}
-                >
-                  · {live.length}
+      <SidePanel id="new-roadmap" title="Add a roadmap" variant="modal">
+        <RoadmapForm goals={goalOptions} />
+      </SidePanel>
+      <div className="max-w-[1040px] min-[1600px]:mx-auto min-[1600px]:max-w-[1180px]">
+        <FeedbackOutlet channel="roadmaps" className="mb-2" />
+        {study && (
+          <StudyBanner
+            eyebrow="Current study"
+            line={
+              <>
+                <span className="font-medium text-ink-2">{study.roadmap}</span>{' '}
+                <span aria-hidden="true" className="text-meta">
+                  ›
                 </span>
-              )}
-            </h2>
-          </div>
-          <FeedbackOutlet channel="roadmaps" className="mb-2" />
-          {!live.length && (
-            <div className="grid max-w-(--reading-max) justify-items-start gap-1 px-0 pt-2 pb-3">
-              <RoadmapIllustration className="mb-2.5 text-primary" />
-              <h3 className="m-0">Your first roadmap</h3>
-              <p className={ui(EMPTY, 'm-0')}>
-                A roadmap is the list of topics and questions you want to be
-                ready for, in weeks or sections, with what you have covered and
-                what came up in interviews. Import your study material, or start
-                one with Add your own roadmap.
-              </p>
-            </div>
-          )}
-          <RoadmapBands
-            roadmaps={bands}
-            // The roadmap in use: the one with the latest mark (WI-158, PM-4).
-            defaultOpen={continueTarget(roadmaps, activity)?.roadmapId ?? null}
-            open={open && live.some((r) => r.id === open) ? open : null}
+                <span className="sr-only">,</span> {partLabel(study.partIndex)}{' '}
+                · {partName(study.part)}{' '}
+                <span className="text-[15px] font-normal tracking-normal text-ink-2">
+                  · {study.done} of {study.total} done
+                </span>
+              </>
+            }
+            next={
+              <>
+                <span className="text-meta">Next: </span>
+                <StudyLink href={study.href}>
+                  {shownTitle(study.next.title)}
+                </StudyLink>
+              </>
+            }
+            action={
+              <div className="flex flex-wrap items-center gap-2">
+                {!running && (
+                  <StartTarget
+                    target={`lesson:${study.next.id}`}
+                    title={shownTitle(study.next.title)}
+                    minutes={startLength(nextEstimate)}
+                  />
+                )}
+                <Link
+                  prefetch={false}
+                  {...buttonProps({ variant: 'secondary' })}
+                  href={study.href}
+                >
+                  Open
+                </Link>
+              </div>
+            }
           />
-          {live.map((r) => (
-            <SidePanel
-              key={r.id}
-              id={`add-items:${r.id}`}
-              title={`Add items to ${r.title}`}
-            >
-              <BulkItemsForm
-                roadmapId={r.id}
-                sections={r.sections.map((s) => s.name)}
-                section={r.next?.section ?? r.sections[0]?.name}
-              />
-            </SidePanel>
-          ))}
-          <div className="mt-[26px] flex justify-center [&_[data-ui~=disclosure-panel]]:mx-auto [&_[data-ui~=disclosure-panel]]:w-full [&_[data-ui~=disclosure-panel]]:max-w-[640px]">
-            <Disclosure
-              label="Add your own roadmap"
-              variant={live.length ? 'secondary' : 'primary'}
-              shortcut="new-roadmap"
-              draft="roadmap:new"
-            >
-              <RoadmapForm
-                goals={goals.map((g) => ({ id: g.id, title: g.title }))}
-              />
-            </Disclosure>
+        )}
+        {(dueRows.length > 0 || live.length > 0) && (
+          <div className="mt-3 mb-4 flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            {dueRows.length > 0 ? (
+              <PanelButton
+                panel="due"
+                {...buttonProps(
+                  { variant: 'link' },
+                  'text-[0.92rem] font-semibold',
+                )}
+                data-ui="roadmap-due"
+              >
+                {dueRows.length} due for revision{' '}
+                <ArrowRight size={14} aria-hidden="true" />
+              </PanelButton>
+            ) : (
+              <span />
+            )}
+            {live.length > 0 && (
+              <form
+                role="search"
+                action="/roadmap"
+                className="flex items-center gap-2 phone:w-full"
+              >
+                <label className="m-0 flex-1">
+                  <span className="sr-only">Find an item</span>
+                  <input
+                    type="search"
+                    name="q"
+                    defaultValue={q}
+                    maxLength={80}
+                    placeholder="Find an item"
+                    className="m-0 h-10 w-[240px] text-[14px] phone:w-full"
+                  />
+                </label>
+                <Button variant="secondary" size="small" aria-label="Find">
+                  <Search size={15} aria-hidden="true" />
+                </Button>
+              </form>
+            )}
           </div>
-          {archived.length > 0 && (
+        )}
+        {q && (
+          <section
+            aria-label="Items found"
+            className="mb-5 rounded-xl border border-border bg-surface px-4 py-2 [box-shadow:var(--shadow-sm)]"
+          >
+            <p className="m-0 flex flex-wrap items-center justify-between gap-2 py-1.5 text-[13px] text-ink-2">
+              {found.length
+                ? `${found.length === 40 ? '40 or more' : found.length} found for “${q}”`
+                : `Nothing matches “${q}” in your roadmaps.`}
+              <Link prefetch={false} {...linkProps()} href="/roadmap">
+                Clear
+              </Link>
+            </p>
+            <ul className="m-0 list-none p-0">
+              {found.map((i) => {
+                const at = partOf.get(i.roadmapId)?.indexOf(i.section) ?? -1;
+                return (
+                  <li key={i.id} className="border-t border-t-divider py-2.5">
+                    <Link
+                      prefetch={false}
+                      className="font-semibold text-ink no-underline [overflow-wrap:anywhere] hover:underline"
+                      href={itemHref({ ...i, roadmap: null })}
+                    >
+                      {shownTitle(i.title)}
+                    </Link>
+                    <span className="block text-[13px] text-ink-2">
+                      {i.roadmap.title} ›{' '}
+                      {at >= 0 ? partLabel(at) : partName(i.section)}
+                      {i.status === 'DONE' ? ' · Done' : ''}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+        {live.length > 0 && (
+          <RoadmapSections roadmaps={sections} openId={openId} />
+        )}
+        {ready.some((r) => !r.dsa) &&
+          (live.length ? (
             <Disclosure
               variant="link"
-              label={`Archived · ${archived.length}`}
-              className="mt-4"
+              label="Add a ready roadmap"
+              className="mt-6"
             >
-              {archived.map((r) => (
-                <p key={r.id}>
-                  <Link
-                    prefetch={false}
-                    {...linkProps()}
-                    href={`/roadmap/${r.id}`}
-                  >
-                    {r.title}
-                  </Link>
-                </p>
-              ))}
+              <ReadyList ready={ready.filter((r) => !r.dsa)} />
             </Disclosure>
-          )}
-        </section>
-        <SidePanel id="revision" title={`Due for revision · ${dueRows.length}`}>
-          {dueRows.length ? (
-            <AttentionPages items={dueRows} />
           ) : (
-            <p className={ATTENTION_EMPTY}>Nothing due for revision.</p>
-          )}
+            <section aria-labelledby="ready-heading" className="mt-2">
+              <h2
+                id="ready-heading"
+                className="m-0 mb-1 font-display text-[22px] font-semibold"
+              >
+                Add a ready roadmap
+              </h2>
+              <p className="m-0 mb-3 text-[15px] text-ink-2">
+                Or make your own with Add a roadmap.
+              </p>
+              <ReadyList ready={ready.filter((r) => !r.dsa)} />
+            </section>
+          ))}
+        {!live.length && !ready.some((r) => !r.dsa) && (
+          <section className="mt-2 grid max-w-(--reading-max) justify-items-start gap-3">
+            <h2 className="m-0 font-display text-[22px] font-semibold">
+              Your first roadmap
+            </h2>
+            <p className="m-0 text-[15px] text-ink-2">
+              The topics you want to be ready for, in parts, with what you have
+              covered.
+            </p>
+            <PanelButton panel="new-roadmap" {...buttonProps({})}>
+              Add a roadmap
+            </PanelButton>
+          </section>
+        )}
+        {archived.length > 0 && (
+          <Disclosure
+            variant="link"
+            label={`Archived · ${archived.length}`}
+            className="mt-4"
+          >
+            {archived.map((r) => (
+              <p key={r.id}>
+                <Link
+                  prefetch={false}
+                  {...linkProps()}
+                  href={`/roadmap/${r.id}`}
+                >
+                  {r.title}
+                </Link>
+              </p>
+            ))}
+          </Disclosure>
+        )}
+        <SidePanel id="due" title={`Due for revision · ${dueRows.length}`}>
+          <DueList rows={dueRows} budget={grill?.budget ?? null} />
         </SidePanel>
       </div>
     </>
   );
 }
+
+/** The published roadmaps not in the workspace yet, each with Add (WI-159, decision 5). */
+function ReadyList({
+  ready,
+}: {
+  ready: { title: string; description: string | null; items: number }[];
+}) {
+  return (
+    <ul
+      className="m-0 list-none overflow-hidden rounded-xl border border-border bg-surface p-0 [box-shadow:var(--shadow-sm)]"
+      aria-label="Ready roadmaps"
+    >
+      {ready.map((r) => (
+        <li
+          key={r.title}
+          data-ready-roadmap
+          className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-t border-t-divider px-4 py-3 first:border-t-0"
+        >
+          <span className="min-w-0">
+            <b className="block text-[16px] font-semibold [overflow-wrap:anywhere]">
+              {r.title}
+            </b>
+            <span className="block text-[13.5px] text-ink-2 [overflow-wrap:anywhere]">
+              {r.description ? `${oneLine(r.description)} · ` : ''}
+              {r.items} item{r.items === 1 ? '' : 's'}
+            </span>
+          </span>
+          <ActionForm
+            action={addReadyRoadmapAction}
+            label={`Add ${r.title}`}
+            broadcast="roadmaps"
+            toast
+          >
+            <input type="hidden" name="title" value={r.title} />
+            <Button
+              variant="secondary"
+              size="small"
+              aria-label={`Add ${r.title}`}
+            >
+              Add
+            </Button>
+          </ActionForm>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** A description's first sentence, so each ready roadmap is one line. */
+const oneLine = (text: string) => {
+  const first = text.split(/(?<=[.!?])\s/)[0] ?? text;
+  return first.length > 140 ? `${first.slice(0, 137)}…` : first;
+};

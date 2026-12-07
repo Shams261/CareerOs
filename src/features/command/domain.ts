@@ -141,7 +141,7 @@ export const PLACES: Command[] = [
   ['/review', 'Weekly review', 'week'],
   ['/settings', 'Settings', 'reminders theme calendar'],
   ['/review/look-back', 'Look back', 'season moments month'],
-  ['/roadmap/deck', 'Revision deck', 'cards revise'],
+  ['/roadmap#due', 'Due for revision', 'cards revise deck quiz'],
   ['/dsa/drill', 'Pattern drill', 'which pattern practice'],
 ].map(([href, title, keywords]) => ({
   id: `go:${href}`,

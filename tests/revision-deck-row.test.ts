@@ -16,7 +16,7 @@ describe('the revision deck row (WI-032)', () => {
     expect(row).toMatchObject({
       title: 'Revision deck',
       context: '6 cards from 2 items due',
-      href: '/roadmap/deck',
+      href: '/roadmap#due',
       tier: 3,
     });
     expect(row.due).toBeLessThan(+d('2026-10-24'));
