@@ -186,9 +186,14 @@ describe('what Rumi may plan (pure)', () => {
     expect(p).toEqual({
       bestHours: '06:00–09:00',
       recordedShare: { DSA: 60, Technical: 25 },
+      minutes: {
+        DSA: { recorded: 210, planned: 360 },
+        Technical: { recorded: 30, planned: 120 },
+      },
     });
+    // WI-156 (UX-11): the review says hours, never a percentage, and DSA reads as Practice.
     expect(patternLine(p)).toBe(
-      'Last 4 weeks: Most recorded study 06:00–09:00 · DSA about 60% of planned · Technical about 25% of planned',
+      'Last 4 weeks: Most recorded study 06:00–09:00 · Practice 3h 30m of 6h planned · Technical 30m of 2h planned',
     );
     expect(
       patterns(
@@ -199,8 +204,11 @@ describe('what Rumi may plan (pure)', () => {
     ).toEqual({
       bestHours: null,
       recordedShare: {},
+      minutes: {},
     });
-    expect(patternLine({ bestHours: null, recordedShare: {} })).toBeNull();
+    expect(
+      patternLine({ bestHours: null, recordedShare: {}, minutes: {} }),
+    ).toBeNull();
   });
 });
 

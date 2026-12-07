@@ -1,36 +1,44 @@
 import 'server-only';
 import { z } from 'zod';
+import { unstable_rethrow } from 'next/navigation';
+import type { Prisma } from '@/generated/prisma/client';
 import { db } from '@/server/db';
 import { memo } from '@/server/memo';
 import { locked, type ScheduleUser } from '@/server/lock';
 import { dayBounds, dayKey, minutes } from '@/lib/time';
 import { shiftDay, weekDays, weekOf } from '@/lib/day';
-import { UserError } from '@/lib/action-error';
-import { type DayFact, isPracticeLesson, streakState } from './domain';
+import { UserError, errorCode } from '@/lib/action-error';
+import { type DayFact, dayRule, isPracticeLesson, streakState } from './domain';
 
 /** How far back the run is counted. Longer than any run the points rule can tell apart. */
 const WINDOW_DAYS = 400;
 /** A session shorter than this is a tap, not a session, for the week's commitment. */
 export const SESSION_MINUTES = 5;
 
-async function read(user: ScheduleUser, now: Date) {
+type Client = Prisma.TransactionClient;
+/**
+ * The streak from the records, read through `client`: the database, or the owner lock's
+ * transaction when a write depends on it (WI-156: a bridge and a restart check it there).
+ */
+export async function readStreak(
+  user: ScheduleUser,
+  now: Date,
+  client: Client = db(),
+) {
   const today = dayKey(now, user.timezone);
   const since = dayBounds(shiftDay(today, -WINDOW_DAYS), user.timezone).start;
-  const [sessions, attempts, items, repairs, owner, entries, ownGoals] =
+  const [recorded, attempts, items, repairs, owner, entries, ownGoals] =
     await Promise.all([
-      db().actualSession.findMany({
-        where: {
-          userId: user.id,
-          startedAt: { gte: since },
-          endedAt: { not: null },
-        },
+      // Ended sessions count; a running one is only told (WI-156), never counted.
+      client.actualSession.findMany({
+        where: { userId: user.id, startedAt: { gte: since } },
         select: { startedAt: true, endedAt: true },
       }),
-      db().dsaAttempt.findMany({
+      client.dsaAttempt.findMany({
         where: { userId: user.id, attemptedAt: { gte: since } },
         select: { attemptedAt: true, problemId: true },
       }),
-      db().roadmapItem.findMany({
+      client.roadmapItem.findMany({
         where: { userId: user.id, completedAt: { gte: since } },
         select: {
           completedAt: true,
@@ -39,24 +47,24 @@ async function read(user: ScheduleUser, now: Date) {
           roadmap: { select: { key: true } },
         },
       }),
-      db().streakRepair.findMany({
+      client.streakRepair.findMany({
         where: { userId: user.id },
         select: { day: true },
       }),
-      db().user.findUnique({
+      client.user.findUnique({
         where: { id: user.id },
         select: { weeklyTarget: true },
       }),
       // WI-152: work logged on the owner's own goals counts like a problem or a lesson does,
       // so a day of maths questions or English practice is a day that counts.
-      db().weekGoalEntry.findMany({
+      client.weekGoalEntry.findMany({
         where: {
           userId: user.id,
           day: { gte: new Date(shiftDay(today, -WINDOW_DAYS)) },
         },
         select: { day: true },
       }),
-      db().weekGoal.findMany({
+      client.weekGoal.findMany({
         where: {
           userId: user.id,
           completedAt: { gte: since },
@@ -67,6 +75,8 @@ async function read(user: ScheduleUser, now: Date) {
         select: { completedAt: true },
       }),
     ]);
+  const sessions = recorded.filter((s) => s.endedAt);
+  const running = recorded.find((s) => !s.endedAt);
   const facts = new Map<string, DayFact>();
   const at = (day: string) => {
     let f = facts.get(day);
@@ -112,6 +122,11 @@ async function read(user: ScheduleUser, now: Date) {
   return {
     ...state,
     today,
+    /** A session running since today (WI-156): the open-day line adds its minutes. */
+    runningSince:
+      running && dayKey(running.startedAt, user.timezone) === today
+        ? running.startedAt
+        : null,
     commitment: { done: weekSessions, target: owner?.weeklyTarget ?? 5 },
     /** This week, Monday to today. */
     thisWeek: {
@@ -138,11 +153,32 @@ async function read(user: ScheduleUser, now: Date) {
 
 /** The owner's streak now; a snapshot every write drops (ADR-017). */
 export const streakFor = (user: ScheduleUser, now = new Date()) =>
-  memo(user.id, `streak:${dayKey(now, user.timezone)}`, () => read(user, now));
+  memo(user.id, `streak:${dayKey(now, user.timezone)}`, () =>
+    readStreak(user, now),
+  );
+
+/**
+ * The streak for the shell (WI-156, ARCH-1): the header's chip and Rumi's brief go without it
+ * when it cannot be read, and the page stays. Logged by name and code, never by its text.
+ */
+export async function streakOrNull(user: ScheduleUser, now = new Date()) {
+  try {
+    return await streakFor(user, now);
+  } catch (error) {
+    unstable_rethrow(error);
+    console.error(
+      '[streak] read failed',
+      error instanceof Error ? error.name : 'Error',
+      errorCode(error),
+    );
+    return null;
+  }
+}
 
 /**
  * Bring yesterday's run back: one saved point and a reason, only on the day after the gap and
- * only once today counts. The check runs again under the owner lock.
+ * only once today counts. Checked and written under the owner lock (WI-156, ARCH-9), so two
+ * presses at once give one bridge and one refusal.
  */
 export async function bridgeStreak(
   user: ScheduleUser,
@@ -152,22 +188,20 @@ export async function bridgeStreak(
   const input = z
     .object({ reason: z.string().trim().min(2, 'Say why.').max(200) })
     .parse(raw);
-  const state = await read(user, now);
-  if (!state.broke) throw new UserError('There is no gap to bring back.');
-  if (!state.todayCounts)
-    throw new UserError(
-      'Do today’s work first: 25 minutes or one problem. Then bring it back.',
-    );
-  if (state.points < 1) throw new UserError('No point is saved.');
-  const day = state.broke.day;
-  await locked(user.id, (tx) =>
-    tx.streakRepair.upsert({
-      where: { userId_day: { userId: user.id, day: new Date(day) } },
-      create: { userId: user.id, day: new Date(day), reason: input.reason },
-      update: {},
-    }),
-  );
-  return { day, was: state.broke.was };
+  return locked(user.id, async (tx) => {
+    const state = await readStreak(user, now, tx);
+    if (!state.broke) throw new UserError('There is no gap to bring back.');
+    if (!state.todayCounts)
+      throw new UserError(
+        `Do today’s work first: ${dayRule(false)}. Then bring it back.`,
+      );
+    if (state.points < 1) throw new UserError('No point is saved.');
+    const day = state.broke.day;
+    await tx.streakRepair.create({
+      data: { userId: user.id, day: new Date(day), reason: input.reason },
+    });
+    return { day, was: state.broke.was };
+  });
 }
 
 /** The week's commitment in sessions, the owner's own number. */

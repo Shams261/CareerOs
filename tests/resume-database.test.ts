@@ -72,7 +72,12 @@ describe.skipIf(!url)(
       });
 
     it('deletes a paused-and-resumed block with every part of its time, and Undo puts all of it back', async () => {
-      const b = await block(user.id, 'COMPLETED');
+      // A finished goal keeps its time (WI-156); a goal not done goes with it.
+      const finished = await block(user.id, 'COMPLETED');
+      await expect(deleteBlock(user, finished.id)).rejects.toThrow(
+        'A finished goal keeps its time',
+      );
+      const b = await block(user.id, 'PLANNED');
       await session(
         user.id,
         b.id,
@@ -115,8 +120,8 @@ describe.skipIf(!url)(
       const done = await prisma.timeBlock.findUniqueOrThrow({
         where: { id: b.id },
       });
-      expect(done.status).toBe('COMPLETED');
-      expect(done.completedAt?.toISOString()).toBe('2026-10-28T22:25:00.000Z');
+      expect(done.status).toBe('PLANNED');
+      expect(done.completedAt).toBeNull();
     });
 
     it('refuses a running block and another owner’s block', async () => {

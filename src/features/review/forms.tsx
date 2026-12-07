@@ -9,6 +9,9 @@ import {
   reviewAction,
 } from './actions';
 import { MAX_PRIORITIES } from './domain';
+import { goalChangeRefused } from '@/features/week/domain';
+import { categoryGroup } from '@/lib/categories';
+import { kindName } from './labels';
 import { ArrowRight, Check, ChevronUp, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { FormMore } from '@/components/form-more';
@@ -80,9 +83,16 @@ export function ReviewForm({
 export function PriorityList({
   priorities,
   editable,
+  at,
 }: {
   priorities: WeekGoal[];
   editable: boolean;
+  /**
+   * The goals' week and the owner's day (WI-156): only what the server accepts is offered, so
+   * a week that ended, a goal carried or dropped and a goal finished on an earlier day offer
+   * no Mark done or Reopen, and a finished goal no Remove.
+   */
+  at: { over: boolean; today: string; zone: string };
 }) {
   if (!priorities.length)
     return (
@@ -110,7 +120,11 @@ export function PriorityList({
                 ? ` · target ${p.target}${p.targetUnit ? ` ${p.targetUnit}` : ''}`
                 : ''}
               {p.category ? (
-                <span className={MUTED}> · {p.category}</span>
+                // A kind in the review's words: DSA reads as Practice (WI-156, UX-11).
+                <span className={MUTED}>
+                  {' '}
+                  · {kindName(categoryGroup(p.category))}
+                </span>
               ) : null}
             </span>
             <span className={ACTIONS} data-ui="actions">
@@ -126,7 +140,11 @@ export function PriorityList({
                 .filter(
                   (op) =>
                     !(op === 'up' && i === 0) &&
-                    !(op === 'down' && i === priorities.length - 1),
+                    !(op === 'down' && i === priorities.length - 1) &&
+                    !(
+                      (op === 'done' || op === 'undo' || op === 'remove') &&
+                      goalChangeRefused(p, op, at)
+                    ),
                 )
                 .map((op) => (
                   <ActionForm

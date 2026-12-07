@@ -4,8 +4,8 @@ import { Button } from '@/components/ui/button';
 import { plural } from '@/lib/copy';
 import { weekdayDate } from '@/lib/time';
 import type { ScheduleUser } from '@/server/lock';
-import { RESTART_AFTER_DAYS } from './domain';
-import { streakFor } from './service';
+import { RESTART_AFTER_DAYS, bridgeQuestion, brokeFact } from './domain';
+import { streakOrNull } from './service';
 import { BridgeForm } from './bridge-form';
 import { restartAction, seenBrokeAction } from './actions';
 import { BROKE_SEEN_COOKIE, RESTARTED_COOKIE } from './cookie';
@@ -23,7 +23,8 @@ export async function StreakNotes({
   user: ScheduleUser;
   now: Date;
 }) {
-  const s = await streakFor(user, now);
+  const s = await streakOrNull(user, now);
+  if (!s) return null;
   const jar = await cookies();
   const seen = jar.get(BROKE_SEEN_COOKIE)?.value;
   const broke = s.broke && seen !== s.broke.day ? s.broke : null;
@@ -54,20 +55,25 @@ export async function StreakNotes({
           role="status"
           className="flex flex-col gap-2 rounded-md border border-danger bg-danger-soft p-3"
         >
+          {/* What the day held, from the records (WI-156): never "nothing" when there was. */}
           <p className="m-0 text-ink">
             <b>
               Your {plural(broke.was, 'day')} in a row ended on{' '}
               {weekdayDate(broke.day)}.
             </b>{' '}
-            Nothing was recorded that day.{' '}
             {s.points > 0
               ? s.todayCounts
                 ? 'You have a saved point: say why and bring it back.'
                 : 'Do today’s work, then one saved point brings it back. After today it is gone.'
-              : 'No point is saved, so it starts again from today.'}
+              : `${brokeFact(broke.day, s.brokeMinutes)}. No point is saved, so it starts again from today.`}
           </p>
           <div className="flex flex-wrap items-end gap-3">
-            {s.points > 0 && <BridgeForm ready={s.canBridge} />}
+            {s.points > 0 && (
+              <BridgeForm
+                ready={s.canBridge}
+                question={bridgeQuestion(broke.day, s.brokeMinutes)}
+              />
+            )}
             <ActionForm action={seenBrokeAction} label="Start again">
               <input type="hidden" name="day" value={broke.day} />
               <Button variant="link">Start again from today</Button>

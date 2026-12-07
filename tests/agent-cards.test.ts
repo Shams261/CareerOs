@@ -231,6 +231,9 @@ describe.skipIf(!url)('Rumi’s cards (WI-103, PostgreSQL)', () => {
     await expect(applyRequest(user, id, cards[0].id, now)).rejects.toThrow(
       /already applied/,
     );
+    // Something else now sits in the old slot: Undo still puts the goal back beside it
+    // (2026-12-07; an overlap used to refuse the Undo).
+    await block(day, '18:30', '19:30', 'Reading', 'Reading');
     expect(await undo(id, cards[0].id)).toBe('Goal back in its slot.');
     const back = await prisma.timeBlock.findUnique({ where: { id: b.id } });
     expect(back!.plannedStart).toEqual(b.plannedStart);

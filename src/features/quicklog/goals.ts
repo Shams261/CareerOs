@@ -8,7 +8,13 @@ import { localTime } from '@/lib/validation';
 import { shiftDay, weekOf } from '@/lib/day';
 import { saveBlockIn } from '@/features/schedule/editing';
 import { executeIn } from '@/features/execution/service';
-import { goalKind, ownGoalInput } from '@/features/week/domain';
+import {
+  goalChangeRefused,
+  goalKind,
+  goalWeek,
+  ownGoalInput,
+  weekOver,
+} from '@/features/week/domain';
 import {
   addOwnGoalIn,
   logGoalWorkIn,
@@ -41,7 +47,10 @@ const NO_KIND = 'OTHER';
  * its logged units.
  */
 async function ownedGoal(tx: Tx, userId: string, id: string) {
-  const g = await tx.weekGoal.findFirst({ where: { id, userId } });
+  const g = await tx.weekGoal.findFirst({
+    where: { id, userId },
+    include: { review: { select: { weekStart: true } } },
+  });
   if (!g) throw new Error('Goal not found in your workspace.');
   return g;
 }
@@ -189,6 +198,14 @@ export async function finishGoal(
         'This goal follows its problem or topic. Record it there.',
       );
     const today = dayKey(now, user.timezone);
+    // A week that ended, or a goal carried or dropped, keeps what it recorded (WI-156).
+    const week = goalWeek(g);
+    const refused = goalChangeRefused(g, 'done', {
+      over: !!week && weekOver(week, today),
+      today,
+      zone: user.timezone,
+    });
+    if (refused) throw new UserError(refused);
     let progress: { done: number; target: number; left: number } | null = null;
     let added = 0;
     if (g.target) {

@@ -7,7 +7,7 @@ import { MoreMenu } from '@/components/more-menu';
 import { BlockRows } from '@/features/schedule/block-row';
 import { cn } from '@/lib/utils';
 import { hhmm, weekdayDate } from '@/lib/time';
-import { progressWords } from '@/features/week/domain';
+import { goalChangeRefused, progressWords } from '@/features/week/domain';
 import { weekGoalAction } from '@/features/week/actions';
 import type { BoardGroup } from '@/features/week/board';
 import type { WeekGoalView } from '@/features/week/page-data';
@@ -317,11 +317,14 @@ function GoalRow<B>({
           </MoreMenu>
         </div>
       )}
-      {/* A goal ticked by mistake can be taken back, or removed (2026-12-05). */}
-      {!over && g.done && g.kind === 'own' && (
-        <div className="flex flex-none items-center">
-          <MoreMenu label={`More for ${g.title}`}>
-            {!g.progress && (
+      {/* A goal ticked by mistake can be taken back on the day it was finished; a finished
+          goal is never removed (WI-156, the owner's rule of 2026-12-07). */}
+      {g.done &&
+        g.kind === 'own' &&
+        !g.progress &&
+        !goalChangeRefused(g, 'undo', { over, today, zone }) && (
+          <div className="flex flex-none items-center">
+            <MoreMenu label={`More for ${g.title}`}>
               <ActionForm action={weekGoalAction} broadcast="week">
                 <input type="hidden" name="id" value={g.id} />
                 <button
@@ -333,21 +336,9 @@ function GoalRow<B>({
                   Not done
                 </button>
               </ActionForm>
-            )}
-            <ActionForm action={weekGoalAction} broadcast="week">
-              <input type="hidden" name="id" value={g.id} />
-              <button
-                className={MENU_ITEM_DANGER}
-                name="op"
-                value="remove"
-                aria-label={`Remove: ${g.title}`}
-              >
-                Remove
-              </button>
-            </ActionForm>
-          </MoreMenu>
-        </div>
-      )}
+            </MoreMenu>
+          </div>
+        )}
     </li>
   );
 }

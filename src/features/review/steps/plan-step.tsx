@@ -18,7 +18,7 @@ import {
 import { aiConfig } from '@/lib/env';
 import { DraftWeekButton } from '@/features/agent/draft-button';
 import { nextWeek } from '@/features/agent/draft';
-import { AGENT_NAME } from '@/features/agent/constants';
+import { weekOver } from '@/features/week/domain';
 import { shortWeekLabel } from '../labels';
 import { Fact, RAIL_HEADING, RAIL_LINE, WORKSPACE } from './parts';
 import type { ReviewView } from '../page-data';
@@ -29,7 +29,6 @@ import {
   JOB_FACTS,
   MUTED,
   PLAIN_LIST,
-  PREP_NOTE,
   RAIL_MAIN,
   STATUS_LINE,
   TODAY_RAIL,
@@ -64,6 +63,8 @@ export function PlanStep({
     monday,
     nextMonday,
     planning,
+    nextPlanned,
+    canPrepare,
     w,
     next,
     goals,
@@ -83,7 +84,11 @@ export function PlanStep({
               · {priorities.length} of {MAX_PRIORITIES}
             </span>
           </h2>
-          <PriorityList priorities={priorities} editable />
+          <PriorityList
+            priorities={priorities}
+            editable
+            at={{ over: weekOver(nextMonday, today), today, zone }}
+          />
           <PriorityForm
             weekStart={monday}
             count={priorities.length}
@@ -91,9 +96,11 @@ export function PlanStep({
           />
           {!planning && (
             <p className={ui(STATUS_LINE, 'mt-5')}>
+              {/* "Already planned" only when its days exist (WI-156, PM-4). */}
               <span>
-                The week after this one is already planned. Prepare is for the
-                coming week.
+                {nextPlanned > 0
+                  ? 'The week after this one is already planned. Prepare is for the coming week.'
+                  : 'Prepare is for the coming week.'}
               </span>
               <Link
                 prefetch={false}
@@ -159,10 +166,14 @@ export function PlanStep({
             <dl className={ui(JOB_FACTS, 'mt-4')}>
               <Fact label="Days planned" value={`${next.generatedDays} of 7`} />
               {areas.practice && next.dsa.topic && (
-                <Fact label="DSA topic" value={next.dsa.topic} />
+                <Fact label="Practice topic" value={next.dsa.topic} />
               )}
+              {/* Practice's one rule for due, on a named day (WI-156, UX-11). */}
               {areas.practice && (
-                <Fact label="DSA revisions due" value={next.dsa.revisionsDue} />
+                <Fact
+                  label={`Revisions due by ${weekdayDate(next.bounds.sunday)}`}
+                  value={next.dsa.revisionsDue}
+                />
               )}
               {next.learning.reviewsDue > 0 && (
                 <Fact
@@ -179,11 +190,13 @@ export function PlanStep({
               <Fact
                 label="Reminders on"
                 value={
+                  // The list, then its link on a line of its own: no stray dot (UX-11).
                   <>
-                    {remindersOn.length
-                      ? remindersOn.map((r) => r.title).join(', ')
-                      : 'None'}{' '}
-                    ·{' '}
+                    <span className="block">
+                      {remindersOn.length
+                        ? remindersOn.map((r) => r.title).join(', ')
+                        : 'None'}
+                    </span>
                     <Link
                       prefetch={false}
                       {...linkProps('inline-block px-0 py-[3px]')}
@@ -195,19 +208,13 @@ export function PlanStep({
                 }
               />
             </dl>
-            <PrepareNextWeekForm monday={next.bounds.monday} />
+            {/* Only next week, and only with routines to place (WI-156). */}
+            {canPrepare && <PrepareNextWeekForm monday={next.bounds.monday} />}
             {/* WI-107: once the routines are on next week, Rumi drafts around them. */}
             {aiConfig() &&
               // Only the real next week: the draft plans from today.
               nextMonday === nextWeek(today)[0] &&
-              (next.generatedDays === 7 ? (
-                <DraftWeekButton />
-              ) : (
-                <p className={PREP_NOTE}>
-                  Prepare next week first; then {AGENT_NAME} can draft the study
-                  blocks around your routines.
-                </p>
-              ))}
+              next.generatedDays === 7 && <DraftWeekButton />}
           </section>
         )}
       </div>
@@ -238,9 +245,10 @@ export function PlanStep({
           />
         </section>
         {w.lastReview && (
+          // The card names its week, and counts that week's own goals (WI-156, PM-4).
           <section className={CARD} aria-labelledby="last-heading">
             <h2 id="last-heading" className={RAIL_HEADING}>
-              Last week&apos;s review
+              Review of {shortWeekLabel(w.lastReview.week)}
             </h2>
             <p className={RAIL_LINE}>{lastReviewLine(w.lastReview)}</p>
             {lastQuote && (

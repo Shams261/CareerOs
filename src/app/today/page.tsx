@@ -206,6 +206,7 @@ export default async function Today({
             )}
           >
             <Agenda
+              keepDone={v.keepDone}
               entries={v.entries}
               blocks={v.blocks}
               day={day}

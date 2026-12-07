@@ -15,9 +15,11 @@ import {
   reviewWeekParam,
   weekSummary,
 } from './domain';
+import { areasOf, type AreaFlags } from '@/features/areas/domain';
 import {
   carryForward,
   nextWeekContext,
+  plannedDays,
   recentTrend,
   reviewHistory,
   weekReview,
@@ -29,7 +31,7 @@ import { readStep, reviewHref, type Step } from './labels';
  * what it shows and Details loads everything; the page itself only composes the steps.
  */
 export async function reviewPage(
-  user: ScheduleUser,
+  user: ScheduleUser & AreaFlags,
   query: { week?: string; step?: string },
   now: Date,
 ) {
@@ -62,10 +64,13 @@ export async function reviewPage(
   const planning = monday >= thisWeek;
   const details = step === 'details',
     plan = step === 'plan' || details;
+  // WI-156 (ARCH-8): the week's read follows the step and the areas that are on.
+  const areas = areasOf(user);
   const [
     w,
     carry,
     next,
+    nextPlanned,
     trend,
     history,
     goals,
@@ -73,18 +78,24 @@ export async function reviewPage(
     habits,
     summaryShown,
   ] = await Promise.all([
-    weekReview(user, monday, now),
-    details ? carryForward(user, now) : { dsa: [], learning: [], jobs: [] },
-    plan && planning ? nextWeekContext(user, nextMonday, now) : null,
-    details ? recentTrend(user, monday, now) : [],
+    weekReview(user, monday, now, { step, ...areas }),
+    details
+      ? carryForward(user, now, areas)
+      : { dsa: [], learning: [], jobs: [] },
+    plan && planning ? nextWeekContext(user, nextMonday, now, areas) : null,
+    // A past week's review says the week after it is planned only when its days are (C).
+    step === 'plan' && !planning ? plannedDays(user.id, nextMonday) : 0,
+    details ? recentTrend(user, monday, now, areas) : [],
     details ? reviewHistory(user.id) : [],
-    plan
+    // The Target picker and the reminders are the Next week step's alone; Details reads the
+    // targets once, in the week's read (ARCH-8: they were read twice).
+    step === 'plan'
       ? db().goal.findMany({
           where: { userId: user.id },
           select: { id: true, title: true },
         })
       : [],
-    plan ? remindersPreview(user, nextMonday) : [],
+    step === 'plan' ? remindersPreview(user, nextMonday) : [],
     // WI-041: the owner's patterns over the last four weeks, on the first two steps.
     step === 'week' || step === 'reflect' ? getPatterns(user, now) : null,
     // WI-110: the summary button shows on step one while Rumi writes the lines.
@@ -105,6 +116,10 @@ export async function reviewPage(
     nextMonday,
     step,
     planning,
+    nextPlanned,
+    // Prepare is offered for next week only, and only with routines to place (ARCH-10, I).
+    canPrepare:
+      !!next && nextMonday === shiftDay(thisWeek, 7) && next.routines > 0,
     w,
     s,
     carry,

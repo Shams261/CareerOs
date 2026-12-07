@@ -3,7 +3,7 @@ import { confidenceWord } from '@/features/dsa/words';
 import { hhmm, shortDate } from '@/lib/time';
 import { formatMinutes } from '../domain';
 import { plural } from '@/lib/copy';
-import { symbol, weekday, weekLabel } from '../labels';
+import { kindName, shortWeekLabel, symbol, weekday } from '../labels';
 import { Bar, Fact, Facts, KINDS, KINDS_ROW } from './parts';
 import type { ReviewView } from '../page-data';
 import { linkProps } from '@/components/ui/button-class';
@@ -61,7 +61,7 @@ export function DetailsStep({
           max={max}
         />
         {s.rows.map((r) => (
-          <Bar key={r.label} {...r} max={max} />
+          <Bar key={r.label} {...r} label={kindName(r.label)} max={max} />
         ))}
         <h3 className="mt-4">Day by day</h3>
         <div className={DAYS}>
@@ -90,7 +90,7 @@ export function DetailsStep({
             <ul className={PLAIN_LIST}>
               {s.routines.slice(0, 8).map((r) => (
                 <li key={r.label}>
-                  {r.label}: {r.completed} done · {r.planned} planned
+                  {kindName(r.label)}: {r.completed} done · {r.planned} planned
                   {r.skipped ? ` · ${r.skipped} skipped` : ''}
                   {r.unrecorded ? ` · ${r.unrecorded} not recorded` : ''}
                 </li>
@@ -104,10 +104,13 @@ export function DetailsStep({
             <ul className={ui(PLAIN_LIST, KINDS, 'mt-2.5')}>
               {trend.map((t) => (
                 <li key={t.monday} className={KINDS_ROW}>
-                  <span>Week of {shortDate(t.monday)}</span>
+                  {/* One date format on the page (WI-156, UX-11). */}
+                  <span>{shortWeekLabel(t.monday)}</span>
                   <span className={MUTED}>
-                    {formatMinutes(t.focus)} focus ·{' '}
-                    {plural(t.applications, 'application')}
+                    {formatMinutes(t.focus)} focus
+                    {areas.jobs
+                      ? ` · ${plural(t.applications, 'application')}`
+                      : ''}
                   </span>
                 </li>
               ))}
@@ -133,7 +136,9 @@ export function DetailsStep({
         <h2 id="progress-heading">Progress</h2>
         {areas.practice && (
           <>
-            <h3>DSA{w.dsa.topic ? ` · current topic ${w.dsa.topic}` : ''}</h3>
+            <h3>
+              Practice{w.dsa.topic ? ` · current topic ${w.dsa.topic}` : ''}
+            </h3>
             <Facts
               items={[
                 ['Attempts', w.dsa.attempts],
@@ -142,7 +147,8 @@ export function DetailsStep({
                 ['Revisions', w.dsa.revisionAttempts],
                 ['Shaky to Okay', w.dsa.redToYellow],
                 ['Okay to Solid', w.dsa.yellowToGreen],
-                ['Revisions due', w.dsa.due],
+                // Practice's rule for due (ADR-038), as of today (WI-156).
+                ['Revisions due now', w.dsa.due],
               ]}
             />
             {w.dsa.attempts > 0 && (
@@ -230,7 +236,7 @@ export function DetailsStep({
           <ul className={PLAIN_LIST}>
             {carry.dsa.length > 0 && (
               <li>
-                DSA revisions due: {carry.dsa.length}{' '}
+                Revisions due now: {carry.dsa.length}{' '}
                 {carry.dsa.slice(0, 3).map((p) => (
                   <Link
                     prefetch={false}
@@ -275,7 +281,7 @@ export function DetailsStep({
             )}
             {s.unrecordedBlocks.length > 0 && (
               <li>
-                Blocks not recorded this week: {s.unrecordedBlocks.length}{' '}
+                Goals not recorded this week: {s.unrecordedBlocks.length}{' '}
                 {s.unrecordedBlocks.slice(0, 3).map((b) => (
                   <Link
                     prefetch={false}
@@ -350,16 +356,19 @@ export function DetailsStep({
               const m = h.weekStart.toISOString().slice(0, 10);
               return (
                 <li key={m}>
+                  {/* The review's own week, and that week's goals (WI-156, PM-4): the
+                      same count Progress gives the week. */}
                   <Link
                     prefetch={false}
                     {...linkProps()}
                     href={`/review?week=${m}`}
                   >
-                    {weekLabel(m)}
+                    {shortWeekLabel(m)}
                   </Link>{' '}
                   · {h.completedAt ? 'Completed' : 'Draft'} ·{' '}
-                  {h._count.priorities} priorit
-                  {h._count.priorities === 1 ? 'y' : 'ies'}
+                  {h.goals.total
+                    ? `${h.goals.done} of ${plural(h.goals.total, 'goal')} done`
+                    : 'no goals'}
                 </li>
               );
             })}

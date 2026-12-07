@@ -6,8 +6,9 @@ import {
   resolutionText,
 } from '@/features/schedule/row';
 import { formatMinutes } from '../domain';
+import { weekOver } from '@/features/week/domain';
 import { PriorityList, ReviewForm } from '../forms';
-import { weekday } from '../labels';
+import { kindName, weekday } from '../labels';
 import type { ReviewView } from '../page-data';
 import {
   KINDS,
@@ -32,7 +33,7 @@ import { cn } from '@/lib/utils';
 
 /** Step 2, Reflect: the prompts, with the week's facts in a rail (WI-097). */
 export function ReflectStep({ v }: { v: ReviewView }) {
-  const { now, zone, monday, w, s, habitLine, summary } = v;
+  const { now, zone, today, monday, w, s, habitLine, summary } = v;
   return (
     // The prompts in one column; the week's facts stay in view in a rail (WI-097).
     <div className={ui(TODAY_WORKSPACE_RAIL, WORKSPACE)}>
@@ -62,7 +63,7 @@ export function ReflectStep({ v }: { v: ReviewView }) {
             <ul className={ui(PLAIN_LIST, KINDS, 'mt-1')}>
               {s.rows.map((r) => (
                 <li key={r.label} className={KINDS_ROW}>
-                  <span>{r.label}</span>
+                  <span>{kindName(r.label)}</span>
                   <span className={MUTED}>
                     {formatMinutes(r.actual)} of {formatMinutes(r.planned)}
                   </span>
@@ -91,7 +92,11 @@ export function ReflectStep({ v }: { v: ReviewView }) {
             <h2 id="commit-heading" className={RAIL_HEADING}>
               What you set out to do
             </h2>
-            <PriorityList priorities={w.commitments} editable={false} />
+            <PriorityList
+              priorities={w.commitments}
+              editable={false}
+              at={{ over: weekOver(monday, today), today, zone }}
+            />
           </section>
         )}
       </aside>

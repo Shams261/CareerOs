@@ -246,6 +246,8 @@ export type Patterns = {
   bestHours: string | null;
   /** Recorded minutes as a share of planned, per kind, rounded to 5%. */
   recordedShare: Record<string, number>;
+  /** The same kinds in minutes, recorded and planned: what the review shows (WI-156). */
+  minutes: Record<string, { recorded: number; planned: number }>;
 };
 const mins = (a: Date, b: Date) => Math.max(0, Math.round((+b - +a) / 60_000));
 /**
@@ -293,20 +295,39 @@ export function patterns(
     done[k] = (done[k] ?? 0) + mins(s.startedAt, s.endedAt ?? now);
   }
   const recordedShare: Record<string, number> = {};
+  const minutes: Patterns['minutes'] = {};
   for (const [k, p] of Object.entries(plan))
-    if (p >= RATIO_MIN_PLANNED)
+    if (p >= RATIO_MIN_PLANNED) {
       recordedShare[k] = Math.min(
         100,
         Math.round(((done[k] ?? 0) / p) * 20) * 5,
       );
-  return { bestHours, recordedShare };
+      minutes[k] = { recorded: done[k] ?? 0, planned: p };
+    }
+  return { bestHours, recordedShare, minutes };
 }
-/** One line for Weekly review: "Most recorded study 06:00–09:00 · DSA about 70% of planned". */
+/** "3h 30m", "45m": a length in the review's own words. */
+const hours = (n: number) => {
+  const h = Math.floor(n / 60),
+    m = n % 60;
+  return h ? (m ? `${h}h ${m}m` : `${h}h`) : `${m}m`;
+};
+/**
+ * One line for Weekly review: "Most recorded study 06:00–09:00 · Practice 3h 30m of 6h
+ * planned". Time in hours, never a percentage, and DSA reads as Practice (WI-156, UX-11).
+ */
 export function patternLine(p: Patterns) {
-  const shares = Object.entries(p.recordedShare)
-    .sort((a, b) => b[1] - a[1])
+  const shares = Object.entries(p.minutes)
+    .sort(
+      (a, b) =>
+        (p.recordedShare[b[0]] ?? 0) - (p.recordedShare[a[0]] ?? 0) ||
+        a[0].localeCompare(b[0]),
+    )
     .slice(0, 3)
-    .map(([k, v]) => `${k} about ${v}% of planned`);
+    .map(
+      ([k, v]) =>
+        `${k === 'DSA' ? 'Practice' : k} ${hours(v.recorded)} of ${hours(v.planned)} planned`,
+    );
   const parts = [
     p.bestHours ? `Most recorded study ${p.bestHours}` : null,
     ...shares,

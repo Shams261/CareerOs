@@ -6,7 +6,7 @@ import { locked, type ScheduleUser } from '@/server/lock';
 import { executeIn } from '@/features/execution/service';
 import { blockResolution } from '@/features/schedule/row';
 import { RESTART_AFTER_DAYS } from './domain';
-import { streakFor } from './service';
+import { readStreak } from './service';
 
 /** How far back a restart looks for blocks nobody decided. */
 const LOOK_BACK_DAYS = 90;
@@ -16,14 +16,15 @@ const LOOK_BACK_DAYS = 90;
  * (the way Close the Day lets one go; interview blocks are left alone) and every reminder that
  * is already due is marked read, in one transaction under the owner lock. Nothing is deleted,
  * no attempt, session, revision date or roadmap mark changes, and the streak is not touched:
- * it starts again with the next day that counts. Offered only after seven days without work.
+ * it starts again with the next day that counts. Offered only after seven days without work,
+ * checked from the records under the lock (WI-156), never from a snapshot minutes old.
  */
 export async function restart(user: ScheduleUser, now = new Date()) {
-  const state = await streakFor(user, now);
-  if (state.idleDays === null || state.idleDays < RESTART_AFTER_DAYS)
-    throw new UserError('A restart is for a gap of a week or more.');
   const today = dayKey(now, user.timezone);
   return locked(user.id, async (tx) => {
+    const state = await readStreak(user, now, tx);
+    if (state.idleDays === null || state.idleDays < RESTART_AFTER_DAYS)
+      throw new UserError('A restart is for a gap of a week or more.');
     const blocks = await tx.timeBlock.findMany({
       where: {
         dailyPlan: {

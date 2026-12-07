@@ -19,7 +19,7 @@ import { isDeleted } from '@/features/deletes/domain';
 import { todaysNudge } from '@/features/nudges/service';
 import { targets as ownerTargets } from '@/features/goals/service';
 import { weekGoals } from '@/features/week/page-data';
-import { weekFact } from '@/features/week/domain';
+import { keepDoneTimes, weekFact, weekOver } from '@/features/week/domain';
 import { blockResolution, recordedMinutes } from '@/features/schedule/row';
 import { doneBanner, forDay, homeHero, untimedGoals } from './home-goals';
 import { blockBody, blockNudgeOver } from '@/features/nudges/domain';
@@ -314,6 +314,12 @@ export async function todayPage(
     : null;
   return {
     week: weekRows,
+    // WI-156: the done times whose goal stays done offer no Not done.
+    keepDone: keepDoneTimes(blocks, weekRows, {
+      over: weekOver(weekOf(day), today),
+      today,
+      zone: user.timezone,
+    }),
     untimed,
     goalsToday,
     weekNow,

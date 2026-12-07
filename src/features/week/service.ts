@@ -4,21 +4,25 @@ import type { Prisma } from '@/generated/prisma/client';
 import { locked, type ScheduleUser } from '@/server/lock';
 import { UserError } from '@/lib/action-error';
 import { dayKey } from '@/lib/time';
-import { shiftDay, weekOf } from '@/lib/day';
+import { weekOf } from '@/lib/day';
 import {
   MAX_WEEK_GOALS,
   attemptFulfils,
+  goalChangeRefused,
   goalKind,
+  goalWeek,
   goalProgress,
+  inWeek,
   inWeekDays,
   isWeekStart,
   linkedGoalInput,
   ownGoalInput,
+  weekOver,
+  type GoalChange,
 } from './domain';
 
 type Tx = Prisma.TransactionClient;
 const date = (d: string) => new Date(d);
-const key = (d: Date) => d.toISOString().slice(0, 10);
 
 /**
  * This week's goals, written (WI-152, ADR-036). One table holds them all: the goals chosen on
@@ -29,36 +33,12 @@ const key = (d: Date) => d.toISOString().slice(0, 10);
  * it was.
  */
 
-/**
- * The rows of one week: its own, and those a release before WI-152 wrote through a review
- * (no `weekStart`; such a row is for the week after its review's).
- */
-export const inWeek = (userId: string, weekStart: string) =>
-  ({
-    userId,
-    OR: [
-      { weekStart: date(weekStart) },
-      {
-        weekStart: null,
-        review: { weekStart: date(shiftDay(weekStart, -7)) },
-      },
-    ],
-  }) satisfies Prisma.WeekGoalWhereInput;
-
 const WITH_WEEK = {
   review: { select: { weekStart: true } },
 } satisfies Prisma.WeekGoalInclude;
 type Row = Prisma.WeekGoalGetPayload<{ include: typeof WITH_WEEK }>;
 /** The week a row is for. */
-const weekOfRow = (g: {
-  weekStart: Date | null;
-  review: { weekStart: Date } | null;
-}) =>
-  g.weekStart
-    ? key(g.weekStart)
-    : g.review
-      ? shiftDay(key(g.review.weekStart), 7)
-      : null;
+const weekOfRow = goalWeek;
 
 async function owned(tx: Tx, userId: string, id: string): Promise<Row> {
   const g = await tx.weekGoal.findFirst({
@@ -72,6 +52,20 @@ function mustWeek(g: Row) {
   const week = weekOfRow(g);
   if (!week) throw new Error('This goal has no week.');
   return week;
+}
+/**
+ * A finished goal is a fixed fact (WI-156): the change is refused, in the owner's words, when
+ * `goalChangeRefused` says so. Read under the owner lock, from the row just read.
+ */
+function mustChange(g: Row, change: GoalChange, user: ScheduleUser, now: Date) {
+  const today = dayKey(now, user.timezone);
+  const week = weekOfRow(g);
+  const refused = goalChangeRefused(g, change, {
+    over: !!week && weekOver(week, today),
+    today,
+    zone: user.timezone,
+  });
+  if (refused) throw new UserError(refused);
 }
 async function checkRoom(tx: Tx, userId: string, week: string) {
   const rows = await tx.weekGoal.findMany({
@@ -240,7 +234,8 @@ export async function moveWeekGoal(
 
 /**
  * The owner's own goal, ticked or unticked by hand. A goal for a problem or a roadmap item
- * follows what is recorded there and is not ticked.
+ * follows what is recorded there and is not ticked. Neither on a week that ended or a goal
+ * carried or dropped, and Not done only on the day it was finished (WI-156).
  */
 export async function setWeekGoalDone(
   user: ScheduleUser,
@@ -255,6 +250,7 @@ export async function setWeekGoalDone(
         'This goal follows its problem or topic. Record it there.',
       );
     if (!!g.completedAt === done) return g;
+    mustChange(g, done ? 'done' : 'undo', user, now);
     return tx.weekGoal.update({
       where: { id },
       data: { completedAt: done ? now : null },
@@ -262,11 +258,19 @@ export async function setWeekGoalDone(
   });
 }
 
-/** Removes a goal nobody has logged work on. The week's count never loses recorded work. */
-export async function removeWeekGoal(user: ScheduleUser, id: string) {
+/**
+ * Removes a goal nobody has logged work on and nobody finished (WI-156): the week's count and
+ * the streak's days never lose recorded work.
+ */
+export async function removeWeekGoal(
+  user: ScheduleUser,
+  id: string,
+  now = new Date(),
+) {
   return locked(user.id, async (tx) => {
     const g = await owned(tx, user.id, id);
     const week = mustWeek(g);
+    mustChange(g, 'remove', user, now);
     if (await tx.weekGoalEntry.count({ where: { weekGoalId: id } }))
       throw new UserError(
         'Work is logged on this goal, so it stays. Mark it done, or drop it when the week ends.',
@@ -341,6 +345,8 @@ export async function logGoalWorkIn(
     return { added: 0, progress: goalProgress(g, await sum())!, goal: g };
   if (goalKind(g) !== 'own' || !g.target)
     throw new UserError('This goal is not counted. Mark it done instead.');
+  // A week that ended, or a goal carried or dropped, keeps what it recorded (WI-156).
+  mustChange(g, 'done', user, now);
   const today = dayKey(now, user.timezone);
   const day = input.day ?? today;
   if (day > today) throw new UserError('Work cannot be logged ahead of time.');
@@ -546,7 +552,7 @@ export async function fulfilFromAttemptIn(
     where: {
       AND: [
         inWeek(user.id, thisWeek(user, now)),
-        { dsaProblemId: problemId, completedAt: null },
+        { dsaProblemId: problemId, completedAt: null, settledAt: null },
       ],
     },
     select: { id: true, independent: true },
@@ -571,7 +577,7 @@ export async function fulfilFromItemIn(
     where: {
       AND: [
         inWeek(user.id, thisWeek(user, now)),
-        { roadmapItemId: itemId, completedAt: null },
+        { roadmapItemId: itemId, completedAt: null, settledAt: null },
       ],
     },
     data: { completedAt: now },
@@ -581,49 +587,65 @@ export async function fulfilFromItemIn(
 
 /**
  * An occurrence of the owner's own goal was completed. A goal with no count is done with it;
- * a counted goal is done when its units are (see `logGoalWorkIn`).
+ * a counted goal is done when its units are (see `logGoalWorkIn`). A time moved past Sunday
+ * still names the row it was carried from, so the carry is followed to its own week's row.
+ * Nothing is finished in a week that ended or on a goal carried or dropped (WI-156): the
+ * completed time stays recorded, the goal's week stays as it was.
  */
 export async function fulfilFromBlockIn(
   tx: Tx,
-  userId: string,
+  user: ScheduleUser,
   weekGoalId: string,
   now: Date,
 ) {
-  const done = await tx.weekGoal.updateMany({
-    where: {
-      id: weekGoalId,
-      userId,
-      dsaProblemId: null,
-      roadmapItemId: null,
-      target: null,
-      completedAt: null,
-    },
-    data: { completedAt: now },
-  });
-  return done.count;
+  const read = (id: string) =>
+    tx.weekGoal.findFirst({
+      where: { id, userId: user.id },
+      include: { ...WITH_WEEK, carriedTo: { select: { id: true } } },
+    });
+  let g = await read(weekGoalId);
+  for (let hops = 0; g?.settledAt && g.carriedTo && hops < 12; hops++)
+    g = await read(g.carriedTo.id);
+  if (!g || goalKind(g) !== 'own' || g.target || g.completedAt) return 0;
+  const today = dayKey(now, user.timezone);
+  const week = weekOfRow(g);
+  if (
+    goalChangeRefused(g, 'done', {
+      over: !!week && weekOver(week, today),
+      today,
+      zone: user.timezone,
+    })
+  )
+    return 0;
+  await tx.weekGoal.update({ where: { id: g.id }, data: { completedAt: now } });
+  return 1;
 }
 
-/** The occurrence that completed an uncounted goal was reset to planned: the goal reopens. */
+/**
+ * The occurrence that completed an uncounted goal was reset to planned: the goal reopens, but
+ * only on the day it was finished, in a week still on, and never once carried or dropped
+ * (WI-156); otherwise the reset is refused and both stay as they were.
+ */
 export async function reopenFromBlockIn(
   tx: Tx,
-  userId: string,
+  user: ScheduleUser,
   weekGoalId: string,
   blockId: string,
+  now: Date,
 ) {
   const other = await tx.timeBlock.count({
     where: { weekGoalId, status: 'COMPLETED', id: { not: blockId } },
   });
   if (other) return 0;
-  const open = await tx.weekGoal.updateMany({
-    where: {
-      id: weekGoalId,
-      userId,
-      dsaProblemId: null,
-      roadmapItemId: null,
-      target: null,
-      completedAt: { not: null },
-    },
+  const g = await tx.weekGoal.findFirst({
+    where: { id: weekGoalId, userId: user.id },
+    include: WITH_WEEK,
+  });
+  if (!g || goalKind(g) !== 'own' || g.target || !g.completedAt) return 0;
+  mustChange(g, 'undo', user, now);
+  await tx.weekGoal.update({
+    where: { id: g.id },
     data: { completedAt: null },
   });
-  return open.count;
+  return 1;
 }
