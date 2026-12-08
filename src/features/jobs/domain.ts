@@ -76,11 +76,7 @@ export const label = (value: string) => {
 };
 /** One pair of words for who moves next, used everywhere the owner is shown. */
 export const ownerLabel = (o: string) =>
-  o === 'ME'
-    ? 'Your move'
-    : o === 'COMPANY'
-      ? 'Waiting on company'
-      : 'No one yet';
+  o === 'ME' ? 'Your move' : o === 'COMPANY' ? 'Waiting on company' : 'Not set';
 
 const optionalText = (max: number) =>
   z
@@ -142,7 +138,40 @@ export const followUpInput = z.object({
 export const followUpDoneInput = followUpInput.extend({
   requestId,
   note: optionalText(2000),
+  /** The next action the page showed (`followUpVersion`); Done refuses once it changed (WI-160). */
+  version: z.string().max(2400).optional(),
 });
+/** The next action as one string: what it says, its date and whose move it is (WI-160, ARCH-11). */
+export const followUpVersion = (app: {
+  nextAction: string | null;
+  nextActionDate: Date | null;
+  actionOwner: string;
+}) =>
+  [
+    app.nextAction ?? '',
+    app.nextActionDate ? calendarDate(app.nextActionDate) : '',
+    app.actionOwner,
+  ].join('|');
+/**
+ * What closing an application changed (WI-160, ARCH-2), carried by the stage's Undo: the next
+ * action it cleared, the future interviews it cancelled with the blocks it took off the plan,
+ * and the reminders it marked read.
+ */
+export const closedState = z.object({
+  nextAction: z.string().max(2000).nullable(),
+  nextActionDate: z.iso.date().nullable(),
+  actionOwner: z.enum(owners),
+  rounds: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        blockId: z.string().min(1).nullable(),
+      }),
+    )
+    .max(100),
+  reminders: z.array(z.string().min(1)).max(500),
+});
+export type ClosedState = z.infer<typeof closedState>;
 export const roundInput = z.object({
   requestId,
   applicationId: z.string().min(1),
@@ -428,6 +457,8 @@ export type Move = {
   due: number;
   /** True when the move is overdue or due today. */
   urgent: boolean;
+  /** The interview the move is about, when it is about one (WI-160: a row names it once). */
+  roundId?: string;
 };
 /**
  * One line per application for the list: the next move in Today's words. The first
@@ -443,7 +474,8 @@ export function applicationMove(
     return {
       title: `Closed · ${label(app.stage)}`,
       context: app.role,
-      detail: `Closed · ${label(app.stage)}`,
+      // The title says it once (WI-160): the row no longer reads "Closed · Rejected" twice.
+      detail: '',
       due: Number.MAX_SAFE_INTEGER,
       urgent: false,
     };
@@ -465,6 +497,7 @@ export function applicationMove(
       detail: `Interview ended ${weekdayDate(dayKey(reason.round.scheduledStart, zone))}`,
       due: +reason.round.scheduledStart,
       urgent: true,
+      roundId: reason.round.id,
     };
   if (reason?.kind === 'INTERVIEW_SOON') {
     const isToday = dayKey(reason.round.scheduledStart, zone) === today;
@@ -474,6 +507,7 @@ export function applicationMove(
       detail: `${isToday ? 'Today' : 'Tomorrow'} at ${hhmm(reason.round.scheduledStart, zone)}`,
       due: +reason.round.scheduledStart,
       urgent: isToday,
+      roundId: reason.round.id,
     };
   }
   if (reason?.kind === 'FOLLOW_UP_TODAY')
@@ -492,6 +526,7 @@ export function applicationMove(
       detail: `${weekdayDate(dayKey(round.scheduledStart, zone))} at ${hhmm(round.scheduledStart, zone)}`,
       due: +round.scheduledStart,
       urgent: false,
+      roundId: round.id,
     };
   if (follow.state === 'upcoming')
     return {
@@ -720,4 +755,27 @@ export function activityLine(
     case 'NOTE':
       return 'Note';
   }
+}
+
+/**
+ * A stored history note as the timeline shows it (WI-160, UX-14). A next action's note was
+ * written "Email the recruiter · due 2026-12-09 · my action" before WI-160; it reads
+ * "… · due Wed 9 Dec · your move". Only the parts the app itself wrote are changed, and only
+ * on screen: the stored row is history and is never rewritten.
+ */
+export function activityNote(type: string, note: string) {
+  if (type !== 'FOLLOW_UP_SET') return note;
+  return note
+    .split(' · ')
+    .map((part) => {
+      const due = /^due (\d{4}-\d{2}-\d{2})$/.exec(part);
+      if (due && !Number.isNaN(Date.parse(`${due[1]}T12:00:00Z`)))
+        return `due ${weekdayDate(due[1])}`;
+      return part === 'my action'
+        ? 'your move'
+        : part === 'waiting on company'
+          ? 'their move'
+          : part;
+    })
+    .join(' · ');
 }

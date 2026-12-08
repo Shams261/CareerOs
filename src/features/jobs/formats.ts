@@ -54,8 +54,10 @@ export const formatsInput = z.object({
   formats: z.array(z.enum(practiceFormats)).max(practiceFormats.length),
 });
 
+/** The DSA curriculum's name in the formats' sources; its roadmap is found by its key. */
+export const DSA_NAME = 'DSA patterns';
 const TECH = 'Technical mastery',
-  DSA = 'DSA patterns',
+  DSA = DSA_NAME,
   DESIGN = 'System design',
   STORIES = 'Behavioural and resume';
 const DRILLS = 'Code review and bug squash drills',

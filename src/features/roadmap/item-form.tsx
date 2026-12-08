@@ -1,36 +1,11 @@
 'use client';
-import { useEffect, useState } from 'react';
 import { ActionForm } from '@/components/action-form';
+import { useLinkOptions } from '@/components/use-link-options';
 import type { RoadmapItem } from '@/generated/prisma/client';
 import { referenceLines, type Reference } from './prompt';
 import { itemAction } from './actions';
-import type { LinkOption } from './forms';
 import { Button } from '@/components/ui/button';
 import { DSA_FORM, FORM_GRID, MUTED } from '@/components/ui/classes';
-
-/**
- * The links the form offers, read when it opens (WI-158, ARCH-6): a week page no longer reads
- * and sends a few hundred options for a form that is rarely opened. Null while they load; the
- * item's own link stays chosen meanwhile, so a save before they arrive keeps it.
- */
-function useLinkOptions() {
-  const [links, setLinks] = useState<LinkOption[] | null>(null);
-  useEffect(() => {
-    let live = true;
-    fetch('/api/roadmap/links', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : { links: [] }))
-      .then((body: { links?: LinkOption[] }) => {
-        if (live) setLinks(body.links ?? []);
-      })
-      .catch(() => {
-        if (live) setLinks([]);
-      });
-    return () => {
-      live = false;
-    };
-  }, []);
-  return links;
-}
 
 /**
  * The per-item edit form is a client component so a closed form costs the page only its

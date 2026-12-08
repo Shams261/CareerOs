@@ -130,7 +130,8 @@ export function Navigation({ areas }: { areas: Areas }) {
           </MenuLink>
         ))}
       </nav>
-      <nav className={NAV_BAR} aria-label="Main navigation">
+      {/* Its own name (WI-160): two landmarks named alike read as one to a screen reader. */}
+      <nav className={NAV_BAR} aria-label="Bottom navigation">
         {bar.map(([href, title, Icon]) => (
           <MenuLink
             key={href}

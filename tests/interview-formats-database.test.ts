@@ -55,9 +55,12 @@ describe.skipIf(!url)('interview formats (WI-047)', () => {
           timezone: u.timezone,
         },
       });
-    // The owner's imported material, as the bundle names it.
+    // The owner's imported material, as the bundle names it: the default curriculum (WI-160:
+    // formats read the curriculum only, never a roadmap the owner made).
     const roadmap = (title: string) =>
-      prisma.roadmap.create({ data: { userId: user.id, title } });
+      prisma.roadmap.create({
+        data: { userId: user.id, title, curriculum: true },
+      });
     const tech = await roadmap('Technical mastery');
     const dsa = await roadmap('DSA patterns');
     const stories = await roadmap('Behavioural and resume');

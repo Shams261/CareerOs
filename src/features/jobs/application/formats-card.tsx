@@ -30,7 +30,10 @@ export function FormatsCard({ v }: { v: ApplicationView }) {
     <section className={CARD_FLAT} aria-labelledby="formats-heading">
       <div className={SECTION_HEAD} data-ui="section-head">
         <h2 id="formats-heading">Interview formats</h2>
-        <PanelButton panel="formats" {...buttonProps({ variant: 'link' })}>
+        <PanelButton
+          panel="formats"
+          {...buttonProps({ variant: 'link' }, 'phone:min-h-11')}
+        >
           {app.formats.length ? 'Edit formats' : 'Set formats'}
         </PanelButton>
       </div>

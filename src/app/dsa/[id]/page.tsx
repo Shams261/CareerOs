@@ -13,7 +13,6 @@ import { notFound } from 'next/navigation';
 import { randomUUID } from 'node:crypto';
 import { ArrowUpRight, ArrowLeft } from 'lucide-react';
 import { areaGate, areaOffTitle } from '@/features/areas/gate';
-import { areasOf } from '@/features/areas/domain';
 import { InterviewMentions } from '@/features/jobs/summary';
 import { ProblemForm, RemoveProblemForm } from '@/features/dsa/forms';
 import { ladderState, ownNote } from '@/features/dsa/domain';
@@ -273,9 +272,7 @@ export default async function Problem({
         <WatchItRun kind={traceForTopic(p.topic.name)!} />
       )}
       {/* Jobs off (WI-154): its mentions are neither read nor linked to. */}
-      {areasOf(user).jobs && (
-        <InterviewMentions userId={user.id} dsaProblemId={p.id} />
-      )}
+      <InterviewMentions user={user} dsaProblemId={p.id} />
       {prompt && origin && (
         <SidePanel
           id="problem-prompt"

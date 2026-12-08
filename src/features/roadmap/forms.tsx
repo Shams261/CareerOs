@@ -11,7 +11,6 @@ import { bulkItemsAction, goalAction, roadmapAction } from './actions';
 import { Button } from '@/components/ui/button';
 import { CHECK, DSA_FORM, FORM_GRID } from '@/components/ui/classes';
 
-export type LinkOption = { value: string; label: string };
 /** General first (WI-153), then the coding and job ones; free text all the same. */
 const GOAL_CATEGORIES = [
   'Personal',

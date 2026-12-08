@@ -34,8 +34,9 @@ describe.skipIf(!url)('this week on the roadmap (WI-048)', () => {
         targetDate: new Date('2026-12-15'),
       },
     });
+    // The default curriculum's DSA roadmap (WI-160: formats read the curriculum only).
     const dsa = await prisma.roadmap.create({
-      data: { userId: user.id, title: 'DSA patterns' },
+      data: { userId: user.id, title: 'DSA patterns', curriculum: true },
     });
     const topic = await prisma.dsaTopic.upsert({
       where: { name: 'Arrays & Hashing' },

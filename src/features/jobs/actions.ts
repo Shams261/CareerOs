@@ -18,6 +18,7 @@ import {
   scheduleRound,
   setFollowUp,
   setPrepItemDone,
+  stageUndo,
   updateDetails,
   updateRoundDetails,
 } from './service';
@@ -67,13 +68,11 @@ export async function detailsAction(_s: ActionState, f: FormData) {
 export async function stageAction(_s: ActionState, f: FormData) {
   return perform(async () => {
     const activity = await changeStage(await owner(), fields(f));
-    // Undo moves the application back; history stays append-only (one more entry).
+    // Undo moves the application back; history stays append-only (one more entry). A close
+    // comes back whole: its interviews, blocks, next action and reminders (WI-160).
     return activity.fromStage
       ? {
-          undo: {
-            kind: 'restore-stage',
-            payload: { id: activity.applicationId, stage: activity.fromStage },
-          },
+          undo: stageUndo(activity.applicationId, activity.fromStage, activity),
         }
       : {};
   }, 'Stage updated. History recorded.');

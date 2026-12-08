@@ -8,6 +8,7 @@ import { dueContext } from '@/features/attention/domain';
 import { prepDocs } from '@/features/prep/service';
 import { estimateMicros, searchQueries } from '@/features/prep/domain';
 import { applicationDetail, loopPractice } from './service';
+import { TIMELINE_READ } from './reads';
 import {
   calendarDate,
   followUpState,
@@ -17,7 +18,6 @@ import {
   pagePrimary,
   resultNeeded,
 } from './domain';
-import type { LinkOption } from './forms';
 
 /**
  * Everything an application page shows, read in one place (WI-126). Null when the id is not
@@ -28,23 +28,12 @@ export async function applicationPage(
   user: ScheduleUser,
   id: string,
   now: Date,
+  /** The whole timeline, after "Show all" (WI-160); else its newest entries. */
+  allActivity = false,
 ) {
   const ai = !!aiConfig();
+  // The prep forms' link choices are read when a round's panel opens (WI-160, ARCH-6).
   const side = Promise.all([
-    db().learningTopic.findMany({
-      where: { userId: user.id, subject: { status: { not: 'ARCHIVED' } } },
-      include: { subject: true },
-      orderBy: [{ subject: { ordering: 'asc' } }, { ordering: 'asc' }],
-    }),
-    db().dsaProblem.findMany({
-      where: { userId: user.id, hiddenAt: null },
-      orderBy: { title: 'asc' },
-      select: { id: true, title: true },
-    }),
-    db().dsaTopic.findMany({
-      orderBy: { ordering: 'asc' },
-      select: { id: true, name: true },
-    }),
     // Prepare with Rumi (WI-042): the docs, and what a new one would send.
     ai ? prepDocs(user, id) : [],
     ai
@@ -62,18 +51,23 @@ export async function applicationPage(
       : 0,
   ]);
   side.catch(() => undefined);
-  const app = await applicationDetail(user, id);
-  if (!app) return null;
+  const detail = await applicationDetail(user, id, allActivity);
+  if (!detail) return null;
+  // The newest entries, and whether older ones were left unread (WI-160, ARCH-12).
+  const olderActivity =
+    !allActivity && detail.activities.length > TIMELINE_READ;
+  const app = olderActivity
+    ? { ...detail, activities: detail.activities.slice(0, TIMELINE_READ) }
+    : detail;
   const zone = user.timezone,
     today = dayKey(now, zone),
     follow = followUpState(app, today),
     open = isOpen(app.stage);
-  const [[topics, problems, dsaTopics, docs, studyItems, problemCount], loop] =
-    await Promise.all([
-      side,
-      // Practise for this loop (WI-047).
-      open ? loopPractice(user, app, now) : [],
-    ]);
+  const [[docs, studyItems, problemCount], loop] = await Promise.all([
+    side,
+    // Practise for this loop (WI-047).
+    open ? loopPractice(user, app, now) : [],
+  ]);
   // The rounds a doc would use: the upcoming ones, else every scheduled one (as `material`).
   const scheduled = app.rounds.filter((r) => r.status === 'SCHEDULED');
   const upcoming = scheduled.filter((r) => r.scheduledStart >= now);
@@ -83,20 +77,6 @@ export async function applicationPage(
     role: app.role,
     roundTypes: [...prepRounds.map((r) => r.type), ...app.formats],
   });
-  const links: LinkOption[] = [
-    ...topics.map((t) => ({
-      value: `learning:${t.id}`,
-      label: `Learning · ${t.subject.name} — ${t.title}`,
-    })),
-    ...dsaTopics.map((t) => ({
-      value: `dsa-topic:${t.id}`,
-      label: `DSA topic · ${t.name}`,
-    })),
-    ...problems.map((p) => ({
-      value: `problem:${p.id}`,
-      label: `DSA problem · ${p.title}`,
-    })),
-  ];
   // Prepare with Rumi sits inside the next upcoming round when there is one, else in the rail
   // (WI-058): the doc belongs beside the interview it prepares for.
   const showPrep = ai && open && !isTestNamed(app.company, app.role);
@@ -150,7 +130,6 @@ export async function applicationPage(
     )[0],
     loop,
     docs,
-    links,
     showPrep,
     prepRound: showPrep ? upcoming[0] : undefined,
     prepPreview: {
@@ -161,7 +140,11 @@ export async function applicationPage(
       hasJobDescription: !!app.jobDescription?.trim(),
       estimateMicros: estimateMicros(prepQueries.length),
     },
-    hasCreated: app.activities.some((a) => a.type === 'CREATED'),
+    // With older entries unread, the first entry is among them.
+    hasCreated:
+      olderActivity || app.activities.some((a) => a.type === 'CREATED'),
+    olderActivity,
+    allActivity,
     hasAction,
     moveContext: [
       follow.state === 'overdue' || follow.state === 'today'
@@ -190,7 +173,21 @@ export const interviewMentions = (
       round: { userId },
       ...(learningTopicId ? { learningTopicId } : { dsaProblemId }),
     },
-    include: { round: { include: { application: true } } },
+    // Only what the backlink shows (WI-160, ARCH-7).
+    select: {
+      id: true,
+      title: true,
+      kind: true,
+      completed: true,
+      round: {
+        select: {
+          id: true,
+          title: true,
+          applicationId: true,
+          application: { select: { company: true } },
+        },
+      },
+    },
     orderBy: { createdAt: 'desc' },
     take: 20,
   });

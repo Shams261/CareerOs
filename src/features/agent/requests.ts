@@ -22,6 +22,7 @@ import { deleteBlockIn } from '@/features/deletes/service';
 import { blockUndo } from '@/features/deletes/domain';
 import {
   changeStageIn,
+  stageUndo,
   createApplicationIn,
   scheduleRoundIn,
 } from '@/features/jobs/service';
@@ -625,16 +626,15 @@ async function applyIn(
       });
       if (!app || app.stage !== c.snapshot.stage) throw new Error(changed);
       // The card's id is the request id, so the stage changes once however often it is sent.
-      await changeStageIn(
+      const moved = await changeStageIn(
         tx,
         user,
         { id: app.id, stage: a.stage, requestId: c.snapshot.requestId ?? c.id },
         now,
       );
-      return {
-        kind: REQUEST_UNDO.change_stage,
-        payload: { id: app.id, stage: app.stage },
-      };
+      // A close comes back whole with its Undo (WI-160).
+      const undo = stageUndo(app.id, app.stage, moved);
+      return { kind: REQUEST_UNDO.change_stage, payload: undo.payload };
     }
     case 'log_attempt': {
       const a = requestArgs.log_attempt.parse(c.args);

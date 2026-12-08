@@ -567,6 +567,9 @@ test('Rumi adds an application on a card, and Undo removes it', async ({
   await page.getByRole('button', { name: 'Send' }).click();
   const apply = page.getByRole('button', { name: 'Add application' });
   await expect(apply).toBeVisible({ timeout: 20_000 });
+  // The chat names its conversation in the URL after the answer; wait for it, so Back returns
+  // to this conversation and not a bare /rumi (a WebKit flake seen on 2026-12-07).
+  await page.waitForURL(/\/rumi\?c=/);
   await accessible(page);
   await apply.click();
   await expect(page.getByText('Added to Jobs.')).toBeVisible();

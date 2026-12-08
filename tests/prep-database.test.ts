@@ -396,4 +396,42 @@ describe.skipIf(!url)('Interview prep docs (PostgreSQL)', () => {
       await prisma.interviewPrepDoc.count({ where: { userId: user.id } }),
     ).toBe(0);
   });
+
+  it('keeps to five docs a day when two are started together from two tabs (WI-160)', async () => {
+    await prisma.interviewPrepDoc.createMany({
+      data: Array.from({ length: DOCS_PER_DAY - 1 }, () => ({
+        userId: user.id,
+        applicationId: app.id,
+        company: 'Northwind',
+        role: 'Backend Engineer',
+        queries: ['q'],
+        content: {},
+        sources: [],
+        createdAt: new Date(+now - 3600_000),
+      })),
+    });
+    // Both pass the quick check before either has a search out; the lock decides.
+    const results = await Promise.allSettled([
+      writePrepDoc(
+        user,
+        { applicationId: app.id, jobDescription: false },
+        now,
+        fakeRouter(goodDoc).fetcher,
+      ),
+      writePrepDoc(
+        user,
+        { applicationId: app.id, jobDescription: false },
+        new Date(+now + 1),
+        fakeRouter(goodDoc).fetcher,
+      ),
+    ]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const refused = results.find((r) => r.status === 'rejected');
+    expect((refused as PromiseRejectedResult).reason.message).toMatch(
+      /up to 5 prep docs a day/,
+    );
+    expect(
+      await prisma.interviewPrepDoc.count({ where: { userId: user.id } }),
+    ).toBe(DOCS_PER_DAY);
+  });
 });

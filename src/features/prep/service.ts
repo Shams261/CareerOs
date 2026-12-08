@@ -193,16 +193,36 @@ export async function writePrepDoc(
   const cfg = aiConfig();
   if (!cfg) throw new AiRefusal(UNAVAILABLE);
   await ready(user, cfg, now, fetcher, { requireEnabled: false });
-  const made = await db().interviewPrepDoc.count({
-    where: {
-      userId: user.id,
-      createdAt: { gte: new Date(+now - 24 * 3600_000) },
-    },
-  });
-  if (made >= DOCS_PER_DAY)
-    throw new AiRefusal(
-      `${AGENT_NAME} writes up to ${DOCS_PER_DAY} prep docs a day. Try again tomorrow.`,
-    );
+  const tooMany = `${AGENT_NAME} writes up to ${DOCS_PER_DAY} prep docs a day. Try again tomorrow.`;
+  const day = new Date(+now - 24 * 3600_000);
+  // A doc's own calls share its start instant (`now`); another doc still being written has a
+  // call waiting (PENDING) under a different one.
+  const docsMade = async (
+    tx: Prisma.TransactionClient | ReturnType<typeof db>,
+  ) => {
+    const [docs, writing] = await Promise.all([
+      tx.interviewPrepDoc.count({
+        where: { userId: user.id, createdAt: { gte: day } },
+      }),
+      tx.aiUsage.findMany({
+        where: {
+          userId: user.id,
+          feature: 'PREP_RESEARCH',
+          outcome: 'PENDING',
+          createdAt: { gte: new Date(+now - 15 * 60_000), not: now },
+        },
+        distinct: ['createdAt'],
+        select: { createdAt: true },
+      }),
+    ]);
+    return docs + writing.length;
+  };
+  if ((await docsMade(db())) >= DOCS_PER_DAY) throw new AiRefusal(tooMany);
+  // WI-160 (ARCH-11): checked again inside the owner lock with each search's reservation, so
+  // two docs started together from two tabs cannot both pass the count.
+  const guard = async (tx: Prisma.TransactionClient) => {
+    if ((await docsMade(tx)) >= DOCS_PER_DAY) throw new AiRefusal(tooMany);
+  };
   const m = await material(user, input.applicationId, now);
   const queries = searchQueries({
     company: m.app.company,
@@ -226,6 +246,7 @@ export async function writePrepDoc(
         now,
         fetcher,
         words: WORDS,
+        guard,
       });
       const message = answer.choices?.[0]?.message;
       const text =
@@ -243,6 +264,11 @@ export async function writePrepDoc(
       return { query, text: text.slice(0, 1500), annotations };
     }),
   );
+  // A doc started at the same time took the day's last place: this one stops here.
+  const refused = results.find(
+    (r) => r.status === 'rejected' && (r.reason as Error)?.message === tooMany,
+  );
+  if (refused) throw (refused as PromiseRejectedResult).reason;
   // Answered outside the pinned endpoint during a search: AI is blocked, nothing is written.
   const setting = await db().aiSetting.findUnique({
     where: { userId: user.id },

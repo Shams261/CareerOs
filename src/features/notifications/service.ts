@@ -26,22 +26,17 @@ export async function processNotifications(now = new Date()) {
   let candidates = 0;
   for (const user of users) {
     const streak = anyMoment(user) ? await streakFor(user, now) : null;
+    // The stored quiet hours (or the default 22:00 to 07:30) keep the wrap and, since WI-160
+    // (ARCH-13), an interview reminder in the inbox: shown in the app, never pushed.
+    const nudges = nudgeSetting(user.studyNudges);
+    const quiet = inQuietHours(
+      hhmm(now, user.timezone),
+      nudges.quietStart,
+      nudges.quietEnd,
+    );
     await locked(user.id, async (tx) => {
-      if (streak) {
-        // The stored quiet hours (or the default 22:00 to 07:30) keep the wrap in the inbox.
-        const nudges = nudgeSetting(user.studyNudges);
-        candidates += await processRumiReminders(
-          tx,
-          user,
-          streak,
-          now,
-          inQuietHours(
-            hhmm(now, user.timezone),
-            nudges.quietStart,
-            nudges.quietEnd,
-          ),
-        );
-      }
+      if (streak)
+        candidates += await processRumiReminders(tx, user, streak, now, quiet);
       for (const pref of user.preferences) {
         if (!preferenceSends(pref.type, user)) continue;
         const queue = async (
@@ -49,6 +44,7 @@ export async function processNotifications(now = new Date()) {
           occurrence: string,
           title: string,
           scheduledFor: Date,
+          inAppOnly = false,
         ) => {
           await tx.notificationLog.upsert({
             where: {
@@ -62,6 +58,7 @@ export async function processNotifications(now = new Date()) {
               body: title,
               scheduledFor,
               dedupeKey: reminderKey(user.id, pref.type, entity, occurrence),
+              inAppOnly,
             },
           });
           candidates++;
@@ -72,6 +69,14 @@ export async function processNotifications(now = new Date()) {
               userId: user.id,
               stage: { notIn: ['REJECTED', 'WITHDRAWN'] },
               nextActionDate: { not: null },
+            },
+            // Only what the reminder says (WI-160, ARCH-7): never notes or contacts.
+            select: {
+              id: true,
+              company: true,
+              stage: true,
+              nextAction: true,
+              nextActionDate: true,
             },
           });
           for (const job of jobs) {
@@ -102,7 +107,7 @@ export async function processNotifications(now = new Date()) {
               application: { stage: { notIn: ['REJECTED', 'WITHDRAWN'] } },
             },
             include: {
-              application: true,
+              application: { select: { company: true } },
               prepItems: { where: { completed: false }, select: { id: true } },
             },
           });
@@ -123,6 +128,7 @@ export async function processNotifications(now = new Date()) {
                 ? `Interview in ${Math.max(1, Math.ceil((+r.scheduledStart - +now) / 60000))} minutes: ${r.application.company} — ${r.title}.`
                 : `Your ${r.application.company} ${r.title} interview is ${when}.${prep}`,
               now,
+              quiet,
             );
           }
         }

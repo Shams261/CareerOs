@@ -15,7 +15,6 @@ import {
   followUpDoneAction,
   jobNoteAction,
   jobReminderAction,
-  prepAction,
   rescheduleAction,
   resultAction,
   roundAction,
@@ -26,6 +25,7 @@ import {
   aiPolicies,
   arrangements,
   calendarDate,
+  followUpVersion,
   interviewTypes,
   label,
   ownerLabel,
@@ -316,6 +316,7 @@ export function FollowUpDoneForm({ app }: { app: JobApplication }) {
     >
       <input type="hidden" name="id" value={app.id} />
       <input type="hidden" name="requestId" value={randomUUID()} />
+      <input type="hidden" name="version" value={followUpVersion(app)} />
       <label>
         What happened? (optional)
         <input
@@ -603,57 +604,6 @@ export function ResultForm({
         )}
       </div>
       <Button>{completed ? 'Save reflection' : 'Save result'}</Button>
-    </ActionForm>
-  );
-}
-export type LinkOption = { value: string; label: string };
-export function PrepForm({
-  roundId,
-  kind,
-  links,
-}: {
-  roundId: string;
-  kind: 'PREP' | 'GAP';
-  links: LinkOption[];
-}) {
-  return (
-    <ActionForm
-      action={prepAction}
-      label={kind === 'GAP' ? 'Add weak area' : 'Add prep item'}
-      className={DSA_FORM}
-      resetOnSuccess
-    >
-      <input type="hidden" name="roundId" value={roundId} />
-      <input type="hidden" name="kind" value={kind} />
-      <div className={FORM_GRID} data-ui="form-grid">
-        <label>
-          {kind === 'GAP' ? 'Weak area' : 'Prep item'}
-          <input
-            name="title"
-            required
-            maxLength={200}
-            placeholder={
-              kind === 'GAP'
-                ? 'Explaining isolation levels'
-                : 'Review rate limiting'
-            }
-          />
-        </label>
-        <label>
-          Link (optional)
-          <select name="link" defaultValue="">
-            <option value="">Free text only</option>
-            {links.map((l) => (
-              <option key={l.value} value={l.value}>
-                {l.label}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <Button variant="secondary">
-        {kind === 'GAP' ? 'Add weak area' : 'Add prep item'}
-      </Button>
     </ActionForm>
   );
 }

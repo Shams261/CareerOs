@@ -128,14 +128,8 @@ export const PREVIEW =
 /** A section's heading with its actions on the same line; they wrap under it when narrow. */
 export const SECTION_HEAD =
   'look:mb-[18px] look:flex look:flex-wrap look:items-center look:justify-between look:gap-x-[18px] look:gap-y-3 look:[&_h2]:m-0 look:[&+[data-ui~=disclosure]>[data-ui~=disclosure-panel]]:[border-top:0] look:[&+[data-ui~=disclosure]>[data-ui~=disclosure-panel]]:pt-0';
-/** A delete form inside a line of text: inline, no box, a little apart. */
-export const INLINE_DELETE =
-  'look:m-0 look:ml-1.5 look:inline-flex look:[border:0] look:p-0 look:align-middle look:[&_fieldset]:m-0 look:[&_fieldset]:ml-1.5 look:[&_fieldset]:inline-flex look:[&_fieldset]:[border:0] look:[&_fieldset]:p-0 look:[&_fieldset]:align-middle';
 /** A review form's fields, 12px apart. */
 export const REVIEW_FORM = 'look:[&>fieldset]:grid look:[&>fieldset]:gap-3';
-/** A prep item: its tick box, words and buttons on one wrapping line. */
-export const PREP_ITEM =
-  'look:flex look:flex-wrap look:items-center look:justify-start look:gap-x-3 look:gap-y-1 look:px-0 look:py-[0.4rem] look:[overflow-wrap:anywhere] look:[&_form]:shrink-0 look:[&_input[type=checkbox]]:size-[22px] look:[&_input[type=checkbox]]:min-h-0 look:[&>[data-ui~=actions]]:m-0 look:[&>[data-ui~=actions]]:flex-wrap look:[&_svg]:inline-block look:[&_svg]:align-[-0.15em]';
 
 /** A set of choices: no box of its own, the options side by side, its legend small and grey. */
 const CHOICE_GROUP =
@@ -270,9 +264,6 @@ export const TODAY_RAIL =
   'look:min-w-0 look:[grid-area:rail] look:max-[1100px]:mt-6 look:max-[1100px]:flex look:max-[1100px]:flex-col';
 /** The list beside a rail (Jobs, the Weekly review). */
 export const RAIL_MAIN = 'look:min-w-0 look:[grid-area:main]';
-/** A rail card with Rumi's pose in its corner: its heading and first line keep clear of it. */
-export const CORNER_POSE_CARD =
-  'look:relative look:min-h-24 look:[&>h2]:pr-[76px] look:[&>p:first-of-type]:pr-[76px]';
 /** A row of a rail's list, ruled off from the one above. */
 export const RAIL_ITEM =
   'look:border-t look:border-t-divider look:first:[border-top:0]';

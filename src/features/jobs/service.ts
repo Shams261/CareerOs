@@ -10,6 +10,8 @@ export {
   updateDetails,
   changeStage,
   changeStageIn,
+  restoreStage,
+  stageUndo,
   setFollowUp,
   completeFollowUp,
   addJobNote,

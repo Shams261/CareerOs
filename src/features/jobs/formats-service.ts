@@ -1,10 +1,12 @@
 import 'server-only';
-import { itemHref } from '@/lib/item-href';
+import { DSA_ROADMAP_KEY, itemHref } from '@/lib/item-href';
+import { curriculumTitle } from '@/features/curriculum/copy';
 import { ownedApplication } from './owned';
 import { db } from '@/server/db';
 import { locked, type ScheduleUser } from '@/server/lock';
 import type { Prisma } from '@/generated/prisma/client';
 import {
+  DSA_NAME,
   formatPractice,
   formatSources,
   formatsInput,
@@ -27,8 +29,33 @@ export async function saveFormats(user: ScheduleUser, raw: unknown) {
 }
 
 /**
- * The owner's roadmap items that any of these formats points at (guides and drill sets), in
- * one query, leaving out archived roadmaps. Shared by the loop card and the weekly mix.
+ * The curriculum roadmap a format's material lives in (WI-160, ARCH-5; ADR-032): the DSA one
+ * by its key; another by its title as the curriculum names it, or "<title> (curriculum)" when
+ * the owner had a roadmap of that name (WI-158). Never a roadmap the owner made.
+ */
+const curriculumRoadmap = (name: string): Prisma.RoadmapWhereInput => ({
+  curriculum: true,
+  ...(name === DSA_NAME
+    ? {
+        OR: [
+          { key: DSA_ROADMAP_KEY },
+          { key: null, title: { in: [name, curriculumTitle(name)] } },
+        ],
+      }
+    : { title: { in: [name, curriculumTitle(name)] } }),
+});
+
+/** The curriculum's name for a roadmap the query found, as `FORMAT_PRACTICE` names it. */
+const sourceName = (r: { title: string; key: string | null }) =>
+  r.key === DSA_ROADMAP_KEY
+    ? DSA_NAME
+    : r.title.endsWith(' (curriculum)')
+      ? r.title.slice(0, -' (curriculum)'.length)
+      : r.title;
+
+/**
+ * The owner's curriculum items that any of these formats points at (guides and drill sets),
+ * in one query, leaving out archived roadmaps. Shared by the loop card and the weekly mix.
  */
 export async function formatItems(
   user: ScheduleUser,
@@ -37,28 +64,35 @@ export async function formatItems(
   if (!formats.length) return [];
   const { guides, drills } = formatSources([...new Set(formats)]);
   const OR: Prisma.RoadmapItemWhereInput[] = [
-    ...guides.map((g) => ({ slug: g.slug, roadmap: { title: g.roadmap } })),
+    ...guides.map((g) => ({
+      slug: g.slug,
+      roadmap: curriculumRoadmap(g.roadmap),
+    })),
     ...drills.map((d) =>
       d.p0Problems
         ? {
-            roadmap: { title: d.roadmap },
+            roadmap: curriculumRoadmap(d.roadmap),
             priority: 1,
             dsaProblemId: { not: null },
           }
         : d.companySection
           ? {
-              roadmap: { title: d.roadmap },
+              roadmap: curriculumRoadmap(d.roadmap),
               section: { startsWith: 'Company: ' },
             }
           : {
-              roadmap: { title: d.roadmap },
+              roadmap: curriculumRoadmap(d.roadmap),
               ...(d.section ? { section: d.section } : {}),
               ...(d.slugPrefix ? { slug: { startsWith: d.slugPrefix } } : {}),
             },
     ),
   ];
   const rows = await db().roadmapItem.findMany({
-    where: { userId: user.id, roadmap: { archivedAt: null }, OR },
+    where: {
+      userId: user.id,
+      roadmap: { archivedAt: null, curriculum: true },
+      OR,
+    },
     select: {
       id: true,
       roadmapId: true,
@@ -76,7 +110,8 @@ export async function formatItems(
   });
   return rows.map(({ roadmap, ...i }) => ({
     ...i,
-    roadmapTitle: roadmap.title,
+    // The name the formats match on, whatever the roadmap is called now.
+    roadmapTitle: sourceName(roadmap),
     // Where the item opens (WI-147): its Practice lesson while the curriculum is shown there.
     href: itemHref({ ...i, roadmap }),
   }));
