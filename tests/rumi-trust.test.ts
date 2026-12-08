@@ -1,0 +1,751 @@
+/**
+ * WI-162, Part 3 (trust): what Rumi does is always visible, true and reversible. 3.3: Rumi
+ * is told what became of its own cards and changes.
+ */
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import { randomUUID } from 'node:crypto';
+import { PrismaClient } from '../src/generated/prisma/client';
+import { createPgAdapter } from '../src/lib/database';
+vi.mock('server-only', () => ({}));
+const { client } = vi.hoisted(() => ({ client: { value: null as unknown } }));
+vi.mock('@/server/db', () => ({ db: () => client.value }));
+import { answerFor, askRumi, sendMessage } from '../src/features/agent/service';
+import { NOT_SENT, STILL_ANSWERING } from '../src/features/agent/constants';
+import {
+  applyRequest,
+  dismissRequest,
+  prepareRequest,
+  undoRequest,
+} from '../src/features/agent/requests';
+import { undoWrite } from '../src/features/agent/writes';
+import { readActions } from '../src/features/agent/write-domain';
+import { readRequests } from '../src/features/agent/request-domain';
+import { restore } from '../src/features/undo/service';
+import { DELETED } from '../src/features/deletes/domain';
+import { runTool } from '../src/features/agent/tools';
+import { readPage } from '../src/features/agent/page-context';
+import { pageRef } from '../src/features/agent/page-domain';
+import { historyWindow, systemPrompt } from '../src/features/agent/domain';
+import { readMetadata, stateLine } from '../src/features/agent/plan-domain';
+import { ENDPOINT, MODEL } from '../src/features/ai/domain';
+import { localInstant } from '../src/lib/time';
+
+const url = process.env.TEST_DATABASE_URL;
+const zone = 'America/Toronto';
+const day = '2026-11-03';
+const now = localInstant(day, '10:00', zone);
+
+const card = (status: string, extra: Record<string, unknown> = {}) => ({
+  id: randomUUID(),
+  kind: 'add_application',
+  args: { company: 'Stripe', role: 'Backend engineer' },
+  summary: ['Stripe · Backend engineer', 'Applied today'],
+  snapshot: { requestId: randomUUID() },
+  status,
+  ...extra,
+});
+const action = (status: 'done' | 'undone') => ({
+  id: randomUUID(),
+  tool: 'add_note',
+  label: 'Note added',
+  detail: 'check the plan',
+  undo: { kind: 'remove-note', payload: { id: 'n1' } },
+  status,
+});
+const proposal = (status: string, extra: Record<string, unknown> = {}) => ({
+  id: randomUUID(),
+  day: '2026-11-04',
+  blocks: [
+    {
+      title: 'Graphs',
+      kind: 'DSA',
+      start: '09:00',
+      end: '10:00',
+      reason: 'r',
+    },
+  ],
+  status,
+  ...extra,
+});
+
+describe('what became of Rumi’s cards (3.3, pure)', () => {
+  it('says each card’s and change’s state, and nothing for an answer without any', () => {
+    expect(stateLine(null)).toBeNull();
+    expect(stateLine({ tools: ['get_today'], costMicros: 10 })).toBeNull();
+    const line = stateLine({
+      proposals: [proposal('dismissed'), proposal('shown', { undone: true })],
+      requests: [
+        card('applied'),
+        card('shown'),
+        card('shown', { undone: true }),
+      ],
+      actions: [action('done'), action('undone')],
+    })!;
+    expect(line).toMatch(/^\[what became of this: /);
+    expect(line).toContain('plan card for Wed 4 Nov: dismissed');
+    expect(line).toContain('plan card for Wed 4 Nov: applied, then undone');
+    expect(line).toContain(
+      'add application card "Stripe · Backend engineer": applied',
+    );
+    expect(line).toContain(
+      'add application card "Stripe · Backend engineer": not pressed',
+    );
+    expect(line).toContain(
+      'add application card "Stripe · Backend engineer": applied, then undone',
+    );
+    expect(line).toContain('note added "check the plan": done;');
+    expect(line).toContain('note added "check the plan": done, then undone');
+  });
+  it('adds the line to Rumi’s own answers in the history, never to the owner’s', () => {
+    const window = historyWindow([
+      {
+        role: 'USER',
+        content: 'add Stripe',
+        metadata: { requests: [card('dismissed')] },
+      },
+      {
+        role: 'ASSISTANT',
+        content: 'Here is a card.',
+        metadata: { requests: [card('dismissed')] },
+      },
+      {
+        role: 'ASSISTANT',
+        content: 'Two goals today.',
+        metadata: { tools: [] },
+      },
+    ]);
+    expect(window[0]).toEqual({ role: 'user', content: 'add Stripe' });
+    expect(window[1].content).toBe(
+      'Here is a card.\n\n[what became of this: add application card "Stripe · Backend engineer": dismissed]',
+    );
+    expect(window[2].content).toBe('Two goals today.');
+  });
+  it('tells the model the line is data, and to read before placing a goal', () => {
+    const prompt = systemPrompt({
+      today: day,
+      weekday: 'Tuesday',
+      zone,
+      memory: [],
+      planUntil: '2026-11-08',
+    });
+    expect(prompt).toMatch(/"what became of this"/);
+    expect(prompt).toMatch(
+      /never ask the owner to press a card it says was dismissed/,
+    );
+    expect(prompt).toMatch(/Never say when or where a goal is from memory/);
+  });
+  it('says what it cannot do first, and makes a substitute only after a yes (3.4)', () => {
+    const prompt = systemPrompt({
+      today: day,
+      weekday: 'Tuesday',
+      zone,
+      memory: [],
+      planUntil: '2026-11-08',
+    });
+    expect(prompt).toMatch(
+      /your first sentence says plainly that you cannot do it/,
+    );
+    expect(prompt).toMatch(/make it only after the owner says yes/);
+    expect(prompt).toMatch(/not a note for a reminder/);
+  });
+});
+
+const zdrList = { data: [{ model_id: MODEL, tag: ENDPOINT }] };
+const endpointList = {
+  data: {
+    endpoints: [
+      {
+        tag: ENDPOINT,
+        supported_parameters: [
+          'max_tokens',
+          'response_format',
+          'structured_outputs',
+          'tools',
+          'tool_choice',
+        ],
+        pricing: { prompt: '0.0000001', completion: '0.0000005' },
+      },
+    ],
+  },
+};
+type Answer = { content?: string; tools?: { name: string; args: unknown }[] };
+/** A fake OpenRouter: a queue of answers; it keeps every chat request's body. */
+function fakeRouter(answers: Answer[], delayMs = 0) {
+  const bodies: { messages: { role: string; content: unknown }[] }[] = [];
+  const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const u = String(input);
+    if (u.endsWith('/endpoints/zdr')) return Response.json(zdrList);
+    if (u.includes('/models/')) return Response.json(endpointList);
+    bodies.push(JSON.parse(String(init?.body)));
+    if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
+    const a = answers.shift() ?? { content: 'Done.' };
+    return Response.json({
+      provider: 'Google',
+      usage: { prompt_tokens: 900, completion_tokens: 100, cost: 0.00014 },
+      choices: [
+        {
+          message: {
+            content: a.content ?? null,
+            tool_calls: a.tools?.map((t, i) => ({
+              id: `call_${i}`,
+              type: 'function',
+              function: { name: t.name, arguments: JSON.stringify(t.args) },
+            })),
+          },
+          finish_reason: a.tools ? 'tool_calls' : 'stop',
+        },
+      ],
+    });
+  }) as typeof fetch;
+  return { fetcher, bodies };
+}
+/** The text of a request's message, whether plain or a cached block. */
+const textOf = (content: unknown) =>
+  typeof content === 'string'
+    ? content
+    : (content as { text: string }[]).map((p) => p.text).join('');
+
+describe.skipIf(!url)('Rumi’s trust (WI-162 Part 3, PostgreSQL)', () => {
+  const prisma = new PrismaClient({ adapter: createPgAdapter(url!) });
+  client.value = prisma;
+  const saved = { ...process.env };
+  let user: {
+    id: string;
+    timezone: string;
+    practiceOn: boolean;
+    jobsOn: boolean;
+  };
+  beforeAll(() => {
+    process.env.OPENROUTER_API_KEY = `sk-or-v1-${'a'.repeat(40)}`;
+    process.env.OPENROUTER_API_URL = 'http://127.0.0.1:9/api/v1';
+  });
+  afterAll(async () => {
+    process.env = saved;
+    await prisma.$disconnect();
+  });
+  beforeEach(async () => {
+    const id = `trust-${randomUUID()}`;
+    user = await prisma.user.create({
+      data: { id, email: `${id}@example.com`, name: 'T', timezone: zone },
+      select: { id: true, timezone: true, practiceOn: true, jobsOn: true },
+    });
+  });
+  afterEach(async () => {
+    await prisma.user.delete({ where: { id: user.id } });
+  });
+
+  it('tells Rumi that the card it made was dismissed (3.3)', async () => {
+    const first = fakeRouter([
+      {
+        tools: [
+          {
+            name: 'add_application',
+            args: { company: 'Stripe', role: 'Backend engineer' },
+          },
+        ],
+      },
+      { content: 'Here is a card.' },
+    ]);
+    const sent = await sendMessage(
+      user,
+      { text: 'add Stripe, backend engineer, to my jobs' },
+      now,
+      first.fetcher,
+    );
+    const [c] = readMetadata(sent.message.metadata).requests;
+    await dismissRequest(user, sent.message.id, c.id);
+    const second = fakeRouter([{ content: 'Noted.' }]);
+    await sendMessage(
+      user,
+      { conversationId: sent.conversationId, text: 'did you add it?' },
+      new Date(+now + 60_000),
+      second.fetcher,
+    );
+    const told = second.bodies[0].messages
+      .filter((m) => m.role === 'assistant')
+      .map((m) => textOf(m.content));
+    expect(told).toEqual([
+      'Here is a card.\n\n[what became of this: add application card "Stripe · Backend engineer": dismissed]',
+    ]);
+  });
+
+  // ---- 3.6: Undo takes back exactly what was added, once, under the lock ----
+  const ask = async (text: string, answers: Answer[]) => {
+    const r = fakeRouter(answers);
+    return sendMessage(user, { text }, now, r.fetcher);
+  };
+  const note = () =>
+    ask('note: buy milk', [
+      { tools: [{ name: 'add_note', args: { body: 'buy milk' } }] },
+      { content: 'Added.' },
+    ]);
+  const slow = (counter: { runs: number }) => async (k: string, p: unknown) => {
+    counter.runs++;
+    await new Promise((r) => setTimeout(r, 150));
+    return restore(user, k, p);
+  };
+
+  it('runs one Undo of a change however often it is pressed at once (3.6, probe C2)', async () => {
+    const sent = await note();
+    const [action] = readActions(sent.message.metadata);
+    const counter = { runs: 0 };
+    const both = await Promise.allSettled([
+      undoWrite(user, sent.message.id, action.id, slow(counter)),
+      undoWrite(user, sent.message.id, action.id, slow(counter)),
+    ]);
+    expect(counter.runs).toBe(1);
+    expect(both.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(await prisma.quickNote.count({ where: { userId: user.id } })).toBe(
+      0,
+    );
+  });
+
+  it('never loses what was saved on the answer while an Undo ran (3.6, probe C3)', async () => {
+    const sent = await note();
+    const [action] = readActions(sent.message.metadata);
+    await undoWrite(user, sent.message.id, action.id, async (k, p) => {
+      // Rumi's kept lines land meanwhile, as they do a few seconds after an answer.
+      const meta = (
+        await prisma.agentMessage.findUniqueOrThrow({
+          where: { id: sent.message.id },
+        })
+      ).metadata as Record<string, unknown>;
+      await prisma.agentMessage.update({
+        where: { id: sent.message.id },
+        data: {
+          metadata: {
+            ...meta,
+            kept: [{ id: 'm1', text: 'Buys milk on Tuesdays', kind: 'HABIT' }],
+          },
+        },
+      });
+      return restore(user, k, p);
+    });
+    const after = (
+      await prisma.agentMessage.findUniqueOrThrow({
+        where: { id: sent.message.id },
+      })
+    ).metadata as Record<string, unknown>;
+    expect(after.kept).toEqual([
+      { id: 'm1', text: 'Buys milk on Tuesdays', kind: 'HABIT' },
+    ]);
+    expect(readActions(after)[0].status).toBe('undone');
+  });
+
+  it('gives the claim back when an Undo fails, so it can be pressed again (3.6)', async () => {
+    const sent = await note();
+    const [action] = readActions(sent.message.metadata);
+    await expect(
+      undoWrite(user, sent.message.id, action.id, async () => {
+        throw new Error('network');
+      }),
+    ).rejects.toThrow('network');
+    const meta = (
+      await prisma.agentMessage.findUniqueOrThrow({
+        where: { id: sent.message.id },
+      })
+    ).metadata;
+    expect(readActions(meta)[0].status).toBe('done');
+    await undoWrite(user, sent.message.id, action.id, (k, p) =>
+      restore(user, k, p),
+    );
+    expect(await prisma.quickNote.count({ where: { userId: user.id } })).toBe(
+      0,
+    );
+  });
+
+  it('runs one Undo of a card however often it is pressed at once (3.6, probe C4)', async () => {
+    const made = await prepareRequest(
+      user,
+      'set_goal',
+      { title: 'Ship the audit' },
+      now,
+    );
+    const convo = await prisma.agentConversation.create({
+      data: { userId: user.id, title: 'T' },
+    });
+    const msg = await prisma.agentMessage.create({
+      data: {
+        conversationId: convo.id,
+        userId: user.id,
+        role: 'ASSISTANT',
+        content: 'Card.',
+        metadata: { requests: [made.card] } as object,
+      },
+    });
+    await applyRequest(user, msg.id, made.card!.id, now);
+    const counter = { runs: 0 };
+    const both = await Promise.allSettled([
+      undoRequest(user, msg.id, made.card!.id, slow(counter)),
+      undoRequest(user, msg.id, made.card!.id, slow(counter)),
+    ]);
+    expect(counter.runs).toBe(1);
+    expect(both.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const [c] = readRequests(
+      (await prisma.agentMessage.findUniqueOrThrow({ where: { id: msg.id } }))
+        .metadata,
+    );
+    expect(c).toMatchObject({ status: 'shown', undone: true });
+    expect(c.undo).toBeUndefined();
+    expect(await prisma.goal.count({ where: { userId: user.id } })).toBe(0);
+  });
+
+  const addGoal = () =>
+    ask('add a goal tomorrow at 19', [
+      {
+        tools: [
+          {
+            name: 'add_block',
+            args: {
+              day: '2026-11-04',
+              title: 'Graphs',
+              kind: 'DSA',
+              start: '19:00',
+              end: '20:00',
+            },
+          },
+        ],
+      },
+      { content: 'Added.' },
+    ]);
+
+  it('removes a goal Rumi added, leaving no row on Home or Goal (3.6, probe C8)', async () => {
+    const sent = await addGoal();
+    const [action] = readActions(sent.message.metadata);
+    expect(action.undo.kind).toBe('remove-added-block');
+    await undoWrite(user, sent.message.id, action.id, (k, p) =>
+      restore(user, k, p),
+    );
+    // Removed as the row's own Remove removes: the pages leave a deleted goal out.
+    const rows = await prisma.timeBlock.findMany({
+      where: { dailyPlan: { userId: user.id }, title: 'Graphs' },
+      select: { status: true, skipReason: true },
+    });
+    expect(rows).toEqual([{ status: 'CANCELLED', skipReason: DELETED }]);
+  });
+
+  it('leaves a goal Rumi added once it was started or changed, and says so (3.6)', async () => {
+    const sent = await addGoal();
+    const [action] = readActions(sent.message.metadata);
+    const block = await prisma.timeBlock.findFirstOrThrow({
+      where: { dailyPlan: { userId: user.id }, title: 'Graphs' },
+    });
+    await prisma.timeBlock.update({
+      where: { id: block.id },
+      data: { title: 'Graphs: BFS' },
+    });
+    await expect(
+      undoWrite(user, sent.message.id, action.id, (k, p) =>
+        restore(user, k, p),
+      ),
+    ).rejects.toThrow(/started or changed since/);
+    expect(
+      (await prisma.timeBlock.findUniqueOrThrow({ where: { id: block.id } }))
+        .status,
+    ).toBe('PLANNED');
+    // The refusal gives the Undo back: the change still reads as done.
+    const meta = (
+      await prisma.agentMessage.findUniqueOrThrow({
+        where: { id: sent.message.id },
+      })
+    ).metadata;
+    expect(readActions(meta)[0].status).toBe('done');
+  });
+
+  it('still undoes a goal added before WI-162 the old way, by cancelling it', async () => {
+    const sent = await addGoal();
+    const [action] = readActions(sent.message.metadata);
+    // An answer stored before WI-162 carries the old undo.
+    const meta = sent.message.metadata as Record<string, unknown>;
+    await prisma.agentMessage.update({
+      where: { id: sent.message.id },
+      data: {
+        metadata: {
+          ...meta,
+          actions: [
+            {
+              ...action,
+              undo: {
+                kind: 'cancel-block',
+                payload: { id: (action.undo.payload as { id: string }).id },
+              },
+            },
+          ],
+        } as object,
+      },
+    });
+    await undoWrite(user, sent.message.id, action.id, (k, p) =>
+      restore(user, k, p),
+    );
+    expect(
+      (
+        await prisma.timeBlock.findFirstOrThrow({
+          where: { dailyPlan: { userId: user.id }, title: 'Graphs' },
+        })
+      ).status,
+    ).toBe('CANCELLED');
+  });
+
+  // ---- 3.7: an area that is off stays hidden from Rumi ----
+  const at = (time: string) => localInstant(day, time, zone);
+  const block = async (
+    title: string,
+    from: string,
+    to: string,
+    category: string,
+    extra: Record<string, unknown> = {},
+  ) => {
+    const plan = await prisma.dailyPlan.upsert({
+      where: { userId_date: { userId: user.id, date: new Date(day) } },
+      create: { userId: user.id, date: new Date(day), generatedAt: now },
+      update: {},
+    });
+    return prisma.timeBlock.create({
+      data: {
+        dailyPlanId: plan.id,
+        title,
+        category,
+        plannedStart: at(from),
+        plannedEnd: at(to),
+        ...extra,
+      },
+    });
+  };
+
+  it('reads nothing of an area that is off, through the shared reads or the page (3.7, probe A1)', async () => {
+    const app = await prisma.jobApplication.create({
+      data: {
+        userId: user.id,
+        company: 'Northwind Hidden Co',
+        role: 'Backend Engineer',
+        stage: 'APPLIED',
+      },
+    });
+    const round = await prisma.interviewRound.create({
+      data: {
+        userId: user.id,
+        applicationId: app.id,
+        title: 'Loop',
+        type: 'CODING',
+        scheduledStart: at('15:00'),
+        timezone: zone,
+      },
+    });
+    await block(
+      'Interview: Northwind Hidden Co',
+      '15:00',
+      '16:00',
+      'INTERVIEW',
+      {
+        interviewRoundId: round.id,
+      },
+    );
+    await block('Apply to Fabrikam', '12:00', '12:30', 'Job search');
+    await block('Graphs: BFS', '18:00', '19:00', 'DSA');
+    const topic = await prisma.dsaTopic.create({
+      data: { name: `Arrays ${randomUUID()}` },
+    });
+    const p = await prisma.dsaProblem.create({
+      data: {
+        userId: user.id,
+        topicId: topic.id,
+        title: 'Two Sum Hidden',
+        platform: 'LEETCODE',
+        problemUrl: '',
+        difficulty: 'EASY',
+      },
+    });
+    const dsa = await prisma.roadmap.create({
+      data: {
+        userId: user.id,
+        title: 'DSA Patterns',
+        key: 'dsa-patterns',
+        surface: 'PRACTICE',
+        studyAi: true,
+        curriculum: true,
+      },
+    });
+    await prisma.roadmapItem.create({
+      data: {
+        userId: user.id,
+        roadmapId: dsa.id,
+        section: 'Arrays',
+        title: 'Two pointers lesson',
+        status: 'NOT_STARTED',
+      },
+    });
+    const mine = await prisma.roadmap.create({
+      data: { userId: user.id, title: 'Backend', studyAi: true },
+    });
+    await prisma.roadmapItem.create({
+      data: {
+        userId: user.id,
+        roadmapId: mine.id,
+        section: 'HTTP',
+        title: 'Two-phase commit',
+        status: 'NOT_STARTED',
+      },
+    });
+    const on = { ...user, practiceOn: true, jobsOn: true };
+    const off = { ...user, practiceOn: false, jobsOn: false };
+    const read = async (
+      u: typeof user,
+      name: 'get_today' | 'get_roadmaps' | 'get_activity',
+    ) =>
+      JSON.stringify(
+        await runTool(u, name, name === 'get_activity' ? { days: 7 } : {}, now),
+      );
+    // On, as before.
+    expect(await read(on, 'get_today')).toContain('Northwind Hidden Co');
+    expect(await read(on, 'get_roadmaps')).toContain('DSA Patterns');
+    // Off: the interview and the job search goal are only busy; the curriculum is left out.
+    const today = await read(off, 'get_today');
+    expect(today).not.toContain('Northwind Hidden Co');
+    expect(today).not.toContain('Apply to Fabrikam');
+    expect(today).toContain('Graphs: BFS');
+    expect(
+      (JSON.parse(today).blocks as { busy?: boolean }[]).filter((b) => b.busy),
+    ).toHaveLength(2);
+    expect(await read(off, 'get_roadmaps')).not.toContain('DSA Patterns');
+    expect(await read(off, 'get_roadmaps')).toContain('Backend');
+    const items = JSON.stringify(
+      await runTool(off, 'find_items', { text: 'two' }, now),
+    );
+    expect(items).not.toContain('Two pointers lesson');
+    expect(items).toContain('Two-phase commit');
+    const pageApp = await readPage(off, pageRef(`/jobs/${app.id}`), now);
+    expect(pageApp).toEqual({ line: 'The owner opened you on Jobs.', ids: [] });
+    const pageProblem = await readPage(off, pageRef(`/dsa/${p.id}`), now);
+    expect(pageProblem.line).not.toContain('Two Sum Hidden');
+    expect(pageProblem.ids).toEqual([]);
+  });
+
+  it('refuses at the press a card whose area was switched off (3.7, probe A2)', async () => {
+    const app = await prisma.jobApplication.create({
+      data: {
+        userId: user.id,
+        company: 'Contoso',
+        role: 'Backend Engineer',
+        stage: 'APPLIED',
+      },
+    });
+    const made = await prepareRequest(
+      user,
+      'change_stage',
+      { applicationId: app.id, stage: 'REJECTED' },
+      now,
+    );
+    const convo = await prisma.agentConversation.create({
+      data: { userId: user.id, title: 'T' },
+    });
+    const msg = await prisma.agentMessage.create({
+      data: {
+        conversationId: convo.id,
+        userId: user.id,
+        role: 'ASSISTANT',
+        content: 'Here is a card.',
+        metadata: { requests: [made.card] } as object,
+      },
+    });
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { jobsOn: false },
+    });
+    await expect(
+      applyRequest(user, msg.id, made.card!.id, now),
+    ).rejects.toThrow('Jobs is off. Turn it on in Settings → Areas.');
+    expect(
+      (await prisma.jobApplication.findUniqueOrThrow({ where: { id: app.id } }))
+        .stage,
+    ).toBe('APPLIED');
+  });
+
+  // ---- 3.8: one question runs once ----
+  const noteAnswers = (): Answer[] => [
+    { tools: [{ name: 'add_note', args: { body: 'buy milk' } }] },
+    { content: 'Added.' },
+  ];
+
+  it('runs a question sent twice with one id once, and answers the repeat from the first (3.8, probe C7)', async () => {
+    const requestId = randomUUID();
+    const first = fakeRouter(noteAnswers());
+    const a = await sendMessage(
+      user,
+      { text: 'note: buy milk', requestId },
+      now,
+      first.fetcher,
+    );
+    const second = fakeRouter(noteAnswers());
+    const b = await sendMessage(
+      user,
+      { text: 'note: buy milk', requestId },
+      new Date(+now + 5_000),
+      second.fetcher,
+    );
+    expect(second.bodies).toHaveLength(0);
+    expect(b).toEqual(a);
+    expect(
+      await prisma.agentConversation.count({ where: { userId: user.id } }),
+    ).toBe(1);
+    expect(
+      await prisma.agentMessage.count({ where: { userId: user.id } }),
+    ).toBe(2);
+    expect(await prisma.quickNote.count({ where: { userId: user.id } })).toBe(
+      1,
+    );
+    // The read-back gives the same answer and runs nothing.
+    const back = await answerFor(user, requestId, new Date(+now + 6_000));
+    expect(back).toMatchObject({ ok: true, reply: { id: a.message.id } });
+  });
+
+  it('never starts a second run while the first is still answering (3.8)', async () => {
+    const requestId = randomUUID();
+    const slow = fakeRouter(noteAnswers(), 300);
+    const second = fakeRouter(noteAnswers());
+    const asking = sendMessage(
+      user,
+      { text: 'note: buy milk', requestId },
+      now,
+      slow.fetcher,
+    );
+    await new Promise((r) => setTimeout(r, 100));
+    // On the test's clock (the stored question's), a few moments after it was asked.
+    await expect(
+      sendMessage(
+        user,
+        { text: 'note: buy milk', requestId },
+        new Date(+now + 1_000),
+        second.fetcher,
+      ),
+    ).rejects.toThrow(STILL_ANSWERING);
+    expect(
+      await answerFor(user, requestId, new Date(+now + 1_000)),
+    ).toMatchObject({ ok: false, pending: true, message: STILL_ANSWERING });
+    expect(second.bodies).toHaveLength(0);
+    const done = await asking;
+    expect(slow.bodies).toHaveLength(2);
+    expect(await prisma.quickNote.count({ where: { userId: user.id } })).toBe(
+      1,
+    );
+    expect(
+      await answerFor(user, requestId, new Date(+now + 2_000)),
+    ).toMatchObject({ ok: true, reply: { id: done.message.id } });
+  });
+
+  it('says a question that never arrived was not sent, so the page offers Try again (3.8)', async () => {
+    expect(await answerFor(user, randomUUID())).toEqual({
+      ok: false,
+      message: NOT_SENT,
+      retry: true,
+    });
+  });
+});

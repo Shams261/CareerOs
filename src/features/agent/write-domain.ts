@@ -100,9 +100,17 @@ const undoSchema = z.discriminatedUnion('kind', [
     kind: z.literal('remove-note'),
     payload: z.object({ id: z.string().min(1) }).strict(),
   }),
+  // Answers stored before WI-162 undo a goal Rumi added by cancelling it.
   z.object({
     kind: z.literal('cancel-block'),
     payload: z.object({ id: z.string().min(1) }).strict(),
+  }),
+  // WI-162 (audit J): Undo removes the goal Rumi added, while nobody has touched it.
+  z.object({
+    kind: z.literal('remove-added-block'),
+    payload: z
+      .object({ id: z.string().min(1), version: z.string().min(1) })
+      .strict(),
   }),
   z.object({
     kind: z.literal('clear-rest-day'),
@@ -124,12 +132,18 @@ export type WriteAction = z.infer<typeof actionSchema>;
 /** The undo kind each write leaves; anything else in stored metadata is never run. */
 export const WRITE_UNDO = {
   add_note: 'remove-note',
-  add_block: 'cancel-block',
+  add_block: 'remove-added-block',
   rest_today: 'clear-rest-day',
 } as const satisfies Record<WriteTool, WriteAction['undo']['kind']>;
+/** Undo kinds an answer stored before WI-162 may still carry, for the same tool. */
+const EARLIER_UNDO: Partial<Record<WriteTool, WriteAction['undo']['kind'][]>> =
+  {
+    add_block: ['cancel-block'],
+  };
 /** A stored action may be undone only with the undo its own tool leaves. */
 export const undoMatches = (a: WriteAction) =>
-  WRITE_UNDO[a.tool] === a.undo.kind;
+  WRITE_UNDO[a.tool] === a.undo.kind ||
+  !!EARLIER_UNDO[a.tool]?.includes(a.undo.kind);
 /** The actions stored on an answer; anything malformed or mismatched reads as nothing. */
 export function readActions(raw: unknown): WriteAction[] {
   const list =

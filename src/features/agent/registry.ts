@@ -45,6 +45,8 @@ type ToolDef<N extends string = string, C extends ToolClass = ToolClass> = {
   describe: string;
   /** A description per argument, by path (`blocks[].title` for an array's items). */
   hints?: Record<string, string>;
+  /** Arguments kept only to read what was stored before; the model is not told of them. */
+  hidden?: readonly string[];
   /** For a change: its undo, or why it has none. */
   undo?: Undo;
   /** For a change: the pages to refresh once it is made. */
@@ -273,8 +275,12 @@ export const TOOL_DEFS = [
     args: requestArgs.log_attempt,
     idArgs: ['problemId'],
     describe:
-      'Card: record a practice attempt the owner describes (problemId from find_problems or get_practice). Solved on their own needs okay or solid; with hints or the solution, shaky or okay. The owner presses Record attempt; attempts cannot be undone.',
-    hints: { problemId: 'The problemId from a read' },
+      "Card: a practice attempt the owner describes (problemId from find_problems or get_practice). The card asks how it went (on my own, with hints, needed the solution) and the owner's press records it; never say how it went for them. One card per problem. Attempts cannot be undone.",
+    hints: {
+      problemId: 'The problemId from a read',
+      minutes: 'Only if the owner said how long it took',
+    },
+    hidden: ['confidence', 'solved'],
     undo: { none: 'Attempts are append-only (ADR-034).' },
     refresh: CARD_PAGES,
   }),
@@ -407,18 +413,20 @@ function modelSchema(
   node: Json,
   hints: Record<string, string>,
   path = '',
+  hidden: readonly string[] = [],
 ): Json {
   if (node.type === 'object') {
     const props = (node.properties ?? {}) as Record<string, Json>;
+    const at = (k: string) => (path ? `${path}.${k}` : k);
+    const shown = (k: string) => !hidden.includes(at(k));
     return {
       type: 'object',
       additionalProperties: false,
-      required: (node.required as string[] | undefined) ?? [],
+      required: ((node.required as string[] | undefined) ?? []).filter(shown),
       properties: Object.fromEntries(
-        Object.entries(props).map(([k, v]) => [
-          k,
-          modelSchema(v, hints, path ? `${path}.${k}` : k),
-        ]),
+        Object.entries(props)
+          .filter(([k]) => shown(k))
+          .map(([k, v]) => [k, modelSchema(v, hints, at(k), hidden)]),
       ),
     };
   }
@@ -427,7 +435,7 @@ function modelSchema(
       type: 'array',
       ...('minItems' in node ? { minItems: node.minItems } : {}),
       ...('maxItems' in node ? { maxItems: node.maxItems } : {}),
-      items: modelSchema(node.items as Json, hints, `${path}[]`),
+      items: modelSchema(node.items as Json, hints, `${path}[]`, hidden),
     };
   return {
     type: node.type,
@@ -447,6 +455,8 @@ export const TOOLS = TOOL_DEFS.map((d) => ({
     parameters: modelSchema(
       z.toJSONSchema(d.args, { io: 'input' }) as Json,
       (d as ToolDef).hints ?? {},
+      '',
+      (d as ToolDef).hidden,
     ),
   },
 }));

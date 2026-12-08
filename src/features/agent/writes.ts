@@ -6,13 +6,13 @@ import 'server-only';
  * model beyond its validated arguments. Covered by tests/agent-writes-database.test.ts.
  */
 import { ownerWords } from '@/lib/action-error';
-import { db } from '@/server/db';
 import type { Prisma } from '@/generated/prisma/client';
 import { dayBounds, dayKey } from '@/lib/time';
 import { locked, type ScheduleUser } from '@/server/lock';
 import { readActions, writeRefusal } from './write-domain';
 import type { WriteTool } from '@/features/agent/text';
 import { WRITES } from './handlers';
+import { patchAnswer } from './metadata';
 import { refused, type Outcome } from './handlers/write';
 
 type Tx = Prisma.TransactionClient;
@@ -68,6 +68,9 @@ export async function runWrite(
 /**
  * Undo on one of Rumi's changes (WI-102): the action is read from the owner's own answer, its
  * stored undo runs only when it is the one its tool leaves, and the action reads "undone".
+ * WI-162 (audit J): the change is claimed under the owner lock first (marked undone), so two
+ * presses run it once; a failed undo gives the claim back. Only the answer's `actions` key is
+ * written, read afresh under the lock, so nothing else on the answer is lost.
  */
 export async function undoWrite(
   user: ScheduleUser,
@@ -75,24 +78,27 @@ export async function undoWrite(
   actionId: string,
   run: (kind: string, payload: unknown) => Promise<string>,
 ) {
-  const message = await db().agentMessage.findFirst({
-    where: { id: messageId, userId: user.id, role: 'ASSISTANT' },
-    select: { id: true, metadata: true },
-  });
-  if (!message) throw new Error('This answer no longer exists.');
-  const base =
-    message.metadata && typeof message.metadata === 'object'
-      ? (message.metadata as Record<string, unknown>)
-      : {};
-  const actions = readActions(base);
-  const a = actions.find((x) => x.id === actionId);
-  if (!a) throw new Error('This change is not on the answer.');
-  if (a.status === 'undone') throw new Error('This change is already undone.');
-  const words = await run(a.undo.kind, a.undo.payload);
-  a.status = 'undone';
-  await db().agentMessage.update({
-    where: { id: message.id },
-    data: { metadata: { ...base, actions } as Prisma.InputJsonValue },
-  });
-  return words;
+  const mark = (status: 'done' | 'undone', expect: 'done' | 'undone') =>
+    locked(user.id, async (tx) => {
+      const message = await tx.agentMessage.findFirst({
+        where: { id: messageId, userId: user.id, role: 'ASSISTANT' },
+        select: { metadata: true },
+      });
+      if (!message) throw new Error('This answer no longer exists.');
+      const actions = readActions(message.metadata);
+      const a = actions.find((x) => x.id === actionId);
+      if (!a) throw new Error('This change is not on the answer.');
+      if (a.status !== expect)
+        throw new Error('This change is already undone.');
+      a.status = status;
+      await patchAnswer(tx, user, messageId, { actions });
+      return a;
+    });
+  const claimed = await mark('undone', 'done');
+  try {
+    return await run(claimed.undo.kind, claimed.undo.payload);
+  } catch (error) {
+    await mark('done', 'undone').catch(() => undefined);
+    throw error;
+  }
 }

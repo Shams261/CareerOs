@@ -28,9 +28,31 @@ import { draftWeek } from './draft';
 import { weekSummary } from './summary';
 import { keepWeekSummary } from '@/features/review/service';
 import { AiRefusal, AiUnavailable } from '@/features/ai/service';
-import { addMemory, deleteConversation, removeMemory } from './service';
+import {
+  addMemory,
+  answerFor,
+  deleteConversation,
+  removeMemory,
+  type AskResult,
+} from './service';
 
 export type { AskResult } from './service';
+
+/**
+ * WI-162 (audit L): what became of a question the page sent, read back when its stream broke
+ * or while its first run is still answering. Never runs the question again.
+ */
+export async function answerForAction(requestId: string): Promise<AskResult> {
+  try {
+    return await answerFor(await owner(), z.uuid().parse(requestId));
+  } catch (error) {
+    return {
+      ok: false,
+      retry: true,
+      message: failure(error, 'agent', 'Not sent: no connection. Try again.'),
+    };
+  }
+}
 
 const perform = (work: () => Promise<string>) =>
   runAction(work, { area: 'agent' });
@@ -297,6 +319,8 @@ export async function applyRequestAction(
       blocker: f.get('blocker') ?? undefined,
       carryForward: f.get('carryForward') ?? undefined,
       rating: f.get('rating') ?? undefined,
+      // WI-162: the attempt card's "How did it go?" press.
+      result: f.get('result') ?? undefined,
     });
     forgetAll();
     syncSoon(user);

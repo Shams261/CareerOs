@@ -11,6 +11,8 @@ import { dayKey, shortDate, hhmm } from '@/lib/time';
 import { confidenceWord } from '@/features/dsa/words';
 import type { ScheduleUser } from '@/server/lock';
 import type { PageRef, Place } from './page-domain';
+import { areasOf, type AreaFlags } from '@/features/areas/domain';
+import { DSA_ROADMAP_KEY } from '@/lib/item-href';
 
 const PLACE_NAME: Record<Place, string> = {
   today: 'Today',
@@ -24,7 +26,7 @@ const PLACE_NAME: Record<Place, string> = {
 
 /** One line of data about the page, and the ids it names (so a card may use them). */
 export async function readPage(
-  user: ScheduleUser,
+  user: ScheduleUser & Partial<AreaFlags>,
   ref: PageRef,
   now = new Date(),
 ): Promise<{ line: string; ids: string[] }> {
@@ -32,7 +34,11 @@ export async function readPage(
     line: `The owner opened you on ${PLACE_NAME[p]}.`,
     ids: [],
   });
+  // WI-162 (audit K): a record of an area that is off reads as its place only.
+  const areas = areasOf(user as AreaFlags);
   if (ref.kind === 'place') return place(ref.place);
+  if (ref.kind === 'problem' && !areas.practice) return place('practice');
+  if (ref.kind === 'application' && !areas.jobs) return place('jobs');
   if (ref.kind === 'problem') {
     const p = await db().dsaProblem.findFirst({
       where: { id: ref.id, userId: user.id, hiddenAt: null },
@@ -113,7 +119,14 @@ export async function readPage(
     };
   }
   const r = await db().roadmap.findFirst({
-    where: { id: ref.id, userId: user.id, studyAi: true },
+    where: {
+      id: ref.id,
+      userId: user.id,
+      studyAi: true,
+      ...(areas.practice
+        ? {}
+        : { OR: [{ key: null }, { key: { not: DSA_ROADMAP_KEY } }] }),
+    },
     select: {
       id: true,
       title: true,

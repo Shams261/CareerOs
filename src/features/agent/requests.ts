@@ -8,7 +8,6 @@ import 'server-only';
  * Covered by tests/agent-cards.test.ts and tests/rumi-security.test.ts.
  */
 import { randomUUID } from 'node:crypto';
-import { db } from '@/server/db';
 import type { Prisma } from '@/generated/prisma/client';
 import { dayKey } from '@/lib/time';
 import { locked, type ScheduleUser } from '@/server/lock';
@@ -20,6 +19,10 @@ import {
 import { REQUEST_WORDS } from '@/features/agent/text';
 import { CARDS } from './handlers';
 import type { Prepared } from './handlers/card';
+import { patchAnswer } from './metadata';
+import { toolDef } from './registry';
+import { AREAS, areasOf } from '@/features/areas/domain';
+import { UserError } from '@/lib/action-error';
 
 type Tx = Prisma.TransactionClient;
 
@@ -32,6 +35,8 @@ export async function prepareRequest(
   kind: RequestKind,
   raw: Record<string, unknown>,
   now: Date,
+  /** The cards this answer already made. */
+  shown: readonly ActionCard[] = [],
 ): Promise<Prepared> {
   const zone = user.timezone,
     today = dayKey(now, zone);
@@ -53,7 +58,7 @@ export async function prepareRequest(
       status: 'shown' as const,
     },
   });
-  return CARDS[kind].prepare({ user, now, zone, today, card }, raw);
+  return CARDS[kind].prepare({ user, now, zone, today, card, shown }, raw);
 }
 
 /** Loads the owner's answer and its cards under the lock, with a save that keeps the rest. */
@@ -63,16 +68,9 @@ async function cardsOf(tx: Tx, user: ScheduleUser, messageId: string) {
     select: { id: true, metadata: true },
   });
   if (!message) throw new Error('This answer no longer exists.');
-  const base =
-    message.metadata && typeof message.metadata === 'object'
-      ? (message.metadata as Record<string, unknown>)
-      : {};
-  const cards = readRequests(base);
-  const save = () =>
-    tx.agentMessage.update({
-      where: { id: message.id },
-      data: { metadata: { ...base, requests: cards } as Prisma.InputJsonValue },
-    });
+  const cards = readRequests(message.metadata);
+  // Only the cards are written back (WI-162, `patchAnswer`).
+  const save = () => patchAnswer(tx, user, message.id, { requests: cards });
   return { cards, save };
 }
 
@@ -94,8 +92,21 @@ export async function applyRequest(
     if (c.status === 'applied')
       throw new Error('This card is already applied.');
     if (c.status === 'dismissed') throw new Error('This card was dismissed.');
+    // WI-162 (audit K): a card of an area switched off since it was made never applies.
+    const area = toolDef(c.kind)?.area;
+    if (area) {
+      const flags = await tx.user.findUniqueOrThrow({
+        where: { id: user.id },
+        select: { practiceOn: true, jobsOn: true },
+      });
+      if (!areasOf(flags)[area])
+        throw new UserError(
+          `${AREAS[area].label} is off. Turn it on in Settings → Areas.`,
+        );
+    }
     const undo = await applyIn(tx, user, c, now, review);
     c.status = 'applied';
+    delete c.undone;
     if (undo) c.undo = undo;
     else delete c.undo;
     await save();
@@ -112,7 +123,7 @@ async function applyIn(
 ): Promise<ActionCard['undo'] | null> {
   const zone = user.timezone;
   return CARDS[c.kind].apply(
-    { tx, user, now, zone, today: dayKey(now, zone), review },
+    { tx, user, now, zone, today: dayKey(now, zone), input: review },
     c,
   );
 }
@@ -133,7 +144,9 @@ export async function dismissRequest(
 
 /**
  * Undo on an applied card: its stored undo runs (never one from the page), then the card is
- * open again, as a plan card is after its Undo.
+ * open again, as a plan card is after its Undo. WI-162 (audit J): the undo is taken off the
+ * card under the owner lock before it runs, so two presses run it once; a failed undo puts it
+ * back.
  */
 export async function undoRequest(
   user: ScheduleUser,
@@ -141,22 +154,40 @@ export async function undoRequest(
   requestId: string,
   run: (kind: string, payload: unknown) => Promise<string>,
 ) {
-  const message = await db().agentMessage.findFirst({
-    where: { id: messageId, userId: user.id, role: 'ASSISTANT' },
-    select: { metadata: true },
+  const undo = await locked(user.id, async (tx) => {
+    // Another owner's answer, or one that is gone, has nothing to undo.
+    const own = await tx.agentMessage.count({
+      where: { id: messageId, userId: user.id, role: 'ASSISTANT' },
+    });
+    if (!own) throw new Error('Nothing to undo on this card.');
+    const { cards, save } = await cardsOf(tx, user, messageId);
+    const c = cards.find((x) => x.id === requestId);
+    if (!c || c.status !== 'applied' || !c.undo)
+      throw new Error('Nothing to undo on this card.');
+    const taken = c.undo;
+    delete c.undo;
+    await save();
+    return taken;
   });
-  const c = message
-    ? readRequests(message.metadata).find((x) => x.id === requestId)
-    : null;
-  if (!c || c.status !== 'applied' || !c.undo)
-    throw new Error('Nothing to undo on this card.');
-  const words = await run(c.undo.kind, c.undo.payload);
+  let words: string;
+  try {
+    words = await run(undo.kind, undo.payload);
+  } catch (error) {
+    await locked(user.id, async (tx) => {
+      const { cards, save } = await cardsOf(tx, user, messageId);
+      const c = cards.find((x) => x.id === requestId);
+      if (!c || c.status !== 'applied' || c.undo) return;
+      c.undo = undo;
+      await save();
+    }).catch(() => undefined);
+    throw error;
+  }
   await locked(user.id, async (tx) => {
     const { cards, save } = await cardsOf(tx, user, messageId);
     const again = cards.find((x) => x.id === requestId);
     if (!again || again.status !== 'applied') return;
     again.status = 'shown';
-    delete again.undo;
+    again.undone = true;
     // The reopened card applies against the records as they are after the Undo.
     await CARDS[again.kind].reopen?.(tx, user, again);
     await save();

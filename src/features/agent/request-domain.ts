@@ -38,12 +38,14 @@ export const requestArgs = {
   change_stage: z
     .object({ applicationId: ID, stage: z.enum(STAGE_ARGS) })
     .strict(),
+  // WI-162 (audit E): the owner chooses how it went on the card; Rumi no longer guesses it.
+  // `confidence` and `solved` stay readable on cards stored before; the model is not told of them.
   log_attempt: z
     .object({
       problemId: ID,
-      confidence: z.enum(CONFIDENCE_WORDS),
-      solved: z.enum(SOLVED_WORDS),
       minutes: z.number().int().min(1).max(600).optional(),
+      confidence: z.enum(CONFIDENCE_WORDS).optional(),
+      solved: z.enum(SOLVED_WORDS).optional(),
     })
     .strict(),
   write_review: z
@@ -101,9 +103,7 @@ export const REQUEST_UNDO = {
   set_goal: 'remove-goal',
 } as const satisfies Record<RequestKind, string | null>;
 
-/** Shaky, Okay, Solid as the stored confidence; yes, partial, no as the stored outcome. */
-export const confidenceOf = (w: (typeof CONFIDENCE_WORDS)[number]) =>
-  w === 'shaky' ? 'RED' : w === 'okay' ? 'YELLOW' : 'GREEN';
+/** Yes, partial, no as the stored outcome (a card stored before WI-162 carries one). */
 export const solvedOf = (w: (typeof SOLVED_WORDS)[number]) =>
   w === 'yes' ? 'YES' : w === 'partial' ? 'PARTIAL' : 'NO';
 /** The attempt rule Practice applies: on your own needs Okay or Solid, otherwise not Solid. */
@@ -124,6 +124,8 @@ const requestSchema = z
     snapshot: z.record(z.string(), z.string().nullable()),
     status: z.enum(['shown', 'applied', 'dismissed']),
     undo: undoSchema.optional(),
+    /** WI-162: applied once, then undone (the card is open again). */
+    undone: z.boolean().optional(),
   })
   .strict();
 export type ActionCard = z.infer<typeof requestSchema>;

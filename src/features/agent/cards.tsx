@@ -2,11 +2,10 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { X } from 'lucide-react';
-import { ActionForm, UndoButton } from '@/components/action-form';
+import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
-import { FeedbackOutlet } from '@/components/feedback-outlet';
+import type { ActionState } from '@/lib/action-state';
 import { weekdayDate } from '@/lib/time';
-import { cn } from '@/lib/utils';
 import {
   answerSuggestionAction,
   applyProposalAction,
@@ -14,10 +13,11 @@ import {
   applyRequestAction,
   dismissRequestAction,
 } from './actions';
-import { undoWriteAction } from '@/features/undo/actions';
+import { undoAction, undoWriteAction } from '@/features/undo/actions';
+import { Receipt } from './receipt';
+import { HOW_IT_WENT } from '@/features/dsa/answers';
 import type { CardView } from './request-domain';
 import { REQUEST_WORDS } from '@/features/agent/text';
-import { useRouter } from 'next/navigation';
 import type { WriteAction } from './write-domain';
 import { AGENT_NAME } from '@/features/agent/constants';
 import type { Kept, Proposal, Suggestion } from './plan-domain';
@@ -38,14 +38,7 @@ import {
   QUOTED,
 } from './classes';
 import { buttonProps, linkProps } from '@/components/ui/button-class';
-import {
-  EYEBROW,
-  FORM_MESSAGE,
-  MUTED,
-  PLAIN_LIST,
-  UNDO_LINK,
-  ui,
-} from '@/components/ui/classes';
+import { EYEBROW, PLAIN_LIST, ui } from '@/components/ui/classes';
 
 // A review card's field, its label above it.
 const REVIEW_LABEL = 'm-0 grid gap-1 text-[14px]';
@@ -71,6 +64,20 @@ export function ProposalCard({
   today: string;
 }) {
   const [status, setStatus] = useState(proposal.status);
+  // WI-162: the receipt's Undo, from the stored answer after a reload or from the press.
+  const [undo, setUndo] = useState<ActionState['undo'] | null>(
+    proposal.status === 'applied' && proposal.blockIds?.length
+      ? {
+          kind: 'cancel-blocks',
+          payload: {
+            ids: proposal.blockIds,
+            messageId,
+            proposalId: proposal.id,
+          },
+        }
+      : null,
+  );
+  const [undone, setUndone] = useState(false);
   // Blocks the owner took out before adding; they stay listed under Left out (WI-058).
   const [skip, setSkip] = useState<number[]>([]);
   // Times the owner changed, and blocks they added, before Add to plan (WI-107).
@@ -92,7 +99,10 @@ export function ProposalCard({
     .filter(({ b, i }) => b.conflict || skip.includes(i));
   const where =
     proposal.day === today ? '/today' : `/calendar?date=${proposal.day}`;
-  const channel = `rumi-plan-${proposal.id}`;
+  const added =
+    (undo?.payload as { ids?: string[] } | undefined)?.ids?.length ??
+    proposal.blockIds?.length ??
+    0;
   return (
     <div
       className={CARD}
@@ -296,15 +306,27 @@ export function ProposalCard({
             + Add a goal
           </button>
         ))}
-      <FeedbackOutlet channel={channel} />
-      {status === 'applied' ? (
-        <p className={CARD_DONE}>
-          Added.{' '}
-          <Link href={where} prefetch={false} {...linkProps()}>
-            Open {proposal.day === today ? 'Today' : 'Goal'}
-          </Link>
-        </p>
-      ) : status === 'dismissed' ? (
+      {(status === 'applied' || undone) && (
+        <Receipt
+          key={status}
+          label={
+            added ? `Added ${added} ${added === 1 ? 'goal' : 'goals'}` : 'Added'
+          }
+          detail={proposal.day === today ? 'Today' : weekdayDate(proposal.day)}
+          link={{
+            href: where,
+            label: proposal.day === today ? 'Open Home' : 'Open Goal',
+          }}
+          undone={status !== 'applied'}
+          undo={undo ? () => undoAction(undo.kind, undo.payload) : null}
+          onUndone={() => {
+            setUndone(true);
+            setUndo(null);
+            setStatus('shown');
+          }}
+        />
+      )}
+      {status === 'applied' ? null : status === 'dismissed' ? (
         <p className={CARD_DONE}>Dismissed.</p>
       ) : (
         <div className={CARD_ACTIONS}>
@@ -312,8 +334,13 @@ export function ProposalCard({
             <ActionForm
               action={applyProposalAction}
               label="Add this plan"
-              broadcast={channel}
-              onSuccess={() => setStatus('applied')}
+              onSettled={(r) => {
+                if (r.ok) setUndo(r.undo ?? null);
+              }}
+              onSuccess={() => {
+                setUndone(false);
+                setStatus('applied');
+              }}
             >
               <Ids messageId={messageId} cardId={proposal.id} />
               {skip.map((i) => (
@@ -419,10 +446,14 @@ export function RequestCard({
   card: CardView;
 }) {
   const [status, setStatus] = useState(card.status);
-  // Just applied here: the answer above the card carries the Undo; after a reload, the card does.
-  const [fresh, setFresh] = useState(false);
+  // WI-162: the receipt's Undo, from the stored answer after a reload or from the press.
+  const [undo, setUndo] = useState<ActionState['undo'] | null>(
+    card.canUndo
+      ? { kind: 'undo-request', payload: { messageId, requestId: card.id } }
+      : null,
+  );
+  const [undone, setUndone] = useState(false);
   const words = REQUEST_WORDS[card.kind];
-  const channel = `rumi-card-${card.id}`;
   const review =
     card.kind === 'write_review'
       ? (card.args as {
@@ -444,33 +475,34 @@ export function RequestCard({
           </li>
         ))}
       </ul>
-      <FeedbackOutlet channel={channel} />
-      {status === 'applied' ? (
-        // Just pressed here, the result and its Undo show above in the card's outlet.
-        fresh ? null : (
-          <p className={CARD_DONE}>
-            {words.done}{' '}
-            {card.canUndo && (
-              <UndoButton
-                undo={{
-                  kind: 'undo-request',
-                  payload: { messageId, requestId: card.id },
-                }}
-                onDone={() => setStatus('shown')}
-              />
-            )}
-          </p>
-        )
-      ) : status === 'dismissed' ? (
+      {(status === 'applied' || undone) && (
+        <Receipt
+          key={status}
+          label={words.done.replace(/\.$/, '')}
+          detail={card.summary[0]}
+          undone={status !== 'applied'}
+          undo={undo ? () => undoAction(undo.kind, undo.payload) : null}
+          final={words.final}
+          onUndone={() => {
+            // The card is open again, to apply against the records as they are now.
+            setUndone(true);
+            setUndo(null);
+            setStatus('shown');
+          }}
+        />
+      )}
+      {status === 'applied' ? null : status === 'dismissed' ? (
         <p className={CARD_DONE}>Dismissed.</p>
       ) : (
         <div className={CARD_ACTIONS}>
           <ActionForm
             action={applyRequestAction}
             label={words.apply}
-            broadcast={channel}
+            onSettled={(r) => {
+              if (r.ok) setUndo(r.undo ?? null);
+            }}
             onSuccess={() => {
-              setFresh(true);
+              setUndone(false);
               setStatus('applied');
             }}
             className={review ? 'grid w-full gap-2' : undefined}
@@ -524,12 +556,30 @@ export function RequestCard({
                 </label>
               </>
             )}
-            <Button
-              size="small"
-              className={review ? 'justify-self-start' : undefined}
-            >
-              {words.apply}
-            </Button>
+            {card.kind === 'log_attempt' ? (
+              // WI-162 (audit E): Practice's own answers; the owner's press is the attempt.
+              <div className="flex flex-wrap gap-2">
+                {HOW_IT_WENT.map(([value, label]) => (
+                  <Button
+                    key={value}
+                    name="result"
+                    value={value}
+                    variant="secondary"
+                    size="small"
+                    className="phone:min-h-11"
+                  >
+                    {label}
+                  </Button>
+                ))}
+              </div>
+            ) : (
+              <Button
+                size="small"
+                className={review ? 'justify-self-start' : undefined}
+              >
+                {words.apply}
+              </Button>
+            )}
           </ActionForm>
           <ActionForm
             action={dismissRequestAction}
@@ -576,61 +626,25 @@ function ActionRow({
   messageId: string;
   action: WriteAction;
 }) {
-  const router = useRouter();
-  const [status, setStatus] = useState(action.status);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const where = action.tool === 'add_block' ? null : '/today';
   return (
-    <li
-      className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 rounded-md border border-l-[3px] border-border border-l-primary bg-surface px-3 py-2 text-[14px] data-[status=undone]:border-l-border"
-      data-status={status}
-    >
-      <span className="font-semibold">{action.label}</span>
-      <span
-        className={cn(
-          'min-w-0 [overflow-wrap:anywhere]',
-          status === 'undone' && 'text-meta line-through',
-        )}
-      >
-        {action.tool === 'add_note' ? (
+    <Receipt
+      as="li"
+      label={action.label}
+      detail={
+        action.tool === 'add_note' ? (
           <q className={QUOTED}>{action.detail}</q>
         ) : (
           action.detail
-        )}
-      </span>
-      {status === 'undone' ? (
-        <span className={MUTED}>Undone</span>
-      ) : (
-        <>
-          {where && (
-            <Link href={where} prefetch={false} {...linkProps('min-h-6')}>
-              Today
-            </Link>
-          )}
-          <button
-            type="button"
-            className={ui(UNDO_LINK, 'min-h-6')}
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              const r = await undoWriteAction(messageId, action.id);
-              setBusy(false);
-              if (!r.ok) return setError(r.message);
-              setStatus('undone');
-              router.refresh();
-            }}
-          >
-            {busy ? 'Undoing…' : 'Undo'}
-          </button>
-        </>
-      )}
-      {error && (
-        <span role="alert" className={FORM_MESSAGE} data-ui="form-message">
-          {error}
-        </span>
-      )}
-    </li>
+        )
+      }
+      link={
+        action.tool === 'add_block'
+          ? { href: '/calendar', label: 'Open Goal' }
+          : { href: '/today', label: 'Open Home' }
+      }
+      undone={action.status === 'undone'}
+      undo={() => undoWriteAction(messageId, action.id)}
+    />
   );
 }
 
@@ -641,18 +655,18 @@ function ActionRow({
 export function KeptRows({ kept }: { kept: Kept[] }) {
   return (
     <ul
-      className={ui(PLAIN_LIST, 'text-[14px]')}
+      className={ui(PLAIN_LIST, 'list-none pl-0')}
       aria-label={`Noted in ${AGENT_NAME} knows`}
     >
       {kept.map((k) => (
-        <li key={k.id}>
-          <span className={MUTED}>Noted in {AGENT_NAME} knows:</span>{' '}
-          <q className={QUOTED}>{k.text}</q>{' '}
-          <UndoButton
-            undo={{ kind: 'remove-memory', payload: { id: k.id } }}
-            onDone={() => {}}
-          />
-        </li>
+        <Receipt
+          key={k.id}
+          as="li"
+          label={`${AGENT_NAME} knows`}
+          detail={<q className={QUOTED}>{k.text}</q>}
+          link={{ href: '/settings#rumi', label: 'Settings' }}
+          undo={() => undoAction('remove-memory', { id: k.id })}
+        />
       ))}
     </ul>
   );

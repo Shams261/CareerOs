@@ -201,6 +201,18 @@ function lineFrom(content: string) {
 function agentAnswer(messages: ChatIn[], final: boolean) {
   const lastUser = messages.map((m) => m.role).lastIndexOf('user');
   const results = messages.slice(lastUser + 1).filter((m) => m.role === 'tool');
+  // WI-162: answers that end badly, on request, for the browser checks of Part 3.1.
+  const asked = (messages[lastUser]?.content ?? '').toLowerCase();
+  if (/force a cut/.test(asked))
+    return {
+      message: {
+        content:
+          'Consistent hashing places servers and keys on one ring. A key belongs to the next server clockwise, so adding a server moves only the keys between it and the one before. Hot ke',
+      },
+      finish_reason: 'length',
+    };
+  if (/force an empty answer/.test(asked))
+    return { message: { content: '' }, finish_reason: 'stop' };
   // WI-103: after reading today, a move card for the first block with an id, to tomorrow
   // morning (on a Sunday, late tonight, as the plan stops at Sunday).
   const question = (messages[lastUser]?.content ?? '').toLowerCase();

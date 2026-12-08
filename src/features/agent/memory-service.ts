@@ -1,4 +1,5 @@
 import 'server-only';
+import { patchAnswer } from './metadata';
 import { db } from '@/server/db';
 import { aiConfig } from '@/lib/env';
 import { dayKey } from '@/lib/time';
@@ -244,20 +245,8 @@ export async function extractMemories(
         );
         if (row) out.push({ id: row.id, text: row.text, kind: row.kind });
       }
-      if (out.length) {
-        const message = await tx.agentMessage.findFirst({
-          where: { id: messageId, userId: user.id },
-          select: { metadata: true },
-        });
-        const meta =
-          message?.metadata && typeof message.metadata === 'object'
-            ? (message.metadata as Record<string, unknown>)
-            : {};
-        await tx.agentMessage.update({
-          where: { id: messageId },
-          data: { metadata: { ...meta, kept: out } },
-        });
-      }
+      // Only the kept lines are written to the answer (WI-162, `patchAnswer`).
+      if (out.length) await patchAnswer(tx, user, messageId, { kept: out });
       return out;
     });
     console.info(

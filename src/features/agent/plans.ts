@@ -31,6 +31,7 @@ import {
   type Proposal,
 } from './plan-domain';
 import { addable } from '@/features/agent/card-rules';
+import { patchAnswer } from './metadata';
 import { studyKinds } from './tools';
 
 type Tx = Prisma.TransactionClient;
@@ -206,16 +207,11 @@ async function answerOf(tx: Tx, user: ScheduleUser, messageId: string) {
       ? (message.metadata as Record<string, unknown>)
       : {};
   const meta = readMetadata(base);
+  // Only the plans and suggestions are written back (WI-162, `patchAnswer`).
   const save = () =>
-    tx.agentMessage.update({
-      where: { id: message.id },
-      data: {
-        metadata: {
-          ...base,
-          proposals: meta.proposals,
-          suggestions: meta.suggestions,
-        } as Prisma.InputJsonValue,
-      },
+    patchAnswer(tx, user, message.id, {
+      proposals: meta.proposals,
+      suggestions: meta.suggestions,
     });
   return { meta, save };
 }
@@ -288,6 +284,7 @@ export async function applyProposal(
       ids.push(saved.id);
     }
     p.status = 'applied';
+    delete p.undone;
     p.blockIds = ids;
     await save();
     return { day: p.day, ids };
@@ -319,6 +316,7 @@ export async function reopenProposal(
     const p = meta.proposals.find((x) => x.id === proposalId);
     if (!p || p.status !== 'applied') return;
     p.status = 'shown';
+    p.undone = true;
     delete p.blockIds;
     await save();
   });

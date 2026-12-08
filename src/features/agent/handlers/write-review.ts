@@ -19,7 +19,7 @@ export const writeReview: CardHandler = {
       );
     return card([when(a.day, today)], {});
   },
-  async apply({ tx, user, now, today, review }, c) {
+  async apply({ tx, user, now, today, input: review }, c) {
     const a = requestArgs.write_review.parse(c.args);
     if (a.day > today) throw new Error(changed);
     // The owner's own words from the card, never the draft unseen.

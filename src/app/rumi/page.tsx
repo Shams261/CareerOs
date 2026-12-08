@@ -12,7 +12,7 @@ import { budgetLine, nearLimit } from '@/features/ai/domain';
 import { areasOf, rumiReads } from '@/features/areas/domain';
 import { AGENT_NAME } from '@/features/agent/constants';
 import { RumiMark } from '@/features/agent/mark';
-import { readMetadata, readTools } from '@/features/agent/plan-domain';
+import { readCut, readMetadata, readTools } from '@/features/agent/plan-domain';
 import { conversation, conversations } from '@/features/agent/service';
 import { RumiChat } from '@/features/agent/chat';
 import { cn } from '@/lib/utils';
@@ -179,6 +179,7 @@ export default async function Rumi({
             content: m.content,
             ...readMetadata(m.metadata),
             tools: readTools(m.metadata),
+            cut: readCut(m.metadata),
           }))}
           budget={budgetLine(state.spent, state.limit)}
           nearCap={nearLimit(state.spent, state.limit)}

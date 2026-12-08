@@ -34,6 +34,7 @@ const practiceRoles = [
 ] as const;
 import {
   deleteApplication,
+  deleteBlockIn,
   deleteGoal,
   deleteRound,
   unhideProblem,
@@ -50,6 +51,11 @@ const kinds = {
   'remove-application': z.object({ id: z.string().min(1) }),
   'remove-round': z.object({ id: z.string().min(1) }),
   'remove-goal': z.object({ id: z.string().min(1) }),
+  // WI-162 (audit J): a goal Rumi added goes again, while nobody started or changed it.
+  'remove-added-block': z.object({
+    id: z.string().min(1),
+    version: z.string().min(1),
+  }),
   // Let go of yesterday's blocks in one step (WI-059).
   'blocks-reset': z.object({
     ids: z.array(z.string().min(1)).min(1).max(50),
@@ -225,7 +231,8 @@ const kinds = {
   }),
   /** A Rumi plan just added (WI-041): undo cancels its blocks and reopens the card. */
   'cancel-blocks': z.object({
-    ids: z.array(z.string().min(1)).min(1).max(6),
+    // WI-162: a plan card holds six goals and the owner may add four more on it.
+    ids: z.array(z.string().min(1)).min(1).max(10),
     messageId: z.string().min(1),
     proposalId: z.string().min(1),
   }),
@@ -565,6 +572,32 @@ export async function restore(
     case 'restore-roadmap-item': {
       const p = kinds[k].parse(payload);
       return locked(user.id, (tx) => restoreItemIn(tx, user, p));
+    }
+    case 'remove-added-block': {
+      const p = kinds[k].parse(payload);
+      await locked(user.id, async (tx) => {
+        const b = await tx.timeBlock.findFirst({
+          where: { id: p.id, dailyPlan: { userId: user.id } },
+          select: {
+            status: true,
+            updatedAt: true,
+            _count: { select: { sessions: true } },
+          },
+        });
+        if (!b || b.status === 'CANCELLED')
+          throw new UserError('This goal is already gone.');
+        if (
+          b.status !== 'PLANNED' ||
+          b._count.sessions ||
+          b.updatedAt.toISOString() !== p.version
+        )
+          throw new UserError(
+            'This goal was started or changed since, so Undo leaves it. Remove it on Home if you want it gone.',
+          );
+        // The row's own Remove: the goal leaves Home and Goal, never a struck "Cancelled" row.
+        await deleteBlockIn(tx, user, p.id);
+      });
+      return 'Goal removed.';
     }
     case 'cancel-block': {
       const { id } = kinds[k].parse(payload);

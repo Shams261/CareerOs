@@ -394,38 +394,21 @@ exports[`the tool registry (WI-162) > sends the model the same tools array, in i
     "type": "function",
     "function": {
       "name": "log_attempt",
-      "description": "Card: record a practice attempt the owner describes (problemId from find_problems or get_practice). Solved on their own needs okay or solid; with hints or the solution, shaky or okay. The owner presses Record attempt; attempts cannot be undone.",
+      "description": "Card: a practice attempt the owner describes (problemId from find_problems or get_practice). The card asks how it went (on my own, with hints, needed the solution) and the owner's press records it; never say how it went for them. One card per problem. Attempts cannot be undone.",
       "parameters": {
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "problemId",
-          "confidence",
-          "solved"
+          "problemId"
         ],
         "properties": {
           "problemId": {
             "type": "string",
             "description": "The problemId from a read"
           },
-          "confidence": {
-            "type": "string",
-            "enum": [
-              "shaky",
-              "okay",
-              "solid"
-            ]
-          },
-          "solved": {
-            "type": "string",
-            "enum": [
-              "yes",
-              "partial",
-              "no"
-            ]
-          },
           "minutes": {
             "type": "integer",
+            "description": "Only if the owner said how long it took",
             "minimum": 1,
             "maximum": 600
           }

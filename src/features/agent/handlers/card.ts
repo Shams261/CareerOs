@@ -19,6 +19,8 @@ export type PrepareCtx = {
   now: Date;
   zone: string;
   today: string;
+  /** The cards this answer already made (WI-162: one attempt card per problem). */
+  shown: readonly ActionCard[];
   /** The shown card, with these lines and this snapshot (and the arguments as given). */
   card: (
     summary: string[],
@@ -33,8 +35,8 @@ type ApplyCtx = {
   now: Date;
   zone: string;
   today: string;
-  /** The review fields the owner edited on the card (write_review only). */
-  review: unknown;
+  /** What the owner filled or pressed on the card: a review's fields, an attempt's result. */
+  input: unknown;
 };
 export type CardHandler = {
   prepare: (ctx: PrepareCtx, raw: Record<string, unknown>) => Promise<Prepared>;

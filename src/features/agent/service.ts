@@ -25,7 +25,13 @@ import {
   type CallWords,
   type Fetcher,
 } from '@/features/ai/service';
-import { budgetLine, ENDPOINT, MODEL, nearLimit } from '@/features/ai/domain';
+import {
+  budgetLine,
+  ENDPOINT,
+  MODEL,
+  nearLimit,
+  STREAM_CLOCKS,
+} from '@/features/ai/domain';
 import { issueMessages } from '@/lib/validation';
 import { z } from 'zod';
 import {
@@ -40,13 +46,20 @@ import {
   memoryInput,
   messageInput,
   readToolCall,
+  callEnding,
+  CALLS_PER_ROUND,
   REPLY_MAX,
   systemPrompt,
   toolContent,
   type ChatMessage,
   type ToolCall,
 } from './domain';
-import { AGENT_NAME } from '@/features/agent/constants';
+import {
+  AGENT_NAME,
+  NOT_SENT,
+  RAN_OUT,
+  STILL_ANSWERING,
+} from '@/features/agent/constants';
 import { runTool } from './tools';
 import {
   extractMemories,
@@ -90,11 +103,53 @@ import {
   type ProposeArgs,
   type Proposal,
   type Suggestion,
+  readCut,
   readSeen,
 } from './plan-domain';
 import { toolClass, unseenId } from './registry';
 
 const UNAVAILABLE = `${AGENT_NAME} is unavailable right now.`;
+/**
+ * WI-162 (audit A): the model returned neither text nor a tool call. The question is stored,
+ * so the page keeps its conversation and offers Try again.
+ */
+class AnswerRanOut extends AiUnavailable {
+  constructor(readonly conversationId: string) {
+    super(RAN_OUT);
+  }
+}
+/** WI-162 (audit L): the same question is still being answered by its first run. */
+class StillAnswering extends AiUnavailable {
+  constructor(readonly conversationId: string) {
+    super(STILL_ANSWERING);
+  }
+}
+/** How long a question's first run may still be answering: its stream clock and a margin. */
+const RUN_WINDOW_MS = STREAM_CLOCKS.total + 30_000;
+/**
+ * The run of a question asked with this id (WI-162): its answer when there is one (the next
+ * message of its conversation, when that is Rumi's), else whether it may still be running.
+ * Null when no question has this id.
+ */
+async function priorRun(user: ScheduleUser, requestId: string, now: Date) {
+  const asked = await db().agentMessage.findUnique({
+    where: { userId_requestId: { userId: user.id, requestId } },
+    select: { conversationId: true, createdAt: true },
+  });
+  if (!asked) return null;
+  const next = await db().agentMessage.findFirst({
+    where: {
+      conversationId: asked.conversationId,
+      createdAt: { gt: asked.createdAt },
+    },
+    orderBy: { createdAt: 'asc' },
+  });
+  return {
+    conversationId: asked.conversationId,
+    answer: next?.role === 'ASSISTANT' ? next : null,
+    running: +now - +asked.createdAt < RUN_WINDOW_MS,
+  };
+}
 const WORDS: CallWords = {
   unavailable: UNAVAILABLE,
   budgetUsed: (day) =>
@@ -199,6 +254,8 @@ export async function sendMessage(
     page?: string | null;
     /** WI-119: the answer's text as it is written (and a reset when a round turns to tools). */
     onStream?: (e: StreamEvent) => void;
+    /** WI-162 (audit L): the page's id for this question, so a repeat runs once. */
+    requestId?: string | null;
   },
   now = new Date(),
   fetcher: Fetcher = fetch,
@@ -209,7 +266,16 @@ export async function sendMessage(
   // WI-153: Practice and Jobs can be off; Rumi then has neither their tools nor their lines.
   const areas = areasOf(user);
   await ready(user, cfg, now, fetcher, { requireEnabled: false });
-  const { conversationId, history } = await locked(user.id, async (tx) => {
+  const requestId = input.requestId ? z.uuid().parse(input.requestId) : null;
+  const opened = await locked(user.id, async (tx) => {
+    // WI-162 (audit L): a question already asked with this id is never run again.
+    if (requestId) {
+      const asked = await tx.agentMessage.findUnique({
+        where: { userId_requestId: { userId: user.id, requestId } },
+        select: { id: true },
+      });
+      if (asked) return { repeat: true as const };
+    }
     const hour = new Date(+now - 3600_000),
       day = new Date(+now - 24 * 3600_000);
     const sent = (since: Date) =>
@@ -244,6 +310,7 @@ export async function sendMessage(
         role: 'USER',
         content: text,
         createdAt: now,
+        requestId,
         ...(input.voice ? { metadata: voiceInput.parse(input.voice) } : {}),
       },
     });
@@ -257,8 +324,20 @@ export async function sendMessage(
       take: HISTORY,
       select: { role: true, content: true, metadata: true },
     });
-    return { conversationId: id, history: history.reverse() };
+    return {
+      repeat: false as const,
+      conversationId: id,
+      history: history.reverse(),
+    };
   });
+  if (opened.repeat) {
+    const prior = await priorRun(user, requestId!, now);
+    if (prior?.answer)
+      return { conversationId: prior.conversationId, message: prior.answer };
+    if (prior?.running) throw new StillAnswering(prior.conversationId);
+    throw new AnswerRanOut(prior?.conversationId ?? '');
+  }
+  const { conversationId, history } = opened;
   const today = dayKey(now, user.timezone);
   const [rows, goal, style, nudges, streak, week] = await Promise.all([
     memoryRows(user),
@@ -354,6 +433,7 @@ export async function sendMessage(
   let spent = 0;
   let cached = 0;
   let reply: string | null = null;
+  let cut = false;
   // WI-145: a change made in an early round stays recorded with its Undo even when a later
   // round throws (the limit, the network, a refusal); without one the error goes up as before.
   try {
@@ -379,12 +459,26 @@ export async function sendMessage(
       const content =
         typeof message?.content === 'string' ? message.content.trim() : '';
       const ok = calls.length > 0 ? !final : !!content;
+      // WI-162 (audit A): how the call ended is read, never assumed. A call with no text and
+      // no tool call ran out before it began (`CutOff`); one that did not finish says why.
+      const ending = callEnding(
+        answer.choices?.[0]?.finish_reason,
+        !!input.onStream,
+      );
+      const failure = [
+        !content && !calls.length ? 'CutOff' : null,
+        ending,
+        'estimated' in cost ? 'NoUsage' : null,
+      ]
+        .filter(Boolean)
+        .join(' ');
       await settle(usageId, {
         outcome: ok ? 'OK' : 'FAILED',
         costMicros: cost.micros,
         inputTokens: cost.input,
         outputTokens: cost.output,
         durationMs,
+        ...(failure ? { failure: failure.slice(0, 60) } : {}),
       });
       if (calls.length && !final) {
         messages.push({
@@ -392,8 +486,16 @@ export async function sendMessage(
           content: content || null,
           tool_calls: calls,
         });
-        for (const call of calls.slice(0, 6)) {
-          const read = readToolCall(call, areas);
+        // Every call is answered, or the next request is malformed (ARCH-4); past the
+        // round's limit the answer is a refusal.
+        for (const [i, call] of calls.entries()) {
+          const read =
+            i < CALLS_PER_ROUND
+              ? readToolCall(call, areas)
+              : ({
+                  ok: false,
+                  error: `At most ${CALLS_PER_ROUND} calls in one round.`,
+                } as const);
           let result: unknown;
           if (!read.ok) result = { error: read.error };
           else {
@@ -431,6 +533,7 @@ export async function sendMessage(
                   read.name as RequestKind,
                   read.args,
                   now,
+                  requests,
                 );
                 if (made.card) requests.push(made.card);
                 result = made.result;
@@ -466,8 +569,11 @@ export async function sendMessage(
         }
         continue;
       }
-      if (content) reply = content.slice(0, REPLY_MAX);
-      else break;
+      if (content) {
+        reply = content.slice(0, REPLY_MAX);
+        // A cut answer is kept as far as it came, and says so under it (WI-162).
+        if (ending) cut = true;
+      } else break;
     }
   } catch (error) {
     if (!actions.length) throw error;
@@ -481,10 +587,8 @@ export async function sendMessage(
     `[agent] chat made ${JSON.stringify({ model: MODEL, provider: ENDPOINT, tools: used.length, micros: spent, cached })}`,
   );
   if (reply === null) {
-    console.error('[agent] chat failed NoAnswer');
-    throw new AiUnavailable(
-      `${AGENT_NAME} couldn’t put an answer together. Ask again, more narrowly.`,
-    );
+    console.error('[agent] chat failed CutOff');
+    throw new AnswerRanOut(conversationId);
   }
   const saved = await db().agentMessage.create({
     data: {
@@ -495,6 +599,7 @@ export async function sendMessage(
       metadata: {
         tools: used,
         costMicros: spent,
+        ...(cut ? { cut: true } : {}),
         ...(proposals.length ? { proposals } : {}),
         ...(actions.length ? { actions } : {}),
         ...(requests.length
@@ -528,6 +633,8 @@ export type AskResult =
         /** Cards Rumi made (WI-103) for the owner to apply. */
         requests: CardView[];
         tools: string[];
+        /** WI-162: the answer did not finish; the page says "Cut short." with Continue. */
+        cut: boolean;
       };
       budget: string;
       /** Whether the month is near its cap; the chat shows the budget only then (WI-060). */
@@ -536,6 +643,10 @@ export type AskResult =
   | {
       ok: false;
       message: string;
+      /** WI-162: the answer ran out before it began; the page offers Try again. */
+      retry?: boolean;
+      /** WI-162: the same question is still being answered; the page waits for it. */
+      pending?: boolean;
       conversationId?: string;
       budget?: string;
       nearCap?: boolean;
@@ -560,6 +671,8 @@ export async function askRumi(
   page?: string | null,
   /** The answer's text as it is written (WI-119). */
   onStream?: (e: StreamEvent) => void,
+  /** WI-162: the page's id for this question. */
+  requestId?: string | null,
 ): Promise<AskResult> {
   try {
     const result = await sendMessage(
@@ -574,23 +687,12 @@ export async function askRumi(
         voice,
         page,
         onStream,
+        requestId,
       },
       new Date(),
       fetcher,
     );
-    const state = await aiState(user);
-    return {
-      ok: true,
-      conversationId: result.conversationId,
-      reply: {
-        id: result.message.id,
-        content: result.message.content,
-        ...readMetadata(result.message.metadata),
-        tools: readTools(result.message.metadata),
-      },
-      budget: budgetLine(state.spent, state.limit),
-      nearCap: nearLimit(state.spent, state.limit),
-    };
+    return answered(user, result.conversationId, result.message);
   } catch (error) {
     const state = await aiState(user).catch(() => null);
     const budget = state ? budgetLine(state.spent, state.limit) : undefined;
@@ -602,6 +704,24 @@ export async function askRumi(
         budget,
         nearCap: near,
       };
+    if (error instanceof StillAnswering)
+      return {
+        ok: false,
+        message: error.message,
+        pending: true,
+        conversationId: error.conversationId,
+        budget,
+        nearCap: near,
+      };
+    if (error instanceof AnswerRanOut)
+      return {
+        ok: false,
+        message: error.message,
+        retry: true,
+        conversationId: error.conversationId,
+        budget,
+        nearCap: near,
+      };
     if (error instanceof AiRefusal || error instanceof AiUnavailable)
       return { ok: false, message: error.message, budget, nearCap: near };
     console.error(
@@ -610,6 +730,56 @@ export async function askRumi(
     );
     return { ok: false, message: UNAVAILABLE, budget, nearCap: near };
   }
+}
+
+/** One stored answer as the page needs it, with the month's budget line. */
+async function answered(
+  user: ScheduleUser,
+  conversationId: string,
+  message: { id: string; content: string; metadata: unknown },
+): Promise<AskResult> {
+  const state = await aiState(user);
+  return {
+    ok: true,
+    conversationId,
+    reply: {
+      id: message.id,
+      content: message.content,
+      ...readMetadata(message.metadata),
+      cut: readCut(message.metadata),
+      tools: readTools(message.metadata),
+    },
+    budget: budgetLine(state.spent, state.limit),
+    nearCap: nearLimit(state.spent, state.limit),
+  };
+}
+
+/**
+ * What became of a question the page sent (WI-162, audit L), read when its stream broke or
+ * while its first run is still answering: the stored answer, "still answering", or a failure
+ * with Try again. Never runs the question.
+ */
+export async function answerFor(
+  user: ScheduleUser,
+  requestId: string,
+  now = new Date(),
+): Promise<AskResult> {
+  const prior = await priorRun(user, z.uuid().parse(requestId), now);
+  if (!prior) return { ok: false, message: NOT_SENT, retry: true };
+  if (prior.answer) return answered(user, prior.conversationId, prior.answer);
+  if (prior.running)
+    return {
+      ok: false,
+      message: STILL_ANSWERING,
+      pending: true,
+      conversationId: prior.conversationId,
+    };
+  return {
+    ok: false,
+    message: RAN_OUT,
+    retry: true,
+    conversationId: prior.conversationId,
+  };
 }
 
 /**

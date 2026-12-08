@@ -1,6 +1,7 @@
 import 'server-only';
 import { UserError } from '@/lib/action-error';
 import { streamReader, type StreamEvent } from './stream';
+import { streamClock } from './clock';
 import { z } from 'zod';
 import { db } from '@/server/db';
 import type { Prisma } from '@/generated/prisma/client';
@@ -26,6 +27,7 @@ import {
   reservationMicros,
   studyInput,
   TIMEOUT_MS,
+  STREAM_CLOCKS,
   withinLimit,
   type MonthlyLimit,
   LADDER_FORMAT,
@@ -341,6 +343,8 @@ export async function callModel({
   });
   const started = Date.now();
   let answer: ModelAnswer;
+  // WI-162: a streamed call has three clocks (first chunk, idle, total); the rest keep one.
+  const clock = onStream ? streamClock(STREAM_CLOCKS) : null;
   try {
     const res = await fetcher(`${cfg.baseUrl}/chat/completions`, {
       method: 'POST',
@@ -352,7 +356,7 @@ export async function callModel({
       body: JSON.stringify(
         onStream ? { ...(body as object), stream: true } : body,
       ),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: clock?.signal ?? AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!res.ok) throw new AiUnavailable(`HTTP ${res.status}`);
     if (onStream && res.body) {
@@ -360,28 +364,59 @@ export async function callModel({
       const decoder = new TextDecoder();
       const stream = res.body.getReader();
       let buffer = '';
-      for (;;) {
-        const { value, done } = await stream.read();
-        if (value) buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop() ?? '';
-        for (const l of lines) reader.line(l);
-        if (done) break;
+      try {
+        for (;;) {
+          const { value, done } = await stream.read();
+          clock?.beat();
+          if (value) buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop() ?? '';
+          for (const l of lines) reader.line(l);
+          if (done) break;
+        }
+        if (buffer) reader.line(buffer);
+        answer = reader.answer() as ModelAnswer;
+      } catch (error) {
+        // WI-162: the stream died after the owner watched text arrive. That text is kept as a
+        // cut answer, ended by the clock or the error that stopped it; without text it fails.
+        const partial = reader.answer() as ModelAnswer;
+        const text = partial.choices?.[0]?.message?.content;
+        if (
+          typeof text !== 'string' ||
+          !text ||
+          partial.provider !== PROVIDER_NAME
+        )
+          throw error;
+        answer = {
+          ...partial,
+          choices: [
+            {
+              ...partial.choices![0],
+              finish_reason:
+                clock?.reason ??
+                (error instanceof Error ? error.name : 'StreamError'),
+            },
+          ],
+        };
       }
-      if (buffer) reader.line(buffer);
-      answer = reader.answer() as ModelAnswer;
     } else answer = await res.json();
   } catch (error) {
+    clock?.done();
+    // WI-162: a streamed call stopped by its clock may still have been billed, and its usage
+    // line never came: the reservation is kept and the failure says so (ARCH-12).
+    const timedOut = !!clock?.reason;
     await settle(usage.id, {
       outcome: 'FAILED',
-      costMicros: 0,
+      costMicros: timedOut ? reserve : 0,
       durationMs: Date.now() - started,
-      // "HTTP 404" from the check above, else the error's class ("TimeoutError").
-      failure: (error instanceof AiUnavailable
-        ? error.message
-        : error instanceof Error
-          ? error.name
-          : 'Error'
+      // "HTTP 404" from the check above, else the error's class ("TimeoutError", or the
+      // stream clock that ran out: "NoFirstChunk NoUsage").
+      failure: (
+        (error instanceof AiUnavailable
+          ? error.message
+          : error instanceof Error
+            ? error.name
+            : 'Error') + (timedOut ? ' NoUsage' : '')
       ).slice(0, 60),
     });
     console.error(
@@ -390,7 +425,13 @@ export async function callModel({
     );
     throw new AiUnavailable(words.unavailable);
   }
-  const cost = costMicros(answer.usage);
+  clock?.done();
+  // WI-162 (ARCH-12): a streamed call cut before its usage line arrived cost something; the
+  // ledger keeps the reservation (an upper bound) and says it was estimated.
+  const cost = {
+    ...costMicros(answer.usage),
+    ...(onStream && !answer.usage ? { micros: reserve, estimated: true } : {}),
+  };
   const durationMs = Date.now() - started;
   if (answer.provider !== PROVIDER_NAME) {
     // Answered outside the pinned endpoint: count it, block AI until the owner checks again.

@@ -97,7 +97,13 @@ export const WRITE_WORDS: Record<WriteTool, string> = {
 /** The words on a card. */
 export const REQUEST_WORDS: Record<
   string,
-  { eyebrow: string; apply: string; done: string }
+  {
+    eyebrow: string;
+    apply: string;
+    done: string;
+    /** WI-162: said on the receipt of a change that cannot be undone. */
+    final?: string;
+  }
 > = {
   move_block: { eyebrow: 'Move', apply: 'Move goal', done: 'Moved.' },
   delete_block: { eyebrow: 'Delete', apply: 'Delete goal', done: 'Deleted.' },
@@ -109,7 +115,8 @@ export const REQUEST_WORDS: Record<
   log_attempt: {
     eyebrow: 'Attempt',
     apply: 'Record attempt',
-    done: 'Recorded. Attempts stay as recorded.',
+    done: 'Recorded.',
+    final: 'This cannot be undone.',
   },
   write_review: {
     eyebrow: 'Review',

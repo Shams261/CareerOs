@@ -88,6 +88,9 @@ describe('the tool registry (WI-162)', () => {
       expect(undo, d.name).toBeTruthy();
       if (undo?.kind) expect(knowsUndo(undo.kind), undo.kind).toBe(true);
       else expect(undo?.none?.length, d.name).toBeGreaterThan(10);
+      // WI-162 (3.2): a card without Undo says so on its receipt, and only such a card does.
+      if (d.cls === 'card')
+        expect(!!REQUEST_WORDS[d.name].final, d.name).toBe(!!undo?.none);
       expect(refreshFor([d.name]).length, d.name).toBeGreaterThan(0);
     }
   });

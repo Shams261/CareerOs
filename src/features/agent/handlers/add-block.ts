@@ -64,6 +64,11 @@ export const addBlock: WriteHandler<{ study: string[]; known: string[] }> = {
       },
       false,
     );
+    // The goal as it was added: Undo removes it only while it is still so.
+    const { updatedAt } = await tx.timeBlock.findUniqueOrThrow({
+      where: { id: saved.id },
+      select: { updatedAt: true },
+    });
     return {
       result: {
         done: true,
@@ -76,7 +81,10 @@ export const addBlock: WriteHandler<{ study: string[]; known: string[] }> = {
         'add_block',
         'Goal added',
         `${b.day === today ? 'Today' : weekdayDate(b.day)} · ${b.start}–${b.end} · ${b.title} · ${kind}`,
-        { kind: WRITE_UNDO.add_block, payload: { id: saved.id } },
+        {
+          kind: WRITE_UNDO.add_block,
+          payload: { id: saved.id, version: updatedAt.toISOString() },
+        },
       ),
     };
   },

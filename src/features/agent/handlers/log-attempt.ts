@@ -1,28 +1,32 @@
 import 'server-only';
-/** The attempt card (WI-103): a practice attempt the owner describes. Append-only: no Undo. */
+/**
+ * The attempt card (WI-103; WI-162, audit E): a practice attempt the owner describes. The card
+ * never carries a guessed result: it asks Practice's own "How did it go?" and the owner's press
+ * is the attempt (`quickAttemptIn`, once per request id). One card per problem in an answer.
+ * Append-only: no Undo.
+ */
 import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
 import { db } from '@/server/db';
 import { isTestNamed } from '@/lib/test-data';
-import { recordAttemptIn } from '@/features/dsa/service';
-import {
-  attemptFits,
-  confidenceOf,
-  requestArgs,
-  solvedOf,
-} from '../request-domain';
+import { quickAttemptIn } from '@/features/quicklog/service';
+import { requestArgs, solvedOf } from '../request-domain';
 import { refused, type CardHandler } from './card';
 
+const result = z.enum(['YES', 'PARTIAL', 'NO']);
+
 export const logAttempt: CardHandler = {
-  async prepare({ user, card }, raw) {
-    const a = raw as {
-      problemId: string;
-      confidence: 'shaky' | 'okay' | 'solid';
-      solved: 'yes' | 'partial' | 'no';
-      minutes?: number;
-    };
-    if (!attemptFits(a.confidence, a.solved))
+  async prepare({ user, card, shown }, raw) {
+    const a = raw as { problemId: string; minutes?: number };
+    if (
+      shown.some(
+        (c) =>
+          c.kind === 'log_attempt' &&
+          (c.args as { problemId?: string }).problemId === a.problemId,
+      )
+    )
       return refused(
-        'Solved on their own needs okay or solid; with hints or the solution, shaky or okay. Ask the owner.',
+        'That problem already has a card in this answer: one card per problem.',
       );
     const p = await db().dsaProblem.findFirst({
       where: { id: a.problemId, userId: user.id, hiddenAt: null },
@@ -34,39 +38,39 @@ export const logAttempt: CardHandler = {
     });
     if (!p || isTestNamed(p.title))
       return refused('That problem is not in Practice.');
-    const solved = {
-      yes: 'Solved on my own',
-      partial: 'With hints',
-      no: 'Needed the solution',
-    }[a.solved];
     return card(
       [
         `${p.title} · ${p.difficulty.toLowerCase()} · ${p.topic.name}`,
-        [
-          solved,
-          a.confidence[0].toUpperCase() + a.confidence.slice(1),
-          a.minutes ? `${a.minutes} min` : null,
-        ]
-          .filter(Boolean)
-          .join(' · '),
-        'Attempts stay as recorded: there is no Undo.',
+        ...(a.minutes ? [`${a.minutes} min`] : []),
+        'How did it go? Your press records the attempt.',
       ],
       { requestId: randomUUID() },
+      // Only what the owner said goes on the card; a guessed result never does.
+      {
+        problemId: a.problemId,
+        ...(a.minutes ? { minutes: a.minutes } : {}),
+      },
     );
   },
-  async apply({ tx, user, now }, c) {
+  async apply({ tx, user, now, input }, c) {
     const a = requestArgs.log_attempt.parse(c.args);
-    await recordAttemptIn(
+    // The owner's press; a card stored before WI-162 still carries the result it was made with.
+    const chosen = result.safeParse((input as { result?: unknown })?.result);
+    const picked = chosen.success
+      ? chosen.data
+      : a.solved
+        ? solvedOf(a.solved)
+        : null;
+    if (!picked) throw new Error('Choose how it went.');
+    await quickAttemptIn(
       tx,
       user,
       {
         problemId: a.problemId,
         requestId: c.snapshot.requestId ?? c.id,
-        confidenceAfter: confidenceOf(a.confidence),
-        solvedIndependently: solvedOf(a.solved),
-        durationMinutes: a.minutes,
-        notes: '',
-        mistake: '',
+        result: picked,
+        // The quick attempt logs its minutes as a session; under five it keeps none.
+        minutes: a.minutes && a.minutes >= 5 ? a.minutes : undefined,
       },
       now,
     );

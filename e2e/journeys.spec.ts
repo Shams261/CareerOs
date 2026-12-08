@@ -629,7 +629,8 @@ test('Rumi adds an application on a card, and Undo removes it', async ({
   await page.waitForURL(/\/rumi\?c=/);
   await accessible(page);
   await apply.click();
-  await expect(page.getByText('Added to Jobs.')).toBeVisible();
+  // WI-162: the receipt says what changed, with its Undo beside it.
+  await expect(page.getByText('Added to Jobs')).toBeVisible();
   await page.goto('/jobs');
   await expect(page.getByText('Litware').first()).toBeVisible();
   await page.goBack();
@@ -638,6 +639,28 @@ test('Rumi adds an application on a card, and Undo removes it', async ({
   await expect(apply).toBeVisible();
   await page.goto('/jobs');
   await expect(page.getByText('Litware')).toHaveCount(0);
+});
+
+test('an answer cut short says so with Continue, and an empty one offers Try again', async ({
+  page,
+}) => {
+  // WI-162 (audit A): the fake model cuts an answer or sends none when asked to.
+  await page.goto('/rumi');
+  const box = page.getByPlaceholder(
+    'Ask Rumi about your week, roadmap or interviews',
+  );
+  await box.fill('Explain consistent hashing, force a cut');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByText('Cut short.')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible();
+  await page.waitForURL(/\/rumi\?c=/);
+  await accessible(page);
+  await box.fill('force an empty answer');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(
+    page.getByText('The answer ran out before it began. Try again.'),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
 });
 
 test('a move card is applied and undone', async ({ page }) => {
@@ -668,9 +691,13 @@ test('a move card is applied and undone', async ({ page }) => {
   await expect(card).toContainText('From Today · 00:40–00:55');
   await accessible(page);
   await card.getByRole('button', { name: 'Move goal' }).click();
-  await expect(card).toContainText('Moved.');
-  await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.getByText('Goal back in its slot.')).toBeVisible();
+  await expect(card).toContainText('Moved');
+  // WI-162 (audit B): the receipt's Undo is still there after the old 8-second fade.
+  await page.waitForTimeout(9_000);
+  await card.getByRole('button', { name: 'Undo' }).click();
+  // One word after any Undo; the card is open again, with one state.
+  await expect(card.getByText('Undone')).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Move goal' })).toBeVisible();
   // Undo's answer refreshes this page in place, and the router may still replace its address;
   // a goto during that is cut short (WebKit, Firefox), so it is tried again until it lands.
   await expect(async () => {
@@ -1167,9 +1194,12 @@ test('the week draft adds a day and Undo takes it back', async ({ page }) => {
   await expect(card).toContainText('Graphs: BFS');
   await accessible(page);
   await card.getByRole('button', { name: /to plan$/ }).click();
-  await expect(card).toContainText('Added.');
-  await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.getByText(/Goal cancelled|Goals cancelled/)).toBeVisible();
+  await expect(card).toContainText('Added');
+  // WI-162: the plan card keeps its Undo after a reload too.
+  await page.reload();
+  const again = page.getByRole('group', { name: /^Plan for / }).first();
+  await again.getByRole('button', { name: 'Undo' }).click();
+  await expect(again.getByText('Undone')).toBeVisible();
 });
 
 test('Settings saves the dark theme and stays accessible', async ({ page }) => {

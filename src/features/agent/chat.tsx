@@ -9,7 +9,11 @@ import { useRouter } from 'next/navigation';
 import { ArrowUp } from 'lucide-react';
 import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
-import { deleteConversationAction, type AskResult } from './actions';
+import {
+  answerForAction,
+  deleteConversationAction,
+  type AskResult,
+} from './actions';
 import { ASK_EVENT, ASK_KEY, PREFILL_EVENT, PREFILL_KEY } from './events';
 import {
   ActionRows,
@@ -36,11 +40,19 @@ import { TALK_RESUME_KEY, voiceMeta, type VoiceMeta } from './voice-domain';
 import type { WriteAction } from './write-domain';
 import { WRITE_WORDS, isWrite } from '@/features/agent/text';
 import type { Kept, Proposal, Suggestion } from './plan-domain';
-import { MESSAGE_MAX } from '@/features/agent/constants';
+import {
+  CONTINUE_TEXT,
+  CUT_SHORT,
+  MESSAGE_MAX,
+  NOT_SENT,
+  RAN_OUT,
+  STILL_ANSWERING,
+} from '@/features/agent/constants';
 import { readingLine, readLine, renderText } from '@/features/agent/text';
 import { AGENT_NAME } from '@/features/agent/constants';
 import { RumiMark } from './mark';
 import { cn } from '@/lib/utils';
+import { plural } from '@/lib/copy';
 import { buttonProps, linkProps } from '@/components/ui/button-class';
 import { FORM_MESSAGE, ui } from '@/components/ui/classes';
 
@@ -77,6 +89,8 @@ type Message = {
   requests?: CardView[];
   /** The reads behind an answer, for its "Read:" line (WI-055). */
   tools?: string[];
+  /** WI-162: the answer did not finish. */
+  cut?: boolean;
 };
 
 /**
@@ -84,6 +98,12 @@ type Message = {
  * with the same result the server action gives (WI-055) as soon as it arrives, and keeps
  * reading for the lines Rumi kept after it (WI-100), handed to `onKept`.
  */
+/** A result as the page reads it: `lost` when the stream broke before its answer. */
+type Asked = AskResult & { lost?: boolean };
+/** WI-162: how often, and how many times, the page asks after a question still answering. */
+const WAIT_MS = 3000;
+const WAITS = 40;
+
 function askStreaming(
   conversationId: string | null,
   text: string,
@@ -94,17 +114,21 @@ function askStreaming(
   page: string | null = null,
   /** WI-119: the answer's text as it is written, or a reset when a round turns to tools. */
   onText: (e: { delta?: string; reset?: boolean }) => void = () => {},
-): Promise<AskResult> {
-  const failed: AskResult = {
+  /** WI-162 (audit L): this question's id, so a repeat runs once. */
+  requestId: string | null = null,
+): Promise<Asked> {
+  // The stream broke before its answer: the page reads back what the server finished.
+  const failed: Asked = {
     ok: false,
     message: `${AGENT_NAME} couldn’t answer right now. Try again.`,
+    lost: true,
   };
   return new Promise((resolve) => {
     (async () => {
       const response = await fetch('/api/rumi/ask', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ conversationId, text, voice, page }),
+        body: JSON.stringify({ conversationId, text, voice, page, requestId }),
       }).catch(() => null);
       if (!response?.ok || !response.body) return resolve(failed);
       const reader = response.body.getReader();
@@ -146,6 +170,22 @@ function askStreaming(
     })().catch(() => resolve(failed));
   });
 }
+
+/**
+ * WI-162 (audit J): the changes in a conversation that can still be undone (Rumi's own, the
+ * applied cards with an Undo, the plans added), which its delete would take away.
+ */
+const undoable = (messages: Message[]) =>
+  messages.reduce(
+    (n, m) =>
+      n +
+      (m.actions?.filter((a) => a.status === 'done').length ?? 0) +
+      (m.requests?.filter((c) => c.status === 'applied' && c.canUndo).length ??
+        0) +
+      (m.proposals?.filter((p) => p.status === 'applied' && p.blockIds?.length)
+        .length ?? 0),
+    0,
+  );
 
 /** The model's text as paragraphs, lists and bold, rendered as text only (`renderText`). */
 function RumiText({ text }: { text: string }) {
@@ -217,6 +257,10 @@ export function RumiChat({
   const [current, setCurrent] = useState(conversationId);
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
+  // WI-162: the question whose answer ran out before it began, for Try again.
+  const [retry, setRetry] = useState<string | null>(null);
+  // WI-162 (audit L): the same question is still being answered by its first run.
+  const [waiting, setWaiting] = useState(false);
   const [budget, setBudget] = useState(initialBudget);
   const [near, setNear] = useState(initialNear);
   const [pending, start] = useTransition();
@@ -249,6 +293,7 @@ export function RumiChat({
     const question = raw.trim();
     if (!question || pending) return;
     setError(null);
+    setRetry(null);
     setText('');
     if (mic.listening) mic.cancel();
     reader.stop();
@@ -261,8 +306,10 @@ export function RumiChat({
     setMessages((m) => [...m, local]);
     setReads([]);
     setDraft('');
+    // One id per question: a repeat of this request never runs it twice (WI-162).
+    const requestId = crypto.randomUUID();
     start(async () => {
-      const result = await askStreaming(
+      let result: Asked = await askStreaming(
         current,
         question,
         (tool) => setReads((r) => [...r, tool]),
@@ -276,12 +323,35 @@ export function RumiChat({
         spoken,
         page,
         (e) => setDraft((d) => (e.reset ? '' : d + (e.delta ?? ''))),
+        requestId,
       );
+      // WI-162 (audit L): when the stream broke, what the server finished is shown, not hidden;
+      // while the question is still being answered, the page waits for that answer.
+      const readBack = () =>
+        answerForAction(requestId).catch((): Asked => ({
+          ok: false,
+          message: NOT_SENT,
+          retry: true,
+        }));
+      if (!result.ok && result.lost) result = await readBack();
+      for (let n = 0; !result.ok && result.pending && n < WAITS; n++) {
+        setWaiting(true);
+        await new Promise((r) => setTimeout(r, WAIT_MS));
+        result = await readBack();
+      }
+      setWaiting(false);
+      if (!result.ok && result.pending)
+        result = { ...result, pending: false, retry: true, message: RAN_OUT };
       setDraft('');
       if (result.budget) setBudget(result.budget);
       if (result.nearCap !== undefined) setNear(result.nearCap);
       if (!result.ok) {
         setError(result.message);
+        // The question is stored in its conversation: Try again asks there (WI-162).
+        if (result.retry) {
+          setRetry(question);
+          if (result.conversationId) setCurrent(result.conversationId);
+        }
         talk.failed();
         return;
       }
@@ -298,13 +368,12 @@ export function RumiChat({
         }
       } else if (talk.on()) talk.replied(result.reply.content);
       else reader.read(result.reply.content);
-      if (result.conversationId !== current) {
-        setCurrent(result.conversationId);
-        if (!drawer)
-          router.replace(`/rumi?c=${result.conversationId}`, {
-            scroll: false,
-          });
-      }
+      if (result.conversationId !== current) setCurrent(result.conversationId);
+      // The page's address follows the conversation it opened with (also after Try again).
+      if (!drawer && result.conversationId !== conversationId)
+        router.replace(`/rumi?c=${result.conversationId}`, {
+          scroll: false,
+        });
       router.refresh();
     });
   };
@@ -413,7 +482,11 @@ export function RumiChat({
               }}
             >
               <input type="hidden" name="id" value={current} />
-              <span>Delete this conversation?</span>
+              <span>
+                {undoable(messages)
+                  ? `${plural(undoable(messages), 'change')} in this conversation can still be undone. Delete anyway?`
+                  : 'Delete this conversation?'}
+              </span>
               <Button variant="destructive" size="small">
                 Delete
               </Button>
@@ -477,7 +550,7 @@ export function RumiChat({
             </ul>
           </div>
         )}
-        {messages.map((m) => (
+        {messages.map((m, i) => (
           <article
             key={m.id}
             className={MESSAGE}
@@ -500,6 +573,24 @@ export function RumiChat({
             ) : (
               <div className={REPLY}>
                 <RumiText text={m.content} />
+                {m.cut && (
+                  <p className="m-0 flex flex-wrap items-center gap-2 text-[13px] text-ink-2">
+                    {CUT_SHORT}
+                    {i === messages.length - 1 && (
+                      <button
+                        type="button"
+                        {...buttonProps(
+                          { variant: 'secondary', size: 'small' },
+                          'phone:min-h-11',
+                        )}
+                        disabled={pending}
+                        onClick={() => send(CONTINUE_TEXT)}
+                      >
+                        Continue
+                      </button>
+                    )}
+                  </p>
+                )}
                 {m.tools && readLine(m.tools) && (
                   <p className="text-[12px] text-ink-2">{readLine(m.tools)}</p>
                 )}
@@ -545,6 +636,7 @@ export function RumiChat({
             {(() => {
               // A change in progress names itself (WI-102); otherwise the reads so far.
               const writing = reads.filter(isWrite).at(-1);
+              if (waiting) return STILL_ANSWERING;
               return writing
                 ? `${AGENT_NAME} is ${WRITE_WORDS[writing]}…`
                 : readingLine(reads);
@@ -553,11 +645,36 @@ export function RumiChat({
         )}
         {error && (
           <p
-            className={ui(FORM_MESSAGE, 'm-0')}
+            className={ui(
+              FORM_MESSAGE,
+              'm-0 flex flex-wrap items-center gap-2',
+            )}
             data-ui="form-message"
             role="alert"
           >
             {error}
+            {retry && (
+              <button
+                type="button"
+                {...buttonProps(
+                  { variant: 'secondary', size: 'small' },
+                  'phone:min-h-11',
+                )}
+                disabled={pending}
+                onClick={() => {
+                  const question = retry;
+                  // The question goes again; its first bubble makes way for the new one.
+                  setMessages((m) =>
+                    m.at(-1)?.role === 'USER' && m.at(-1)?.content === question
+                      ? m.slice(0, -1)
+                      : m,
+                  );
+                  send(question);
+                }}
+              >
+                Try again
+              </button>
+            )}
           </p>
         )}
         {study && <StudyCard study={study} onClose={() => onStudyClose?.()} />}

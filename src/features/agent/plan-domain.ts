@@ -5,7 +5,7 @@
  * planned time). Covered by tests/agent-plans.test.ts.
  */
 import { z } from 'zod';
-import { hhmm, localInstant } from '@/lib/time';
+import { hhmm, localInstant, weekdayDate } from '@/lib/time';
 import { shiftDay, weekDays } from '@/lib/day';
 import { categoryGroup } from '@/lib/categories';
 import { readActions, type WriteAction } from './write-domain';
@@ -94,6 +94,8 @@ export type Proposal = {
   blockIds?: string[];
   /** WI-116: the Monday of next week, when Add to plan prepares that week first. */
   prepares?: string;
+  /** WI-162: applied once, then undone (the card is open again). */
+  undone?: boolean;
 };
 export type Suggestion = {
   id: string;
@@ -165,6 +167,8 @@ const proposalSchema = z.object({
   status: z.enum(['shown', 'applied', 'dismissed']),
   blockIds: z.array(z.string()).optional(),
   prepares: z.string().optional(),
+  /** WI-162: applied once, then undone (the card is open again). */
+  undone: z.boolean().optional(),
 });
 const suggestionSchema = z.object({
   id: z.string(),
@@ -207,6 +211,43 @@ export function readMetadata(raw: unknown): {
     requests: cardViews(o),
   };
 }
+/**
+ * WI-162 (audit C): what became of an answer's cards and changes, as one line of data for the
+ * history sent to the model, or null when the answer made none. A state that changes later
+ * changes the line (one cache miss on the next turn).
+ */
+export function stateLine(raw: unknown): string | null {
+  const m = readMetadata(raw);
+  const quote = (t: string) => `"${t.replace(/\s+/g, ' ').slice(0, 60)}"`;
+  const was = (status: string, undone?: boolean) =>
+    status === 'applied'
+      ? 'applied'
+      : status === 'dismissed'
+        ? 'dismissed'
+        : undone
+          ? 'applied, then undone'
+          : 'not pressed';
+  const parts = [
+    ...m.proposals.map(
+      (p) => `plan card for ${weekdayDate(p.day)}: ${was(p.status, p.undone)}`,
+    ),
+    ...m.requests.map(
+      (c) =>
+        `${c.kind.replace(/_/g, ' ')} card ${quote(c.summary[0] ?? '')}: ${was(c.status, c.undone)}`,
+    ),
+    ...m.actions.map(
+      (a) =>
+        `${a.label.toLowerCase()} ${quote(a.detail)}: ${a.status === 'undone' ? 'done, then undone' : 'done'}`,
+    ),
+    ...m.suggestions.map((s) => `suggestion ${quote(s.text)}: ${s.status}`),
+  ];
+  return parts.length ? `[what became of this: ${parts.join('; ')}]` : null;
+}
+/** WI-162: whether an answer was cut before it finished (`metadata.cut`). */
+export const readCut = (raw: unknown) =>
+  !!raw &&
+  typeof raw === 'object' &&
+  (raw as Record<string, unknown>).cut === true;
 /** The ids an answer's reads returned (WI-102), for the answers after it. */
 export function readSeen(raw: unknown): string[] {
   const seen =

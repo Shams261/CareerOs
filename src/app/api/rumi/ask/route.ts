@@ -33,6 +33,8 @@ export async function POST(request: Request) {
       voice: voiceInput.nullable().optional(),
       // WI-117: the page's path only; the server reads its record for the owner.
       page: pageInput,
+      // WI-162 (audit L): the page's id for this question, so a repeat runs once.
+      requestId: z.uuid().nullable().optional(),
     })
     .safeParse(await request.json().catch(() => null));
   if (!parsed.success) return new Response(null, { status: 400 });
@@ -61,6 +63,7 @@ export async function POST(request: Request) {
         parsed.data.page ?? null,
         // WI-119: the answer as it is written; the stored answer still follows at the end.
         (e) => line('text' in e ? { delta: e.text } : { reset: true }),
+        parsed.data.requestId ?? null,
       );
       if (result.ok) {
         revalidatePath('/rumi');
