@@ -6,13 +6,13 @@ import { NextActionBox } from './next-action';
 import { linkProps } from '@/components/ui/button-class';
 import { shortDate } from '@/lib/time';
 import { plural } from '@/lib/copy';
-import { FeedbackOutlet } from '@/components/feedback-outlet';
 
 /**
  * The day's job steps on Home and Goal (WI-161, the owner's decision 4): an application's own
  * step due that day, an offer's answer on its day, and today the late ones, each with Done.
  * They are the application's next step, shown where the day is planned: not a goal, not in the
- * week's seven, not counted for the streak.
+ * week's seven, not counted for the streak. Done's answer shows in the page's `job-steps`
+ * outlet, which stays when the last step leaves the list.
  */
 export function JobSteps({
   steps,
@@ -65,7 +65,6 @@ export function JobSteps({
           </li>
         ))}
       </ol>
-      <FeedbackOutlet channel="job-steps" className="mt-2" />
     </div>
   );
 }

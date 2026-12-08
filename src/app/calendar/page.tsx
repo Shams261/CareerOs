@@ -355,6 +355,8 @@ export default async function Calendar({
             />
           </div>
         )}
+        {/* Done on a job step answers here; the step's row may leave its day. */}
+        <FeedbackOutlet channel="job-steps" className="mx-5 my-2 phone:mx-4" />
         <GoalBoard
           groups={board.groups}
           today={today}
