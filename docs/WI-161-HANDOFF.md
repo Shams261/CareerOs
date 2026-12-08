@@ -77,3 +77,7 @@ The owner asked for more consistency, less of a page of written copy, and applic
 - **The head** puts the role on its own line above where and when; the timeline is a narrow date column beside each line.
 - **Home's job steps** show the company first and lateness as a tag.
 - `tests/jobs-wi160.test.ts` (D) now reads the card: its words still have no column beside them; only the decorative chevron is hidden on a phone.
+
+## 10. After the merge
+
+`main`'s CI failed once on the Jobs journey (2026-12-08): Done on the last job step of a day took its list away, and with it the `job-steps` outlet inside it, so "Done." never showed (the branch's run had been faster than the refresh). The outlet now sits outside the list on Home and above the board on Goal (`fix/wi-161-step-outlet`).

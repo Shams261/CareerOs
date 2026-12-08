@@ -307,6 +307,8 @@ export default async function Today({
                   />
                   {/* An application's step due today (WI-161): read from Jobs, never a goal. */}
                   <JobSteps steps={v.jobSteps} className="mb-2" />
+                  {/* Outside the list: Done can take its last row away. */}
+                  <FeedbackOutlet channel="job-steps" className="mb-2" />
                 </>
               }
               untimedCount={v.untimed.length + v.jobSteps.length}
