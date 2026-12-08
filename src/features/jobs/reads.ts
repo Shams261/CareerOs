@@ -13,7 +13,6 @@ import {
   followUpState,
   isOpen,
   needsAction,
-  weeklyJobSummary,
 } from './domain';
 
 /** The jobs read models: the snapshot, an application, today's interviews and summary, the funnel (WI-132). */
@@ -56,16 +55,16 @@ const rowSelect = (userId: string) =>
   }) satisfies Prisma.JobApplicationSelect;
 
 /**
- * The Jobs page's applications. A closed application's row is read only for the views that
- * show it (`withClosed`); otherwise only what the week's counts need (WI-160, ARCH-7).
+ * The Jobs page's applications (WI-161: the list alone; the week's counts and the next job
+ * goal left with their cards). A closed application's row is read only for the list that
+ * shows it (`withClosed`); otherwise they are counted (WI-160, ARCH-7).
  */
 async function loadJobSnapshot(
   user: ScheduleUser,
   now: Date,
   withClosed: boolean,
 ) {
-  const closed = { userId: user.id, stage: { in: [...closedStages] } };
-  const [apps, closedApps, activities, sessions, block] = await Promise.all([
+  const [apps, closedCount] = await Promise.all([
     db().jobApplication.findMany({
       where: withClosed
         ? { userId: user.id }
@@ -74,72 +73,18 @@ async function loadJobSnapshot(
       orderBy: [{ priority: 'asc' }, { updatedAt: 'desc' }],
     }),
     withClosed
-      ? []
-      : db().jobApplication.findMany({
-          where: closed,
-          select: {
-            stage: true,
-            appliedAt: true,
-            createdAt: true,
-            nextActionDate: true,
-            rounds: {
-              where: { userId: user.id },
-              select: {
-                type: true,
-                status: true,
-                scheduledStart: true,
-                completedAt: true,
-              },
-            },
-          },
+      ? null
+      : db().jobApplication.count({
+          where: { userId: user.id, stage: { in: [...closedStages] } },
         }),
-    db().jobActivity.findMany({
-      where: {
-        userId: user.id,
-        occurredAt: { gte: new Date(+now - 8 * 86400000) },
-      },
-      select: { type: true, toStage: true, occurredAt: true },
-    }),
-    db().actualSession.findMany({
-      where: {
-        userId: user.id,
-        startedAt: { gte: new Date(+now - 8 * 86400000) },
-      },
-      select: { category: true, startedAt: true, endedAt: true },
-    }),
-    db().timeBlock.findFirst({
-      where: {
-        dailyPlan: { userId: user.id },
-        category: { equals: 'JOB_SEARCH', mode: 'insensitive' },
-        plannedEnd: { gt: now },
-        status: { in: ['PLANNED', 'IN_PROGRESS'] },
-      },
-      orderBy: { plannedStart: 'asc' },
-      select: { title: true, plannedStart: true, plannedEnd: true },
-    }),
   ]);
-  const counted = [...apps, ...closedApps];
-  const weekly = weeklyJobSummary(
-    {
-      apps: counted,
-      rounds: counted.flatMap((a) => a.rounds),
-      activities,
-      sessions,
-    },
-    now,
-    user.timezone,
-  );
   return {
     apps: apps.map(({ activities: last, ...a }) => ({
       ...a,
       lastActivityAt: last[0]?.occurredAt ?? a.createdAt,
     })),
     /** Closed applications, whether or not their rows were read. */
-    closed: withClosed
-      ? apps.filter((a) => !isOpen(a.stage)).length
-      : closedApps.length,
-    weekly,
-    block,
+    closed: closedCount ?? apps.filter((a) => !isOpen(a.stage)).length,
   };
 }
 
@@ -170,6 +115,13 @@ async function loadApplicationDetail(
         include: {
           scheduleBlock: {
             select: { id: true, plannedStart: true, status: true },
+          },
+          // The result in the history names how it went (WI-161: "Through").
+          activities: {
+            where: { userId: user.id, type: 'INTERVIEW_RESULT' },
+            orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+            take: 1,
+            select: { note: true },
           },
           prepItems: {
             where: { userId: user.id },
@@ -268,6 +220,33 @@ async function loadJobTodaySummary(user: ScheduleUser, now = new Date()) {
     attention: attentionQueue(apps, now, user.timezone),
   };
 }
+
+/**
+ * The open applications with a dated step up to `to` (WI-161): what Home's and Goal's day lists
+ * show as job steps (`dayJobSteps`). Only the step and the company: nothing else is read.
+ */
+async function loadJobSteps(user: ScheduleUser, to: string) {
+  return db().jobApplication.findMany({
+    where: {
+      userId: user.id,
+      stage: { notIn: [...closedStages] },
+      nextActionDate: { not: null, lte: new Date(to) },
+      OR: [{ actionOwner: 'ME' }, { stage: 'OFFER' }],
+    },
+    select: {
+      id: true,
+      company: true,
+      stage: true,
+      nextAction: true,
+      nextActionDate: true,
+      actionOwner: true,
+    },
+    orderBy: [{ nextActionDate: 'asc' }, { company: 'asc' }],
+  });
+}
+/** Cached for a few seconds per owner; every write drops it (see src/server/memo.ts). */
+export const jobSteps = (user: ScheduleUser, to: string) =>
+  memo(user.id, `job-steps:${to}`, () => loadJobSteps(user, to));
 
 /** Cached for a few seconds per owner; every write drops it (see src/server/memo.ts). */
 export const jobSnapshot = (

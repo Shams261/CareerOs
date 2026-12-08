@@ -459,7 +459,7 @@ test('a problem is added without a link and an attempt is recorded', async ({
   await fitsPhone(page, '/dsa');
 });
 
-test('an application gets its interview formats and practice links', async ({
+test('an application: How did it go?, its stage, its step on Home, the funnel on Progress', async ({
   page,
 }) => {
   await page.goto('/jobs');
@@ -472,20 +472,73 @@ test('an application gets its interview formats and practice links', async ({
     .first()
     .click();
   await expect(
-    page.getByRole('heading', { name: 'Backend Engineer' }),
+    page.getByRole('heading', { level: 1, name: 'Northwind Labs' }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Set formats' }).click();
-  // The formats live in a panel; the stage row's Move to… lists the same names (WI-096).
-  const panel = page.getByRole('dialog', { name: 'Interview formats' });
-  await panel.getByLabel('Code review').check();
-  await panel.getByLabel('System design').check();
-  await panel.getByRole('button', { name: 'Save formats' }).click();
-  const formats = page.getByRole('region', { name: 'Interview formats' });
-  await expect(formats).toContainText('Code review');
-  await expect(formats).toContainText('System design');
+  // An interview two days ago, its result not given yet (WI-161).
+  await page.getByRole('button', { name: 'Add interview' }).click();
+  const round = page.getByRole('form', { name: 'Add interview' });
+  await round
+    .getByLabel('Date')
+    .fill(new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10));
+  await round.getByLabel('Start', { exact: true }).fill('10:00');
+  // No goal on that day: the journeys after this one close the days before today.
+  await round.getByLabel(/Add as a goal/).uncheck();
+  await round.getByRole('button', { name: 'Schedule interview' }).click();
+  // How did it go? leads the page: one press is the result, the stage and the next step.
+  const step = page.getByRole('region', { name: 'Next step' });
+  await expect(step).toContainText(/How did .* go\?/);
+  await step.getByRole('button', { name: 'Through', exact: true }).click();
+  await expect(step).toContainText('Book the next round');
+  await expect(
+    page.getByRole('button', { name: 'Interviewing: change the stage' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('list', { name: 'Earlier interviews' }),
+  ).toContainText('Through');
+  await accessible(page);
+  // Undo takes all three back.
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(
+    step.getByRole('button', { name: 'Through', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Applied: change the stage' }),
+  ).toBeVisible();
+  // Answered again, so no interview is left waiting for its result.
+  await step.getByRole('button', { name: 'Through', exact: true }).click();
+  await expect(step).toContainText('Book the next round');
+  // The stage is one menu; a choice saves at once.
+  await page
+    .getByRole('button', { name: 'Interviewing: change the stage' })
+    .click();
+  await page.getByRole('button', { name: 'Offer', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: 'Offer: change the stage' }),
+  ).toBeVisible();
+  // A step due today is a row of Home's day, with Done (decision 4).
+  await step.getByRole('button', { name: 'More for the next step' }).click();
+  await step.getByRole('button', { name: 'Edit next step' }).click();
+  const form = page.getByRole('form', { name: 'Edit next step' });
+  await form.getByLabel('Next step').fill('Answer the Northwind offer');
+  await form.getByLabel('Due date').fill(
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Toronto',
+    }).format(new Date()),
+  );
+  await form.getByRole('button', { name: 'Save next step' }).click();
+  await expect(page.getByText('Next step saved.').first()).toBeVisible();
+  await page.goto('/today');
+  const steps = page.getByRole('list', { name: 'Job steps' });
+  await expect(steps).toContainText('Answer the Northwind offer');
+  await steps
+    .getByRole('button', { name: 'Done: Answer the Northwind offer' })
+    .click();
+  await expect(page.getByText('Done.').first()).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('list', { name: 'Job steps' })).toHaveCount(0);
   await accessible(page);
 
-  // Two more applications put the funnel on the Jobs page (WI-056).
+  // Two more applications put the funnel on Progress (WI-161: moved from Jobs).
   await page.goto('/jobs');
   for (const company of ['Fabrikam', 'Contoso']) {
     // Add application opens a modal that closes once saved (WI-096).
@@ -498,6 +551,12 @@ test('an application gets its interview formats and practice links', async ({
       page.getByRole('link', { name: new RegExp(company) }).first(),
     ).toBeVisible();
   }
+  await expect(
+    page.getByRole('heading', { name: 'Your move', level: 2 }),
+  ).toBeVisible();
+  await accessible(page);
+  await fitsPhone(page, '/jobs');
+  await page.goto('/progress');
   const funnel = page.getByRole('table', {
     name: /Applications by the week they were sent/,
   });
@@ -505,8 +564,6 @@ test('an application gets its interview formats and practice links', async ({
   await expect(funnel.getByRole('row', { name: /All time/ })).toContainText(
     '3',
   );
-  await accessible(page);
-  await fitsPhone(page, '/jobs');
 });
 
 test('Rumi proposes tomorrow, the plan is added and undone', async ({
@@ -1048,10 +1105,9 @@ test('the Rumi button shows on every page and the key opens the drawer', async (
   // WI-111: the round button carries Rumi's mark on a desktop too; ⌘/ or Ctrl+/ toggles it.
   for (const path of ['/jobs', '/dsa']) {
     await page.goto(path);
-    // WI-113: a page has one of Rumi's poses in it; since WI-155 Practice keeps its pose for
-    // its empty state only (X), so a Practice with problems shows the button alone.
-    if (path === '/jobs')
-      await expect(page.locator('[data-pose]').first()).toBeVisible();
+    // WI-113: a page had one of Rumi's poses in it; since WI-155 Practice and since WI-161
+    // Jobs keep the pose for their empty state only (Jobs' sat in the rail it no longer has),
+    // so a page with records shows the button alone.
     const button = page.locator('button[aria-controls="rumi-drawer"]');
     await expect(button).toBeVisible();
     await expect(

@@ -40,8 +40,10 @@ export function weekBoard<G extends BoardGoal, B extends BoardBlock>(input: {
   /** The seven days of the week shown. */
   days: string[];
   today: string;
+  /** Days that have something else to show (WI-161: a job step), so they get their group. */
+  alsoDays?: ReadonlySet<string>;
 }): { groups: BoardGroup<G, B>[]; earlier: B[] } {
-  const { goals, blocks, days, today } = input;
+  const { goals, blocks, days, today, alsoDays } = input;
   const byDay = new Map<string, BoardRow<G, B>[]>();
   const any: BoardRow<G, B>[] = [];
   const done: BoardRow<G, B>[] = [];
@@ -110,7 +112,7 @@ export function weekBoard<G extends BoardGoal, B extends BoardBlock>(input: {
     if (day < today) continue;
     const rows = byDay.get(day) ?? [];
     // Today is always shown, so there is a place to see that nothing is on it yet.
-    if (day === today || rows.length)
+    if (day === today || rows.length || alsoDays?.has(day))
       groups.push({
         kind: day === today ? 'today' : 'day',
         day,

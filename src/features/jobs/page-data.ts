@@ -7,15 +7,15 @@ import { isTestNamed } from '@/lib/test-data';
 import { dueContext } from '@/features/attention/domain';
 import { prepDocs } from '@/features/prep/service';
 import { estimateMicros, searchQueries } from '@/features/prep/domain';
-import { applicationDetail, loopPractice } from './service';
+import { applicationDetail } from './service';
 import { TIMELINE_READ } from './reads';
 import {
+  applicationMove,
   calendarDate,
   followUpState,
   isOpen,
   label,
   ownerLabel,
-  pagePrimary,
   resultNeeded,
 } from './domain';
 
@@ -63,11 +63,7 @@ export async function applicationPage(
     today = dayKey(now, zone),
     follow = followUpState(app, today),
     open = isOpen(app.stage);
-  const [[docs, studyItems, problemCount], loop] = await Promise.all([
-    side,
-    // Practise for this loop (WI-047).
-    open ? loopPractice(user, app, now) : [],
-  ]);
+  const [docs, studyItems, problemCount] = await side;
   // The rounds a doc would use: the upcoming ones, else every scheduled one (as `material`).
   const scheduled = app.rounds.filter((r) => r.status === 'SCHEDULED');
   const upcoming = scheduled.filter((r) => r.scheduledStart >= now);
@@ -81,6 +77,32 @@ export async function applicationPage(
   // (WI-058): the doc belongs beside the interview it prepares for.
   const showPrep = ai && open && !isTestNamed(app.company, app.role);
   const hasAction = !!(app.nextAction || app.nextActionDate);
+  // The one next move, by the same rule as its row on /jobs (WI-161, Q): the page's card says
+  // it in the same words and its one button does it.
+  const move = applicationMove(
+    { ...app, lastActivityAt: app.activities[0]?.occurredAt ?? app.createdAt },
+    now,
+    zone,
+  );
+  // Upcoming first and open, soonest first; the finished ones after, newest first, one line
+  // each (WI-161, T).
+  const upcomingRounds = app.rounds
+    .filter((r) => r.status === 'SCHEDULED')
+    .sort((a, b) => +a.scheduledStart - +b.scheduledStart);
+  const pastRounds = app.rounds
+    .filter((r) => r.status !== 'SCHEDULED')
+    .sort((a, b) => +b.scheduledStart - +a.scheduledStart);
+  // Debrief only on the latest finished interview that has no notes yet (WI-161, decision 6).
+  const latest = pastRounds.find((r) => r.status === 'COMPLETED');
+  const debriefRound =
+    ai &&
+    latest &&
+    !latest.outcomeNotes &&
+    !latest.topicsAsked &&
+    !latest.wentWell &&
+    !latest.toImprove
+      ? latest.id
+      : null;
   const details = (
     [
       [
@@ -123,12 +145,14 @@ export async function applicationPage(
     today,
     follow,
     open,
-    primary: pagePrimary(app, now, zone),
-    // The earliest interview whose result is still due carries the page's primary action.
+    move,
+    upcomingRounds,
+    pastRounds,
+    debriefRound,
+    // The earliest interview whose result is still due: the card asks How did it go? for it.
     resultRound: resultNeeded(app.rounds, now).sort(
       (a, b) => +a.scheduledStart - +b.scheduledStart,
     )[0],
-    loop,
     docs,
     showPrep,
     prepRound: showPrep ? upcoming[0] : undefined,

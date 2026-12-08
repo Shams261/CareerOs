@@ -31,7 +31,7 @@ export function PrepCheck({
     >
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="completed" value={String(!completed)} />
-      <label className="flex min-w-0 cursor-pointer items-start gap-2.5 phone:min-h-11 phone:items-center">
+      <label className="m-0 flex min-w-0 cursor-pointer items-start gap-2.5 phone:min-h-11 phone:items-center">
         <input
           ref={box}
           type="checkbox"

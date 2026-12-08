@@ -127,12 +127,7 @@ describe('job attention rows', () => {
     );
     expect(rows.map((r) => [r.id, r.title, r.context, r.tier])).toEqual([
       ['job:a1', 'Send follow-up', 'Example Labs · Overdue by 2 days', 2],
-      [
-        'result:r0',
-        'Log the Recruiter call result',
-        'Example Labs · Interview ended Thu 22 Oct',
-        2,
-      ],
+      ['result:r0', 'Recruiter call ended', 'Example Labs · Thu 22 Oct', 2],
       [
         'interview:r2',
         'Prepare System design',

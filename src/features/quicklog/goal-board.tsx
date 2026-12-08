@@ -33,6 +33,7 @@ export function GoalBoard<B>({
   over,
   ahead = false,
   renderBlock,
+  renderDay,
 }: {
   groups: BoardGroup<WeekGoalView, B>[];
   today: string;
@@ -44,6 +45,8 @@ export function GoalBoard<B>({
   /** The week has not begun: units are logged on the day they are done, so none yet. */
   ahead?: boolean;
   renderBlock: (block: B) => ReactNode;
+  /** What else a day shows under its goals (WI-161: the day's job steps), or null. */
+  renderDay?: (day: string) => ReactNode;
 }) {
   const label = (g: BoardGroup<WeekGoalView, B>) =>
     g.kind === 'today'
@@ -65,7 +68,7 @@ export function GoalBoard<B>({
           >
             {label(group)}
           </h3>
-          {!group.rows.length && (
+          {!group.rows.length && !(group.day && renderDay?.(group.day)) && (
             <p className="m-0 px-5 pb-3 text-[0.92rem] text-meta phone:px-4">
               Nothing for today yet.
             </p>
@@ -96,6 +99,7 @@ export function GoalBoard<B>({
               ),
             )}
           </ol>
+          {group.day && renderDay?.(group.day)}
         </section>
       ))}
     </>

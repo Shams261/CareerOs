@@ -24,6 +24,7 @@ export {
   rescheduleRound,
   recordRoundResult,
 } from './rounds';
+export { answerRound, undoAnswer, answerUndoInput } from './answer';
 export { addInterviewToSchedule } from './round-blocks';
 export { addPrepItem, setPrepItemDone } from './prep-items';
 export {
@@ -32,5 +33,6 @@ export {
   jobTodaySummary,
   todaysInterviews,
   funnelSnapshot,
+  jobSteps,
 } from './reads';
 export { saveFormats, formatItems, loopPractice } from './formats-service';

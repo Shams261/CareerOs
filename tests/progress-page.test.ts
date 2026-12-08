@@ -71,6 +71,7 @@ import Progress from '../src/app/progress/page';
 import { progressPage } from '../src/features/progress/page-data';
 import {
   EarlierWeeks,
+  FunnelSection,
   ProgressSection,
   SECTION_FAILED,
   SeasonSection,
@@ -118,6 +119,8 @@ describe('Progress is made of parts that fail alone (WI-156)', () => {
     ).toEqual([
       ['Earlier weeks', EarlierWeeks],
       ['Your season', SeasonSection],
+      // WI-161: the job search's funnel, moved from Jobs, while Jobs is on.
+      ['Job search', FunnelSection],
     ]);
   });
 
