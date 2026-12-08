@@ -67,33 +67,32 @@ import { prepareRequest } from './requests';
 import type { VoiceMeta } from './voice-domain';
 import { voiceInput } from '@/features/agent/voice-schema';
 import {
-  isRequest,
   REQUESTS_PER_ANSWER,
   type ActionCard,
   type CardView,
+  type RequestKind,
 } from './request-domain';
 import {
   collectIds,
   cutShortReply,
   SEEN_MAX,
-  unseenId,
   type WriteAction,
 } from './write-domain';
-import { isWrite } from '@/features/agent/text';
+import type { WriteTool } from '@/features/agent/text';
 import { areasOf, type AreaFlags } from '@/features/areas/domain';
-import { newSuggestion, proposeBlocks } from './plans';
+import { proposeBlocks } from './plans';
 import {
   planAhead,
   planWindow,
   PROPOSALS_PER_ANSWER,
   readMetadata,
   readTools,
-  SUGGESTIONS_PER_ANSWER,
   type ProposeArgs,
   type Proposal,
   type Suggestion,
   readSeen,
 } from './plan-domain';
+import { toolClass, unseenId } from './registry';
 
 const UNAVAILABLE = `${AGENT_NAME} is unavailable right now.`;
 const WORDS: CallWords = {
@@ -352,7 +351,6 @@ export async function sendMessage(
   const actions: WriteAction[] = [];
   const requests: ActionCard[] = [];
   const proposals: Proposal[] = [];
-  const suggestions: Suggestion[] = [];
   let spent = 0;
   let cached = 0;
   let reply: string | null = null;
@@ -401,7 +399,9 @@ export async function sendMessage(
           else {
             used.push(read.name);
             input.onRead?.(read.name);
-            if (read.name === 'propose_blocks') {
+            // WI-162: one branch per class of the registry, never per tool.
+            const cls = toolClass(read.name);
+            if (cls === 'plan') {
               if (proposals.length >= PROPOSALS_PER_ANSWER)
                 result = { error: 'One answer holds at most two plans.' };
               else {
@@ -413,18 +413,7 @@ export async function sendMessage(
                 if (made.proposal) proposals.push(made.proposal);
                 result = made.result;
               }
-            } else if (read.name === 'suggest_memory') {
-              const args = read.args as { text: string; reason: string };
-              if (suggestions.length >= SUGGESTIONS_PER_ANSWER)
-                result = { error: 'One suggestion per answer.' };
-              else {
-                suggestions.push(newSuggestion(args.text, args.reason));
-                result = {
-                  shown: true,
-                  note: 'Shown to the owner as a card; they keep or dismiss it.',
-                };
-              }
-            } else if (isRequest(read.name)) {
+            } else if (cls === 'card') {
               const missing = unseenId(read.name, read.args, seen);
               if (missing)
                 result = {
@@ -439,14 +428,14 @@ export async function sendMessage(
               else {
                 const made = await prepareRequest(
                   user,
-                  read.name,
+                  read.name as RequestKind,
                   read.args,
                   now,
                 );
                 if (made.card) requests.push(made.card);
                 result = made.result;
               }
-            } else if (isWrite(read.name)) {
+            } else if (cls === 'write') {
               const missing = unseenId(read.name, read.args, seen);
               if (missing)
                 result = {
@@ -454,8 +443,9 @@ export async function sendMessage(
                   error: `Read it first: ${missing} must come from a read in this conversation.`,
                 };
               else {
-                input.onWrite?.(read.name);
-                const made = await runWrite(user, read.name, read.args, now, {
+                const tool = read.name as WriteTool;
+                input.onWrite?.(tool);
+                const made = await runWrite(user, tool, read.args, now, {
                   round,
                   maxRounds: MAX_ROUNDS,
                   inAnswer: actions.length,
@@ -506,7 +496,6 @@ export async function sendMessage(
         tools: used,
         costMicros: spent,
         ...(proposals.length ? { proposals } : {}),
-        ...(suggestions.length ? { suggestions } : {}),
         ...(actions.length ? { actions } : {}),
         ...(requests.length
           ? { requests: requests as Prisma.InputJsonValue[] }

@@ -231,6 +231,8 @@ const kinds = {
   }),
 } as const;
 type UndoKind = keyof typeof kinds;
+/** Whether Undo knows this kind (WI-162: every undo a Rumi tool declares must be one). */
+export const knowsUndo = (kind: string): kind is UndoKind => kind in kinds;
 
 /**
  * One finished session re-created for the owner, with the attempts and activities recorded

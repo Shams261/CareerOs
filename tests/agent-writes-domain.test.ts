@@ -8,16 +8,16 @@ import {
   restArgs,
   spanMinutes,
   undoMatches,
-  unseenId,
   withoutIds,
   WRITE_FREE_ROUNDS,
-  WRITE_ID_ARGS,
   WRITES_PER_ANSWER,
   WRITES_PER_DAY,
   writeRefusal,
   type WriteAction,
 } from '../src/features/agent/write-domain';
 import { WRITE_TOOLS } from '../src/features/agent/text';
+// WI-162: the id arguments live in the tool registry; the rule is the same.
+import { toolDef, unseenId } from '../src/features/agent/registry';
 import { readMetadata } from '../src/features/agent/plan-domain';
 import {
   MAX_ROUNDS,
@@ -112,19 +112,12 @@ describe('ids a read returned', () => {
     );
   });
   it('refuses a write that names a record it never read', () => {
-    // Class A writes name no record; the rule is ready for the cards of WI-103.
-    for (const t of WRITE_TOOLS) expect(WRITE_ID_ARGS[t]).toEqual([]);
+    // Class A writes name no record; a card that names one (WI-103) must have read it.
+    for (const t of WRITE_TOOLS) expect(toolDef(t)?.idArgs).toEqual([]);
     const seen = new Set(['b1']);
-    const withId = { ...WRITE_ID_ARGS, add_block: ['blockId'] };
-    const old = WRITE_ID_ARGS.add_block;
-    Object.assign(WRITE_ID_ARGS, withId);
-    try {
-      expect(unseenId('add_block', { blockId: 'b1' }, seen)).toBeNull();
-      expect(unseenId('add_block', { blockId: 'b2' }, seen)).toBe('blockId');
-      expect(unseenId('add_block', {}, seen)).toBe('blockId');
-    } finally {
-      WRITE_ID_ARGS.add_block = old;
-    }
+    expect(unseenId('move_block', { blockId: 'b1' }, seen)).toBeNull();
+    expect(unseenId('move_block', { blockId: 'b2' }, seen)).toBe('blockId');
+    expect(unseenId('move_block', {}, seen)).toBe('blockId');
   });
 });
 

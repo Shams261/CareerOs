@@ -161,6 +161,16 @@ Every statement is a cross-region round trip in production (about 80 ms, app in 
 
 Record the counts (cold and warm) in the work item's handoff.
 
+## Rumi against the real model (WI-162)
+
+Nothing in CI talks to the real model; the tests use a fake that picks tools by regular expression. Before each merge of a Rumi change the owner runs `scripts/rumi-eval.ts` with their own key (about 5 US cents a run). It sends about 25 fixed prompts, English and Hinglish, through the app's own chat loop, each in a new conversation, and asserts on the tool calls, the cards, the changes and the shape of the answer, never on its wording. Every change a prompt made is undone and its conversation deleted afterwards.
+
+1. Make a disposable database from the Jobs fixture and migrate it: `createdb -T silsila_jobs_tpl_e2e silsila_rumi_eval`, then `DATABASE_URL=postgresql://$(whoami)@localhost:5432/silsila_rumi_eval pnpm db:deploy`. The script refuses any database whose name does not end in `_e2e` or `_eval`, and one with more than one owner.
+2. Run it: `DATABASE_URL=… OPENROUTER_API_KEY=sk-or-… pnpm exec tsx scripts/rumi-eval.ts`. `--only 3,7` runs some prompts; `--model <id>` runs the same prompts on a second model after the pinned one and prints both side by side (the request's model is swapped and its endpoint pin dropped; zero data retention and no data collection stay). Changing the pinned model is the owner's decision.
+3. It prints one table per model: prompt, expected, what happened, pass or fail, seconds, input, cached and output tokens, the output ceiling, how each call ended (`stop`, `tool_calls`, `length`), the app's words (an ISO date or a retired word in the answer's prose), and the number check (from Part 9); then the pass count and the cost. Send the table to the builder.
+
+Against the fake model (no key): start `PORT=4477 pnpm openrouter:fake` and add `OPENROUTER_API_KEY=sk-or-fake-eval-key-0000000000000000 OPENROUTER_API_URL=http://127.0.0.1:4477/api/v1`. That checks the script, not Rumi.
+
 ## Evidence still needed
 
 Recorded since WI-008: the live host (Render and Supabase, ADR-014), health and job runs, a daily encrypted backup with a restore check in CI (WI-051, daily since WI-121) and push on two devices. Still open: a timed restore into a fresh project (the recovery time), real-user latency from production, an external monitor (below) and error tracking.

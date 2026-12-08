@@ -88,20 +88,6 @@ export type RequestKind = keyof typeof requestArgs;
 const _cardWords: Record<RequestKind, unknown> = REQUEST_WORDS;
 void _cardWords;
 const REQUEST_KINDS = Object.keys(requestArgs) as RequestKind[];
-export const isRequest = (name: string): name is RequestKind =>
-  (REQUEST_KINDS as string[]).includes(name);
-/** The arguments of each card that name a record; each must come from a read. */
-export const REQUEST_ID_ARGS: Record<RequestKind, string[]> = {
-  move_block: ['blockId'],
-  delete_block: ['blockId'],
-  change_stage: ['applicationId'],
-  log_attempt: ['problemId'],
-  write_review: [],
-  mark_item: ['itemId'],
-  add_application: [],
-  add_round: ['applicationId'],
-  set_goal: [],
-};
 /** The undo each kind leaves once applied; an attempt has none (attempts are append-only). */
 export const REQUEST_UNDO = {
   move_block: 'restore-block-slot',

@@ -14,7 +14,6 @@ import { cardViews, type CardView } from './request-domain';
 /** At most this many blocks in one proposal, and proposals in one answer. */
 export const PROPOSAL_BLOCKS = 6;
 export const PROPOSALS_PER_ANSWER = 2;
-export const SUGGESTIONS_PER_ANSWER = 1;
 /** Patterns read this many days back and need this much recorded time to say anything. */
 export const PATTERN_DAYS = 28;
 const PATTERN_MIN_MINUTES = 120;
@@ -41,12 +40,6 @@ export const proposeArgs = z
   })
   .strict();
 export type ProposeArgs = z.infer<typeof proposeArgs>;
-export const suggestArgs = z
-  .object({
-    text: z.string().trim().min(1).max(200),
-    reason: z.string().trim().min(1).max(160),
-  })
-  .strict();
 
 /**
  * What Rumi changes itself or by a move card stays in today to this week's Sunday, the days

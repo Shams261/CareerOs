@@ -61,10 +61,9 @@ describe('the chat request (ADR-024)', () => {
     expect('temperature' in body).toBe(false);
     expect(body.tool_choice).toBe('auto');
     expect(chatBody([], true).tool_choice).toBe('none');
-    // suggest_memory stays readable for stored history but is no longer offered (WI-100).
-    expect(TOOLS.map((t) => t.function.name)).toEqual(
-      TOOL_NAMES.filter((n) => n !== 'suggest_memory'),
-    );
+    // WI-162: suggest_memory is retired (not offered since WI-100, no longer parsed either);
+    // every tool the registry holds is offered, in its order.
+    expect(TOOLS.map((t) => t.function.name)).toEqual(TOOL_NAMES);
   });
   it('reserves at least the full output ceiling', () => {
     expect(chatReservation([])).toBeGreaterThanOrEqual(body.max_tokens * 0.5);

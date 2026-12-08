@@ -23,6 +23,7 @@ import { readVoiceLang } from './voice-domain';
 import { voiceSettingsInput } from '@/features/agent/voice-schema';
 import { answerSuggestion, applyProposal, dismissProposal } from './plans';
 import { applyRequest, appliedWords, dismissRequest } from './requests';
+import { refreshFor } from './registry';
 import { draftWeek } from './draft';
 import { weekSummary } from './summary';
 import { keepWeekSummary } from '@/features/review/service';
@@ -263,7 +264,7 @@ export async function applyProposalAction(
     );
     forgetAll();
     syncSoon(user);
-    for (const path of ['/rumi', '/today', '/calendar']) revalidatePath(path);
+    for (const path of refreshFor(['propose_blocks'])) revalidatePath(path);
     return {
       ok: true,
       message: `Added ${ids.length} ${ids.length === 1 ? 'block' : 'blocks'} to ${weekdayDate(day)}.`,
@@ -299,15 +300,8 @@ export async function applyRequestAction(
     });
     forgetAll();
     syncSoon(user);
-    for (const path of [
-      '/rumi',
-      '/today',
-      '/calendar',
-      '/jobs',
-      '/dsa',
-      '/review',
-    ])
-      revalidatePath(path);
+    // The pages the card's tool declares in the registry (WI-162).
+    for (const path of refreshFor([done.kind])) revalidatePath(path);
     return {
       ok: true,
       message: appliedWords(done.kind),

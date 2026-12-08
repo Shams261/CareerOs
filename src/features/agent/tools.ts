@@ -18,13 +18,13 @@ import { closedStages } from '@/features/jobs/domain';
 import { DEFAULT_NUDGES } from '@/features/nudges/domain';
 import { PATTERN_DAYS, patterns } from './plan-domain';
 import { latestPrepDocs } from '@/features/prep/service';
+import { goalVisible, titleVisible } from './domain';
 import {
   ACTIVITY_DAYS,
   SCHEDULE_SPAN,
-  goalVisible,
-  titleVisible,
   type ToolName,
-} from './domain';
+  type ToolsOf,
+} from './registry';
 import { FIND_LIMIT } from './write-domain';
 import { revisionIsDue } from '@/features/dsa/domain';
 import { revisionState } from '@/features/roadmap/domain';
@@ -611,6 +611,32 @@ async function findProblems(user: ScheduleUser, { text }: { text: string }) {
   };
 }
 
+/**
+ * The readers, one per read tool the registry declares (WI-162): a read the registry adds
+ * without a reader here does not compile.
+ */
+const READERS: Record<
+  ToolsOf<'read'>,
+  (
+    user: ScheduleUser,
+    args: Record<string, unknown>,
+    now: Date,
+  ) => Promise<unknown>
+> = {
+  get_today: (user, _args, now) => getToday(user, now),
+  get_schedule: (user, args, now) =>
+    getSchedule(user, now, args as { from: string; to: string }),
+  get_activity: (user, args, now) =>
+    getActivity(user, now, args as { days: number }),
+  get_roadmaps: (user, _args, now) => getRoadmaps(user, now),
+  get_practice: (user, _args, now) => getPractice(user, now),
+  get_jobs: (user, _args, now) => getJobs(user, now),
+  get_patterns: (user, _args, now) => getPatterns(user, now),
+  get_prep_docs: (user) => latestPrepDocs(user),
+  find_problems: (user, args) => findProblems(user, args as { text: string }),
+  find_items: (user, args) => findItems(user, args as { text: string }),
+};
+
 /** Runs one validated tool for the signed-in owner. */
 export function runTool(
   user: ScheduleUser,
@@ -618,29 +644,9 @@ export function runTool(
   args: Record<string, unknown>,
   now: Date,
 ): Promise<unknown> {
-  switch (name) {
-    case 'get_today':
-      return getToday(user, now);
-    case 'get_schedule':
-      return getSchedule(user, now, args as { from: string; to: string });
-    case 'get_activity':
-      return getActivity(user, now, args as { days: number });
-    case 'get_roadmaps':
-      return getRoadmaps(user, now);
-    case 'get_practice':
-      return getPractice(user, now);
-    case 'get_jobs':
-      return getJobs(user, now);
-    case 'get_patterns':
-      return getPatterns(user, now);
-    case 'get_prep_docs':
-      return latestPrepDocs(user);
-    case 'find_problems':
-      return findProblems(user, args as { text: string });
-    case 'find_items':
-      return findItems(user, args as { text: string });
-    default:
-      // Cards and writes, not reads: the message loop handles them (WI-041, WI-102, WI-103).
-      return Promise.resolve({ error: 'Not a read tool.' });
-  }
+  const read = READERS[name as ToolsOf<'read'>];
+  // Cards and writes, not reads: the message loop handles them (WI-041, WI-102, WI-103).
+  return read
+    ? read(user, args, now)
+    : Promise.resolve({ error: 'Not a read tool.' });
 }

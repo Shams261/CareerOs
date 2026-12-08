@@ -29,7 +29,6 @@ import {
   takenLabel,
   type ProposeArgs,
   type Proposal,
-  type Suggestion,
 } from './plan-domain';
 import { addable } from '@/features/agent/card-rules';
 import { studyKinds } from './tools';
@@ -194,13 +193,6 @@ export async function proposeBlocks(
     },
   };
 }
-
-export const newSuggestion = (text: string, reason: string): Suggestion => ({
-  id: randomUUID(),
-  text,
-  reason,
-  status: 'shown',
-});
 
 /** Loads one of the owner's answers and its cards, for a change under the lock. */
 async function answerOf(tx: Tx, user: ScheduleUser, messageId: string) {

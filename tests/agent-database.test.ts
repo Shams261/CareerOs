@@ -64,7 +64,6 @@ const ARGS: Record<ToolName, Record<string, unknown>> = {
   find_items: { text: 'two' },
   // Cards and writes, handled by the message loop; through runTool they only refuse.
   propose_blocks: {},
-  suggest_memory: {},
   add_note: {},
   add_block: {},
   rest_today: {},

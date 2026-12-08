@@ -4,23 +4,14 @@
  * body, the history window, which block titles may be sent, and the safe text renderer.
  * Covered by tests/agent-domain.test.ts.
  */
-import { interviewTypes } from '@/features/jobs/domain';
 import { z } from 'zod';
 import { MODEL, PINNED_PROVIDER, PRICE } from '@/features/ai/domain';
 import { BANNED_WORDS } from '@/lib/copy';
 import { ALL_AREAS, type Areas } from '@/features/areas/domain';
 import { categoryKey, isFocusCategory } from '@/lib/categories';
-import { PROPOSAL_BLOCKS, proposeArgs, suggestArgs } from './plan-domain';
-import { REQUESTS_PER_ANSWER, requestArgs } from './request-domain';
-import {
-  BLOCK_MAX_MINUTES,
-  FIND_LIMIT,
-  WRITES_PER_ANSWER,
-  blockArgs,
-  findArgs,
-  noteArgs,
-  restArgs,
-} from './write-domain';
+import { REQUESTS_PER_ANSWER } from './request-domain';
+import { WRITES_PER_ANSWER } from './write-domain';
+import { TOOL_ARGS, TOOLS, isTool, toolOn, type ToolName } from './registry';
 
 /** The name the owner sees; code identifiers stay generic (`agent`). */
 
@@ -63,9 +54,6 @@ export const PERSONA = [
 ].join('\n');
 /** A tool result is cut to this many characters before it is sent. */
 export const TOOL_RESULT_MAX = 8000;
-/** How far tools look: the schedule up to 14 days at a time, activity up to 28 days back. */
-export const SCHEDULE_SPAN = 14;
-export const ACTIVITY_DAYS = 28;
 
 /**
  * Study and job blocks keep their titles; work, gym, personal and the rest are only "busy".
@@ -98,309 +86,17 @@ export type ChatMessage =
   | { role: 'assistant'; content: string | null; tool_calls?: ToolCall[] }
   | { role: 'tool'; tool_call_id: string; content: string };
 
-const DAY = z.iso.date();
-const noArgs = z.object({}).strict();
-/** Each tool's arguments; anything else the model sends is refused, never guessed at. */
-export const TOOL_ARGS = {
-  get_today: noArgs,
-  get_schedule: z.object({ from: DAY, to: DAY }).strict(),
-  get_activity: z
-    .object({ days: z.number().int().min(1).max(ACTIVITY_DAYS) })
-    .strict(),
-  get_roadmaps: noArgs,
-  get_practice: noArgs,
-  get_jobs: noArgs,
-  get_patterns: noArgs,
-  get_prep_docs: noArgs,
-  // WI-102: a search over the owner's problems, and the three class A writes.
-  find_problems: findArgs,
-  // WI-118: a search over the owner's roadmap items, for the item card.
-  find_items: findArgs,
-  propose_blocks: proposeArgs,
-  suggest_memory: suggestArgs,
-  add_note: noteArgs,
-  add_block: blockArgs,
-  rest_today: restArgs,
-  // WI-103 (ADR-030 class B): cards the owner applies with one press.
-  ...requestArgs,
-} as const;
-export type ToolName = keyof typeof TOOL_ARGS;
-export const TOOL_NAMES = Object.keys(TOOL_ARGS) as ToolName[];
-
-const fn = (
-  name: ToolName,
-  description: string,
-  properties: Record<string, unknown> = {},
-  /** Every property unless some are optional (WI-103). */
-  required: string[] = Object.keys(properties),
-) => ({
-  type: 'function' as const,
-  function: {
-    name,
-    description,
-    parameters: {
-      type: 'object',
-      additionalProperties: false,
-      required,
-      properties,
-    },
-  },
-});
-/** What the model is told it can read. Every tool is read-only and owner-scoped. */
-export const TOOLS = [
-  fn(
-    'get_today',
-    'Today: the local time, each block with its time, kind, title (study and job blocks and the goals the owner added; other routine blocks only as busy) and state, recorded minutes, a running session, and whether today is a rest day or closed.',
-  ),
-  fn(
-    'get_schedule',
-    `Planned blocks per day between two dates (YYYY-MM-DD, at most ${SCHEDULE_SPAN} days, from 28 days back to 14 ahead), with their state.`,
-    {
-      from: { type: 'string', description: 'First day, YYYY-MM-DD' },
-      to: { type: 'string', description: 'Last day, YYYY-MM-DD' },
-    },
-  ),
-  fn(
-    'get_activity',
-    `Recorded study per kind and day for the last N days (1–${ACTIVITY_DAYS}): the owner's study kinds, total minutes per kind (0 when none), the last day each kind was recorded, minutes per day, study block titles with their state, and roadmap items marked done per roadmap.`,
-    { days: { type: 'integer', minimum: 1, maximum: ACTIVITY_DAYS } },
-  ),
-  fn(
-    'get_roadmaps',
-    'Each roadmap shared with the assistant: items done and left, in progress, the next item, and items due for revision.',
-  ),
-  fn(
-    'get_practice',
-    'Practice problems: counts by confidence (red, yellow, green), due for revision, and the last 10 attempts.',
-  ),
-  fn(
-    'get_jobs',
-    'Active job applications (company, role, stage, next action date, the interview formats of the loop) and upcoming interview rounds with their type, whether AI is allowed, and their prep items. Practise the formats of the next interviews first.',
-  ),
-  fn(
-    'get_patterns',
-    'The owner’s patterns over the last 28 days: the three-hour window with the most recorded study, and recorded minutes as a share of planned per kind. Use them to plan realistic times and lengths.',
-  ),
-  fn(
-    'get_prep_docs',
-    'The latest interview prep doc per application (up to three): company, role, the day it was written, its topics and its seven-day plan, each with the owner’s matching roadmap items and problems.',
-  ),
-  fn(
-    'find_problems',
-    `Up to ${FIND_LIMIT} of the owner's practice problems whose title contains the words, with their topic, difficulty and confidence.`,
-    {
-      text: {
-        type: 'string',
-        description: 'Words from the title, such as "two sum"',
-      },
-    },
-  ),
-  fn(
-    'find_items',
-    `Up to ${FIND_LIMIT} items of the owner's roadmaps whose title contains the words, with their roadmap, section and status. An item that follows Practice is marked by recording an attempt on its problem instead.`,
-    {
-      text: {
-        type: 'string',
-        description: 'Words from the item title, such as "two pointers"',
-      },
-    },
-  ),
-  fn(
-    'propose_blocks',
-    `Propose up to ${PROPOSAL_BLOCKS} study blocks for one day from today to six days ahead (a day in next week included). Nothing is added: the owner sees a card and only their press adds the blocks; for next week not prepared yet, the press prepares it from the routines first. Read the day first (get_schedule). Each block needs a reason from the records, such as "Technical: 0 min in 5 days".`,
-    {
-      day: {
-        type: 'string',
-        description: 'YYYY-MM-DD, today to six days ahead',
-      },
-      blocks: {
-        type: 'array',
-        minItems: 1,
-        maxItems: PROPOSAL_BLOCKS,
-        items: {
-          type: 'object',
-          additionalProperties: false,
-          required: ['title', 'kind', 'start', 'end', 'reason'],
-          properties: {
-            title: {
-              type: 'string',
-              description: 'Short, such as "Graphs: BFS practice"',
-            },
-            kind: {
-              type: 'string',
-              description:
-                'A study kind the owner uses, such as DSA or Technical',
-            },
-            start: { type: 'string', description: 'HH:MM, 24-hour, local' },
-            end: { type: 'string', description: 'HH:MM, 24-hour, same day' },
-            reason: {
-              type: 'string',
-              description: 'One short line from the records',
-            },
-          },
-        },
-      },
-    },
-  ),
-  // suggest_memory left the list in WI-100: Rumi keeps its own notes after the answer.
-  // WI-102 (ADR-030 class A): small changes at once; the owner has Undo under the answer.
-  fn(
-    'add_note',
-    'Add a note to the owner’s notes on Today, in their own words. Use only when the owner asks to note or remember something for themselves.',
-    {
-      body: {
-        type: 'string',
-        description: 'The note, as the owner said it (500 characters at most)',
-      },
-    },
-  ),
-  fn(
-    'add_block',
-    `Add one block to the plan, in free time from today to this Sunday, ${BLOCK_MAX_MINUTES / 60} hours at most, starting later than now. Use only when the owner asks for that one block; read the day first. A clash or a passed time is refused and nothing is added: then offer times with propose_blocks.`,
-    {
-      day: { type: 'string', description: 'YYYY-MM-DD, today to this Sunday' },
-      title: {
-        type: 'string',
-        description: 'Short, such as "Graphs: BFS practice"',
-      },
-      kind: {
-        type: 'string',
-        description: 'A kind the owner uses, such as DSA or Technical',
-      },
-      start: { type: 'string', description: 'HH:MM, 24-hour, local' },
-      end: { type: 'string', description: 'HH:MM, 24-hour, same day' },
-    },
-  ),
-  fn(
-    'rest_today',
-    'Mark today as a rest day: evening check-ins stop for today. Use only when the owner says they are resting today.',
-  ),
-  // WI-103 (ADR-030 class B): a card each; only the owner's press applies it.
-  fn(
-    'move_block',
-    'Card: move one study or job block (by the id from get_today or get_schedule) to a free time from today to this Sunday. The owner presses Move goal.',
-    {
-      blockId: { type: 'string', description: 'The block id from a read' },
-      day: { type: 'string', description: 'YYYY-MM-DD, today to this Sunday' },
-      start: { type: 'string', description: 'HH:MM, 24-hour, local' },
-      end: { type: 'string', description: 'HH:MM, 24-hour, same day' },
-    },
-  ),
-  fn(
-    'delete_block',
-    'Card: delete one study or job block (by the id from a read), with any recorded time on it. The owner presses Delete goal; Undo brings it back.',
-    { blockId: { type: 'string', description: 'The block id from a read' } },
-  ),
-  fn(
-    'change_stage',
-    'Card: change one application’s stage (by the applicationId from get_jobs). The owner presses Change stage.',
-    {
-      applicationId: {
-        type: 'string',
-        description: 'The applicationId from get_jobs',
-      },
-      stage: {
-        type: 'string',
-        enum: [...requestArgs.change_stage.shape.stage.options],
-      },
-    },
-  ),
-  fn(
-    'log_attempt',
-    'Card: record a practice attempt the owner describes (problemId from find_problems or get_practice). Solved on their own needs okay or solid; with hints or the solution, shaky or okay. The owner presses Record attempt; attempts cannot be undone.',
-    {
-      problemId: { type: 'string', description: 'The problemId from a read' },
-      confidence: { type: 'string', enum: ['shaky', 'okay', 'solid'] },
-      solved: { type: 'string', enum: ['yes', 'partial', 'no'] },
-      minutes: { type: 'integer', minimum: 1, maximum: 600 },
-    },
-    ['problemId', 'confidence', 'solved'],
-  ),
-  fn(
-    'write_review',
-    'Card: a draft of a day’s review (today or earlier, without a review yet) from what the owner told you; they edit it on the card and press Save review.',
-    {
-      day: { type: 'string', description: 'YYYY-MM-DD, today or earlier' },
-      notes: {
-        type: 'string',
-        description:
-          'What happened, in the owner’s words, two or three sentences',
-      },
-      blocker: {
-        type: 'string',
-        description: 'What got in the way, if they said',
-      },
-      carryForward: {
-        type: 'string',
-        description: 'What carries to tomorrow, if they said',
-      },
-      rating: { type: 'integer', minimum: 1, maximum: 5 },
-    },
-    ['day', 'notes'],
-  ),
-  // WI-118: four more cards, each applied only by the owner's press, each with Undo.
-  fn(
-    'mark_item',
-    'Card: mark one roadmap item started or done (itemId from find_items). Not for an item that follows Practice. The owner presses Mark item.',
-    {
-      itemId: { type: 'string' },
-      mark: { type: 'string', enum: ['start', 'done'] },
-    },
-  ),
-  fn(
-    'add_application',
-    'Card: add a job application the owner tells you about: company and role, saved or applied, and the day applied if they said. The owner presses Add application.',
-    {
-      company: { type: 'string' },
-      role: { type: 'string' },
-      stage: { type: 'string', enum: ['SAVED', 'APPLIED'] },
-      appliedOn: { type: 'string', description: 'YYYY-MM-DD, if they said' },
-    },
-    ['company', 'role'],
-  ),
-  fn(
-    'add_round',
-    'Card: add an interview round to an application (applicationId from get_jobs or the page), with its type, day and local start time, and the end if they said. The owner presses Add interview.',
-    {
-      applicationId: { type: 'string' },
-      type: { type: 'string', enum: [...interviewTypes] },
-      day: { type: 'string', description: 'YYYY-MM-DD' },
-      start: { type: 'string', description: 'HH:MM, 24-hour, local' },
-      end: { type: 'string', description: 'HH:MM, if they said' },
-      title: { type: 'string', description: 'A short name, if they gave one' },
-    },
-    ['applicationId', 'type', 'day', 'start'],
-  ),
-  fn(
-    'set_goal',
-    'Card: a goal the owner states, with its target date and role if they said. The owner presses Set target.',
-    {
-      title: { type: 'string' },
-      targetDate: { type: 'string', description: 'YYYY-MM-DD, if they said' },
-      targetRole: { type: 'string', description: 'The role, if they said' },
-    },
-    ['title'],
-  ),
-];
-
-/** The tools that belong to an area (WI-153): while it is off the model is not told of them. */
-const AREA_TOOLS: Record<keyof Areas, readonly ToolName[]> = {
-  practice: ['get_practice', 'find_problems', 'log_attempt'],
-  jobs: [
-    'get_jobs',
-    'get_prep_docs',
-    'change_stage',
-    'add_application',
-    'add_round',
-  ],
-};
-/** Whether a tool may be offered and run with these areas. */
-export const toolOn = (name: ToolName, a: Areas = ALL_AREAS) =>
-  (a.practice || !AREA_TOOLS.practice.includes(name)) &&
-  (a.jobs || !AREA_TOOLS.jobs.includes(name));
+/** The tools: declared once in the registry (WI-162), re-exported here for their readers. */
+export {
+  TOOL_ARGS,
+  TOOL_NAMES,
+  TOOLS,
+  toolOn,
+  type ToolName,
+} from './registry';
 /** The tools the model is told of, in their fixed order (so the cached prefix holds). */
 export const toolsFor = (a: Areas = ALL_AREAS) =>
-  TOOLS.filter((t) => toolOn(t.function.name, a));
+  TOOLS.filter((t) => toolOn(t.function.name as ToolName, a));
 
 /** Reads one tool call: a known name and valid arguments, or the reason it was refused. */
 export function readToolCall(
@@ -411,7 +107,7 @@ export function readToolCall(
   | { ok: true; name: ToolName; args: Record<string, unknown> }
   | { ok: false; error: string } {
   const name = call.function?.name as ToolName;
-  if (!TOOL_NAMES.includes(name) || !toolOn(name, areas))
+  if (!isTool(name) || !toolOn(name, areas))
     return { ok: false, error: `Unknown tool ${String(name).slice(0, 40)}` };
   let raw: unknown;
   try {

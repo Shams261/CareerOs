@@ -500,6 +500,8 @@ describe.skipIf(!url)('Rumi plans (PostgreSQL)', () => {
   });
 
   it('keeps a "Rumi knows" line only when the owner keeps it', async () => {
+    // WI-162: suggest_memory is retired. A call is refused like an unknown tool and makes no
+    // card; a suggestion stored on an answer before WI-162 is still kept by the owner's press.
     const r = fakeRouter([
       {
         tools: [
@@ -517,7 +519,34 @@ describe.skipIf(!url)('Rumi plans (PostgreSQL)', () => {
       now,
       r.fetcher,
     );
-    const [s] = readMetadata(message.metadata).suggestions;
+    expect(readMetadata(message.metadata).suggestions).toEqual([]);
+    const told = (
+      r.chats[1].messages as { role: string; content: string }[]
+    ).find((m) => m.role === 'tool')!.content;
+    expect(told).toMatch(/Unknown tool suggest_memory/);
+    await prisma.agentMessage.update({
+      where: { id: message.id },
+      data: {
+        metadata: {
+          ...(message.metadata as Record<string, unknown>),
+          suggestions: [
+            {
+              id: 's-stored',
+              text: 'Rest day is Saturday',
+              reason: 'You said so',
+              status: 'shown',
+            },
+          ],
+        },
+      },
+    });
+    const [s] = readMetadata(
+      (
+        await prisma.agentMessage.findUniqueOrThrow({
+          where: { id: message.id },
+        })
+      ).metadata,
+    ).suggestions;
     expect(await prisma.agentMemory.count({ where: { userId: user.id } })).toBe(
       0,
     );
