@@ -1,6 +1,6 @@
 import { FeedbackOutlet } from '@/components/feedback-outlet';
 import { PanelButton, SidePanel } from '@/components/side-panel';
-import { ownerLabel } from '@/features/jobs/domain';
+import { followUpVersion, ownerLabel } from '@/features/jobs/domain';
 import { FollowUpDoneForm, FollowUpForm } from '@/features/jobs/forms';
 import { NextActionBox } from '@/features/jobs/next-action';
 import { MoreMenu } from '@/components/more-menu';
@@ -54,6 +54,7 @@ export function NextMove({ v }: { v: ApplicationView }) {
               <NextActionBox
                 id={app.id}
                 requestId={randomUUID()}
+                version={followUpVersion(app)}
                 title={app.nextAction ?? 'Follow up'}
                 primary={primary === 'mark-done'}
               />

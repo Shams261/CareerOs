@@ -265,6 +265,7 @@ export async function callModel({
   fetcher,
   words,
   perFeatureDay,
+  guard,
   onStream,
 }: {
   user: ScheduleUser;
@@ -283,10 +284,13 @@ export async function callModel({
   words: CallWords;
   /** A daily cap on this feature's own calls (WI-100), checked inside the same lock. */
   perFeatureDay?: number;
+  /** The caller's own check, inside the lock before the reservation (WI-160: prep docs a day). */
+  guard?: (tx: Prisma.TransactionClient) => Promise<void>;
   /** WI-119: stream the answer and hand on its text as it is written. */
   onStream?: (e: StreamEvent) => void;
 }) {
   const usage = await locked(user.id, async (tx) => {
+    if (guard) await guard(tx);
     if (perFeatureDay) {
       const day = new Date(+now - 24 * 3600_000);
       const made = await tx.aiUsage.count({

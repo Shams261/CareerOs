@@ -109,7 +109,7 @@ export default async function Topic({
           <LearningResourceForm topicId={id} />
         </Disclosure>
       </section>
-      <InterviewMentions userId={user.id} learningTopicId={topic.id} />
+      <InterviewMentions user={user} learningTopicId={topic.id} />
       {topic.activities.length > 0 && (
         <section className={CARD} aria-labelledby="history-heading">
           <h2 id="history-heading">History</h2>

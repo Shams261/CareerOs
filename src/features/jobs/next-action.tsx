@@ -13,12 +13,15 @@ import { followUpDoneAction } from './actions';
 export function NextActionBox({
   id,
   requestId,
+  version,
   title,
   primary = false,
 }: {
   id: string;
   /** Minted on the server so the hidden field matches between render and hydration. */
   requestId: string;
+  /** The next action as drawn (`followUpVersion`): Done refuses once it changed (WI-160). */
+  version: string;
   title: string;
   /** True when Mark done is the page's one filled primary. */
   primary?: boolean;
@@ -35,6 +38,7 @@ export function NextActionBox({
     >
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="requestId" value={requestId} />
+      <input type="hidden" name="version" value={version} />
       <input type="hidden" name="actionOwner" value="ME" />
       <Button
         variant={primary ? 'primary' : 'secondary'}

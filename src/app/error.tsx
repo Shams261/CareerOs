@@ -18,7 +18,7 @@ export default function ErrorPage({
       <p className={EYEBROW}>Something went wrong</p>
       <h1>This page could not be loaded.</h1>
       <p className={ui(MUTED, 'mb-5')}>
-        Nothing you saved is lost. Try again, or go back to Today.
+        Nothing you saved is lost. Try again, or go back to Home.
         {error.digest ? ` Reference ${error.digest}.` : ''}
       </p>
       <div className={ACTIONS} data-ui="actions">
@@ -28,7 +28,7 @@ export default function ErrorPage({
           {...buttonProps({ variant: 'secondary' })}
           href="/today"
         >
-          Back to Today
+          Back to Home
         </Link>
       </div>
     </section>

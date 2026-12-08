@@ -25,7 +25,11 @@ async function clearReminders(
     });
 }
 
-/** Cancels interview blocks as "Deleted", so Google drops their events too. */
+/**
+ * Cancels interview blocks as "Deleted", so Google drops their events too. A block that is
+ * done, or has time recorded on it, stays on its day with its time (WI-156: a finished goal
+ * keeps its time; WI-160, ARCH-4): it only lets go of the round, which the database does.
+ */
 async function dropBlocks(
   tx: Prisma.TransactionClient,
   userId: string,
@@ -35,13 +39,15 @@ async function dropBlocks(
     where: { ...where, dailyPlan: { userId }, status: { not: 'CANCELLED' } },
     select: {
       id: true,
-      sessions: { where: { endedAt: null }, select: { id: true } },
+      status: true,
+      sessions: { select: { endedAt: true } },
     },
   });
   // WI-145: never cancel a block under a running session; the whole delete waits for it.
-  if (blocks.some((b) => b.sessions.length))
+  if (blocks.some((b) => b.sessions.some((s) => !s.endedAt)))
     throw new Error(RUNNING_ON_INTERVIEW);
   for (const b of blocks) {
+    if (b.status === 'COMPLETED' || b.sessions.length) continue;
     await tx.timeBlock.update({
       where: { id: b.id },
       data: { status: 'CANCELLED', skipReason: DELETED, completedAt: null },

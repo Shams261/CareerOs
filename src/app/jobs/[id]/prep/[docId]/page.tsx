@@ -30,9 +30,10 @@ import { cn } from '@/lib/utils';
 
 export const metadata = { title: 'Prep doc' };
 
-// A source's number as a small pill beside the point it backs.
+// A source's number as a small pill beside the point it backs; at least 24px square, the
+// smallest target WCAG 2.5.8 allows (WI-160, UX-12: it was 21px).
 const CITE =
-  'inline-flex min-h-5 items-center rounded-[999px] border border-border px-1.5 py-0 text-[12px] font-semibold text-primary no-underline [vertical-align:1px]';
+  'inline-flex min-h-6 min-w-6 items-center justify-center rounded-[999px] border border-border px-1.5 py-0 text-[12px] font-semibold text-primary no-underline [vertical-align:1px]';
 // The owner's own item a point leads to, as a tinted pill.
 const ITEM_LINK =
   'rounded-pill bg-primary-soft px-2 py-0.5 text-[13px] text-ink no-underline';

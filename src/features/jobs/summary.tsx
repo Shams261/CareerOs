@@ -1,19 +1,25 @@
 import Link from 'next/link';
 import { interviewMentions } from './page-data';
+import { areasOf, type AreaFlags } from '@/features/areas/domain';
 import { linkProps } from '@/components/ui/button-class';
 import { CARD, DSA_ITEM, MUTED, PLAIN_LIST } from '@/components/ui/classes';
 
-/** Read-only backlink from learning/DSA pages to interview prep and weak areas that reference them. */
+/**
+ * Read-only backlink from learning/DSA pages to interview prep and weak areas that reference
+ * them. With Jobs off (WI-153) nothing is read or linked to, on every page that shows it
+ * (WI-160, ARCH-13: Learn's topic page still showed them).
+ */
 export async function InterviewMentions({
-  userId,
+  user,
   learningTopicId,
   dsaProblemId,
 }: {
-  userId: string;
+  user: { id: string } & AreaFlags;
   learningTopicId?: string;
   dsaProblemId?: string;
 }) {
-  const items = await interviewMentions(userId, learningTopicId, dsaProblemId);
+  if (!areasOf(user).jobs) return null;
+  const items = await interviewMentions(user.id, learningTopicId, dsaProblemId);
   if (!items.length) return null;
   return (
     <section className={CARD} aria-label="Interview mentions">

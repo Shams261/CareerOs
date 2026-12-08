@@ -27,15 +27,19 @@ export async function generateMetadata({
 /** One application (WI-022, redrawn in WI-096): its sections read from one loader (WI-126). */
 export default async function Application({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ timeline?: string }>;
 }) {
   // Jobs off (WI-154): decided before any loader, so nothing is read or sent.
   const gate = await areaGate('jobs');
   if (gate.off) return gate.off;
   const user = gate.user,
-    { id } = await params;
-  const v = await applicationPage(user, id, new Date());
+    { id } = await params,
+    { timeline } = await searchParams;
+  // The whole timeline only when asked for (WI-160, ARCH-12).
+  const v = await applicationPage(user, id, new Date(), timeline === 'all');
   if (!v) notFound();
   return (
     <>

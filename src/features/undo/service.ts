@@ -6,9 +6,8 @@ import { locked, type ScheduleUser } from '@/server/lock';
 import { execute } from '@/features/execution/service';
 import { addNote } from '@/features/notes/service';
 import { addPriority, removePriority } from '@/features/review/service';
-import { changeStage } from '@/features/jobs/service';
-import { stages } from '@/features/jobs/domain';
-import { randomUUID } from 'node:crypto';
+import { restoreStage } from '@/features/jobs/service';
+import { closedState, stages } from '@/features/jobs/domain';
 import { setRestDay } from '@/features/nudges/service';
 import { cardInput, keepCard } from '@/features/ai/service';
 import { reopenProposal } from '@/features/agent/plans';
@@ -169,8 +168,15 @@ const kinds = {
   'cancel-block': z.object({ id: z.string().min(1) }),
   /** A priority just added: undo removes it. */
   'remove-priority': z.object({ id: z.string().min(1) }),
-  /** A stage change undone: the application goes back to the stage it left. */
-  'restore-stage': z.object({ id: z.string().min(1), stage: z.enum(stages) }),
+  /**
+   * A stage change undone: the application goes back to the stage it left, and a close
+   * brings back what it cancelled and cleared (WI-160).
+   */
+  'restore-stage': z.object({
+    id: z.string().min(1),
+    stage: z.enum(stages),
+    closed: closedState.optional(),
+  }),
   /**
    * Reopen, Done or Revised undone: the item's status and revision schedule as they were, and
    * (WI-158, ARCH-12) the week's goals that Done finished open again.
@@ -563,13 +569,7 @@ export async function restore(
       return 'Priority removed.';
     }
     case 'restore-stage': {
-      const p = kinds[k].parse(payload);
-      await changeStage(user, {
-        id: p.id,
-        stage: p.stage,
-        requestId: randomUUID(),
-        note: 'Stage change undone',
-      });
+      await restoreStage(user, kinds[k].parse(payload));
       return 'Stage restored.';
     }
     case 'restore-roadmap-state': {

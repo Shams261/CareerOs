@@ -39,7 +39,10 @@ export function ApplicationRail({ v }: { v: ApplicationView }) {
           <h2 id="details-heading" className={RAIL_HEADING}>
             Details
           </h2>
-          <PanelButton panel="details" {...buttonProps({ variant: 'link' })}>
+          <PanelButton
+            panel="details"
+            {...buttonProps({ variant: 'link' }, 'phone:min-h-11')}
+          >
             {details.length ? 'Edit' : 'Add details'}
           </PanelButton>
         </div>

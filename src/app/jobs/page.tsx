@@ -35,7 +35,6 @@ import { buttonProps, linkProps } from '@/components/ui/button-class';
 import {
   ACTIONS,
   CARD,
-  CORNER_POSE_CARD,
   DSA_FILTERS,
   EMPTY,
   EYEBROW,
@@ -61,7 +60,7 @@ const WORKSPACE_PLACES =
   "grid-cols-[minmax(0,1fr)_340px] grid-rows-none [grid-template-areas:'main_rail'] max-[1100px]:grid-cols-[minmax(0,1fr)] max-[1100px]:[grid-template-areas:'main'_'rail']";
 // A view as a pill: teal words, grey when pointed at; the one that is open stays grey in ink.
 const VIEW =
-  'inline-flex min-h-8 items-center rounded-[999px] px-3 py-1 font-semibold no-underline';
+  'inline-flex min-h-8 items-center rounded-[999px] px-3 py-1 font-semibold no-underline phone:min-h-11';
 // The funnel's cells: numbers at the right on one line, a hairline under each row; a phone
 // tightens them.
 const CELL =
@@ -95,15 +94,20 @@ export default async function Jobs({
     zone = user.timezone,
     today = dayKey(now, zone),
     filter = await searchParams,
+    view = views.includes(filter.view as (typeof views)[number])
+      ? filter.view
+      : 'active',
+    // A closed application's row is read only for a view that shows it (WI-160, ARCH-7).
+    withClosed = !['active', 'offer'].includes(view!),
     [data, funnel] = await Promise.all([
-      jobSnapshot(user, now),
+      jobSnapshot(user, now, withClosed),
       funnelSnapshot(user, now),
     ]);
   const apps = data.apps;
+  const total = withClosed ? apps.length : apps.length + data.closed;
   const upcoming = apps.filter((a) => nextRound(a.rounds, now)).length;
   const filtering =
-    apps.length > FILTER_THRESHOLD ||
-    !!(filter.q || filter.focus || filter.source);
+    total > FILTER_THRESHOLD || !!(filter.q || filter.focus || filter.source);
   const visible = filterApplications(apps, filter, now, zone);
   // The rail carries what the list does not (WI-096): the next interviews with their prep.
   const interviews = upcomingInterviews(apps, now, RAIL_INTERVIEWS);
@@ -116,9 +120,6 @@ export default async function Jobs({
     weekOf(today),
     filter.funnel === 'all',
   );
-  const view = views.includes(filter.view as (typeof views)[number])
-    ? filter.view
-    : 'active';
   const grouped = view === 'active' || view === 'all';
   const sources = [
     ...new Set(apps.map((a) => a.source).filter(Boolean)),
@@ -126,7 +127,7 @@ export default async function Jobs({
   const counts = {
     active: apps.filter((a) => inProcessStages.includes(a.stage)).length,
     offers: apps.filter((a) => a.stage === 'OFFER').length,
-    closed: apps.filter((a) => !isOpen(a.stage)).length,
+    closed: data.closed,
     waiting: apps.filter(isWaiting).length,
     action: apps.filter(needsAction).length,
   };
@@ -179,7 +180,7 @@ export default async function Jobs({
         data-ui="page-head practice-head"
       >
         <h1>Jobs</h1>
-        {apps.length > 0 && (
+        {total > 0 && (
           <div className={PAGE_HEAD_ACTIONS_PRACTICE}>
             <UtilityMenu>
               <Link
@@ -205,7 +206,7 @@ export default async function Jobs({
           </div>
         )}
       </div>
-      {apps.length > 0 && (
+      {total > 0 && (
         <>
           <p className={ui(PRACTICE_FACTS, 'm-0')} data-ui="practice-facts">
             {summary.split(' · ').map((part) => (
@@ -232,7 +233,7 @@ export default async function Jobs({
           </SidePanel>
         </>
       )}
-      {!apps.length ? (
+      {!total ? (
         <section className={SETUP_CARD} aria-labelledby="setup-heading">
           <RumiPose pose="heading-out" size={104} className="mb-3.5 block" />
           <p className={EYEBROW}>Start here</p>
@@ -259,7 +260,7 @@ export default async function Jobs({
                   ['active', 'Active', counts.active],
                   ['offer', 'Offers', counts.offers],
                   ['closed', 'Closed', counts.closed],
-                  ['all', 'All', apps.length],
+                  ['all', 'All', total],
                 ] as const
               )
                 .filter(([v, , n]) => n > 0 || view === v)
@@ -446,19 +447,18 @@ export default async function Jobs({
             )}
           </section>
           <aside className={TODAY_RAIL}>
-            <section
-              className={ui(CARD, CORNER_POSE_CARD)}
-              aria-labelledby="next-interviews-heading"
-            >
-              <RumiPose
-                pose="interview-ready"
-                size={64}
-                className="absolute top-3 right-3"
-              />
-              <div className={`${RAIL_HEAD} pr-[76px]`}>
+            <section className={CARD} aria-labelledby="next-interviews-heading">
+              {/* Rumi sits in the heading's row, never over the list (WI-160, UX-13): at
+                  Larger text and on a phone the corner pose covered tomorrow's interview. */}
+              <div className="mb-1 flex items-center justify-between gap-3">
                 <h2 id="next-interviews-heading" className={RAIL_HEADING}>
                   Interviews next
                 </h2>
+                <RumiPose
+                  pose="interview-ready"
+                  size={48}
+                  className="shrink-0"
+                />
               </div>
               {!interviews.length && (
                 <p className={RAIL_EMPTY}>No interview scheduled yet.</p>

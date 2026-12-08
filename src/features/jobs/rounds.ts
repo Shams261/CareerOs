@@ -6,6 +6,7 @@ import {
 } from './round-blocks';
 import { ownedApplication, ownedRound, replayed, type Tx } from './owned';
 import { moveStage } from './applications';
+import { clearJobReminders } from './reminders';
 import { typeText } from './formats';
 import { z } from 'zod';
 import { locked, type ScheduleUser } from '@/server/lock';
@@ -112,6 +113,11 @@ export async function rescheduleRound(
       round.applicationId,
     );
     if (prior) return round;
+    // WI-160 (ARCH-2): as for a new interview, a closed application's rounds stay as they are.
+    if (!isOpen(round.application.stage))
+      throw new Error(
+        'Reopen this application before rescheduling interviews.',
+      );
     if (!['SCHEDULED', 'CANCELLED', 'NO_SHOW'].includes(round.status))
       throw new Error('Completed interviews cannot be rescheduled.');
     if (
@@ -136,7 +142,9 @@ export async function rescheduleRound(
       where: { id: round.id },
       data: { ...interval, timezone: input.timezone, status: 'SCHEDULED' },
     });
-    await moveScheduleBlock(tx, user, round.id, interval);
+    await moveScheduleBlock(tx, user, round, interval);
+    // The reminders for the old time leave the bell; the new time is reminded again (ARCH-3).
+    await clearJobReminders(tx, user.id, { rounds: [round.id] }, now);
     return updated;
   });
 }
@@ -174,6 +182,19 @@ export async function recordRoundResult(
         data: reflection,
       });
     }
+    // WI-160 (ARCH-11): the same result pressed again, from a second tab with its own request
+    // id, finds it already recorded inside the lock. No second result is written; what the
+    // second form adds to the reflection is kept, and nothing the first wrote is emptied.
+    if (
+      round.status === input.status &&
+      (!input.stage || input.stage === round.application.stage)
+    )
+      return tx.interviewRound.update({
+        where: { id: round.id },
+        data: Object.fromEntries(
+          Object.entries(reflection).filter(([, v]) => v != null),
+        ),
+      });
     if (input.status === 'COMPLETED' && round.scheduledStart > now)
       throw new Error('An interview cannot be completed before it starts.');
     const updated = await tx.interviewRound.update({
@@ -196,6 +217,7 @@ export async function recordRoundResult(
       },
     });
     await settleScheduleBlock(tx, user, round.id, input.status, now);
+    await clearJobReminders(tx, user.id, { rounds: [round.id] }, now);
     if (input.stage && input.stage !== round.application.stage)
       await moveStage(
         tx,

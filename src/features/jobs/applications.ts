@@ -1,12 +1,21 @@
 import 'server-only';
+import { randomUUID } from 'node:crypto';
 import { DUPLICATE_TOKEN, ownedApplication, replayed, type Tx } from './owned';
-import { renameScheduleBlock } from './round-blocks';
+import { cancelRoundBlock, renameScheduleBlock } from './round-blocks';
+import { clearJobReminders } from './reminders';
 import { z } from 'zod';
 import { locked, type ScheduleUser } from '@/server/lock';
 import { PreviewRequired } from '@/features/schedule/editing';
-import { dayKey } from '@/lib/time';
+import { UserError } from '@/lib/action-error';
+import { dayKey, weekdayDate } from '@/lib/time';
 import { localTime } from '@/lib/validation';
 import {
+  calendarDate,
+  closedState,
+  followUpVersion,
+  isOpen,
+  stages,
+  type ClosedState,
   detailsInput,
   duplicateKey,
   followUpDoneInput,
@@ -54,7 +63,7 @@ export async function createApplicationIn(
       DUPLICATE_TOKEN,
       similar.map(
         (a) =>
-          `${a.company} — ${a.role} already exists (${a.stage.toLowerCase().replaceAll('_', ' ')}${a.appliedAt ? `, applied ${a.appliedAt.toISOString().slice(0, 10)}` : ''}). Confirm to add another.`,
+          `${a.company} — ${a.role} already exists (${a.stage.toLowerCase().replaceAll('_', ' ')}${a.appliedAt ? `, applied ${weekdayDate(calendarDate(a.appliedAt))}` : ''}). Confirm to add another.`,
       ),
     );
   const appliedAt =
@@ -115,10 +124,74 @@ export async function updateDetails(user: ScheduleUser, raw: unknown) {
   });
 }
 
+type StageApp = {
+  id: string;
+  stage: string;
+  appliedAt: Date | null;
+  nextAction: string | null;
+  nextActionDate: Date | null;
+  actionOwner: 'ME' | 'COMPANY' | 'NONE';
+};
+
+/**
+ * Closing an application (WI-160, ARCH-2), inside the stage change's transaction: its
+ * interviews still to come are cancelled, each with one result in the history, and their
+ * blocks leave the plan, so Home, Goal, Google and Rumi's reminders stop showing them; its
+ * next action is cleared, and its reminders leave the bell. Returns what it changed, for Undo.
+ */
+async function closeApplicationIn(
+  tx: Tx,
+  user: ScheduleUser,
+  app: StageApp,
+  now: Date,
+): Promise<ClosedState> {
+  const rounds = await tx.interviewRound.findMany({
+    where: { applicationId: app.id, userId: user.id },
+    select: { id: true, title: true, status: true, scheduledStart: true },
+    orderBy: [{ scheduledStart: 'asc' }, { id: 'asc' }],
+  });
+  const cancelled: ClosedState['rounds'] = [];
+  for (const r of rounds) {
+    if (r.status !== 'SCHEDULED' || r.scheduledStart <= now) continue;
+    // A running session on its block refuses the whole close (WI-145).
+    const blockId = await cancelRoundBlock(tx, user, r.id);
+    await tx.interviewRound.update({
+      where: { id: r.id },
+      data: { status: 'CANCELLED', completedAt: null },
+    });
+    await tx.jobActivity.create({
+      data: {
+        userId: user.id,
+        applicationId: app.id,
+        interviewRoundId: r.id,
+        type: 'INTERVIEW_RESULT',
+        occurredAt: now,
+        note: `${r.title}: cancelled`,
+      },
+    });
+    cancelled.push({ id: r.id, blockId });
+  }
+  const reminders = await clearJobReminders(
+    tx,
+    user.id,
+    { applications: [app.id], rounds: rounds.map((r) => r.id) },
+    now,
+  );
+  return {
+    nextAction: app.nextAction,
+    nextActionDate: app.nextActionDate
+      ? calendarDate(app.nextActionDate)
+      : null,
+    actionOwner: app.actionOwner,
+    rounds: cancelled,
+    reminders,
+  };
+}
+
 export async function moveStage(
   tx: Tx,
   user: ScheduleUser,
-  app: { id: string; stage: string; appliedAt: Date | null },
+  app: StageApp,
   stage: z.infer<typeof stageInput>['stage'],
   now: Date,
   note: string | null,
@@ -132,11 +205,21 @@ export async function moveStage(
     !app.appliedAt && stage !== 'SAVED' && app.stage === 'SAVED'
       ? new Date(dayKey(now, user.timezone))
       : undefined;
+  const closed =
+    isOpen(app.stage) && !isOpen(stage)
+      ? await closeApplicationIn(tx, user, app, now)
+      : null;
   await tx.jobApplication.update({
     where: { id: app.id },
-    data: { stage, ...(appliedAt ? { appliedAt } : {}) },
+    data: {
+      stage,
+      ...(appliedAt ? { appliedAt } : {}),
+      ...(closed
+        ? { nextAction: null, nextActionDate: null, actionOwner: 'NONE' }
+        : {}),
+    },
   });
-  return tx.jobActivity.create({
+  const activity = await tx.jobActivity.create({
     data: {
       userId: user.id,
       applicationId: app.id,
@@ -148,6 +231,109 @@ export async function moveStage(
       requestId,
       interviewRoundId,
     },
+  });
+  return { ...activity, closed };
+}
+
+/** A stage change's Undo (WI-160): the stage it left, and what a close changed. */
+export const stageUndo = (
+  id: string,
+  stage: string,
+  moved: { closed?: ClosedState | null },
+) => ({
+  kind: 'restore-stage' as const,
+  payload: { id, stage, ...(moved.closed ? { closed: moved.closed } : {}) },
+});
+
+const restoreInput = z.object({
+  id: z.string().min(1),
+  stage: z.enum(stages),
+  closed: closedState.optional(),
+});
+
+/**
+ * Undo of a stage change: the application goes back to the stage it left, one more entry in
+ * its history. When the change closed it (WI-160), the same step brings back what the close
+ * changed: its cancelled interviews (each one more entry), their blocks, its next action
+ * unless a new one was set since, and its reminders.
+ */
+export async function restoreStage(
+  user: ScheduleUser,
+  raw: unknown,
+  now = new Date(),
+) {
+  const p = restoreInput.parse(raw);
+  return locked(user.id, async (tx) => {
+    const app = await ownedApplication(tx, user.id, p.id);
+    await moveStage(
+      tx,
+      user,
+      app,
+      p.stage,
+      now,
+      'Stage change undone',
+      randomUUID(),
+    );
+    const closed = p.closed;
+    if (!closed || !isOpen(p.stage)) return;
+    for (const r of closed.rounds) {
+      const round = await tx.interviewRound.findFirst({
+        where: {
+          id: r.id,
+          userId: user.id,
+          applicationId: app.id,
+          status: 'CANCELLED',
+        },
+        select: { id: true, title: true, scheduledStart: true },
+      });
+      if (!round) continue;
+      await tx.interviewRound.update({
+        where: { id: round.id },
+        data: { status: 'SCHEDULED' },
+      });
+      await tx.jobActivity.create({
+        data: {
+          userId: user.id,
+          applicationId: app.id,
+          interviewRoundId: round.id,
+          type: 'INTERVIEW_SCHEDULED',
+          occurredAt: now,
+          newStart: round.scheduledStart,
+          note: round.title,
+        },
+      });
+      if (r.blockId)
+        await tx.timeBlock.updateMany({
+          where: {
+            id: r.blockId,
+            interviewRoundId: round.id,
+            dailyPlan: { userId: user.id },
+            status: 'CANCELLED',
+            skipReason: null,
+          },
+          data: { status: 'PLANNED' },
+        });
+    }
+    if (!app.nextAction && !app.nextActionDate && app.actionOwner === 'NONE')
+      await tx.jobApplication.update({
+        where: { id: app.id },
+        data: {
+          nextAction: closed.nextAction,
+          nextActionDate: closed.nextActionDate
+            ? new Date(closed.nextActionDate)
+            : null,
+          actionOwner: closed.actionOwner,
+        },
+      });
+    if (closed.reminders.length)
+      await tx.notificationLog.updateMany({
+        where: {
+          id: { in: closed.reminders },
+          userId: user.id,
+          type: { in: ['INTERVIEW', 'JOB_FOLLOW_UP'] },
+        },
+        data: { readAt: null },
+      });
   });
 }
 
@@ -169,7 +355,8 @@ export async function changeStageIn(
   const input = stageInput.parse(raw);
   const app = await ownedApplication(tx, user.id, input.id);
   const prior = await replayed(tx, user.id, input.requestId, app.id);
-  if (prior) return prior;
+  // A replay changed nothing more: its Undo is the stage alone.
+  if (prior) return { ...prior, closed: null };
   return moveStage(
     tx,
     user,
@@ -207,19 +394,24 @@ export async function setFollowUp(
         applicationId: app.id,
         type: 'FOLLOW_UP_SET',
         occurredAt: now,
+        // Day first, in the words the page uses (WI-160): never an ISO date.
         note: [
           data.nextAction ?? 'No next action',
-          input.nextActionDate ? `due ${input.nextActionDate}` : null,
+          input.nextActionDate
+            ? `due ${weekdayDate(input.nextActionDate)}`
+            : null,
           data.actionOwner === 'COMPANY'
-            ? 'waiting on company'
+            ? 'their move'
             : data.actionOwner === 'ME'
-              ? 'my action'
+              ? 'your move'
               : null,
         ]
           .filter(Boolean)
           .join(' · '),
       },
     });
+    // The reminder about the old next action leaves the bell (ARCH-3).
+    await clearJobReminders(tx, user.id, { applications: [app.id] }, now);
     return tx.jobApplication.update({ where: { id: app.id }, data });
   });
 }
@@ -237,6 +429,12 @@ export async function completeFollowUp(
     if (prior) return prior;
     if (!app.nextAction && !app.nextActionDate)
       throw new Error('There is no next action to complete.');
+    // WI-160 (ARCH-11): Done completes the next action the page showed, never a newer one
+    // set since in another tab or by Rumi.
+    if (input.version !== undefined && input.version !== followUpVersion(app))
+      throw new UserError(
+        'The next action changed since this page opened. Reload to see it.',
+      );
     const done = await tx.jobActivity.create({
       data: {
         userId: user.id,
@@ -259,6 +457,7 @@ export async function completeFollowUp(
         actionOwner: input.actionOwner,
       },
     });
+    await clearJobReminders(tx, user.id, { applications: [app.id] }, now);
     return done;
   });
 }
