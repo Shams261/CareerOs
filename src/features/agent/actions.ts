@@ -33,9 +33,14 @@ import {
   addMemory,
   answerFor,
   deleteConversation,
+  drawerStart,
+  pageAbout,
   removeMemory,
+  renameConversation,
   type AskResult,
 } from './service';
+import { stopAnswer } from './stops';
+import { pageInput } from './page-schema';
 
 export type { AskResult } from './service';
 
@@ -57,6 +62,51 @@ export async function answerForAction(requestId: string): Promise<AskResult> {
 
 const perform = (work: () => Promise<string>) =>
   runAction(work, { area: 'agent' });
+
+/**
+ * WI-162 (audit U): Stop on the owner's question with this id. The running answer keeps what
+ * arrived, marked stopped, and its stream still brings it to the page.
+ */
+export async function stopAnswerAction(requestId: string) {
+  try {
+    return { ok: stopAnswer((await owner()).id, z.uuid().parse(requestId)) };
+  } catch (error) {
+    failure(error, 'agent', '');
+    return { ok: false };
+  }
+}
+
+/** WI-162 (audit F): what the drawer opens on; null when it cannot be read now. */
+export async function drawerStartAction(page: string | null) {
+  try {
+    return await drawerStart(await owner(), pageInput.parse(page) ?? null);
+  } catch (error) {
+    failure(error, 'agent', '');
+    return null;
+  }
+}
+
+/** WI-162 (audit R): what the page the drawer is open on shows, or null. */
+export async function pageAboutAction(page: string | null) {
+  try {
+    return await pageAbout(await owner(), pageInput.parse(page) ?? null);
+  } catch (error) {
+    failure(error, 'agent', '');
+    return null;
+  }
+}
+
+/** History's Rename (WI-162). */
+export async function renameConversationAction(_s: ActionState, f: FormData) {
+  return perform(async () => {
+    await renameConversation(
+      await owner(),
+      z.string().min(1).parse(f.get('id')),
+      f.get('title'),
+    );
+    return 'Renamed.';
+  });
+}
 
 export async function deleteConversationAction(_s: ActionState, f: FormData) {
   return perform(async () => {
@@ -136,7 +186,7 @@ export async function voiceSettingsAction(_s: ActionState, f: FormData) {
     });
     await setVoiceSettings(await owner(), v);
     return v.consent
-      ? 'Voice saved. The microphone shows in Ask Rumi.'
+      ? 'Voice saved. The microphone shows in Rumi.'
       : 'Voice saved. The microphone is hidden.';
   });
 }

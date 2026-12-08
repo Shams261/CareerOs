@@ -139,7 +139,7 @@ export function askCommand(query: string): Command | null {
 
 /** The places in the navigation and the pages beside them, always available. */
 export const PLACES: Command[] = [
-  ['/rumi', 'Ask Rumi', 'assistant chat ai'],
+  ['/rumi', 'Rumi', 'ask assistant chat ai'],
   ['/today', 'Home', 'today day agenda goals'],
   ['/calendar', 'Goal', 'plan week target calendar routines'],
   ['/roadmap', 'Roadmap', 'study revision'],

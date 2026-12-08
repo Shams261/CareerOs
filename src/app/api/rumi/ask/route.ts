@@ -35,6 +35,8 @@ export async function POST(request: Request) {
       page: pageInput,
       // WI-162 (audit L): the page's id for this question, so a repeat runs once.
       requestId: z.uuid().nullable().optional(),
+      // WI-162 (audit F): the roadmap item Explain it names; the server reads it for the owner.
+      item: z.string().min(1).max(40).nullable().optional(),
     })
     .safeParse(await request.json().catch(() => null));
   if (!parsed.success) return new Response(null, { status: 400 });
@@ -64,6 +66,7 @@ export async function POST(request: Request) {
         // WI-119: the answer as it is written; the stored answer still follows at the end.
         (e) => line('text' in e ? { delta: e.text } : { reset: true }),
         parsed.data.requestId ?? null,
+        parsed.data.item ?? null,
       );
       if (result.ok) {
         revalidatePath('/rumi');

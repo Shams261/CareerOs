@@ -21,11 +21,33 @@ import {
   type ToolName,
 } from './registry';
 import { PAGE, pagesFor } from './words';
+import { hhmm, weekdayDate } from '@/lib/time';
 
 /** The name the owner sees; code identifiers stay generic (`agent`). */
 
-/** ADR-024: owner messages, not model calls, count against these. */
-export const AGENT_RATE = { hour: 30, day: 100 } as const;
+/**
+ * ADR-024: answered owner messages, not model calls, count against these. WI-162 (D5): 60 an
+ * hour, 300 on the owner's day; a refused or failed question does not count.
+ */
+export const AGENT_RATE = { hour: 60, day: 300 } as const;
+
+/**
+ * The refusal at the limit (WI-162, audit H), or null under it. `hour` holds when each answer
+ * of the last hour was given, `day` how many the owner's day holds. The hour says when the
+ * next one is free: when the oldest answer that keeps the count at the limit leaves the hour.
+ */
+export function rateRefusal(hour: readonly Date[], day: number, zone: string) {
+  if (day >= AGENT_RATE.day)
+    return `${AGENT_RATE.day} messages today. ${AGENT_NAME} is back tomorrow.`;
+  if (hour.length < AGENT_RATE.hour) return null;
+  const sorted = [...hour].sort((a, b) => +a - +b);
+  const leaves = sorted[sorted.length - AGENT_RATE.hour];
+  return `${AGENT_RATE.hour} messages in the last hour. The next one is free at ${hhmm(new Date(+leaves + 3600_000), zone)}.`;
+}
+
+/** WI-162 (audit H): the line that takes the composer's place at the monthly limit. */
+export const capLine = (resetDay: string) =>
+  `Monthly AI limit reached. ${AGENT_NAME} returns on ${weekdayDate(resetDay)}.`;
 /** Model calls one owner message may take; the last is asked to answer without tools. */
 export const MAX_ROUNDS = 6;
 /** Stored messages sent with each request (the new one included). */

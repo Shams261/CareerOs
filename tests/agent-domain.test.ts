@@ -69,7 +69,8 @@ describe('the chat request (ADR-024)', () => {
     expect(chatReservation([])).toBeGreaterThanOrEqual(body.max_tokens * 0.5);
   });
   it('has the limits ADR-024 names', () => {
-    expect(AGENT_RATE).toEqual({ hour: 30, day: 100 });
+    // WI-162 (D5), on purpose: 60 an hour and 300 a day (were 30 and 100).
+    expect(AGENT_RATE).toEqual({ hour: 60, day: 300 });
     expect(MAX_ROUNDS).toBe(6);
     expect(HISTORY).toBe(12);
   });

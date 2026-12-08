@@ -248,6 +248,29 @@ export const readCut = (raw: unknown) =>
   !!raw &&
   typeof raw === 'object' &&
   (raw as Record<string, unknown>).cut === true;
+/**
+ * One stored message as the chat draws it (WI-162: one shape for the page and the drawer):
+ * its text, its cards and changes, its reads, and whether it was cut or stopped.
+ */
+export const messageView = (m: {
+  id: string;
+  role: 'USER' | 'ASSISTANT';
+  content: string;
+  metadata: unknown;
+}) => ({
+  id: m.id,
+  role: m.role,
+  content: m.content,
+  ...readMetadata(m.metadata),
+  tools: readTools(m.metadata),
+  cut: readCut(m.metadata),
+  stopped: readStopped(m.metadata),
+});
+/** WI-162 (audit U): the owner pressed Stop on this answer. */
+export const readStopped = (raw: unknown) =>
+  !!raw &&
+  typeof raw === 'object' &&
+  (raw as Record<string, unknown>).stopped === true;
 /** The ids an answer's reads returned (WI-102), for the answers after it. */
 export function readSeen(raw: unknown): string[] {
   const seen =

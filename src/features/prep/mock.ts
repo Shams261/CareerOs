@@ -22,7 +22,8 @@ import {
   type Fetcher,
 } from '@/features/ai/service';
 import { MODEL, PINNED_PROVIDER, PRICE } from '@/features/ai/domain';
-import { AGENT_RATE, PERSONA } from '@/features/agent/domain';
+import { PERSONA } from '@/features/agent/domain';
+import { checkRate } from '@/features/agent/service';
 import { AGENT_NAME } from '@/features/agent/constants';
 import { storedPrepDoc } from './domain';
 import {
@@ -127,18 +128,8 @@ export async function mockFeedback(
   if (answer.length < 10) throw new AiRefusal('Answer the question first.');
   await ready(user, cfg, now, fetcher, { requireEnabled: false });
   const conversationId = await locked(user.id, async (tx) => {
-    const sent = (since: Date) =>
-      tx.agentMessage.count({
-        where: { userId: user.id, role: 'USER', createdAt: { gte: since } },
-      });
-    const [hour, day] = await Promise.all([
-      sent(new Date(+now - 3600_000)),
-      sent(new Date(+now - 24 * 3600_000)),
-    ]);
-    if (hour >= AGENT_RATE.hour || day >= AGENT_RATE.day)
-      throw new AiRefusal(
-        `That is enough ${AGENT_NAME} for now. Try again in a while.`,
-      );
+    // Rumi's own limits, counted and worded once (WI-162).
+    await checkRate(tx, user, now);
     let id = input.conversationId;
     if (id) {
       const own = await tx.agentConversation.findFirst({

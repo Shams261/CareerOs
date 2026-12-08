@@ -413,7 +413,11 @@ export function SuggestionCard({
           {status === 'kept' ? (
             <>
               Kept.{' '}
-              <Link href="/settings#rumi" prefetch={false} {...linkProps()}>
+              <Link
+                href="/settings#rumi-memory"
+                prefetch={false}
+                {...linkProps()}
+              >
                 {AGENT_NAME} knows
               </Link>
             </>
@@ -656,7 +660,7 @@ export function KeptRows({ kept }: { kept: Kept[] }) {
           as="li"
           label={`${AGENT_NAME} knows`}
           detail={<q className={QUOTED}>{k.text}</q>}
-          link={{ href: '/settings#rumi', label: 'Settings' }}
+          link={{ href: '/settings#rumi-memory', label: 'Settings' }}
           undo={() => undoAction('remove-memory', { id: k.id })}
         />
       ))}

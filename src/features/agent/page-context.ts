@@ -10,7 +10,7 @@ import { isTestNamed } from '@/lib/test-data';
 import { dayKey, shortDate, hhmm } from '@/lib/time';
 import { confidenceWord } from '@/features/dsa/words';
 import type { ScheduleUser } from '@/server/lock';
-import type { PageRef, Place } from './page-domain';
+import type { About, PageRef, Place } from './page-domain';
 import { areasOf, type AreaFlags } from '@/features/areas/domain';
 import { DSA_ROADMAP_KEY } from '@/lib/item-href';
 import { stageWords } from '@/features/jobs/domain';
@@ -23,7 +23,8 @@ const PLACE_NAME: Record<Place, string> = {
   roadmap: PAGE.roadmap,
   practice: PAGE.practice,
   jobs: PAGE.jobs,
-  review: PAGE.progress,
+  progress: PAGE.progress,
+  review: `${PAGE.progress} (a closed week)`,
   other: 'another page',
 };
 
@@ -32,7 +33,7 @@ export async function readPage(
   user: ScheduleUser & Partial<AreaFlags>,
   ref: PageRef,
   now = new Date(),
-): Promise<{ line: string; ids: string[] }> {
+): Promise<{ line: string; ids: string[]; about?: About }> {
   const place = (p: Place) => ({
     line: `The owner opened you on ${PLACE_NAME[p]}.`,
     ids: [],
@@ -77,6 +78,9 @@ export async function readPage(
     return {
       line: `The owner opened you on a Practice problem; "this problem" means it: ${facts.join('; ')}.`,
       ids: [p.id],
+      about: {
+        label: `${p.title} · ${p.attemptsCount ? confidenceWord(p.confidence) : 'Not attempted'}`,
+      },
     };
   }
   if (ref.kind === 'application') {
@@ -120,6 +124,10 @@ export async function readPage(
     return {
       line: `The owner opened you on a job application; "this application" means it: ${facts.join('; ')}.`,
       ids: [a.id, ...a.rounds.map((r) => r.id)],
+      about: {
+        label: `${a.company} · ${stageWords(a.stage)}`,
+        upcoming: a.rounds.length > 0,
+      },
     };
   }
   const r = await db().roadmap.findFirst({
@@ -141,5 +149,6 @@ export async function readPage(
   return {
     line: `The owner opened you on a roadmap; "this roadmap" means it: "${r.title}" (roadmap id ${r.id}, ${r._count.items} items). Read it with get_roadmaps.`,
     ids: [r.id],
+    about: { label: r.title },
   };
 }

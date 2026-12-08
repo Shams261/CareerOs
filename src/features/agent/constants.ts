@@ -4,6 +4,8 @@ export { AGENT_NAME } from '@/lib/rumi';
 export const MESSAGE_MAX = 2000;
 /** WI-162 (audit A): under an answer that did not finish, and the message its button sends. */
 export const CUT_SHORT = 'Cut short.';
+/** WI-162 (audit U): under an answer the owner stopped. */
+export const STOPPED = 'Stopped.';
 export const CONTINUE_TEXT = 'Continue from where you stopped.';
 /** WI-162: a model call that returned no text and no tool call. */
 export const RAN_OUT = 'The answer ran out before it began. Try again.';

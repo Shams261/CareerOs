@@ -6,7 +6,19 @@
  */
 
 export type Place =
-  'today' | 'plan' | 'roadmap' | 'practice' | 'jobs' | 'review' | 'other';
+  | 'today'
+  | 'plan'
+  | 'roadmap'
+  | 'practice'
+  | 'jobs'
+  | 'progress'
+  | 'review'
+  | 'other';
+/**
+ * WI-162 (audit R): what the drawer says it is looking at ("About: Clipboard Health ·
+ * Applied"), and the record's state its questions follow.
+ */
+export type About = { label: string; upcoming?: boolean };
 export type PageRef =
   | { kind: 'problem'; id: string }
   | { kind: 'application'; id: string }
@@ -21,8 +33,8 @@ const PLACES: Record<string, Place> = {
   dsa: 'practice',
   jobs: 'jobs',
   review: 'review',
-  // WI-157: the week is closed on Progress; its questions are the review's.
-  progress: 'review',
+  // WI-157: the week is closed on Progress, which has questions of its own (WI-162).
+  progress: 'progress',
 };
 /** "/dsa/abc…" is a problem, "/jobs/abc…" (and its prep pages) an application, "/roadmap/abc…" a roadmap. */
 export function pageRef(path: string | null | undefined): PageRef {
@@ -72,6 +84,12 @@ const BY_PLACE: Record<Place, readonly string[]> = {
     'How is my interview prep going?',
     'Plan interview prep for this week',
   ],
+  progress: [
+    'How is my week going?',
+    'Sum up my week in two lines',
+    'What did I study least this week?',
+    'Plan next week for me, starting Monday',
+  ],
   review: [
     'Sum up my week in two lines',
     'What did I study least this week?',
@@ -85,8 +103,21 @@ const BY_PLACE: Record<Place, readonly string[]> = {
     'Wrap up my week',
   ],
 };
-/** Four questions for the page Rumi is opened on; a record's own page leads with it. */
-export function promptsFor(ref: PageRef): readonly string[] {
+/**
+ * Four questions for the page Rumi is opened on; a record's own page leads with it, and they
+ * follow its state (WI-162): an application with no interview to come is not asked about one.
+ */
+export function promptsFor(
+  ref: PageRef,
+  about: About | null = null,
+): readonly string[] {
+  if (ref.kind === 'application' && about && !about.upcoming)
+    return [
+      'What should I do next for this application?',
+      'Write my follow-up step',
+      ...BY_PLACE.jobs.slice(0, 1),
+      'How is my interview prep going?',
+    ];
   if (ref.kind === 'problem')
     return [
       'Give me a hint for this problem, without the code',

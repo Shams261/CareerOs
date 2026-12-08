@@ -40,6 +40,3 @@ export function studyWithRumi(request: StudyRequest) {
   window.dispatchEvent(new CustomEvent(STUDY_EVENT, { detail: request }));
   return true;
 }
-/** The question Explain it sends: the item's title and what it covers. */
-export const explainQuestion = (item: StudyRequest['item']) =>
-  `Explain ${item.title}${item.scope ? ` (${item.scope.replace(/\s+/g, ' ').trim().slice(0, 300)})` : ''} the way you would to someone preparing for an interview, with an example.`;

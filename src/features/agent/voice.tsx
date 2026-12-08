@@ -11,7 +11,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { AudioLines, Mic, MicOff, Square } from 'lucide-react';
+import { AudioLines, Mic, Square } from 'lucide-react';
 import {
   recognitionSupported,
   speechSupported,
@@ -159,14 +159,12 @@ export function MicButton({
       className={MIC}
       data-on={listening ? 'true' : undefined}
       aria-pressed={listening}
-      aria-label={listening ? 'Stop listening' : 'Speak your question'}
+      aria-label={listening ? 'Stop listening' : 'Dictate'}
+      title={listening ? 'Stop listening' : 'Dictate'}
       onClick={onClick}
     >
-      {listening ? (
-        <MicOff size={18} aria-hidden="true" />
-      ) : (
-        <Mic size={18} aria-hidden="true" />
-      )}
+      {/* WI-162 (UX-6): the same microphone while it listens, filled, with its ring. */}
+      <Mic size={18} aria-hidden="true" />
     </button>
   );
 }
@@ -295,6 +293,7 @@ export function TalkButton({
       data-on={on ? 'true' : undefined}
       aria-pressed={on}
       aria-label={on ? 'Stop talking' : `Talk with ${AGENT_NAME}`}
+      title={on ? 'Stop talking' : `Talk with ${AGENT_NAME}`}
       onClick={onClick}
     >
       <AudioLines size={18} aria-hidden="true" />

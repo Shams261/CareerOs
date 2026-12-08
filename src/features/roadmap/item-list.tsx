@@ -891,10 +891,30 @@ function RowBody({
             </div>
           )}
           <MoreMenu label={`More for ${r.title}`} className={ICON_ACTION}>
+            {/* WI-162 (audit F): Rumi's study tools straight in the menu, no middle panel. */}
             {rumi.length > 0 && (
-              <PanelButton panel={`item-rumi:${r.id}`} className={MENU_ITEM}>
-                Ask {AGENT_NAME}
-              </PanelButton>
+              <div
+                role="group"
+                aria-label={AGENT_NAME}
+                className="grid border-b border-b-divider pb-1"
+              >
+                <span
+                  className="px-3 pt-1.5 pb-0.5 text-[11px] font-semibold tracking-[0.06em] text-meta uppercase"
+                  aria-hidden="true"
+                >
+                  {AGENT_NAME}
+                </span>
+                {rumi.map(([kind, label]) => (
+                  <button
+                    type="button"
+                    key={kind}
+                    className={MENU_ITEM}
+                    onClick={() => study(r, kind)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             )}
             {!done && !r.problem && days.length > 0 && (
               <PanelButton panel={`item-week:${r.id}`} className={MENU_ITEM}>
@@ -924,7 +944,7 @@ function RowBody({
           </MoreMenu>
         </div>
       </div>
-      {/* The command bar's Grill me and Listen press these (`#week-item-… [data-grill-open]`). */}
+      {/* The command bar's Quiz me and Listen press these (`#week-item-… [data-grill-open]`). */}
       {grill && (
         <span hidden>
           {r.grillable && (
@@ -1003,29 +1023,6 @@ function RowBody({
         <div id={`week-item-cards-${r.id}`} hidden={!kept}>
           {kept && <KeptCards r={r} />}
         </div>
-      )}
-      {rumi.length > 0 && (
-        <SidePanel
-          id={`item-rumi:${r.id}`}
-          title={`Ask ${AGENT_NAME} about ${r.title}`}
-          variant="modal"
-        >
-          <div className="grid gap-2">
-            {rumi.map(([kind, label]) => (
-              <button
-                type="button"
-                key={kind}
-                {...buttonProps({ variant: 'secondary' }, 'justify-start')}
-                onClick={() => {
-                  closePanel();
-                  study(r, kind);
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </SidePanel>
       )}
     </>
   );

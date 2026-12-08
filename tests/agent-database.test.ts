@@ -24,7 +24,11 @@ import {
 } from '../src/features/agent/service';
 import { grill } from '../src/features/ai/service';
 import { ENDPOINT, MODEL } from '../src/features/ai/domain';
-import { TOOL_NAMES, type ToolName } from '../src/features/agent/domain';
+import {
+  AGENT_RATE,
+  TOOL_NAMES,
+  type ToolName,
+} from '../src/features/agent/domain';
 import { localInstant } from '../src/lib/time';
 import { exportOwnerData } from '../src/server/export';
 
@@ -560,19 +564,34 @@ describe.skipIf(!url)('Ask Rumi (PostgreSQL)', () => {
     const conv = await prisma.agentConversation.create({
       data: { userId: user.id, title: 'Earlier' },
     });
+    // WI-162 (audit H), on purpose: the hour's whole allowance is answered questions (a failed
+    // one does not count), filled from the constant; the refusal names when the next is free.
     await prisma.agentMessage.createMany({
-      data: Array.from({ length: 30 }, (_, i) => ({
-        conversationId: conv.id,
-        userId: user.id,
-        role: 'USER' as const,
-        content: `earlier ${i}`,
-        createdAt: new Date(+now - 10 * 60_000),
-      })),
+      data: Array.from({ length: AGENT_RATE.hour }, (_, i) => [
+        {
+          conversationId: conv.id,
+          userId: user.id,
+          role: 'USER' as const,
+          content: `earlier ${i}`,
+          createdAt: new Date(+now - 10 * 60_000),
+        },
+        {
+          conversationId: conv.id,
+          userId: user.id,
+          role: 'ASSISTANT' as const,
+          content: `answer ${i}`,
+          createdAt: new Date(+now - 10 * 60_000 + 1000),
+        },
+      ]).flat(),
     });
     const r = fakeRouter([]);
     await expect(
       sendMessage(user, { text: 'One more?' }, now, r.fetcher),
-    ).rejects.toThrow(/enough Rumi for now/);
+    ).rejects.toThrow(
+      new RegExp(
+        `^${AGENT_RATE.hour} messages in the last hour\\. The next one is free at \\d\\d:\\d\\d\\.$`,
+      ),
+    );
     expect(r.chats()).toHaveLength(0);
     // Sixty chat calls in the ledger do not use up Grill Me's 20 an hour.
     await prisma.aiUsage.createMany({

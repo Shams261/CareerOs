@@ -269,6 +269,7 @@ export async function callModel({
   perFeatureDay,
   guard,
   onStream,
+  signal,
 }: {
   user: ScheduleUser;
   cfg: AiConfig;
@@ -290,6 +291,8 @@ export async function callModel({
   guard?: (tx: Prisma.TransactionClient) => Promise<void>;
   /** WI-119: stream the answer and hand on its text as it is written. */
   onStream?: (e: StreamEvent) => void;
+  /** WI-162 (audit U): the owner's Stop; what arrived before it is kept, ended "Stopped". */
+  signal?: AbortSignal;
 }) {
   const usage = await locked(user.id, async (tx) => {
     if (guard) await guard(tx);
@@ -356,7 +359,10 @@ export async function callModel({
       body: JSON.stringify(
         onStream ? { ...(body as object), stream: true } : body,
       ),
-      signal: clock?.signal ?? AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.any([
+        clock?.signal ?? AbortSignal.timeout(TIMEOUT_MS),
+        ...(signal ? [signal] : []),
+      ]),
     });
     if (!res.ok) throw new AiUnavailable(`HTTP ${res.status}`);
     if (onStream && res.body) {
@@ -392,9 +398,10 @@ export async function callModel({
           choices: [
             {
               ...partial.choices![0],
-              finish_reason:
-                clock?.reason ??
-                (error instanceof Error ? error.name : 'StreamError'),
+              finish_reason: signal?.aborted
+                ? 'Stopped'
+                : (clock?.reason ??
+                  (error instanceof Error ? error.name : 'StreamError')),
             },
           ],
         };
@@ -404,7 +411,9 @@ export async function callModel({
     clock?.done();
     // WI-162: a streamed call stopped by its clock may still have been billed, and its usage
     // line never came: the reservation is kept and the failure says so (ARCH-12).
-    const timedOut = !!clock?.reason;
+    // The owner's Stop is the same: the call may have been billed before it was stopped.
+    const stopped = !!signal?.aborted;
+    const timedOut = !!clock?.reason || stopped;
     await settle(usage.id, {
       outcome: 'FAILED',
       costMicros: timedOut ? reserve : 0,
@@ -412,11 +421,13 @@ export async function callModel({
       // "HTTP 404" from the check above, else the error's class ("TimeoutError", or the
       // stream clock that ran out: "NoFirstChunk NoUsage").
       failure: (
-        (error instanceof AiUnavailable
-          ? error.message
-          : error instanceof Error
-            ? error.name
-            : 'Error') + (timedOut ? ' NoUsage' : '')
+        (stopped
+          ? 'Stopped'
+          : error instanceof AiUnavailable
+            ? error.message
+            : error instanceof Error
+              ? error.name
+              : 'Error') + (timedOut ? ' NoUsage' : '')
       ).slice(0, 60),
     });
     console.error(

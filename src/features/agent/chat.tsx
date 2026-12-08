@@ -2,19 +2,33 @@
 import Link from 'next/link';
 import { StudyCard } from './study-card';
 import type { StudyRequest } from '@/lib/rumi';
-import { pageRef, promptsFor } from './page-domain';
-import { RumiPose } from './pose';
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { pageRef, promptsFor, type About } from './page-domain';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useTransition,
+} from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowUp } from 'lucide-react';
+import { ArrowDown, ArrowUp, Square, X } from 'lucide-react';
+import { MoreMenu } from '@/components/more-menu';
 import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
 import {
   answerForAction,
   deleteConversationAction,
+  renameConversationAction,
+  stopAnswerAction,
   type AskResult,
 } from './actions';
-import { ASK_EVENT, ASK_KEY, PREFILL_EVENT, PREFILL_KEY } from './events';
+import {
+  ASK_EVENT,
+  ASK_ITEM_KEY,
+  ASK_KEY,
+  PREFILL_EVENT,
+  PREFILL_KEY,
+} from './events';
 import {
   ActionRows,
   KeptRows,
@@ -47,6 +61,7 @@ import {
   NOT_SENT,
   RAN_OUT,
   STILL_ANSWERING,
+  STOPPED,
 } from '@/features/agent/constants';
 import {
   readingLine,
@@ -57,14 +72,20 @@ import {
 import { AGENT_NAME } from '@/features/agent/constants';
 import { ASK_PLACEHOLDER } from '@/features/agent/words';
 import { RumiMark } from './mark';
-import { cn } from '@/lib/utils';
 import { plural } from '@/lib/copy';
 import { buttonProps, linkProps } from '@/components/ui/button-class';
-import { FORM_MESSAGE, UNDO_LINK, ui } from '@/components/ui/classes';
+import {
+  FORM_MESSAGE,
+  MENU_ITEM,
+  MENU_ITEM_DANGER,
+  UNDO_LINK,
+  ui,
+} from '@/components/ui/classes';
 
-// The chat as a card on Rumi's page; in the drawer it fills the sheet and its log scrolls.
+// One layout on Rumi's page and in the drawer (WI-162): a column whose log scrolls and whose
+// composer stays at its foot; on the page it is a card that fills the screen's height.
 const CHAT_PAGE =
-  'grid min-w-0 gap-3.5 rounded-lg border border-border bg-surface p-6 [box-shadow:var(--shadow-sm)] max-[901px]:p-4';
+  'flex h-full min-h-0 min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface p-5 [box-shadow:var(--shadow-sm)] phone:rounded-none phone:border-x-0 phone:p-3 phone:[box-shadow:none]';
 const CHAT_DRAWER =
   'flex min-h-0 min-w-0 flex-1 flex-col gap-3.5 bg-surface px-4 pt-3 pb-4';
 // The delete question on one line: the form's fieldset holds its parts.
@@ -97,6 +118,8 @@ type Message = {
   tools?: string[];
   /** WI-162: the answer did not finish. */
   cut?: boolean;
+  /** WI-162 (audit U): the owner pressed Stop. */
+  stopped?: boolean;
 };
 
 /**
@@ -122,6 +145,8 @@ function askStreaming(
   onText: (e: { delta?: string; reset?: boolean }) => void = () => {},
   /** WI-162 (audit L): this question's id, so a repeat runs once. */
   requestId: string | null = null,
+  /** WI-162 (audit F): the roadmap item Explain it names. */
+  item: string | null = null,
 ): Promise<Asked> {
   // The stream broke before its answer: the page reads back what the server finished.
   const failed: Asked = {
@@ -134,7 +159,14 @@ function askStreaming(
       const response = await fetch('/api/rumi/ask', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ conversationId, text, voice, page, requestId }),
+        body: JSON.stringify({
+          conversationId,
+          text,
+          voice,
+          page,
+          requestId,
+          item,
+        }),
       }).catch(() => null);
       if (!response?.ok || !response.body) return resolve(failed);
       const reader = response.body.getReader();
@@ -294,10 +326,29 @@ function RumiText({ text }: { text: string }) {
   );
 }
 
+/** The owner's question at the top of the log, and the room below it while Rumi writes. */
+const QUESTION_GAP = 8;
+const plainText = (text: string) =>
+  renderText(text)
+    .flatMap((b) =>
+      b.type === 'code'
+        ? []
+        : b.type === 'p'
+          ? [b.spans.map((s) => s.text).join('')]
+          : b.items.map((i) => i.map((s) => s.text).join('')),
+    )
+    .join(' ');
+const finePointer = () =>
+  typeof window !== 'undefined' &&
+  window.matchMedia?.('(pointer: fine)').matches;
+
 /**
- * Ask Rumi (WI-040): the conversation, the composer and the suggested questions. Every send
- * is one server action; the answer is stored with the conversation and shown here. The page
- * keys this by conversation, so choosing another one starts it afresh.
+ * Rumi (WI-040; one chat since WI-162, Part 5): the conversation, the composer and the
+ * suggested questions, the same on /rumi and in the drawer. The log scrolls and the composer
+ * stays in view. A sent question goes to the top of the log and the view is left alone while
+ * the answer is written ("New text below" when it runs past the fold). While Rumi writes, Send
+ * is Stop. The chat stays mounted when its first answer gives it an id, so typed text and focus
+ * survive; another conversation chosen from History resets it.
  */
 export function RumiChat({
   conversationId,
@@ -305,17 +356,18 @@ export function RumiChat({
   initial,
   budget: initialBudget,
   nearCap: initialNear = false,
+  capped: initialCapped = null,
   today,
   drawer = false,
   voice: voiceInitial,
   page = null,
+  about = null,
+  onDropAbout,
   study = null,
   onStudyClose,
-  brief = null,
   sees = 'goals, study, practice and jobs',
+  onBusy,
 }: {
-  /** WI-150: the streak and the week as one line, shown before the first question. */
-  brief?: string | null;
   /** WI-153: what Rumi reads, naming only the areas that are on (`rumiReads`). */
   sees?: string;
   conversationId: string | null;
@@ -324,6 +376,8 @@ export function RumiChat({
   budget: string;
   /** The month's spend shows only near the cap; Settings always has it (WI-060). */
   nearCap?: boolean;
+  /** WI-162 (audit H): the monthly limit's line, which replaces the composer. */
+  capped?: string | null;
   /** The owner's today, so a plan for today reads "Today". */
   today: string;
   /** In the drawer (WI-060) the page and its address stay as they are. */
@@ -332,34 +386,76 @@ export function RumiChat({
   voice?: VoiceState | null;
   /** WI-117: the page the drawer is open on, for its record and its questions. */
   page?: string | null;
-  /** WI-144: Grill me or Read it to me from a roadmap item, as a card in the chat. */
+  /** WI-162 (audit R): the record the page shows, said once under the drawer's header. */
+  about?: About | null;
+  /** The × beside it: talk without the page for this conversation. */
+  onDropAbout?: () => void;
+  /** WI-144: Quiz me or Read it to me from a roadmap item, as a card in the chat. */
   study?: StudyRequest | null;
   onStudyClose?: () => void;
+  /** WI-162 (audit U): whether an answer is being written, for the round button's dot. */
+  onBusy?: (busy: boolean) => void;
 }) {
   const router = useRouter();
   const [messages, setMessages] = useState(initial);
   const [current, setCurrent] = useState(conversationId);
+  const [seenId, setSeenId] = useState(conversationId);
   const [text, setText] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  // WI-162: the question whose answer ran out before it began, for Try again.
-  const [retry, setRetry] = useState<string | null>(null);
+  // A refusal: the question is back in the composer and nothing looks sent (WI-162, audit H).
+  const [refusal, setRefusal] = useState<string | null>(null);
+  // A question that was not answered: marked on its bubble, with Try again when it can be.
+  const [failure, setFailure] = useState<{
+    question: string;
+    message: string;
+  } | null>(null);
   // WI-162 (audit L): the same question is still being answered by its first run.
   const [waiting, setWaiting] = useState(false);
   const [budget, setBudget] = useState(initialBudget);
   const [near, setNear] = useState(initialNear);
-  const [pending, start] = useTransition();
+  const [capped, setCapped] = useState(initialCapped);
+  // One question at a time; the page's refresh after it never blocks the next (PM-9).
+  const [asking, setAsking] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  const [, startRefresh] = useTransition();
   // WI-119: the answer as it is being written, until the stored one replaces it.
   const [draft, setDraft] = useState('');
   const [reads, setReads] = useState<string[]>([]);
+  const [renaming, setRenaming] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  // A refresh (after Add to plan, or Undo) brings the stored cards; keep any question in flight.
+  // The finished answer, said once to a screen reader; never the growing draft.
+  const [announce, setAnnounce] = useState('');
+  // The question just sent, kept at the top of the log; the room below it lets it get there.
+  const [anchor, setAnchor] = useState<string | null>(null);
+  const [room, setRoom] = useState(0);
+  // A refresh (after a card's press, or Undo) brings the stored cards; keep a question in flight.
   const [seenInitial, setSeenInitial] = useState(initial);
-  // The drawer has no stored copy to take: a page refresh must not clear it (WI-060).
-  if (!drawer && initial !== seenInitial && !pending) {
+  if (conversationId !== seenId) {
+    // Another conversation was chosen (History, New conversation): start from it. The one this
+    // chat just opened arrives here too, and changes nothing.
+    setSeenId(conversationId);
+    if (conversationId !== current) {
+      setCurrent(conversationId);
+      setMessages(initial);
+      setSeenInitial(initial);
+      setFailure(null);
+      setRefusal(null);
+      setDraft('');
+      setConfirmDelete(false);
+      setRenaming(false);
+      setAnchor(null);
+      setRoom(0);
+    }
+  } else if (!drawer && initial !== seenInitial && !asking) {
+    // The drawer has no stored copy to take: a page refresh must not clear it (WI-060).
     setSeenInitial(initial);
     setMessages(initial);
   }
+  useEffect(() => {
+    onBusy?.(asking);
+  }, [asking, onBusy]);
+  const log = useRef<HTMLDivElement>(null);
   const end = useRef<HTMLDivElement>(null);
+  const requestRef = useRef<string | null>(null);
   const voice = useVoiceState(voiceInitial);
   const canDictate = useCanDictate();
   const canSpeak = useCanSpeak();
@@ -372,12 +468,64 @@ export function RumiChat({
   // Talk (WI-142) sends through the latest `send`, set after it is defined below.
   const sendRef = useRef<(text: string) => void>(() => undefined);
   const talk = useTalk({ composer: mic, reader, send: sendRef, text });
+  const input = useRef<HTMLTextAreaElement>(null);
 
-  const send = (raw: string) => {
+  // ---- the scroll rule (WI-162, UX-2) ----
+  const [below, setBelow] = useState(false);
+  const toTop = useRef(false);
+  const checkBelow = () => {
+    const l = log.current;
+    const e = end.current;
+    if (!l || !e) return;
+    setBelow(e.offsetTop > l.scrollTop + l.clientHeight + 4);
+  };
+  const fit = () => {
+    const l = log.current;
+    const e = end.current;
+    const q = anchor
+      ? l?.querySelector<HTMLElement>(`[data-msg="${anchor}"]`)
+      : null;
+    if (!l || !e || !q) return;
+    setRoom(Math.max(0, l.clientHeight - (e.offsetTop - q.offsetTop)));
+  };
+  useLayoutEffect(() => {
+    fit();
+    const l = log.current;
+    const q = anchor
+      ? l?.querySelector<HTMLElement>(`[data-msg="${anchor}"]`)
+      : null;
+    // The question goes to the top once the room below it is drawn (the next pass).
+    const target = q ? Math.max(0, q.offsetTop - QUESTION_GAP) : 0;
+    if (toTop.current && l && q && l.scrollHeight - l.clientHeight >= target) {
+      toTop.current = false;
+      l.scrollTop = target;
+    }
+    checkBelow();
+    // fit and checkBelow read the log as it is now drawn.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [anchor, draft, messages, asking, failure, room]);
+  // A conversation opens on its latest message.
+  useLayoutEffect(() => {
+    const l = log.current;
+    if (l) l.scrollTop = l.scrollHeight;
+  }, [seenId]);
+  // On a laptop the composer takes the keys at once (on a phone that would open the keyboard).
+  useEffect(() => {
+    if (!drawer && finePointer()) input.current?.focus({ preventScroll: true });
+  }, [drawer]);
+
+  const send = (raw: string, item: string | null = null) => {
     const question = raw.trim();
-    if (!question || pending) return;
-    setError(null);
-    setRetry(null);
+    if (!question || asking) return;
+    setRefusal(null);
+    if (failure) {
+      // A question that was not answered makes way; one never sent is not kept.
+      const old = failure.question;
+      setMessages((m) =>
+        m.filter((x) => !(x.id.startsWith('local-') && x.content === old)),
+      );
+      setFailure(null);
+    }
     setText('');
     if (mic.listening) mic.cancel();
     reader.stop();
@@ -387,85 +535,120 @@ export function RumiChat({
       role: 'USER',
       content: question,
     };
+    const typedHere = document.activeElement === input.current;
     setMessages((m) => [...m, local]);
+    toTop.current = true;
+    setAnchor(local.id);
     setReads([]);
     setDraft('');
+    setAsking(true);
+    setStopping(false);
+    setAnnounce(`${AGENT_NAME} is answering`);
     // One id per question: a repeat of this request never runs it twice (WI-162).
     const requestId = crypto.randomUUID();
-    start(async () => {
-      let result: Asked = await askStreaming(
-        current,
-        question,
-        (tool) => setReads((r) => [...r, tool]),
-        (messageId, items) => {
-          setMessages((m) =>
-            m.map((x) => (x.id === messageId ? { ...x, kept: items } : x)),
-          );
-          // The stored answer carries them too; a refresh in flight must not drop them.
-          router.refresh();
-        },
-        spoken,
-        page,
-        (e) => setDraft((d) => (e.reset ? '' : d + (e.delta ?? ''))),
-        requestId,
-      );
-      // WI-162 (audit L): when the stream broke, what the server finished is shown, not hidden;
-      // while the question is still being answered, the page waits for that answer.
-      const readBack = () =>
-        answerForAction(requestId).catch((): Asked => ({
-          ok: false,
-          message: NOT_SENT,
-          retry: true,
-        }));
-      if (!result.ok && result.lost) result = await readBack();
-      for (let n = 0; !result.ok && result.pending && n < WAITS; n++) {
-        setWaiting(true);
-        await new Promise((r) => setTimeout(r, WAIT_MS));
-        result = await readBack();
-      }
-      setWaiting(false);
-      if (!result.ok && result.pending)
-        result = { ...result, pending: false, retry: true, message: RAN_OUT };
-      setDraft('');
-      if (result.budget) setBudget(result.budget);
-      if (result.nearCap !== undefined) setNear(result.nearCap);
-      if (!result.ok) {
-        setError(result.message);
-        // The question is stored in its conversation: Try again asks there (WI-162).
-        if (result.retry) {
-          setRetry(question);
-          if (result.conversationId) setCurrent(result.conversationId);
+    requestRef.current = requestId;
+    const putBack = () => {
+      setMessages((m) => m.filter((x) => x.id !== local.id));
+      setText((t) => t || question);
+    };
+    void (async () => {
+      try {
+        let result: Asked = await askStreaming(
+          current,
+          question,
+          (tool) => setReads((r) => [...r, tool]),
+          (messageId, items) => {
+            setMessages((m) =>
+              m.map((x) => (x.id === messageId ? { ...x, kept: items } : x)),
+            );
+            // The stored answer carries them too; a refresh in flight must not drop them.
+            startRefresh(() => router.refresh());
+          },
+          spoken,
+          page,
+          (e) => setDraft((d) => (e.reset ? '' : d + (e.delta ?? ''))),
+          requestId,
+          item,
+        );
+        // WI-162 (audit L): when the stream broke, what the server finished is shown, not
+        // hidden; while the question is still being answered, the page waits for that answer.
+        const readBack = () =>
+          answerForAction(requestId).catch((): Asked => ({
+            ok: false,
+            message: NOT_SENT,
+            retry: true,
+          }));
+        if (!result.ok && result.lost) result = await readBack();
+        for (let n = 0; !result.ok && result.pending && n < WAITS; n++) {
+          setWaiting(true);
+          await new Promise((r) => setTimeout(r, WAIT_MS));
+          result = await readBack();
         }
-        talk.failed();
-        return;
-      }
-      setMessages((m) => [...m, { ...result.reply, role: 'ASSISTANT' }]);
-      // Talk reads every reply and listens again (WI-142); otherwise the setting decides.
-      // A first answer on /rumi opens its conversation's page, which mounts this anew: the
-      // answer waits in the tab for it.
-      const moving = result.conversationId !== current && !drawer;
-      if (talk.on() && moving) {
-        try {
-          sessionStorage.setItem(TALK_RESUME_KEY, result.reply.content);
-        } catch {
+        setWaiting(false);
+        if (!result.ok && result.pending)
+          result = { ...result, pending: false, retry: true, message: RAN_OUT };
+        setDraft('');
+        if (result.budget) setBudget(result.budget);
+        if (result.nearCap !== undefined) setNear(result.nearCap);
+        if (!result.ok) {
+          setAnnounce(result.message);
+          if (result.capped) {
+            setCapped(result.capped);
+            putBack();
+          } else if (result.retry) {
+            // The question is stored in its conversation: Try again asks there (WI-162).
+            setFailure({ question, message: result.message });
+            if (result.conversationId) setCurrent(result.conversationId);
+          } else {
+            putBack();
+            setRefusal(result.message);
+          }
           talk.failed();
+          return;
         }
-      } else if (talk.on()) talk.replied(result.reply.content);
-      else reader.read(result.reply.content);
-      if (result.conversationId !== current) setCurrent(result.conversationId);
-      // The page's address follows the conversation it opened with (also after Try again).
-      if (!drawer && result.conversationId !== conversationId)
-        router.replace(`/rumi?c=${result.conversationId}`, {
-          scroll: false,
-        });
-      router.refresh();
-    });
+        setMessages((m) => [...m, { ...result.reply, role: 'ASSISTANT' }]);
+        setAnnounce(
+          `${AGENT_NAME} answered: ${plainText(result.reply.content).slice(0, 400)}`,
+        );
+        // Talk reads every reply and listens again (WI-142); otherwise the setting decides.
+        if (talk.on()) talk.replied(result.reply.content);
+        else reader.read(result.reply.content);
+        if (result.conversationId !== current)
+          setCurrent(result.conversationId);
+        // The page's address follows the conversation; the chat stays as it is (WI-162).
+        if (!drawer && result.conversationId !== conversationId)
+          router.replace(`/rumi?c=${result.conversationId}`, {
+            scroll: false,
+          });
+        startRefresh(() => router.refresh());
+      } finally {
+        setAsking(false);
+        setStopping(false);
+        requestRef.current = null;
+        // The next question can follow at once, from the keyboard too.
+        if (typedHere || finePointer())
+          setTimeout(() => input.current?.focus({ preventScroll: true }), 0);
+      }
+    })();
+  };
+
+  // WI-162 (audit U): Stop reaches this question's run; its stream then brings what arrived.
+  const stop = async () => {
+    const id = requestRef.current;
+    if (!id || stopping) return;
+    setStopping(true);
+    const r = await stopAnswerAction(id).catch(() => ({ ok: false }));
+    if (!r.ok) {
+      // Pressed before the run was registered: once more, a moment later.
+      await new Promise((ok) => setTimeout(ok, 500));
+      await stopAnswerAction(id).catch(() => null);
+    }
   };
 
   useEffect(() => {
     sendRef.current = send;
   });
-  // Talk carried over from /rumi to the conversation it started (WI-142).
+  // Talk carried over from an earlier /rumi page to this one (WI-142).
   const latestTalk = useRef(talk);
   useEffect(() => {
     latestTalk.current = talk;
@@ -481,20 +664,23 @@ export function RumiChat({
     if (reply) latestTalk.current.resume(reply);
   }, []);
 
-  // "Ask Rumi · …" from the command bar, Rumi noticed or Plan with Rumi: on arrival, or while
-  // already here. The listener reads the latest render (WI-062): the drawer stays mounted across
-  // pages, so a handover must continue the open conversation, and one that arrives while an
-  // answer is coming waits in storage until it is done.
+  // "Ask Rumi · …" from the command bar, Rumi noticed, Plan with Rumi or Explain it: on
+  // arrival, or while already here. The listener reads the latest render (WI-062): the drawer
+  // stays mounted across pages, so a handover continues the open conversation, and one that
+  // arrives while an answer is coming waits in storage until it is done.
   const take = () => {
-    if (pending) return;
+    if (asking) return;
     let q: string | null = null;
+    let item: string | null = null;
     try {
       q = sessionStorage.getItem(ASK_KEY);
+      item = sessionStorage.getItem(ASK_ITEM_KEY);
       sessionStorage.removeItem(ASK_KEY);
+      sessionStorage.removeItem(ASK_ITEM_KEY);
     } catch {
       q = null;
     }
-    if (q) send(q);
+    if (q) send(q, item);
   };
   const latestTake = useRef(take);
   useEffect(() => {
@@ -507,10 +693,9 @@ export function RumiChat({
   }, []);
   // On arrival, and again once an answer finishes, in case a question waited.
   useEffect(() => {
-    if (!pending) latestTake.current();
-  }, [pending]);
+    if (!asking) latestTake.current();
+  }, [asking]);
   // Reply on one of Rumi's lines (WI-101): the words land in the composer, nothing is sent.
-  const input = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     const fill = () => {
       let q: string | null = null;
@@ -534,297 +719,442 @@ export function RumiChat({
     return () => window.removeEventListener(PREFILL_EVENT, fill);
   }, []);
 
-  useEffect(() => {
-    end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
-  }, [messages.length, pending]);
+  // The failed question's bubble: the last one, when it is that question; else one of its own.
+  const last = messages.at(-1);
+  const failedOnLast =
+    !!failure && last?.role === 'USER' && last.content === failure.question;
+  const failureLine = failure && (
+    <p className="m-0 flex flex-wrap items-center gap-2 text-[13px] text-danger-text">
+      {failure.message}
+      <button
+        type="button"
+        {...buttonProps(
+          { variant: 'secondary', size: 'small' },
+          'phone:min-h-11',
+        )}
+        disabled={asking}
+        onClick={() => {
+          const question = failure.question;
+          // The question goes again; its first bubble makes way for the new one.
+          setMessages((m) =>
+            m.at(-1)?.role === 'USER' && m.at(-1)?.content === question
+              ? m.slice(0, -1)
+              : m,
+          );
+          setFailure(null);
+          send(question);
+        }}
+      >
+        Try again
+      </button>
+    </p>
+  );
 
   return (
     <section
       className={drawer ? CHAT_DRAWER : CHAT_PAGE}
-      aria-label={title ?? `Ask ${AGENT_NAME}`}
+      aria-label={title ?? AGENT_NAME}
     >
+      {drawer && about && (
+        <p className="m-0 -mt-1 flex items-center gap-1 text-[13px] text-ink-2">
+          <span className="min-w-0 truncate">About: {about.label}</span>
+          <button
+            type="button"
+            className="inline-grid size-6 shrink-0 cursor-pointer place-items-center rounded-pill text-meta hover:bg-surface-2 phone:size-11"
+            aria-label={`Talk without ${about.label}`}
+            onClick={onDropAbout}
+          >
+            <X size={14} aria-hidden="true" />
+          </button>
+        </p>
+      )}
       {current && (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          {drawer ? (
-            <a {...linkProps()} href={`/rumi?c=${current}`}>
-              Open full page
-            </a>
-          ) : (
-            <h2 className="m-0 text-[17px] [overflow-wrap:anywhere]">
-              {title ?? 'New conversation'}
-            </h2>
-          )}
-          {confirmDelete ? (
+        <div className="flex min-w-0 items-center justify-between gap-x-3 gap-y-2">
+          {renaming ? (
             <ActionForm
-              action={deleteConversationAction}
-              className={CONFIRM}
+              action={renameConversationAction}
+              label="Rename this conversation"
+              className="flex min-w-0 flex-1 flex-wrap items-center gap-2"
               onSuccess={() => {
-                if (!drawer) return router.replace('/rumi');
-                setCurrent(null);
-                setMessages([]);
-                setConfirmDelete(false);
+                setRenaming(false);
+                startRefresh(() => router.refresh());
               }}
             >
               <input type="hidden" name="id" value={current} />
-              <span>
-                {undoable(messages)
-                  ? `${plural(undoable(messages), 'change')} in this conversation can still be undone. Delete anyway?`
-                  : 'Delete this conversation?'}
-              </span>
-              <Button variant="destructive" size="small">
-                Delete
-              </Button>
+              <label className="sr-only" htmlFor="rumi-rename">
+                New name
+              </label>
+              <input
+                id="rumi-rename"
+                name="title"
+                defaultValue={title ?? ''}
+                maxLength={60}
+                required
+                autoFocus
+                className="min-w-0 flex-1"
+              />
+              <Button size="small">Save</Button>
               <button
                 type="button"
-                {...linkProps()}
-                onClick={() => setConfirmDelete(false)}
+                {...linkProps(
+                  'inline-flex min-h-6 items-center phone:min-h-11',
+                )}
+                onClick={() => setRenaming(false)}
               >
-                Keep
+                Cancel
               </button>
             </ActionForm>
           ) : (
-            <button
-              type="button"
-              {...linkProps()}
-              onClick={() => setConfirmDelete(true)}
+            <h2 className="m-0 min-w-0 truncate text-[15px] font-semibold text-ink-2">
+              {title ?? 'New conversation'}
+            </h2>
+          )}
+          {!renaming && (
+            <MoreMenu
+              label="More for this conversation"
+              className="phone:size-11"
             >
-              Delete
-            </button>
+              <button
+                type="button"
+                className={MENU_ITEM}
+                data-ui="menu-item"
+                onClick={() => setRenaming(true)}
+              >
+                Rename
+              </button>
+              <button
+                type="button"
+                className={MENU_ITEM_DANGER}
+                data-ui="menu-item"
+                onClick={() => setConfirmDelete(true)}
+              >
+                Delete
+              </button>
+            </MoreMenu>
           )}
         </div>
       )}
-      <div
-        className={cn(
-          'grid gap-4',
-          drawer && 'min-h-0 flex-1 content-start overflow-y-auto',
-        )}
-        aria-live="polite"
-      >
-        {messages.length === 0 && (
-          <div className="grid gap-3">
-            <RumiPose pose="hello" size={124} className="block" />
-            <p className="m-0 text-ink-2">
-              {AGENT_NAME} reads your {sees}, and answers from them. It never
-              sees your notes.
-            </p>
-            {brief && (
-              <p
-                className="m-0 mb-3 rounded-md border border-divider bg-surface-2 px-3 py-2 text-center text-[0.92rem] font-medium text-ink"
-                role="status"
-              >
-                {brief}
-              </p>
-            )}
-            <ul
-              className="m-0 flex list-none flex-wrap gap-2 p-0"
-              aria-label="Suggested questions"
-            >
-              {promptsFor(pageRef(page)).map((p) => (
-                <li key={p}>
-                  <button
-                    type="button"
-                    className="cursor-pointer rounded-pill border border-border bg-surface-2 px-3 py-2 text-left text-[14px] text-ink hover:border-primary"
-                    onClick={() => send(p)}
-                    disabled={pending}
-                  >
-                    {p}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {messages.map((m, i) => (
-          <article
-            key={m.id}
-            className={MESSAGE}
-            data-role={m.role === 'USER' ? 'owner' : 'rumi'}
+      {current && confirmDelete && (
+        <ActionForm
+          action={deleteConversationAction}
+          className={CONFIRM}
+          onSuccess={() => {
+            if (!drawer) return router.replace('/rumi');
+            setCurrent(null);
+            setMessages([]);
+            setConfirmDelete(false);
+          }}
+        >
+          <input type="hidden" name="id" value={current} />
+          <span>
+            {undoable(messages)
+              ? `${plural(undoable(messages), 'change')} in this conversation can still be undone. Delete anyway?`
+              : 'Delete this conversation?'}
+          </span>
+          <Button variant="destructive" size="small">
+            Delete
+          </Button>
+          <button
+            type="button"
+            {...linkProps('inline-flex min-h-6 items-center phone:min-h-11')}
+            onClick={() => setConfirmDelete(false)}
           >
-            <p className={m.role === 'USER' ? WHO_OWNER : WHO_RUMI}>
-              {m.role === 'USER' ? (
-                'You'
-              ) : (
-                <>
-                  <RumiMark size={18} />
-                  {AGENT_NAME}
-                </>
-              )}
-            </p>
-            {m.role === 'USER' ? (
-              <p className="m-0 whitespace-pre-wrap [overflow-wrap:anywhere]">
-                {m.content}
+            Keep
+          </button>
+        </ActionForm>
+      )}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div
+          ref={log}
+          className="relative grid min-h-0 flex-1 content-start gap-4 overflow-y-auto overscroll-contain rounded-sm pr-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          role="log"
+          // Focusable, so a keyboard can scroll it (axe: scrollable-region-focusable).
+          tabIndex={0}
+          aria-live="off"
+          aria-busy={asking || undefined}
+          aria-label={`Conversation with ${AGENT_NAME}`}
+          onScroll={checkBelow}
+        >
+          {messages.length === 0 && !failure && (
+            <div className="grid gap-3">
+              <p className="m-0 flex items-center gap-2.5 text-ink-2">
+                <RumiMark size={36} />
+                <span>Ask about your {sees}. I never read your notes.</span>
               </p>
-            ) : (
-              <div className={REPLY}>
-                <RumiText text={m.content} />
-                {m.cut && (
-                  <p className="m-0 flex flex-wrap items-center gap-2 text-[13px] text-ink-2">
-                    {CUT_SHORT}
-                    {i === messages.length - 1 && (
+              {!capped && (
+                <ul
+                  className="m-0 flex list-none flex-wrap gap-2 p-0"
+                  aria-label="Suggested questions"
+                >
+                  {promptsFor(pageRef(page), about).map((p) => (
+                    <li key={p}>
                       <button
                         type="button"
-                        {...buttonProps(
-                          { variant: 'secondary', size: 'small' },
-                          'phone:min-h-11',
-                        )}
-                        disabled={pending}
-                        onClick={() => send(CONTINUE_TEXT)}
+                        className="cursor-pointer rounded-pill border border-border bg-surface-2 px-3 py-2 text-left text-[14px] text-ink hover:border-primary phone:min-h-11 phone:py-2.5"
+                        onClick={() => send(p)}
+                        disabled={asking}
                       >
-                        Continue
+                        {p}
                       </button>
-                    )}
-                  </p>
-                )}
-                {m.tools && readLine(m.tools) && (
-                  <p className="text-[12px] text-ink-2">{readLine(m.tools)}</p>
-                )}
-                {m.actions && m.actions.length > 0 && (
-                  <ActionRows messageId={m.id} actions={m.actions} />
-                )}
-                {m.requests?.map((c) => (
-                  <RequestCard key={c.id} messageId={m.id} card={c} />
-                ))}
-                {m.proposals?.map((p) => (
-                  <ProposalCard
-                    key={p.id}
-                    messageId={m.id}
-                    proposal={p}
-                    today={today}
-                  />
-                ))}
-                {m.suggestions?.map((x) => (
-                  <SuggestionCard key={x.id} messageId={m.id} suggestion={x} />
-                ))}
-                {m.kept && m.kept.length > 0 && <KeptRows kept={m.kept} />}
-              </div>
-            )}
-          </article>
-        ))}
-        {pending && draft && (
-          <article className={MESSAGE} data-role="rumi">
-            <p className={WHO_RUMI}>
-              <RumiMark size={18} state="busy" />
-              {AGENT_NAME}
-            </p>
-            <div className={`${REPLY} text-ink-2`}>
-              <RumiText text={draft} />
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
-          </article>
-        )}
-        {pending && !draft && (
-          <p
-            className="m-0 flex items-center gap-2 text-[14px] text-ink-2"
-            role="status"
-          >
-            <RumiMark size={22} state="busy" />
-            {(() => {
-              // A change in progress names itself (WI-102); otherwise the reads so far.
-              const writing = reads.filter(isWrite).at(-1);
-              if (waiting) return STILL_ANSWERING;
-              return writing
-                ? `${AGENT_NAME} is ${WRITE_WORDS[writing]}…`
-                : readingLine(reads);
-            })()}
-          </p>
-        )}
-        {error && (
-          <p
-            className={ui(
-              FORM_MESSAGE,
-              'm-0 flex flex-wrap items-center gap-2',
-            )}
-            data-ui="form-message"
-            role="alert"
-          >
-            {error}
-            {retry && (
-              <button
-                type="button"
-                {...buttonProps(
-                  { variant: 'secondary', size: 'small' },
-                  'phone:min-h-11',
+          )}
+          {messages.map((m, i) => (
+            <article
+              key={m.id}
+              data-msg={m.id}
+              className={MESSAGE}
+              data-role={m.role === 'USER' ? 'owner' : 'rumi'}
+            >
+              <p className={m.role === 'USER' ? WHO_OWNER : WHO_RUMI}>
+                {m.role === 'USER' ? (
+                  'You'
+                ) : (
+                  <>
+                    <RumiMark size={18} />
+                    {AGENT_NAME}
+                  </>
                 )}
-                disabled={pending}
-                onClick={() => {
-                  const question = retry;
-                  // The question goes again; its first bubble makes way for the new one.
-                  setMessages((m) =>
-                    m.at(-1)?.role === 'USER' && m.at(-1)?.content === question
-                      ? m.slice(0, -1)
-                      : m,
-                  );
-                  send(question);
-                }}
+              </p>
+              {m.role === 'USER' ? (
+                <>
+                  <p className="m-0 whitespace-pre-wrap [overflow-wrap:anywhere]">
+                    {m.content}
+                  </p>
+                  {failedOnLast && i === messages.length - 1 && failureLine}
+                </>
+              ) : (
+                <div className={REPLY}>
+                  {!(m.stopped && m.content === STOPPED) && (
+                    <RumiText text={m.content} />
+                  )}
+                  {m.stopped && (
+                    <p className="m-0 text-[13px] text-ink-2">{STOPPED}</p>
+                  )}
+                  {m.cut && (
+                    <p className="m-0 flex flex-wrap items-center gap-2 text-[13px] text-ink-2">
+                      {CUT_SHORT}
+                      {i === messages.length - 1 && (
+                        <button
+                          type="button"
+                          {...buttonProps(
+                            { variant: 'secondary', size: 'small' },
+                            'phone:min-h-11',
+                          )}
+                          disabled={asking}
+                          onClick={() => send(CONTINUE_TEXT)}
+                        >
+                          Continue
+                        </button>
+                      )}
+                    </p>
+                  )}
+                  {m.tools && readLine(m.tools) && (
+                    <p className="text-[12px] text-ink-2">
+                      {readLine(m.tools)}
+                    </p>
+                  )}
+                  {m.actions && m.actions.length > 0 && (
+                    <ActionRows messageId={m.id} actions={m.actions} />
+                  )}
+                  {m.requests?.map((c) => (
+                    <RequestCard key={c.id} messageId={m.id} card={c} />
+                  ))}
+                  {m.proposals?.map((p) => (
+                    <ProposalCard
+                      key={p.id}
+                      messageId={m.id}
+                      proposal={p}
+                      today={today}
+                    />
+                  ))}
+                  {m.suggestions?.map((x) => (
+                    <SuggestionCard
+                      key={x.id}
+                      messageId={m.id}
+                      suggestion={x}
+                    />
+                  ))}
+                  {m.kept && m.kept.length > 0 && <KeptRows kept={m.kept} />}
+                </div>
+              )}
+            </article>
+          ))}
+          {failure && !failedOnLast && (
+            <article className={MESSAGE} data-role="owner">
+              <p className={WHO_OWNER}>You</p>
+              <p className="m-0 whitespace-pre-wrap [overflow-wrap:anywhere]">
+                {failure.question}
+              </p>
+              {failureLine}
+            </article>
+          )}
+          {asking && draft && (
+            <article className={MESSAGE} data-role="rumi">
+              <p className={WHO_RUMI}>
+                <RumiMark size={18} state="busy" />
+                {AGENT_NAME}
+              </p>
+              <div className={`${REPLY} text-ink-2`}>
+                <RumiText text={draft} />
+              </div>
+            </article>
+          )}
+          {asking && !draft && (
+            <p className="m-0 flex items-center gap-2 text-[14px] text-ink-2">
+              <RumiMark size={22} state="busy" />
+              {(() => {
+                // A change in progress names itself (WI-102); otherwise the reads so far.
+                const writing = reads.filter(isWrite).at(-1);
+                if (stopping) return 'Stopping…';
+                if (waiting) return STILL_ANSWERING;
+                return writing
+                  ? `${AGENT_NAME} is ${WRITE_WORDS[writing]}…`
+                  : readingLine(reads);
+              })()}
+            </p>
+          )}
+          {study && (
+            <StudyCard study={study} onClose={() => onStudyClose?.()} />
+          )}
+          <div ref={end} />
+          {/* The room that lets the question just sent sit at the top of the log. */}
+          {room > 0 && <div aria-hidden="true" style={{ height: room }} />}
+        </div>
+        {below && (
+          <button
+            type="button"
+            {...buttonProps(
+              { variant: 'secondary', size: 'small' },
+              'absolute bottom-2 left-1/2 -translate-x-1/2 [box-shadow:var(--shadow-md)] phone:min-h-11',
+            )}
+            onClick={() =>
+              end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
+            }
+          >
+            New text below <ArrowDown size={14} aria-hidden="true" />
+          </button>
+        )}
+      </div>
+      <p className="sr-only" role="status">
+        {announce}
+      </p>
+      {refusal && (
+        <p
+          className={ui(FORM_MESSAGE, 'm-0')}
+          data-ui="form-message"
+          role="alert"
+        >
+          {refusal}
+        </p>
+      )}
+      {capped ? (
+        <div
+          className="grid gap-2 rounded-md border border-warning-soft bg-warning-soft px-3.5 py-3 text-[14px] text-ink"
+          role="status"
+        >
+          <p className="m-0 font-semibold">{capped}</p>
+          <Link
+            href="/settings#ai"
+            prefetch={false}
+            {...buttonProps(
+              { variant: 'secondary', size: 'small' },
+              'justify-self-start phone:min-h-11',
+            )}
+          >
+            Raise the limit
+          </Link>
+        </div>
+      ) : (
+        <form
+          className="grid gap-1 rounded-lg border border-border bg-surface-2 px-2.5 pt-2 pb-1.5 focus-within:border-primary"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (asking) void stop();
+            else send(text);
+          }}
+        >
+          <label htmlFor="rumi-input" className="sr-only">
+            Ask {AGENT_NAME}
+          </label>
+          <textarea
+            ref={input}
+            id="rumi-input"
+            className="field-sizing-content max-h-[7.5lh] min-h-[2.5lh] w-full resize-none border-0 bg-transparent p-1 shadow-none outline-none focus-visible:[outline:none]"
+            rows={1}
+            maxLength={MESSAGE_MAX}
+            placeholder={mic.listening ? 'Listening…' : ASK_PLACEHOLDER}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              // Escape drops what the microphone heard and puts the typed text back (WI-104);
+              // while Rumi writes, it stops the answer (WI-162).
+              if (e.key === 'Escape' && mic.listening) {
+                e.preventDefault();
+                e.stopPropagation();
+                mic.cancel();
+                return;
+              }
+              if (e.key === 'Escape' && asking) {
+                e.preventDefault();
+                e.stopPropagation();
+                void stop();
+                return;
+              }
+              if (
+                e.key === 'Enter' &&
+                !e.shiftKey &&
+                !e.nativeEvent.isComposing
+              ) {
+                e.preventDefault();
+                send(text);
+              }
+            }}
+          />
+          <div className="flex items-center gap-1.5">
+            {voice?.consented && canDictate && !talk.on() && (
+              <MicButton listening={mic.listening} onClick={mic.toggle} />
+            )}
+            {voice?.consented && canDictate && canSpeak && (
+              <TalkButton
+                on={talk.phase !== 'off'}
+                onClick={talk.phase !== 'off' ? talk.stop : talk.start}
+              />
+            )}
+            <span className="flex-1" />
+            {asking ? (
+              <button
+                type="submit"
+                {...buttonProps({}, 'h-11 w-11 p-0')}
+                disabled={stopping}
+                aria-label="Stop"
+                title="Stop"
               >
-                Try again
+                <Square size={16} aria-hidden="true" fill="currentColor" />
+              </button>
+            ) : (
+              <button
+                type="submit"
+                {...buttonProps({}, 'h-11 w-11 p-0')}
+                disabled={!text.trim()}
+                aria-label="Send"
+                title="Send"
+              >
+                <ArrowUp size={18} aria-hidden="true" />
               </button>
             )}
-          </p>
-        )}
-        {study && <StudyCard study={study} onClose={() => onStudyClose?.()} />}
-        <div ref={end} />
-      </div>
-      <form
-        className="grid auto-cols-auto grid-flow-col grid-cols-[minmax(0,1fr)] items-end gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          send(text);
-        }}
-      >
-        <label htmlFor="rumi-input" className="sr-only">
-          Ask {AGENT_NAME}
-        </label>
-        <textarea
-          ref={input}
-          id="rumi-input"
-          className="max-h-[200px] min-h-[52px] w-full resize-y"
-          rows={2}
-          maxLength={MESSAGE_MAX}
-          placeholder={ASK_PLACEHOLDER}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            // Escape drops what the microphone heard and puts the typed text back (WI-104).
-            if (e.key === 'Escape' && mic.listening) {
-              e.preventDefault();
-              e.stopPropagation();
-              mic.cancel();
-              return;
-            }
-            if (
-              e.key === 'Enter' &&
-              !e.shiftKey &&
-              !e.nativeEvent.isComposing
-            ) {
-              e.preventDefault();
-              send(text);
-            }
-          }}
-        />
-        {voice?.consented && canDictate && !talk.on() && (
-          <MicButton listening={mic.listening} onClick={mic.toggle} />
-        )}
-        {voice?.consented && canDictate && canSpeak && (
-          <TalkButton
-            on={talk.phase !== 'off'}
-            onClick={talk.phase !== 'off' ? talk.stop : talk.start}
-          />
-        )}
-        <button
-          type="submit"
-          {...buttonProps({}, 'h-11 w-11 p-0')}
-          disabled={pending || !text.trim()}
-          aria-label="Send"
-        >
-          <ArrowUp size={18} aria-hidden="true" />
-        </button>
-      </form>
-      <TalkBar talk={talk} heard={mic.interim} />
+          </div>
+          <TalkBar talk={talk} heard={mic.interim} />
+        </form>
+      )}
       {/* Typing is not the only way (WI-142): where the browser can listen, say so once. */}
-      {voice && !voice.consented && canDictate && (
-        <p className="m-0 mt-2 text-[13px] text-meta">
+      {voice && !voice.consented && canDictate && !capped && (
+        <p className="m-0 text-[13px] text-meta">
           Speak instead of typing:{' '}
-          <Link href="/settings#rumi" prefetch={false} {...linkProps()}>
+          <Link href="/settings#rumi-voice" prefetch={false} {...linkProps()}>
             turn on Voice
           </Link>
           .
@@ -833,7 +1163,7 @@ export function RumiChat({
       {talk.phase === 'off' &&
         (mic.listening || mic.interim || mic.error || reader.speaking) && (
           <p
-            className="m-0 mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-meta"
+            className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-meta"
             aria-live="polite"
           >
             {mic.error ||
@@ -846,7 +1176,7 @@ export function RumiChat({
           </p>
         )}
       {/* The spend lives in Settings; here only when the month is near its cap (WI-060). */}
-      {near && <p className="m-0 text-[12px] text-meta">{budget}</p>}
+      {near && !capped && <p className="m-0 text-[12px] text-meta">{budget}</p>}
     </section>
   );
 }
