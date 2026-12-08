@@ -104,6 +104,7 @@ import {
   type Proposal,
   type Suggestion,
   readCut,
+  carriedStreak,
   readSeen,
 } from './plan-domain';
 import { toolClass, unseenId } from './registry';
@@ -339,20 +340,44 @@ export async function sendMessage(
   }
   const { conversationId, history } = opened;
   const today = dayKey(now, user.timezone);
-  const [rows, goal, style, nudges, streak, week] = await Promise.all([
-    memoryRows(user),
-    // The active Target, by the one rule Today and Goal use (WI-152).
-    activeTarget(user, now),
-    rumiStyle(user),
-    db().studyNudgeSetting.findUnique({
-      where: { userId: user.id },
-      select: { rumiLines: true },
-    }),
-    // WI-150: the streak and the week travel with every question, as facts.
-    streakFor(user, now),
-    // WI-152: this week's goals, the same count Today and Goal show.
-    weekGoals(user, weekOf(dayKey(now, user.timezone)), now),
-  ]);
+  const [rows, goal, style, nudges, streak, week, streakSaid] =
+    await Promise.all([
+      memoryRows(user),
+      // The active Target, by the one rule Today and Goal use (WI-152).
+      activeTarget(user, now),
+      rumiStyle(user),
+      db().studyNudgeSetting.findUnique({
+        where: { userId: user.id },
+        select: { rumiLines: true },
+      }),
+      // WI-150: the streak and the week travel with every question, as facts.
+      streakFor(user, now),
+      // WI-152: this week's goals, the same count Today and Goal show.
+      weekGoals(user, weekOf(dayKey(now, user.timezone)), now),
+      // WI-162 (audit M): the streak is said once in a conversation; an answer that carried it
+      // is marked, and the facts are not sent again.
+      db()
+        .agentMessage.count({
+          where: {
+            conversationId,
+            role: 'ASSISTANT',
+            metadata: { path: ['streak'], equals: true },
+          },
+        })
+        .then((n) => n > 0),
+    ]);
+  const streakLine = streakSaid
+    ? null
+    : [
+        streakFacts(streak),
+        weekFactsLine(
+          week,
+          weekOf(dayKey(now, user.timezone)),
+          dayKey(now, user.timezone),
+        ),
+      ]
+        .filter(Boolean)
+        .join(' ') || null;
   // The lines Rumi wrote today (WI-101) travel as data while Rumi writes them.
   const written = nudges?.rumiLines ? await linesToday(user, today) : [];
   // The lines sent today are stamped once a day (WI-100), so expiry and eviction follow use.
@@ -378,16 +403,7 @@ export async function sendMessage(
         memory,
         style,
         linesToday: written,
-        streak: [
-          streakFacts(streak),
-          weekFactsLine(
-            week,
-            weekOf(dayKey(now, user.timezone)),
-            dayKey(now, user.timezone),
-          ),
-        ]
-          .filter(Boolean)
-          .join(' '),
+        streak: streakLine,
         areas,
         planUntil: planWindow(dayKey(now, user.timezone)).last,
         planAhead: planAhead(dayKey(now, user.timezone)).last,
@@ -600,6 +616,7 @@ export async function sendMessage(
         tools: used,
         costMicros: spent,
         ...(cut ? { cut: true } : {}),
+        ...(streakLine && carriedStreak(used) ? { streak: true } : {}),
         ...(proposals.length ? { proposals } : {}),
         ...(actions.length ? { actions } : {}),
         ...(requests.length

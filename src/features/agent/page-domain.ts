@@ -21,6 +21,8 @@ const PLACES: Record<string, Place> = {
   dsa: 'practice',
   jobs: 'jobs',
   review: 'review',
+  // WI-157: the week is closed on Progress; its questions are the review's.
+  progress: 'review',
 };
 /** "/dsa/abc…" is a problem, "/jobs/abc…" (and its prep pages) an application, "/roadmap/abc…" a roadmap. */
 export function pageRef(path: string | null | undefined): PageRef {

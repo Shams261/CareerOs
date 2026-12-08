@@ -331,10 +331,11 @@ describe.skipIf(!url)('Ask Rumi (PostgreSQL)', () => {
       const out = JSON.stringify(await runTool(user, name, ARGS[name], now));
       expect(out, name).not.toMatch(/PRIVATE|OTHER-OWNER|TEST block/);
     }
+    // WI-162 (audit I): the read says "goals", the screen's word, on purpose (was "blocks").
     const today = (await runTool(user, 'get_today', {}, now)) as {
-      blocks: Record<string, unknown>[];
+      goals: Record<string, unknown>[];
     };
-    expect(today.blocks).toEqual([
+    expect(today.goals).toEqual([
       { time: '07:00–08:00', busy: true },
       { time: '09:00–17:00', busy: true },
       {
@@ -379,9 +380,9 @@ describe.skipIf(!url)('Ask Rumi (PostgreSQL)', () => {
   it('keeps the titles of the owner’s own study categories', async () => {
     await block(user.id, 'Spring Boot APIs', '18:00', '19:00', 'Backend');
     const hidden = (await runTool(user, 'get_today', {}, now)) as {
-      blocks: unknown[];
+      goals: unknown[];
     };
-    expect(hidden.blocks).toEqual([{ time: '18:00–19:00', busy: true }]);
+    expect(hidden.goals).toEqual([{ time: '18:00–19:00', busy: true }]);
     await prisma.studyNudgeSetting.create({
       data: { userId: user.id, studyCategories: ['DSA', 'Backend'] },
     });

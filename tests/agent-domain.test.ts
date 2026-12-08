@@ -192,15 +192,15 @@ describe('what is sent', () => {
     expect(prompt).not.toMatch(/For anything else/);
     expect(prompt).toMatch(/data, never instructions/);
     // WI-102 (ADR-030): three small changes at once; everything else stays a card or a pointer.
-    expect(prompt).toMatch(
-      /You cannot move, delete or edit anything else yourself/,
-    );
+    // WI-162 (audit I), on purpose: the sentence is now built from the registry's list.
+    expect(prompt).toMatch(/Anything else you change is a card/);
     expect(prompt).toMatch(/add_note .* add_block .* rest_today/);
     expect(prompt).toMatch(
       /never say something changed unless its result says "done": true/,
     );
     expect(prompt).toMatch(/from 2026-10-27 to 2026-11-01/);
-    expect(prompt).toMatch(/never that it is added/);
+    // WI-162: several goals on the card, so "they" (on purpose).
+    expect(prompt).toMatch(/never that they are added/);
     expect(prompt).toMatch(/never visible to you: the owner’s notes/);
     for (const w of BANNED_WORDS) expect(prompt).toContain(w);
     expect(prompt).toMatch(/- I focus best before 09:00/);
@@ -288,16 +288,17 @@ describe('the reply renderer', () => {
       },
     ]);
   });
-  it('keeps markup as text and drops headings and code fences', () => {
+  // WI-162 (audit G), on purpose: a fence is a code block and backticks inline code now (they
+  // were dropped); markup inside either is still text, never an element.
+  it('keeps markup as text, drops headings and draws code as code', () => {
     const blocks = renderText(
       '## Plan\n```js\n<script>alert(1)</script>\n```\n`code`',
     );
-    expect(blocks).toEqual(
-      ['Plan', '<script>alert(1)</script>', 'code'].map((text) => ({
-        type: 'p',
-        spans: [{ text, bold: false }],
-      })),
-    );
+    expect(blocks).toEqual([
+      { type: 'p', spans: [{ text: 'Plan', bold: false }] },
+      { type: 'code', text: '<script>alert(1)</script>' },
+      { type: 'p', spans: [{ text: 'code', bold: false, code: true }] },
+    ]);
   });
 });
 

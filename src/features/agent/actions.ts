@@ -28,6 +28,7 @@ import { draftWeek } from './draft';
 import { weekSummary } from './summary';
 import { keepWeekSummary } from '@/features/review/service';
 import { AiRefusal, AiUnavailable } from '@/features/ai/service';
+import { addedGoals } from './words';
 import {
   addMemory,
   answerFor,
@@ -234,7 +235,7 @@ const cardIds = (f: FormData) =>
     .object({ messageId: z.string().min(1), cardId: z.string().min(1) })
     .parse({ messageId: f.get('messageId'), cardId: f.get('cardId') });
 
-/** Add to plan (WI-041): the proposal's blocks, re-checked and written all or none, with Undo. */
+/** The plan card's Add (WI-041): the proposal's blocks, re-checked and written all or none, with Undo. */
 export async function applyProposalAction(
   _s: ActionState,
   f: FormData,
@@ -289,7 +290,7 @@ export async function applyProposalAction(
     for (const path of refreshFor(['propose_blocks'])) revalidatePath(path);
     return {
       ok: true,
-      message: `Added ${ids.length} ${ids.length === 1 ? 'block' : 'blocks'} to ${weekdayDate(day)}.`,
+      message: `${addedGoals(ids.length)} · ${weekdayDate(day)}`,
       undo: {
         kind: 'cancel-blocks',
         payload: { ids, messageId, proposalId: cardId },

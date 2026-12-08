@@ -232,7 +232,7 @@ export function RoadmapForm({
                 name="studyAi"
                 defaultChecked={roadmap.studyAi}
               />
-              Study AI: allow Grill Me on this roadmap&rsquo;s items
+              Study AI: allow Quiz me on this roadmap&rsquo;s items
             </label>
             <label className={CHECK} data-ui="check">
               <input

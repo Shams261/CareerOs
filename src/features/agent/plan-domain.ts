@@ -259,6 +259,15 @@ export function readSeen(raw: unknown): string[] {
   );
 }
 
+/**
+ * WI-162 (audit M): an answer that was given the streak facts and read the day or the plan
+ * carried them; the conversation is not given them again.
+ */
+export const carriedStreak = (tools: readonly string[]) =>
+  tools.some((t) =>
+    ['get_today', 'get_schedule', 'propose_blocks'].includes(t),
+  );
+
 /** The tool names an answer used, from its stored metadata, for its "Read:" line (WI-055). */
 export function readTools(raw: unknown): string[] {
   const tools =

@@ -6,7 +6,7 @@ exports[`the tool registry (WI-162) > sends the model the same tools array, in i
     "type": "function",
     "function": {
       "name": "get_today",
-      "description": "Today: the local time, each block with its time, kind, title (study and job blocks and the goals the owner added; other routine blocks only as busy) and state, recorded minutes, a running session, and whether today is a rest day or closed.",
+      "description": "Today: the local time, each goal with its time, kind, title (study and job goals and the goals the owner added; the rest of the routine only as busy) and state, recorded minutes, a running session, and whether today is a rest day or closed.",
       "parameters": {
         "type": "object",
         "additionalProperties": false,
@@ -19,7 +19,7 @@ exports[`the tool registry (WI-162) > sends the model the same tools array, in i
     "type": "function",
     "function": {
       "name": "get_schedule",
-      "description": "Planned blocks per day between two dates (YYYY-MM-DD, at most 14 days, from 28 days back to 14 ahead), with their state.",
+      "description": "Planned goals per day between two dates (YYYY-MM-DD, at most 14 days, from 28 days back to 14 ahead), with their state.",
       "parameters": {
         "type": "object",
         "additionalProperties": false,
@@ -44,7 +44,7 @@ exports[`the tool registry (WI-162) > sends the model the same tools array, in i
     "type": "function",
     "function": {
       "name": "get_activity",
-      "description": "Recorded study per kind and day for the last N days (1–28): the owner's study kinds, total minutes per kind (0 when none), the last day each kind was recorded, minutes per day, study block titles with their state, and roadmap items marked done per roadmap.",
+      "description": "Recorded study per kind and day for the last N days (1–28): the owner's study kinds, total minutes per kind (0 when none), the last day each kind was recorded, minutes per day, study goal titles with their state, and roadmap items marked done per roadmap.",
       "parameters": {
         "type": "object",
         "additionalProperties": false,
@@ -65,7 +65,7 @@ exports[`the tool registry (WI-162) > sends the model the same tools array, in i
     "type": "function",
     "function": {
       "name": "get_roadmaps",
-      "description": "Each roadmap shared with the assistant: items done and left, in progress, the next item, and items due for revision.",
+      "description": "Each roadmap shared with the assistant: items done and left, in progress, the next item, whether its revision is on, and items due for revision. With revision off nothing on it is ever due and Done starts no revision; with it on, Done starts revisions 3, 7 and 14 days later, which the owner marks.",
       "parameters": {
         "type": "object",
         "additionalProperties": false,
@@ -78,7 +78,7 @@ exports[`the tool registry (WI-162) > sends the model the same tools array, in i
     "type": "function",
     "function": {
       "name": "get_practice",
-      "description": "Practice problems: counts by confidence (red, yellow, green), due for revision, and the last 10 attempts.",
+      "description": "Practice problems: counts by confidence (Shaky, Okay, Solid), due for revision, and the last 10 attempts.",
       "parameters": {
         "type": "object",
         "additionalProperties": false,
@@ -91,7 +91,7 @@ exports[`the tool registry (WI-162) > sends the model the same tools array, in i
     "type": "function",
     "function": {
       "name": "get_jobs",
-      "description": "Active job applications (company, role, stage, next action date, the interview formats of the loop) and upcoming interview rounds with their type, whether AI is allowed, and their prep items. Practise the formats of the next interviews first.",
+      "description": "Active job applications (company, role, stage as the screen shows it, next action date, the interview formats of the loop) and upcoming interview rounds with their type, whether AI is allowed, and their prep items. Practise the formats of the next interviews first.",
       "parameters": {
         "type": "object",
         "additionalProperties": false,
@@ -170,7 +170,7 @@ exports[`the tool registry (WI-162) > sends the model the same tools array, in i
     "type": "function",
     "function": {
       "name": "propose_blocks",
-      "description": "Propose up to 6 study blocks for one day from today to six days ahead (a day in next week included). Nothing is added: the owner sees a card and only their press adds the blocks; for next week not prepared yet, the press prepares it from the routines first. Read the day first (get_schedule). Each block needs a reason from the records, such as \\"Technical: 0 min in 5 days\\".",
+      "description": "Propose up to 6 study goals for one day from today to six days ahead (a day in next week included). Nothing is added: the owner sees a card and only their press adds the goals; for next week not prepared yet, the press prepares it from the routines first. Read the day first (get_schedule). Each goal needs a reason from the records, such as \\"Technical: 0 min in 5 days\\".",
       "parameters": {
         "type": "object",
         "additionalProperties": false,
@@ -229,7 +229,7 @@ exports[`the tool registry (WI-162) > sends the model the same tools array, in i
     "type": "function",
     "function": {
       "name": "add_note",
-      "description": "Add a note to the owner’s notes on Today, in their own words. Use only when the owner asks to note or remember something for themselves.",
+      "description": "Add a note to the owner’s notes on Home, in their own words. Use only when the owner asks to note or remember something for themselves.",
       "parameters": {
         "type": "object",
         "additionalProperties": false,
@@ -249,7 +249,7 @@ exports[`the tool registry (WI-162) > sends the model the same tools array, in i
     "type": "function",
     "function": {
       "name": "add_block",
-      "description": "Add one block to the plan, in free time from today to this Sunday, 3 hours at most, starting later than now. Use only when the owner asks for that one block; read the day first. A clash or a passed time is refused and nothing is added: then offer times with propose_blocks.",
+      "description": "Add one goal to a day, in free time from today to this Sunday, 3 hours at most, starting later than now. Use only when the owner asks for that one goal; read the day first. A clash or a passed time is refused and nothing is added: then offer times with propose_blocks.",
       "parameters": {
         "type": "object",
         "additionalProperties": false,
@@ -302,7 +302,7 @@ exports[`the tool registry (WI-162) > sends the model the same tools array, in i
     "type": "function",
     "function": {
       "name": "move_block",
-      "description": "Card: move one study or job block (by the id from get_today or get_schedule) to a free time from today to this Sunday. The owner presses Move goal.",
+      "description": "Card: move one study or job goal (by the id from get_today or get_schedule) to a free time from today to this Sunday. The owner presses Move goal.",
       "parameters": {
         "type": "object",
         "additionalProperties": false,
@@ -315,7 +315,7 @@ exports[`the tool registry (WI-162) > sends the model the same tools array, in i
         "properties": {
           "blockId": {
             "type": "string",
-            "description": "The block id from a read"
+            "description": "The goal id from a read"
           },
           "day": {
             "type": "string",
@@ -337,7 +337,7 @@ exports[`the tool registry (WI-162) > sends the model the same tools array, in i
     "type": "function",
     "function": {
       "name": "delete_block",
-      "description": "Card: delete one study or job block (by the id from a read), with any recorded time on it. The owner presses Delete goal; Undo brings it back.",
+      "description": "Card: remove one study or job goal (by the id from a read), with any recorded time on it. The owner presses Remove goal; Undo brings it back.",
       "parameters": {
         "type": "object",
         "additionalProperties": false,
@@ -347,7 +347,7 @@ exports[`the tool registry (WI-162) > sends the model the same tools array, in i
         "properties": {
           "blockId": {
             "type": "string",
-            "description": "The block id from a read"
+            "description": "The goal id from a read"
           }
         }
       }
@@ -574,7 +574,7 @@ exports[`the tool registry (WI-162) > sends the model the same tools array, in i
     "type": "function",
     "function": {
       "name": "set_goal",
-      "description": "Card: a goal the owner states, with its target date and role if they said. The owner presses Set target.",
+      "description": "Card: the Target the owner states (their big dated aim), with its date and role if they said. The owner presses Set target.",
       "parameters": {
         "type": "object",
         "additionalProperties": false,

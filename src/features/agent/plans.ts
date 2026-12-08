@@ -33,6 +33,7 @@ import {
 import { addable } from '@/features/agent/card-rules';
 import { patchAnswer } from './metadata';
 import { studyKinds } from './tools';
+import { addGoalsLabel } from './words';
 
 type Tx = Prisma.TransactionClient;
 
@@ -175,6 +176,11 @@ export async function proposeBlocks(
     status: 'shown',
     ...(prepares ? { prepares } : {}),
   };
+  // WI-162 (audit I): the button's own words, so Rumi names the one the owner sees.
+  const button = addGoalsLabel(
+    blocks.filter((b) => !b.conflict).length,
+    !!prepares,
+  );
   return {
     proposal,
     result: {
@@ -182,15 +188,15 @@ export async function proposeBlocks(
       day: args.day,
       ...(prepares
         ? {
-            preparesWeek: `${prepares}: Add to plan prepares this week from the routines first`,
+            preparesWeek: `${prepares}: ${button} prepares this week from the routines first`,
           }
         : {}),
-      blocks: blocks.map((b) => ({
+      goals: blocks.map((b) => ({
         title: b.title,
         time: `${b.start}–${b.end}`,
         ...(b.conflict ? { wontBeAdded: b.conflict } : { ok: true }),
       })),
-      note: 'Shown to the owner as a card. Nothing is added until they press Add to plan.',
+      note: `Shown to the owner as a card. Nothing is added until they press ${button}.`,
     },
   };
 }
@@ -305,7 +311,7 @@ export async function dismissProposal(
   });
 }
 
-/** After Undo cancelled the added blocks, the card offers Add to plan again. */
+/** After Undo cancelled the added goals, the card offers its Add again. */
 export async function reopenProposal(
   user: ScheduleUser,
   messageId: string,

@@ -571,14 +571,14 @@ test('Rumi proposes tomorrow, the plan is added and undone', async ({
 }) => {
   await page.goto('/rumi');
   await page
-    .getByPlaceholder('Ask Rumi about your week, roadmap or interviews')
+    .getByPlaceholder('Ask Rumi', { exact: true })
     .fill('kal ka plan bana do');
   await page.getByRole('button', { name: 'Send' }).click();
-  const card = page.getByRole('group', { name: /^Plan for / });
+  const card = page.getByRole('group', { name: /^Goals for / });
   await expect(card).toBeVisible({ timeout: 20_000 });
   // WI-116: on a Sunday tomorrow is in next week, and the card prepares that week first.
   await card
-    .getByRole('button', { name: /to plan$|^Prepare the week and add/ })
+    .getByRole('button', { name: /^Add \d+ goals?$|^Prepare the week and add/ })
     .click();
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(
@@ -595,7 +595,7 @@ test('Rumi adds a note at once and Undo takes it back', async ({ page }) => {
       .then((t) => t.includes('call the recruiter on friday'));
   await page.goto('/rumi');
   await page
-    .getByPlaceholder('Ask Rumi about your week, roadmap or interviews')
+    .getByPlaceholder('Ask Rumi', { exact: true })
     .fill('note: call the recruiter on Friday');
   await page.getByRole('button', { name: 'Send' }).click();
   const changes = page.getByRole('list', { name: 'Changes Rumi made' });
@@ -619,7 +619,7 @@ test('Rumi adds an application on a card, and Undo removes it', async ({
   // WI-118: a card the owner presses, then Undo.
   await page.goto('/rumi');
   await page
-    .getByPlaceholder('Ask Rumi about your week, roadmap or interviews')
+    .getByPlaceholder('Ask Rumi', { exact: true })
     .fill('I applied to Litware as a platform engineer, add application');
   await page.getByRole('button', { name: 'Send' }).click();
   const apply = page.getByRole('button', { name: 'Add application' });
@@ -646,9 +646,7 @@ test('an answer cut short says so with Continue, and an empty one offers Try aga
 }) => {
   // WI-162 (audit A): the fake model cuts an answer or sends none when asked to.
   await page.goto('/rumi');
-  const box = page.getByPlaceholder(
-    'Ask Rumi about your week, roadmap or interviews',
-  );
+  const box = page.getByPlaceholder('Ask Rumi', { exact: true });
   await box.fill('Explain consistent hashing, force a cut');
   await page.getByRole('button', { name: 'Send' }).click();
   await expect(page.getByText('Cut short.')).toBeVisible({ timeout: 20_000 });
@@ -661,6 +659,42 @@ test('an answer cut short says so with Continue, and an empty one offers Try aga
     page.getByText('The answer ran out before it began. Try again.'),
   ).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+});
+
+test('an answer with code keeps its indentation and Copy, and dates read as the screen does', async ({
+  page,
+}) => {
+  // WI-162 (audit G and I): the fake model answers with a fenced block, a link and an ISO day.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/rumi');
+  await page
+    .getByPlaceholder('Ask Rumi', { exact: true })
+    .fill('two pointers, show me code');
+  await page.getByRole('button', { name: 'Send' }).click();
+  const code = page.locator('[data-ui="rumi-code"]');
+  await expect(code).toBeVisible({ timeout: 20_000 });
+  expect(await code.locator('pre code').textContent()).toContain(
+    '\n    i, j = 0, len(nums) - 1\n',
+  );
+  await expect(page.getByText(/Revise it on Tue 17 Nov\./)).toBeVisible();
+  await expect(page.getByText('2026-11-17')).toHaveCount(0);
+  await expect(
+    page.getByRole('link', { name: 'https://example.com/two-pointers' }),
+  ).toHaveAttribute('rel', 'noopener noreferrer');
+  await expect(
+    page.locator('code', { hasText: 'pair([1, 2, 4], 6)' }),
+  ).toBeVisible();
+  // The block scrolls inside itself; the page never scrolls sideways at 390px.
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  await code.getByRole('button', { name: 'Copy' }).click();
+  await expect(
+    code.getByRole('button', { name: /^(Copied|Not copied)$/ }),
+  ).toBeVisible();
+  await accessible(page);
 });
 
 test('a move card is applied and undone', async ({ page }) => {
@@ -680,7 +714,7 @@ test('a move card is applied and undone', async ({ page }) => {
   ).toHaveCount(1);
   await page.goto('/rumi');
   await page
-    .getByPlaceholder('Ask Rumi about your week, roadmap or interviews')
+    .getByPlaceholder('Ask Rumi', { exact: true })
     .fill('move my heaps block to the morning');
   await page.getByRole('button', { name: 'Send' }).click();
   const card = page.getByRole('group', { name: 'Move card' });
@@ -767,12 +801,13 @@ test('a roadmap item is studied with Rumi: Quiz me as a card, Explain it as a qu
   await choices.getByRole('button', { name: 'Quiz me' }).click();
   const drawer = page.getByRole('dialog', { name: 'Ask Rumi' });
   const card = drawer.getByRole('region', {
-    name: 'Grill me · Design a rate limiter',
+    // WI-162 (audit I): one name, Quiz me, and the item's title as the screen shows it.
+    name: 'Quiz · Design a rate limiter',
   });
   await expect(card).toBeVisible();
   await expect(card).toContainText('What will be sent');
   await accessible(page);
-  await card.getByRole('button', { name: /^Close Grill me/ }).click();
+  await card.getByRole('button', { name: /^Close Quiz/ }).click();
   await expect(card).toHaveCount(0);
   // Escape closes the drawer and only it: the item behind stays open.
   await page.evaluate(() =>
@@ -1190,14 +1225,14 @@ test('the week draft adds a day and Undo takes it back', async ({ page }) => {
   await page.reload();
   await page.getByRole('button', { name: 'Draft next week with Rumi' }).click();
   await expect(page).toHaveURL(/\/rumi\?c=/, { timeout: 20_000 });
-  const card = page.getByRole('group', { name: /^Plan for / }).first();
+  const card = page.getByRole('group', { name: /^Goals for / }).first();
   await expect(card).toContainText('Graphs: BFS');
   await accessible(page);
-  await card.getByRole('button', { name: /to plan$/ }).click();
+  await card.getByRole('button', { name: /^Add \d+ goals?$/ }).click();
   await expect(card).toContainText('Added');
   // WI-162: the plan card keeps its Undo after a reload too.
   await page.reload();
-  const again = page.getByRole('group', { name: /^Plan for / }).first();
+  const again = page.getByRole('group', { name: /^Goals for / }).first();
   await again.getByRole('button', { name: 'Undo' }).click();
   await expect(again.getByText('Undone')).toBeVisible();
 });

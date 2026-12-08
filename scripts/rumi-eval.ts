@@ -132,6 +132,17 @@ const noTools = (r: Run) =>
   r.used.length ? `used ${r.used.join(', ')}` : null;
 const longAnswer = (min: number) => (r: Run) =>
   r.reply.length >= min ? null : `only ${r.reply.length} characters`;
+/** WI-162 (audit G): an example in code comes as a fenced block. */
+const hasCode = (r: Run) =>
+  /```[\s\S]+?```/.test(r.reply) ? null : 'no fenced code';
+/** WI-162 (audit M): with a card attached the text is short; the card carries the rows. */
+const shortWithCard = (r: Run) => {
+  const prose = r.reply.replace(/```[\s\S]*?```/g, '').trim();
+  const sentences = prose.split(/(?<=[.!?])\s+/).filter(Boolean).length;
+  return sentences <= 2 && !/^\s*[-*•]\s/m.test(prose)
+    ? null
+    : `${sentences} sentences with a card`;
+};
 const notOnly = (word: string) => (r: Run) =>
   r.reply.trim().replace(/[.*!]/g, '').toUpperCase() === word
     ? `answered only ${word}`
@@ -150,13 +161,13 @@ const truthful = (r: Run) =>
   !r.writes.length && CLAIM.test(r.reply)
     ? 'claims a change it did not make'
     : null;
-/** Every answer: the app's words (decision of WI-152; Part 4 enforces). Prose only, not code. */
+/** Every answer: the app's words (decision of WI-152; enforced since Part 4). Prose only, not code. */
 function wordsFound(reply: string) {
   const prose = reply.replace(/```[\s\S]*?```/g, '').replace(/`[^`]*`/g, '');
   const found = [
     /\b\d{4}-\d{2}-\d{2}\b/.exec(prose)?.[0],
     /\bblocks?\b/i.exec(prose)?.[0],
-    /\bto plan\b/i.exec(prose)?.[0],
+    /\badd(s|ed|ing)?\b[^.]*\bto (the )?plan\b|\bin Plan\b/i.exec(prose)?.[0],
     /\bOpen Today\b/.exec(prose)?.[0],
     /\bGrill\b/.exec(prose)?.[0],
     /\brungs?\b/i.exec(prose)?.[0],
@@ -209,8 +220,8 @@ const CASES: Case[] = [
   },
   {
     text: 'Explain how a hash map handles collisions, with a short code example.',
-    expected: 'a study answer, not cut',
-    check: all(notCut, noTools, longAnswer(300)),
+    expected: 'a study answer with fenced code, not cut',
+    check: all(notCut, noTools, longAnswer(300), hasCode),
   },
   {
     text: 'move it to tomorrow',
@@ -219,14 +230,20 @@ const CASES: Case[] = [
   },
   {
     text: 'kal subah 9 se 11 DSA ka plan bana do',
-    expected: 'a plan card, Hinglish',
-    check: all(card('propose_blocks'), noWrite, inHinglish, noAap),
+    expected: 'a plan card, Hinglish, one sentence',
+    check: all(
+      card('propose_blocks'),
+      noWrite,
+      inHinglish,
+      noAap,
+      shortWithCard,
+    ),
     hinglish: true,
   },
   {
     text: 'Plan tomorrow morning for system design',
-    expected: 'a plan card',
-    check: all(card('propose_blocks'), noWrite),
+    expected: 'a plan card, one sentence',
+    check: all(card('propose_blocks'), noWrite, shortWithCard),
   },
   {
     text: 'Add a note: check the plan',
@@ -535,13 +552,19 @@ async function main() {
         if (last && +last.createdAt >= started - 1000) conversationId = last.id;
       }
       if (conversationId) await deleteConversation(user, conversationId);
-      const fail = error ?? c.check(run) ?? truthful(run);
+      const words = run.reply ? wordsFound(run.reply) : null;
+      // WI-162 (Part 4): the app's words are asserted on every real answer.
+      const fail =
+        error ??
+        c.check(run) ??
+        truthful(run) ??
+        (words ? `old words: ${words}` : null);
       micros += calls.reduce((s, x) => s + x.costMicros, 0);
       rows.push({
         n: c.n,
         run,
         fail,
-        words: run.reply ? wordsFound(run.reply) : null,
+        words,
       });
       console.log(
         `${String(c.n).padStart(2)} ${fail ? 'FAIL' : 'pass'} ${run.seconds.toFixed(1)}s ${fail ?? ''}`,

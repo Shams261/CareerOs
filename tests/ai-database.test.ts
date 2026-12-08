@@ -218,7 +218,8 @@ describe.skipIf(!url)('Grill Me (PostgreSQL)', () => {
     });
     const r = fakeRouter([{ content: goodLadder }]);
     await expect(grill(user, item.id, ticks, now, r.fetcher)).rejects.toThrow(
-      /limit is reached. Grill Me returns on 1 Nov, or raise the limit in Settings/,
+      // WI-162 (audit I): Quiz me is its one name, on purpose.
+      /limit is reached. Quiz me returns on 1 Nov, or raise the limit in Settings/,
     );
     expect(r.chats()).toHaveLength(0);
   });
@@ -345,7 +346,7 @@ describe.skipIf(!url)('Grill Me (PostgreSQL)', () => {
       })),
     });
     await expect(grill(user, item.id, ticks, now, r.fetcher)).rejects.toThrow(
-      /enough Grill Me/,
+      /enough Quiz me/,
     );
     expect(r.chats()).toHaveLength(0);
     // Another owner's item is never reachable.

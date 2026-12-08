@@ -213,13 +213,22 @@ function agentAnswer(messages: ChatIn[], final: boolean) {
     };
   if (/force an empty answer/.test(asked))
     return { message: { content: '' }, finish_reason: 'stop' };
+  // WI-162 (Part 4): an answer with code, a link and an ISO day, for the renderer's check.
+  if (/show me code/.test(asked))
+    return {
+      message: {
+        content:
+          'Revise it on 2026-11-17. A **two-pointer** scan, see https://example.com/two-pointers:\n\n```python\ndef pair(nums, target):\n    i, j = 0, len(nums) - 1\n    while i < j:\n        s = nums[i] + nums[j]\n        if s == target:\n            return i, j\n        i, j = (i + 1, j) if s < target else (i, j - 1)\n```\n\nCall `pair([1, 2, 4], 6)`.',
+      },
+      finish_reason: 'stop',
+    };
   // WI-103: after reading today, a move card for the first block with an id, to tomorrow
   // morning (on a Sunday, late tonight, as the plan stops at Sunday).
   const question = (messages[lastUser]?.content ?? '').toLowerCase();
   if (results.length === 1 && !final && /\bmove\b|shift/.test(question)) {
     let first: string | undefined;
     try {
-      const blocks = JSON.parse(results[0].content ?? '{}').blocks as {
+      const blocks = JSON.parse(results[0].content ?? '{}').goals as {
         id?: string;
         title?: string;
       }[];
@@ -465,7 +474,7 @@ createServer(async (req, res) => {
     // WI-107: the week draft, two days of next week in the evening.
     if (
       body.tools &&
-      /Draft the owner's study blocks for next week/.test(
+      /Draft the owner's study goals for next week/.test(
         body.messages[0]?.content ?? '',
       )
     ) {
@@ -504,7 +513,7 @@ createServer(async (req, res) => {
         choices: [
           {
             message: {
-              content: 'A steady week: short DSA blocks in the evening.',
+              content: 'A steady week: short DSA goals in the evening.',
               tool_calls: [
                 call(days[0], 'Graphs: BFS', 0),
                 call(days[2], 'Heaps: top k', 1),

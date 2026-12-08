@@ -51,6 +51,8 @@ type ToolDef<N extends string = string, C extends ToolClass = ToolClass> = {
   undo?: Undo;
   /** For a change: the pages to refresh once it is made. */
   refresh?: readonly string[];
+  /** For a change: what it does in a few words, for the prompt's list of changes (WI-162). */
+  brief?: string;
 };
 const tool = <const N extends string, const C extends ToolClass>(
   d: ToolDef<N, C>,
@@ -81,7 +83,7 @@ export const TOOL_DEFS = [
     args: noArgs,
     idArgs: [],
     describe:
-      'Today: the local time, each block with its time, kind, title (study and job blocks and the goals the owner added; other routine blocks only as busy) and state, recorded minutes, a running session, and whether today is a rest day or closed.',
+      'Today: the local time, each goal with its time, kind, title (study and job goals and the goals the owner added; the rest of the routine only as busy) and state, recorded minutes, a running session, and whether today is a rest day or closed.',
   }),
   tool({
     name: 'get_schedule',
@@ -89,7 +91,7 @@ export const TOOL_DEFS = [
     area: null,
     args: z.object({ from: DAY, to: DAY }).strict(),
     idArgs: [],
-    describe: `Planned blocks per day between two dates (YYYY-MM-DD, at most ${SCHEDULE_SPAN} days, from 28 days back to 14 ahead), with their state.`,
+    describe: `Planned goals per day between two dates (YYYY-MM-DD, at most ${SCHEDULE_SPAN} days, from 28 days back to 14 ahead), with their state.`,
     hints: { from: 'First day, YYYY-MM-DD', to: 'Last day, YYYY-MM-DD' },
   }),
   tool({
@@ -100,7 +102,7 @@ export const TOOL_DEFS = [
       .object({ days: z.number().int().min(1).max(ACTIVITY_DAYS) })
       .strict(),
     idArgs: [],
-    describe: `Recorded study per kind and day for the last N days (1–${ACTIVITY_DAYS}): the owner's study kinds, total minutes per kind (0 when none), the last day each kind was recorded, minutes per day, study block titles with their state, and roadmap items marked done per roadmap.`,
+    describe: `Recorded study per kind and day for the last N days (1–${ACTIVITY_DAYS}): the owner's study kinds, total minutes per kind (0 when none), the last day each kind was recorded, minutes per day, study goal titles with their state, and roadmap items marked done per roadmap.`,
   }),
   tool({
     name: 'get_roadmaps',
@@ -109,7 +111,7 @@ export const TOOL_DEFS = [
     args: noArgs,
     idArgs: [],
     describe:
-      'Each roadmap shared with the assistant: items done and left, in progress, the next item, and items due for revision.',
+      'Each roadmap shared with the assistant: items done and left, in progress, the next item, whether its revision is on, and items due for revision. With revision off nothing on it is ever due and Done starts no revision; with it on, Done starts revisions 3, 7 and 14 days later, which the owner marks.',
   }),
   tool({
     name: 'get_practice',
@@ -118,7 +120,7 @@ export const TOOL_DEFS = [
     args: noArgs,
     idArgs: [],
     describe:
-      'Practice problems: counts by confidence (red, yellow, green), due for revision, and the last 10 attempts.',
+      'Practice problems: counts by confidence (Shaky, Okay, Solid), due for revision, and the last 10 attempts.',
   }),
   tool({
     name: 'get_jobs',
@@ -127,7 +129,7 @@ export const TOOL_DEFS = [
     args: noArgs,
     idArgs: [],
     describe:
-      'Active job applications (company, role, stage, next action date, the interview formats of the loop) and upcoming interview rounds with their type, whether AI is allowed, and their prep items. Practise the formats of the next interviews first.',
+      'Active job applications (company, role, stage as the screen shows it, next action date, the interview formats of the loop) and upcoming interview rounds with their type, whether AI is allowed, and their prep items. Practise the formats of the next interviews first.',
   }),
   tool({
     name: 'get_patterns',
@@ -171,7 +173,7 @@ export const TOOL_DEFS = [
     area: null,
     args: proposeArgs,
     idArgs: [],
-    describe: `Propose up to ${PROPOSAL_BLOCKS} study blocks for one day from today to six days ahead (a day in next week included). Nothing is added: the owner sees a card and only their press adds the blocks; for next week not prepared yet, the press prepares it from the routines first. Read the day first (get_schedule). Each block needs a reason from the records, such as "Technical: 0 min in 5 days".`,
+    describe: `Propose up to ${PROPOSAL_BLOCKS} study goals for one day from today to six days ahead (a day in next week included). Nothing is added: the owner sees a card and only their press adds the goals; for next week not prepared yet, the press prepares it from the routines first. Read the day first (get_schedule). Each goal needs a reason from the records, such as "Technical: 0 min in 5 days".`,
     hints: {
       day: 'YYYY-MM-DD, today to six days ahead',
       'blocks[].title': 'Short, such as "Graphs: BFS practice"',
@@ -182,6 +184,7 @@ export const TOOL_DEFS = [
     },
     undo: { kind: 'cancel-blocks' },
     refresh: ['/rumi', '/today', '/calendar'],
+    brief: 'several goals for one day, as a card',
   }),
   // WI-102 (ADR-030 class A): small changes at once; the owner has Undo under the answer.
   tool({
@@ -191,12 +194,13 @@ export const TOOL_DEFS = [
     args: noteArgs,
     idArgs: [],
     describe:
-      'Add a note to the owner’s notes on Today, in their own words. Use only when the owner asks to note or remember something for themselves.',
+      'Add a note to the owner’s notes on Home, in their own words. Use only when the owner asks to note or remember something for themselves.',
     hints: {
       body: 'The note, as the owner said it (500 characters at most)',
     },
     undo: { kind: WRITE_UNDO.add_note },
     refresh: WRITE_PAGES,
+    brief: 'their words as a note on Home',
   }),
   tool({
     name: 'add_block',
@@ -204,7 +208,7 @@ export const TOOL_DEFS = [
     area: null,
     args: blockArgs,
     idArgs: [],
-    describe: `Add one block to the plan, in free time from today to this Sunday, ${BLOCK_MAX_MINUTES / 60} hours at most, starting later than now. Use only when the owner asks for that one block; read the day first. A clash or a passed time is refused and nothing is added: then offer times with propose_blocks.`,
+    describe: `Add one goal to a day, in free time from today to this Sunday, ${BLOCK_MAX_MINUTES / 60} hours at most, starting later than now. Use only when the owner asks for that one goal; read the day first. A clash or a passed time is refused and nothing is added: then offer times with propose_blocks.`,
     hints: {
       day: 'YYYY-MM-DD, today to this Sunday',
       title: 'Short, such as "Graphs: BFS practice"',
@@ -214,6 +218,7 @@ export const TOOL_DEFS = [
     },
     undo: { kind: WRITE_UNDO.add_block },
     refresh: WRITE_PAGES,
+    brief: 'one goal in free time, today to this Sunday',
   }),
   tool({
     name: 'rest_today',
@@ -225,6 +230,7 @@ export const TOOL_DEFS = [
       'Mark today as a rest day: evening check-ins stop for today. Use only when the owner says they are resting today.',
     undo: { kind: WRITE_UNDO.rest_today },
     refresh: WRITE_PAGES,
+    brief: 'today as a rest day',
   }),
   // WI-103 (ADR-030 class B): a card each; only the owner's press applies it.
   tool({
@@ -234,15 +240,16 @@ export const TOOL_DEFS = [
     args: requestArgs.move_block,
     idArgs: ['blockId'],
     describe:
-      'Card: move one study or job block (by the id from get_today or get_schedule) to a free time from today to this Sunday. The owner presses Move goal.',
+      'Card: move one study or job goal (by the id from get_today or get_schedule) to a free time from today to this Sunday. The owner presses Move goal.',
     hints: {
-      blockId: 'The block id from a read',
+      blockId: 'The goal id from a read',
       day: 'YYYY-MM-DD, today to this Sunday',
       start: HHMM_HINT,
       end: END_HINT,
     },
     undo: { kind: REQUEST_UNDO.move_block },
     refresh: CARD_PAGES,
+    brief: 'moving a goal, today to this Sunday',
   }),
   tool({
     name: 'delete_block',
@@ -251,10 +258,11 @@ export const TOOL_DEFS = [
     args: requestArgs.delete_block,
     idArgs: ['blockId'],
     describe:
-      'Card: delete one study or job block (by the id from a read), with any recorded time on it. The owner presses Delete goal; Undo brings it back.',
-    hints: { blockId: 'The block id from a read' },
+      'Card: remove one study or job goal (by the id from a read), with any recorded time on it. The owner presses Remove goal; Undo brings it back.',
+    hints: { blockId: 'The goal id from a read' },
     undo: { kind: REQUEST_UNDO.delete_block },
     refresh: CARD_PAGES,
+    brief: 'removing a goal',
   }),
   tool({
     name: 'change_stage',
@@ -267,6 +275,7 @@ export const TOOL_DEFS = [
     hints: { applicationId: 'The applicationId from get_jobs' },
     undo: { kind: REQUEST_UNDO.change_stage },
     refresh: CARD_PAGES,
+    brief: "an application's stage",
   }),
   tool({
     name: 'log_attempt',
@@ -283,6 +292,7 @@ export const TOOL_DEFS = [
     hidden: ['confidence', 'solved'],
     undo: { none: 'Attempts are append-only (ADR-034).' },
     refresh: CARD_PAGES,
+    brief: 'a practice attempt the owner describes',
   }),
   tool({
     name: 'write_review',
@@ -300,6 +310,7 @@ export const TOOL_DEFS = [
     },
     undo: { kind: REQUEST_UNDO.write_review },
     refresh: CARD_PAGES,
+    brief: "a draft of a day's review",
   }),
   // WI-118: four more cards, each applied only by the owner's press, each with Undo.
   tool({
@@ -312,6 +323,7 @@ export const TOOL_DEFS = [
       'Card: mark one roadmap item started or done (itemId from find_items). Not for an item that follows Practice. The owner presses Mark item.',
     undo: { kind: REQUEST_UNDO.mark_item },
     refresh: CARD_PAGES,
+    brief: 'a roadmap item started or done; find it with find_items',
   }),
   tool({
     name: 'add_application',
@@ -324,6 +336,7 @@ export const TOOL_DEFS = [
     hints: { appliedOn: 'YYYY-MM-DD, if they said' },
     undo: { kind: REQUEST_UNDO.add_application },
     refresh: CARD_PAGES,
+    brief: 'a new job application',
   }),
   tool({
     name: 'add_round',
@@ -341,6 +354,7 @@ export const TOOL_DEFS = [
     },
     undo: { kind: REQUEST_UNDO.add_round },
     refresh: CARD_PAGES,
+    brief: 'an interview on an application',
   }),
   tool({
     name: 'set_goal',
@@ -349,13 +363,14 @@ export const TOOL_DEFS = [
     args: requestArgs.set_goal,
     idArgs: [],
     describe:
-      'Card: a goal the owner states, with its target date and role if they said. The owner presses Set target.',
+      'Card: the Target the owner states (their big dated aim), with its date and role if they said. The owner presses Set target.',
     hints: {
       targetDate: 'YYYY-MM-DD, if they said',
       targetRole: 'The role, if they said',
     },
     undo: { kind: REQUEST_UNDO.set_goal },
     refresh: CARD_PAGES,
+    brief: 'the owner’s Target',
   }),
 ] as const;
 
@@ -374,6 +389,15 @@ export const toolClass = (name: ToolName): ToolClass => BY_NAME.get(name)!.cls;
 export const TOOL_ARGS = Object.fromEntries(
   TOOL_DEFS.map((d) => [d.name, d.args]),
 ) as { [D in Defs as D['name']]: D['args'] };
+
+/**
+ * The changes of one class the model may make with these areas, as "name (what it does)", in
+ * the registry's order: the prompt's list of changes is derived from here (WI-162).
+ */
+export const changesOf = (cls: 'write' | 'card', a: Areas = ALL_AREAS) =>
+  TOOL_DEFS.filter((d) => d.cls === cls && toolOn(d.name, a)).map(
+    (d) => `${d.name} (${(d as ToolDef).brief})`,
+  );
 
 /** Whether a tool may be offered and run with these areas (WI-153). */
 export const toolOn = (name: ToolName, a: Areas = ALL_AREAS) => {

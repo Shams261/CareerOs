@@ -13,14 +13,17 @@ import type { ScheduleUser } from '@/server/lock';
 import type { PageRef, Place } from './page-domain';
 import { areasOf, type AreaFlags } from '@/features/areas/domain';
 import { DSA_ROADMAP_KEY } from '@/lib/item-href';
+import { stageWords } from '@/features/jobs/domain';
+import { PAGE } from './words';
 
+/** The page by its name in the menu (WI-162, audit I). */
 const PLACE_NAME: Record<Place, string> = {
-  today: 'Today',
-  plan: 'Plan (the week)',
-  roadmap: 'Roadmap',
-  practice: 'Practice',
-  jobs: 'Jobs',
-  review: 'Weekly review',
+  today: PAGE.home,
+  plan: `${PAGE.goal} (the week)`,
+  roadmap: PAGE.roadmap,
+  practice: PAGE.practice,
+  jobs: PAGE.jobs,
+  review: PAGE.progress,
   other: 'another page',
 };
 
@@ -102,16 +105,17 @@ export async function readPage(
     );
     const facts = [
       `${a.company}, ${a.role} (application id ${a.id})`,
-      `stage ${a.stage.toLowerCase().replaceAll('_', ' ')}`,
+      `stage ${stageWords(a.stage)}`,
       a.formats.length
         ? `formats ${a.formats.map((f) => f.toLowerCase().replaceAll('_', ' ')).join(', ')}`
         : null,
       a.nextActionDate
-        ? `next action due ${shortDate(a.nextActionDate.toISOString().slice(0, 10))}`
-        : null,
+        ? `next step due ${shortDate(a.nextActionDate.toISOString().slice(0, 10))}`
+        : 'no next step (the page offers Set a next step)',
+      // WI-162 (audit I): the buttons this page has, so Rumi names only those.
       rounds.length
-        ? `upcoming: ${rounds.join('; ')}`
-        : 'no interview scheduled',
+        ? `upcoming: ${rounds.join('; ')}; Prepare is inside the next interview`
+        : 'no interview to come (the page offers Add interview)',
     ].filter(Boolean);
     return {
       line: `The owner opened you on a job application; "this application" means it: ${facts.join('; ')}.`,

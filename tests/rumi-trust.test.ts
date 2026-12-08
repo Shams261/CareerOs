@@ -18,7 +18,7 @@ import { createPgAdapter } from '../src/lib/database';
 vi.mock('server-only', () => ({}));
 const { client } = vi.hoisted(() => ({ client: { value: null as unknown } }));
 vi.mock('@/server/db', () => ({ db: () => client.value }));
-import { answerFor, askRumi, sendMessage } from '../src/features/agent/service';
+import { answerFor, sendMessage } from '../src/features/agent/service';
 import { NOT_SENT, STILL_ANSWERING } from '../src/features/agent/constants';
 import {
   applyRequest,
@@ -613,7 +613,7 @@ describe.skipIf(!url)('Rumi’s trust (WI-162 Part 3, PostgreSQL)', () => {
     expect(today).not.toContain('Apply to Fabrikam');
     expect(today).toContain('Graphs: BFS');
     expect(
-      (JSON.parse(today).blocks as { busy?: boolean }[]).filter((b) => b.busy),
+      (JSON.parse(today).goals as { busy?: boolean }[]).filter((b) => b.busy),
     ).toHaveLength(2);
     expect(await read(off, 'get_roadmaps')).not.toContain('DSA Patterns');
     expect(await read(off, 'get_roadmaps')).toContain('Backend');

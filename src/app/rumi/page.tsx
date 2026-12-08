@@ -116,7 +116,7 @@ export default async function Rumi({
           <h2 id="rumi-off">{AGENT_NAME} is not set up on this server</h2>
           <p>
             {AGENT_NAME} needs the OpenRouter key on the server
-            (OPENROUTER_API_KEY), the same one Grill Me uses.
+            (OPENROUTER_API_KEY), the same one Quiz me uses.
           </p>
         </section>
       </>

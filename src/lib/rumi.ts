@@ -4,6 +4,13 @@
  * (the roadmap) can open Rumi without the two features importing each other.
  */
 export const AGENT_NAME = 'Rumi';
+/**
+ * Quiz me (WI-162, audit I: one name; the code keeps `grill`): its name, its card's heading
+ * and its questions, wherever it is offered.
+ */
+export const QUIZ = 'Quiz me';
+export const quizHeading = (title: string) => `Quiz · ${title}`;
+export const questionOf = (at: number, of: number) => `Question ${at} of ${of}`;
 /** Set on <body> while the drawer is available on this page. */
 export const DRAWER_FLAG = 'rumiDrawer';
 

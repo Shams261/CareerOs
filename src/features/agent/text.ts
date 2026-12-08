@@ -3,36 +3,109 @@
  * tool schemas). Pure; covered by tests/agent-domain.test.ts.
  */
 import { AGENT_NAME } from './constants';
+import { weekdayDate } from '@/lib/time';
 
-type Span = { text: string; bold: boolean };
+/**
+ * A piece of a line: plain, bold, inline code, or a link (`href` is always `https:`). The
+ * renderer draws each as a React text node or element, never as HTML.
+ */
+export type Span = {
+  text: string;
+  bold: boolean;
+  code?: true;
+  href?: string;
+};
 export type TextBlock =
-  { type: 'p'; spans: Span[] } | { type: 'ul' | 'ol'; items: Span[][] };
-/** `**bold**` only; backticks and stray markers become plain text. */
+  | { type: 'p'; spans: Span[] }
+  | { type: 'ul' | 'ol'; items: Span[][] }
+  /** A fenced block, its lines as written (indentation kept). */
+  | { type: 'code'; text: string };
+
+/** A Markdown link to an `https:` address, or a bare `https:` address. */
+const LINK =
+  /\[([^\]\n]{1,200})\]\((https:\/\/[^\s()<>]{1,2000})\)|(https:\/\/[^\s<>()]*[^\s<>().,;:!?'"*])/g;
+/** An ISO day in prose ("2026-11-17"), which the screen writes as "Tue 17 Nov" (WI-162). */
+const ISO_DAY = /\b(\d{4})-(\d{2})-(\d{2})\b/g;
+const validDay = (y: string, m: string, d: string) => {
+  const t = new Date(Date.UTC(+y, +m - 1, +d));
+  return (
+    t.getUTCFullYear() === +y &&
+    t.getUTCMonth() === +m - 1 &&
+    t.getUTCDate() === +d
+  );
+};
+/** Prose as the screen writes it: an ISO day becomes its weekday date. */
+export const shownDates = (text: string) =>
+  text.replace(ISO_DAY, (day, y: string, m: string, d: string) =>
+    validDay(y, m, d) ? weekdayDate(day) : day,
+  );
+
+/** Plain or bold prose, its links found and its ISO days shown as the screen writes them. */
+function prose(text: string, bold: boolean, out: Span[]) {
+  let at = 0;
+  for (const m of text.matchAll(LINK)) {
+    if (m.index > at)
+      out.push({ text: shownDates(text.slice(at, m.index)), bold });
+    out.push(
+      m[2]
+        ? { text: shownDates(m[1]), bold, href: m[2] }
+        : { text: m[3], bold, href: m[3] },
+    );
+    at = m.index + m[0].length;
+  }
+  if (at < text.length) out.push({ text: shownDates(text.slice(at)), bold });
+}
+
+/** `**bold**`, `inline code` and `https:` links; stray markers become plain text. */
 function spans(line: string): Span[] {
   const out: Span[] = [];
-  const parts = line.replace(/`/g, '').split(/\*\*(.+?)\*\*/g);
-  parts.forEach((text, i) => {
-    const clean = text.replace(/\*\*/g, '');
-    if (clean) out.push({ text: clean, bold: i % 2 === 1 });
+  line.split(/`([^`\n]+)`/g).forEach((part, i) => {
+    // Inside backticks the text stays as written: a code sample may hold a date.
+    if (i % 2 === 1)
+      return void out.push({ text: part, bold: false, code: true });
+    part
+      .replace(/`/g, '')
+      .split(/\*\*(.+?)\*\*/g)
+      .forEach((text, j) => {
+        const clean = text.replace(/\*\*/g, '');
+        if (clean) prose(clean, j % 2 === 1, out);
+      });
   });
-  return out;
+  return out.filter((s) => s.text);
 }
 /**
- * The model's text as paragraphs and lists, nothing more. It never produces HTML: React
- * renders every span as text, so markup in a reply shows as characters, never as elements.
+ * The model's text as paragraphs, lists and fenced code, nothing more. It never produces
+ * HTML: React renders every span as text, so markup in a reply shows as characters, never as
+ * elements. A fence that is still open (an answer on its way) runs to the end.
  */
 export function renderText(text: string): TextBlock[] {
   const blocks: TextBlock[] = [];
   let para: string[] = [];
+  let code: string[] | null = null;
   const flush = () => {
     if (para.length) blocks.push({ type: 'p', spans: spans(para.join(' ')) });
     para = [];
   };
   for (const raw of text.replace(/\r/g, '').split('\n')) {
     const line = raw.trim();
+    if (code) {
+      if (/^```\s*$/.test(line)) {
+        blocks.push({ type: 'code', text: code.join('\n') });
+        code = null;
+      } else code.push(raw.replace(/\s+$/, ''));
+      continue;
+    }
+    if (/^```/.test(line)) {
+      flush();
+      // "```x = 1```" on one line is a block of one line.
+      const one = /^```(.*[^`].*)```$/.exec(line);
+      if (one) blocks.push({ type: 'code', text: one[1].trim() });
+      else code = [];
+      continue;
+    }
     const bullet = /^[-*•]\s+(.*)$/.exec(line);
     const numbered = /^\d+[.)]\s+(.*)$/.exec(line);
-    if (!line || /^```/.test(line)) {
+    if (!line) {
       flush();
       continue;
     }
@@ -49,7 +122,19 @@ export function renderText(text: string): TextBlock[] {
     para.push(line.replace(/^#+\s*/, '').replace(/^\|(.*)\|$/, '$1'));
   }
   flush();
-  return blocks;
+  if (code) blocks.push({ type: 'code', text: code.join('\n') });
+  // A fence's common indentation is the answer's, not the code's.
+  for (const b of blocks)
+    if (b.type === 'code') {
+      const lines = b.text.split('\n');
+      const cut = Math.min(
+        ...lines.filter((l) => l.trim()).map((l) => /^ */.exec(l)![0].length),
+      );
+      if (Number.isFinite(cut) && cut > 0)
+        b.text = lines.map((l) => l.slice(cut)).join('\n');
+      b.text = b.text.replace(/^\n+|\n+$/g, '');
+    }
+  return blocks.filter((b) => b.type !== 'code' || b.text);
 }
 
 /** What each read tool is called under an answer (WI-055); cards are not reads. */
@@ -90,7 +175,7 @@ export const isWrite = (name: string): name is WriteTool =>
 /** The words while a write runs (the progress line), and on the row under the answer. */
 export const WRITE_WORDS: Record<WriteTool, string> = {
   add_note: 'adding a note',
-  add_block: 'adding a block',
+  add_block: 'adding a goal',
   rest_today: 'marking a rest day',
 };
 
@@ -106,7 +191,8 @@ export const REQUEST_WORDS: Record<
   }
 > = {
   move_block: { eyebrow: 'Move', apply: 'Move goal', done: 'Moved.' },
-  delete_block: { eyebrow: 'Delete', apply: 'Delete goal', done: 'Deleted.' },
+  // WI-162 (audit I): the app's one word for taking a goal away is Remove.
+  delete_block: { eyebrow: 'Remove', apply: 'Remove goal', done: 'Removed.' },
   change_stage: {
     eyebrow: 'Stage',
     apply: 'Change stage',

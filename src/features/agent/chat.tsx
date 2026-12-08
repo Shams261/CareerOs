@@ -48,13 +48,19 @@ import {
   RAN_OUT,
   STILL_ANSWERING,
 } from '@/features/agent/constants';
-import { readingLine, readLine, renderText } from '@/features/agent/text';
+import {
+  readingLine,
+  readLine,
+  renderText,
+  type Span,
+} from '@/features/agent/text';
 import { AGENT_NAME } from '@/features/agent/constants';
+import { ASK_PLACEHOLDER } from '@/features/agent/words';
 import { RumiMark } from './mark';
 import { cn } from '@/lib/utils';
 import { plural } from '@/lib/copy';
 import { buttonProps, linkProps } from '@/components/ui/button-class';
-import { FORM_MESSAGE, ui } from '@/components/ui/classes';
+import { FORM_MESSAGE, UNDO_LINK, ui } from '@/components/ui/classes';
 
 // The chat as a card on Rumi's page; in the drawer it fills the sheet and its log scrolls.
 const CHAT_PAGE =
@@ -187,15 +193,93 @@ const undoable = (messages: Message[]) =>
     0,
   );
 
-/** The model's text as paragraphs, lists and bold, rendered as text only (`renderText`). */
+/** One piece of a line: text, bold, inline code or an `https:` link (opened in a new tab). */
+function SpanView({ span }: { span: Span }) {
+  if (span.code)
+    return (
+      <code className="rounded-sm bg-surface-2 px-1 font-mono text-[0.92em] [overflow-wrap:anywhere]">
+        {span.text}
+      </code>
+    );
+  const text = span.bold ? <strong>{span.text}</strong> : span.text;
+  return span.href?.startsWith('https://') ? (
+    <a
+      href={span.href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="text-primary underline [overflow-wrap:anywhere]"
+    >
+      {text}
+    </a>
+  ) : (
+    <>{text}</>
+  );
+}
+
+/** Copies the text inside the press; an older browser copies through a hidden field. */
+function copyText(text: string) {
+  if (navigator.clipboard?.writeText)
+    return navigator.clipboard.writeText(text).then(() => true, fallback);
+  return Promise.resolve(fallback());
+  function fallback() {
+    const field = document.createElement('textarea');
+    field.value = text;
+    field.setAttribute('readonly', '');
+    field.style.position = 'fixed';
+    field.style.opacity = '0';
+    document.body.append(field);
+    field.select();
+    let ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch {
+      ok = false;
+    }
+    field.remove();
+    return ok;
+  }
+}
+
+/** A fenced block: its own scroll (the page never scrolls sideways), mono, with Copy. */
+function CodeBlock({ text }: { text: string }) {
+  const [copied, setCopied] = useState<'' | 'yes' | 'no'>('');
+  return (
+    <div className="relative my-2 min-w-0 max-w-full" data-ui="rumi-code">
+      {/* Focusable, so a keyboard can scroll a wide line (axe: scrollable-region-focusable). */}
+      <pre
+        tabIndex={0}
+        aria-label="Code"
+        className="m-0 max-w-full overflow-x-auto rounded-md border border-border bg-surface-2 p-3 pr-16 font-mono text-[13px] leading-normal focus-visible:outline-2 focus-visible:outline-primary"
+      >
+        <code>{text}</code>
+      </pre>
+      <button
+        type="button"
+        className={ui(
+          UNDO_LINK,
+          'absolute top-1.5 right-2 inline-flex min-h-6 items-center phone:min-h-11',
+        )}
+        onClick={async () => {
+          const ok = await copyText(text);
+          setCopied(ok ? 'yes' : 'no');
+          setTimeout(() => setCopied(''), 2000);
+        }}
+      >
+        {copied === 'yes' ? 'Copied' : copied === 'no' ? 'Not copied' : 'Copy'}
+      </button>
+    </div>
+  );
+}
+
+/** The model's text as paragraphs, lists, code and links, rendered as text only (`renderText`). */
 function RumiText({ text }: { text: string }) {
   return (
     <>
       {renderText(text).map((block, i) => {
-        const line = (spans: { text: string; bold: boolean }[]) =>
-          spans.map((s, j) =>
-            s.bold ? <strong key={j}>{s.text}</strong> : s.text,
-          );
+        const line = (spans: Span[]) =>
+          spans.map((s, j) => <SpanView key={j} span={s} />);
+        if (block.type === 'code')
+          return <CodeBlock key={i} text={block.text} />;
         if (block.type === 'p') return <p key={i}>{line(block.spans)}</p>;
         const List = block.type;
         return (
@@ -228,7 +312,7 @@ export function RumiChat({
   study = null,
   onStudyClose,
   brief = null,
-  sees = 'schedule, study, practice and jobs',
+  sees = 'goals, study, practice and jobs',
 }: {
   /** WI-150: the streak and the week as one line, shown before the first question. */
   brief?: string | null;
@@ -696,7 +780,7 @@ export function RumiChat({
           className="max-h-[200px] min-h-[52px] w-full resize-y"
           rows={2}
           maxLength={MESSAGE_MAX}
-          placeholder={`Ask ${AGENT_NAME} about your week, roadmap or interviews`}
+          placeholder={ASK_PLACEHOLDER}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {

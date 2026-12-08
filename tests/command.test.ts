@@ -21,7 +21,9 @@ const item = (title: string, extra: Partial<Command> = {}): Command => ({
 const grill = (title: string): Command => ({
   ...item(title),
   id: `grill:${title}`,
-  verb: 'Grill me',
+  // WI-162 (audit I): one name, Quiz me; "grill" is kept as a keyword that still finds it.
+  verb: 'Quiz me',
+  keywords: 'grill',
   explicit: true,
 });
 
@@ -52,12 +54,15 @@ describe('command ranking', () => {
     expect(score(c, 'po')).toBeNull();
     expect(score(c, 'idem cache')).toBeNull();
   });
-  it('lists Grill me only when a typed word names it, and then first', () => {
+  it('lists Quiz me only when a typed word names it, and then first', () => {
     const list = [item('Idempotency keys'), grill('Idempotency keys')];
     expect(rankCommands(list, 'idem').map((c) => c.id)).toEqual([
       'item:Idempotency keys',
     ]);
     expect(rankCommands(list, 'grill idem').map((c) => c.id)).toEqual([
+      'grill:Idempotency keys',
+    ]);
+    expect(rankCommands(list, 'quiz idem').map((c) => c.id)).toEqual([
       'grill:Idempotency keys',
     ]);
     expect(rankCommands(list, '').map((c) => c.id)).toEqual([

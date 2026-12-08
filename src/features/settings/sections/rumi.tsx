@@ -50,7 +50,7 @@ export function RumiGroup({ v }: { v: SettingsView }) {
           source="roadmap"
           icon={<MessagesSquare size={22} />}
           label="AI"
-          title="AI and Grill Me"
+          title="AI and Quiz me"
           context={aiContext(ai)}
           panel="ai"
         />
@@ -89,7 +89,7 @@ export function RumiGroup({ v }: { v: SettingsView }) {
           />
         )}
       </ul>
-      <SidePanel id="ai" title="AI and Grill Me">
+      <SidePanel id="ai" title="AI and Quiz me">
         <AiSettings state={ai} zone={user.timezone} />
       </SidePanel>
       <SidePanel id="rumi-voice" title="Voice">

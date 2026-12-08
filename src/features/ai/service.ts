@@ -46,7 +46,7 @@ export class AiRefusal extends UserError {
 export class AiUnavailable extends UserError {
   name = 'AiUnavailable';
 }
-export const UNAVAILABLE = 'Grill Me is unavailable right now.';
+export const UNAVAILABLE = 'Quiz me is unavailable right now.';
 
 /** Spend this month (pending reservations included), in millionths of a US dollar. */
 async function monthSpend(
@@ -158,7 +158,7 @@ export async function checkAgain(
   fetcher: Fetcher = fetch,
 ) {
   const cfg = aiConfig();
-  if (!cfg) throw new AiRefusal('Grill Me is not configured on this server.');
+  if (!cfg) throw new AiRefusal('Quiz me is not configured on this server.');
   const result = await checkProvider(cfg, fetcher);
   await applyCheck(user.id, result, true, now);
   return result;
@@ -213,7 +213,7 @@ export async function ready(
 ) {
   let setting = await db().aiSetting.findUnique({ where: { userId: user.id } });
   if (requireEnabled && setting && !setting.enabled)
-    throw new AiRefusal('Grill Me is turned off in Settings.');
+    throw new AiRefusal('Quiz me is turned off in Settings.');
   if (!setting?.checkedAt || +now - +setting.checkedAt > CHECK_MAX_AGE_MS) {
     await applyCheck(user.id, await checkProvider(cfg, fetcher), false, now);
     setting = await db().aiSetting.findUnique({ where: { userId: user.id } });
@@ -245,9 +245,9 @@ export type CallWords = {
 };
 const GRILL_WORDS: CallWords = {
   unavailable: UNAVAILABLE,
-  tooMany: 'That is enough Grill Me for now. Try again in a while.',
+  tooMany: 'That is enough Quiz me for now. Try again in a while.',
   budgetUsed: (day) =>
-    `Your monthly AI limit is reached. Grill Me returns on ${shortDate(day)}, or raise the limit in Settings.`,
+    `Your monthly AI limit is reached. Quiz me returns on ${shortDate(day)}, or raise the limit in Settings.`,
   log: '[study] grill',
 };
 
@@ -567,7 +567,7 @@ export async function grill(
   if (!item.roadmap.studyAi)
     throw new AiRefusal('Study AI is off for this roadmap.');
   if (isTestNamed(item.title, item.roadmap.title))
-    throw new AiRefusal('Grill Me skips test records.');
+    throw new AiRefusal('Quiz me skips test records.');
   await ready(user, cfg, now, fetcher);
   const payload = studyInput(item, ticks);
   if (!hasSubstance(payload))

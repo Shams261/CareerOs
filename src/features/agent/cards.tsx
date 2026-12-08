@@ -18,6 +18,12 @@ import { Receipt } from './receipt';
 import { HOW_IT_WENT } from '@/features/dsa/answers';
 import type { CardView } from './request-domain';
 import { REQUEST_WORDS } from '@/features/agent/text';
+import {
+  addGoalsLabel,
+  addedGoals,
+  goalsFor,
+  openFor,
+} from '@/features/agent/words';
 import type { WriteAction } from './write-domain';
 import { AGENT_NAME } from '@/features/agent/constants';
 import type { Kept, Proposal, Suggestion } from './plan-domain';
@@ -97,28 +103,21 @@ export function ProposalCard({
   const leftOut = proposal.blocks
     .map((b, i) => ({ b, i }))
     .filter(({ b, i }) => b.conflict || skip.includes(i));
-  const where =
-    proposal.day === today ? '/today' : `/calendar?date=${proposal.day}`;
+  const link = openFor(proposal.day, today);
   const added =
     (undo?.payload as { ids?: string[] } | undefined)?.ids?.length ??
     proposal.blockIds?.length ??
     0;
   return (
-    <div
-      className={CARD}
-      role="group"
-      aria-label={`Plan for ${weekdayDate(proposal.day)}`}
-    >
+    <div className={CARD} role="group" aria-label={goalsFor(proposal.day)}>
       <p className={CARD_HEAD}>
-        <span className={EYEBROW}>Plan</span>
-        <span>
-          {proposal.day === today ? 'Today' : weekdayDate(proposal.day)}
-        </span>
+        <span className={EYEBROW}>{goalsFor(proposal.day)}</span>
+        {proposal.day === today && <span>Today</span>}
       </p>
       {proposal.prepares && proposal.status === 'shown' && (
         <p className="text-[13px] text-ink-2">
           Next week is not prepared yet: this first adds your routines for the
-          week of {weekdayDate(proposal.prepares)}, then these blocks.
+          week of {weekdayDate(proposal.prepares)}, then these goals.
         </p>
       )}
       {kept.length > 0 && (
@@ -309,14 +308,9 @@ export function ProposalCard({
       {(status === 'applied' || undone) && (
         <Receipt
           key={status}
-          label={
-            added ? `Added ${added} ${added === 1 ? 'goal' : 'goals'}` : 'Added'
-          }
-          detail={proposal.day === today ? 'Today' : weekdayDate(proposal.day)}
-          link={{
-            href: where,
-            label: proposal.day === today ? 'Open Home' : 'Open Goal',
-          }}
+          label={addedGoals(added)}
+          detail={weekdayDate(proposal.day)}
+          link={link}
           undone={status !== 'applied'}
           undo={undo ? () => undoAction(undo.kind, undo.payload) : null}
           onUndone={() => {
@@ -333,7 +327,7 @@ export function ProposalCard({
           {can > 0 && (
             <ActionForm
               action={applyProposalAction}
-              label="Add this plan"
+              label="Add these goals"
               onSettled={(r) => {
                 if (r.ok) setUndo(r.undo ?? null);
               }}
@@ -358,15 +352,13 @@ export function ProposalCard({
               />
               <input type="hidden" name="extra" value={JSON.stringify(extra)} />
               <Button size="small">
-                {proposal.prepares ? 'Prepare the week and add ' : 'Add '}
-                {can === 1 ? 'block' : `${can} blocks`}
-                {proposal.prepares ? '' : ' to plan'}
+                {addGoalsLabel(can, !!proposal.prepares)}
               </Button>
             </ActionForm>
           )}
           <ActionForm
             action={dismissProposalAction}
-            label="Dismiss this plan"
+            label="Dismiss these goals"
             onSuccess={() => setStatus('dismissed')}
           >
             <Ids messageId={messageId} cardId={proposal.id} />

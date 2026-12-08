@@ -25,6 +25,7 @@ import {
   type Ticks,
 } from './domain';
 import { buttonProps } from '@/components/ui/button-class';
+import { questionOf } from '@/lib/rumi';
 import {
   ACTIONS,
   CHECK,
@@ -218,7 +219,7 @@ export function GrillMe({
           size="small"
           onClick={() => setAt(0)}
         >
-          Back to the first rung
+          Back to the first question
         </Button>
       </div>
     );
@@ -229,7 +230,7 @@ export function GrillMe({
   return (
     <div className={GRILL}>
       <p className={EYEBROW}>
-        Rung {at + 1} of {ladder.rungs.length} · {rung.change}
+        {questionOf(at + 1, ladder.rungs.length)} · {rung.change}
       </p>
       <h3 ref={heading} tabIndex={-1} className={QUESTION}>
         {rung.question}
@@ -298,7 +299,7 @@ export function GrillMe({
               )}
             </span>
             <Button type="button" size="small" onClick={() => setAt(at + 1)}>
-              {at + 1 < ladder.rungs.length ? 'Next rung' : 'Finish'}
+              {at + 1 < ladder.rungs.length ? 'Next question' : 'Finish'}
             </Button>
           </div>
         </>

@@ -202,11 +202,12 @@ describe.skipIf(!url)('Command bar (PostgreSQL)', () => {
       expect(found[0].href).toBe(
         `/roadmap/${mine.id}?section=Building%20blocks#item-${item.id}`,
       );
-      // With AI configured and the roadmap allowing it, the item also offers Grill me.
+      // With AI configured and the roadmap allowing it, the item also offers Quiz me (WI-162:
+      // its one name, on purpose; "grill" still finds it).
       process.env.OPENROUTER_API_KEY = `sk-or-v1-${'a'.repeat(40)}`;
       const withAi = await searchCommands(user, 'grill rate', at('12:00'));
       expect(withAi[0]).toMatchObject({
-        verb: 'Grill me',
+        verb: 'Quiz me',
         title: 'Rate limiter',
         explicit: true,
         press: `#week-item-${item.id} [data-grill-open]`,

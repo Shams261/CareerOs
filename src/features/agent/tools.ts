@@ -16,7 +16,8 @@ import { blockResolution, resolutionText } from '@/features/schedule/row';
 import { categoryGroup, categoryKey } from '@/lib/categories';
 import { DSA_ROADMAP_KEY } from '@/lib/item-href';
 import { areasOf, type AreaFlags, type Areas } from '@/features/areas/domain';
-import { closedStages } from '@/features/jobs/domain';
+import { closedStages, stageWords } from '@/features/jobs/domain';
+import { confidenceWord } from '@/features/dsa/words';
 import { DEFAULT_NUDGES } from '@/features/nudges/domain';
 import { PATTERN_DAYS, patterns } from './plan-domain';
 import { latestPrepDocs } from '@/features/prep/service';
@@ -138,7 +139,8 @@ async function getToday(user: Reader, now: Date) {
     time: hhmm(now, user.timezone),
     restDay: !!plan?.restAt,
     closed: !!plan?.reviewedAt,
-    blocks: blocks.map((b) =>
+    // WI-162 (audit I): a planned block is a goal on screen, so in what Rumi reads too.
+    goals: blocks.map((b) =>
       blockOut(b, now, user.timezone, study, areasFor(user)),
     ),
     running: running
@@ -189,7 +191,7 @@ async function getSchedule(
   return {
     from,
     to,
-    days: [...days].map(([day, list]) => ({ day, blocks: list })),
+    days: [...days].map(([day, list]) => ({ day, goals: list })),
   };
 }
 
@@ -239,13 +241,13 @@ async function getActivity(
   type Day = {
     day: string;
     minutes: Record<string, number>;
-    studyBlocks: { title: string; kind: string; state: string }[];
+    studyGoals: { title: string; kind: string; state: string }[];
     roadmapDone: Record<string, number>;
   };
   const out = new Map<string, Day>();
   const at = (day: string) => {
     if (!out.has(day))
-      out.set(day, { day, minutes: {}, studyBlocks: [], roadmapDone: {} });
+      out.set(day, { day, minutes: {}, studyGoals: [], roadmapDone: {} });
     return out.get(day)!;
   };
   // Every study kind is named, at 0 when nothing was recorded, so Rumi can name a gap ("no
@@ -274,7 +276,7 @@ async function getActivity(
       (!areasFor(user).jobs && jobGoal(b))
     )
       continue;
-    at(label(b.dailyPlan.date)).studyBlocks.push({
+    at(label(b.dailyPlan.date)).studyGoals.push({
       title: b.title,
       kind: categoryGroup(b.category),
       state: resolutionText[blockResolution(b, now)],
@@ -350,6 +352,8 @@ async function getRoadmaps(user: Reader, now: Date) {
         .sort((a, b) => +a.nextRevisionAt! - +b.nextRevisionAt!);
       return {
         title: r.title,
+        // WI-162 (audit I): off, nothing on it is due and Done starts no revision (ADR-040).
+        revision: r.revisionOn || r.key === DSA_ROADMAP_KEY ? 'on' : 'off',
         // WI-147: the DSA curriculum's lessons and problems are on the Practice page.
         ...(r.surface === 'PRACTICE' ? { shownOn: 'Practice page' } : {}),
         done: items.filter((i) => i.status === 'DONE').length,
@@ -428,10 +432,11 @@ async function getPractice(user: ScheduleUser, now: Date) {
       advanced: phase('ADVANCED'),
       notClassified: mine.filter((p) => !p.phase).length,
     },
+    // WI-162 (audit I): the words the screen shows, never the stored colours.
     confidence: {
-      red: count('RED'),
-      yellow: count('YELLOW'),
-      green: count('GREEN'),
+      shaky: count('RED'),
+      okay: count('YELLOW'),
+      solid: count('GREEN'),
     },
     // Practice's one rule for due (ADR-038).
     dueForRevision: mine.filter((p) => revisionIsDue(p, today)).length,
@@ -444,7 +449,7 @@ async function getPractice(user: ScheduleUser, now: Date) {
         problem: a.problem.title,
         difficulty: a.problem.difficulty.toLowerCase(),
         topic: a.problem.topic.name,
-        confidence: a.confidenceAfter.toLowerCase(),
+        confidence: confidenceWord(a.confidenceAfter),
         solved: a.solvedIndependently.toLowerCase().replace(/_/g, ' '),
         ...(a.durationMinutes ? { minutes: a.durationMinutes } : {}),
       })),
@@ -489,7 +494,8 @@ async function getJobs(user: ScheduleUser, now: Date) {
         applicationId: a.id,
         company: a.company,
         role: a.role,
-        stage: a.stage.toLowerCase().replace(/_/g, ' '),
+        // The five stages the screen shows (WI-161).
+        stage: stageWords(a.stage),
         ...(a.appliedAt ? { appliedOn: label(a.appliedAt) } : {}),
         ...(a.nextActionDate
           ? {
@@ -643,7 +649,7 @@ async function findProblems(user: ScheduleUser, { text }: { text: string }) {
         difficulty: p.difficulty.toLowerCase(),
         ...(p.attemptsCount
           ? {
-              confidence: p.confidence.toLowerCase(),
+              confidence: confidenceWord(p.confidence),
               attempts: p.attemptsCount,
             }
           : { attempts: 0 }),
