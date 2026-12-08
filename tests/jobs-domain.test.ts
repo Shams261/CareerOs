@@ -428,7 +428,7 @@ describe('the next move and the page primary (WI-022)', () => {
         now,
         zone,
       ),
-    ).toMatchObject({ title: 'Log the Coding result', urgent: true });
+    ).toMatchObject({ title: 'Coding ended', urgent: true, kind: 'result' });
     expect(
       applicationMove(
         { ...base, rounds: [round('System design', '2026-09-25T14:00:00Z')] },

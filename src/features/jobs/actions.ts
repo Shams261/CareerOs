@@ -8,12 +8,12 @@ import {
   addJobNote,
   addInterviewToSchedule,
   addPrepItem,
+  answerRound,
   changeStage,
   completeFollowUp,
   createApplication,
   recordRoundResult,
   rescheduleRound,
-  saveFormats,
   saveJobReminders,
   scheduleRound,
   setFollowUp,
@@ -80,13 +80,13 @@ export async function stageAction(_s: ActionState, f: FormData) {
 export async function followUpAction(_s: ActionState, f: FormData) {
   return perform(
     async () => setFollowUp(await owner(), fields(f)),
-    'Next action saved.',
+    'Next step saved.',
   );
 }
 export async function followUpDoneAction(_s: ActionState, f: FormData) {
   return perform(
     async () => completeFollowUp(await owner(), fields(f)),
-    'Next action completed.',
+    'Done.',
   );
 }
 export async function roundAction(_s: ActionState, f: FormData) {
@@ -98,8 +98,8 @@ export async function roundAction(_s: ActionState, f: FormData) {
       if (onCalendar) await addInterviewToSchedule(user, round.id);
     },
     onCalendar
-      ? 'Interview scheduled and added to your schedule.'
-      : 'Interview scheduled.',
+      ? 'Interview added, with a goal on its day.'
+      : 'Interview added.',
   );
 }
 export async function roundDetailsAction(_s: ActionState, f: FormData) {
@@ -117,8 +117,18 @@ export async function rescheduleAction(_s: ActionState, f: FormData) {
 export async function resultAction(_s: ActionState, f: FormData) {
   return perform(
     async () => recordRoundResult(await owner(), fields(f)),
-    'Interview result saved.',
+    'Saved.',
   );
+}
+/**
+ * How did it go? (WI-161): one press is the result, the stage and the next step; Undo takes
+ * all three back.
+ */
+export async function answerAction(_s: ActionState, f: FormData) {
+  return perform(async () => {
+    const undo = await answerRound(await owner(), fields(f));
+    return undo ? { undo: { kind: 'restore-answer', payload: undo } } : {};
+  }, 'Result saved.');
 }
 export async function prepAction(_s: ActionState, f: FormData) {
   return perform(
@@ -158,16 +168,6 @@ export async function scheduleInterviewAction(_s: ActionState, f: FormData) {
   return perform(
     async () =>
       addInterviewToSchedule(await owner(), String(f.get('id') ?? '')),
-    'Interview added to your schedule. It syncs to Google Calendar when connected.',
-  );
-}
-export async function formatsAction(_s: ActionState, f: FormData) {
-  return perform(
-    async () =>
-      saveFormats(await owner(), {
-        id: f.get('id'),
-        formats: f.getAll('formats'),
-      }),
-    'Formats saved.',
+    'Interview added as a goal on its day.',
   );
 }

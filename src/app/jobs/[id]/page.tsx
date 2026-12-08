@@ -5,7 +5,6 @@ import { applicationPage } from '@/features/jobs/page-data';
 import { ApplicationHead } from '@/features/jobs/application/head';
 import { NextMove } from '@/features/jobs/application/next-move';
 import { Interviews } from '@/features/jobs/application/interviews';
-import { FormatsCard } from '@/features/jobs/application/formats-card';
 import { Timeline } from '@/features/jobs/application/timeline';
 import { ApplicationRail } from '@/features/jobs/application/rail';
 /** The tab names the company; an id that is not the owner's answers 404 (WI-090). */
@@ -44,12 +43,11 @@ export default async function Application({
   return (
     <>
       <ApplicationHead v={v} />
-      {/* The sections beside the rail; one column below 1101px. */}
+      {/* The sections beside the details; one column below 1101px. */}
       <div className="grid grid-cols-[minmax(0,1.8fr)_minmax(260px,1fr)] gap-6 max-[1101px]:grid-cols-[1fr]">
         <section>
           <NextMove v={v} />
           <Interviews v={v} />
-          {v.open && <FormatsCard v={v} />}
           <Timeline v={v} />
         </section>
         <aside>

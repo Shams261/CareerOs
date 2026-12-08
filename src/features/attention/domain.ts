@@ -134,8 +134,9 @@ export function jobAttentionRows(
           id: `result:${reason.round.id}`,
           source: 'job',
           label: 'Jobs',
-          title: `Log the ${reason.round.title} result`,
-          context: `${app.company} · Interview ended ${weekdayDate(dayKey(reason.round.scheduledStart, zone))}`,
+          // The same words as the row on /jobs and the application's card (WI-161, Q).
+          title: `${reason.round.title} ended`,
+          context: `${app.company} · ${weekdayDate(dayKey(reason.round.scheduledStart, zone))}`,
           href: `/jobs/${app.id}#round-${reason.round.id}`,
           tier: 2,
           due: +reason.round.scheduledStart,

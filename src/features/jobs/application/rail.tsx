@@ -4,8 +4,6 @@ import { ResourceLink } from '@/components/resource-link';
 import { Disclosure } from '@/components/disclosure';
 import { PanelButton, SidePanel } from '@/components/side-panel';
 import { DetailsForm } from '@/features/jobs/forms';
-import { AGENT_NAME } from '@/features/agent/constants';
-import { PrepTools } from './prep-tools';
 import { RAIL_HEAD, RAIL_HEADING } from '../classes';
 import type { ApplicationView } from '../page-data';
 import { buttonProps } from '@/components/ui/button-class';
@@ -16,23 +14,12 @@ import {
   PANEL_DANGER,
   ui,
 } from '@/components/ui/classes';
-import { cn } from '@/lib/utils';
 
-/** Prepare with Rumi when no round holds it, Details and the edit panel. */
+/** Details and the edit panel; Prepare is on the next interview only (WI-161, decision 6). */
 export function ApplicationRail({ v }: { v: ApplicationView }) {
-  const { app, showPrep, prepRound, details } = v;
+  const { app, details } = v;
   return (
     <>
-      {showPrep && !prepRound && (
-        <section className={CARD} aria-labelledby="prep-heading">
-          <div className={RAIL_HEAD}>
-            <h2 id="prep-heading" className={RAIL_HEADING}>
-              Prepare with {AGENT_NAME}
-            </h2>
-          </div>
-          <PrepTools v={v} />
-        </section>
-      )}
       {/* One Details card (WI-096): only the lines that exist, Edit opens the panel. */}
       <section className={CARD} aria-labelledby="details-heading">
         <div className={RAIL_HEAD}>

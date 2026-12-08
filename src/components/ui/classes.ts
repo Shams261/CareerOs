@@ -23,10 +23,6 @@ export function ui(look: string, ...extra: ClassValue[]) {
   return merge(look, ...extra);
 }
 
-/** A header utility in a page head's More list: a quieter, larger link than a link button. */
-export const TODAY_UTIL =
-  'look:mr-2 look:text-[16px] look:font-medium look:text-ink-2 look:no-underline look:hover:text-primary look:[&_svg]:align-[-0.1em]';
-
 /** A row of a "⋯" menu: full width, left-aligned, tinted under the pointer. */
 export const MENU_ITEM =
   'look:block look:min-h-10 look:w-full look:cursor-pointer look:rounded-[8px] look:[border:0] look:bg-transparent look:px-3 look:py-2 look:text-left look:text-[15px] look:font-medium look:text-ink look:[box-shadow:none] look:hover:bg-subtle look:focus-visible:[outline-offset:-2px] look:focus-visible:[outline:2px_solid_var(--focus-ring)]';
@@ -62,11 +58,6 @@ export const EMPTY =
 /** A line of facts: they wrap, 13px meta grey; its icons sit on the line. */
 export const STATUS_LINE =
   'look:flex look:flex-wrap look:items-center look:gap-x-3.5 look:gap-y-2 look:text-[13px] look:text-meta look:[&_svg]:inline-block look:[&_svg]:align-[-0.15em]';
-/** Practice's facts line: closer parts, a dot between them. */
-export const PRACTICE_FACTS = merge(
-  STATUS_LINE,
-  "look:gap-x-2 look:gap-y-1.5 look:[&>span+span]:before:mr-2 look:[&>span+span]:before:content-['·']",
-);
 /** A section of a side panel; the second and later ones under a hairline. */
 export const PANEL_SECTION =
   'look:[[data-ui~=panel-section]+&]:mt-6 look:[[data-ui~=panel-section]+&]:[border-top:1px_solid_var(--border-subtle)] look:[[data-ui~=panel-section]+&]:pt-5 look:[&_h3]:mx-0 look:[&_h3]:mt-0 look:[&_h3]:mb-2.5 look:[&_h3]:text-[16px]';
@@ -165,9 +156,6 @@ export const DSA_ITEM =
 /** Filters side by side as wide as they fit, aligned on their fields. */
 export const DSA_FILTERS =
   'look:grid look:grid-cols-[repeat(auto-fit,minmax(150px,1fr))] look:items-end look:gap-4';
-/** Facts as a grid of label and value, the values bold. */
-export const JOB_FACTS =
-  'look:mx-0 look:my-3 look:grid look:grid-cols-[repeat(auto-fit,minmax(140px,1fr))] look:gap-x-4 look:gap-y-2.5 look:[&_dd]:mx-0 look:[&_dd]:mt-0.5 look:[&_dd]:mb-0 look:[&_dd]:font-semibold';
 /** A note under a prep section: 13px, the secondary ink. */
 export const PREP_NOTE = 'look:m-0 look:text-[13px] look:text-ink-2';
 /** A line of links that wraps; each link with its icon. */
@@ -217,21 +205,6 @@ export const PAGE_HEAD_POSE = merge(
   PAGE_HEAD,
   'look:items-center look:phone:items-center',
 );
-/** Practice's and Jobs' head: on a phone the title and More on one row, the primary under them. Hook: `practice-head`. */
-export const PAGE_HEAD_PRACTICE = merge(
-  PAGE_HEAD,
-  'look:phone:grid look:phone:grid-cols-[minmax(0,1fr)_auto] look:phone:items-center look:phone:gap-x-3 look:phone:gap-y-2.5',
-);
-/** A problem's or an application's head: closer on a phone. */
-export const PAGE_HEAD_PROBLEM = merge(PAGE_HEAD, 'look:phone:gap-2.5');
-/** The cluster at a head's right, the primary last. */
-export const PAGE_HEAD_ACTIONS =
-  'look:flex look:flex-wrap look:items-center look:gap-x-2.5 look:gap-y-2';
-/** In Practice's head the cluster's parts join the head's own grid on a phone. */
-export const PAGE_HEAD_ACTIONS_PRACTICE = merge(
-  PAGE_HEAD_ACTIONS,
-  'look:phone:contents',
-);
 
 /** A head as Today's: the title row, then a summary. Hook: `today-head` (and `roadmap-head` on a roadmap). */
 export const TODAY_HEAD = 'look:mb-[18px]';
@@ -262,11 +235,6 @@ export const TODAY_WORKSPACE_RAIL = merge(
 /** The rail beside the day; under it below 1100px. */
 export const TODAY_RAIL =
   'look:min-w-0 look:[grid-area:rail] look:max-[1100px]:mt-6 look:max-[1100px]:flex look:max-[1100px]:flex-col';
-/** The list beside a rail (Jobs, the Weekly review). */
-export const RAIL_MAIN = 'look:min-w-0 look:[grid-area:main]';
-/** A row of a rail's list, ruled off from the one above. */
-export const RAIL_ITEM =
-  'look:border-t look:border-t-divider look:first:[border-top:0]';
 
 /** One attention row: ruled off from the one above; its tile takes the source's tint. */
 export const ATTENTION_ROW =
@@ -286,9 +254,6 @@ export const ATTENTION_TITLE =
   'look:text-[18px] look:font-semibold look:text-ink look:[overflow-wrap:anywhere] look:motion-safe:[transition:background-color_160ms_var(--motion-easing),color_160ms_var(--motion-easing),border-color_160ms_var(--motion-easing)]';
 export const ATTENTION_CONTEXT = 'look:text-[16px] look:text-ink-2';
 export const ATTENTION_CHEVRON = 'look:text-meta';
-/** The same line in a rail card, closer to its heading. */
-export const RAIL_EMPTY =
-  'look:mx-0 look:mt-1 look:mb-0 look:text-[14px] look:text-ink-2';
 
 /** Chips that fill a form (a template, a kind, a length). Hook: `template-chips`. */
 export const TEMPLATE_CHIPS = 'look:mb-3.5 look:flex look:flex-wrap look:gap-2';

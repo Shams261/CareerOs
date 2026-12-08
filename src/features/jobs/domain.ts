@@ -28,8 +28,6 @@ export const stages = [
 export type Stage = (typeof stages)[number];
 /** Closed applications stay stored and filterable but never need attention. */
 export const closedStages: readonly Stage[] = ['REJECTED', 'WITHDRAWN'];
-/** Stages shown as pipeline columns, in order. */
-export const pipelineStages = stages.filter((s) => !closedStages.includes(s));
 /** In-process stages: applied but not yet at offer or closed. */
 export const inProcessStages: readonly Stage[] = [
   'APPLIED',
@@ -41,6 +39,61 @@ export const inProcessStages: readonly Stage[] = [
   'FINAL',
 ];
 export const isOpen = (stage: string) => !closedStages.includes(stage as Stage);
+/** The six stages an interview loop used to be split into: all of them read "Interviewing" (WI-161). */
+const interviewingStages: readonly string[] = [
+  'RECRUITER_SCREEN',
+  'ASSESSMENT',
+  'TECHNICAL',
+  'SYSTEM_DESIGN',
+  'BEHAVIORAL',
+  'FINAL',
+];
+/** The five stages on screen (WI-161, the owner's decision of 2026-12-07). */
+export const shownStages = [
+  'Saved',
+  'Applied',
+  'Interviewing',
+  'Offer',
+  'Closed',
+] as const;
+export type ShownStage = (typeof shownStages)[number];
+/**
+ * A stored stage as one of the five (WI-161): the six interview stages are "Interviewing",
+ * a rejection or a withdrawal is "Closed". Display only: the stored stage and its history
+ * are unchanged.
+ */
+export function shownStage(stage: string): ShownStage {
+  if (stage === 'SAVED') return 'Saved';
+  if (stage === 'APPLIED') return 'Applied';
+  if (stage === 'OFFER') return 'Offer';
+  if (!isOpen(stage)) return 'Closed';
+  return interviewingStages.includes(stage) ? 'Interviewing' : 'Applied';
+}
+/** The stage in words: "Interviewing", or "Closed · Rejected" with why it closed. */
+export const stageWords = (stage: string) =>
+  isOpen(stage) ? shownStage(stage) : `Closed · ${label(stage)}`;
+/**
+ * The choices of the one stage control (WI-161): the five stages, Closed with its two reasons,
+ * less the one the application is in. "Interviewing" is stored as the loop's first stage; an
+ * application already interviewing is not offered it again.
+ */
+export function stageChoices(stage: string) {
+  const now = shownStage(stage);
+  return (
+    [
+      { value: 'SAVED', label: 'Saved' },
+      { value: 'APPLIED', label: 'Applied' },
+      { value: 'RECRUITER_SCREEN', label: 'Interviewing' },
+      { value: 'OFFER', label: 'Offer' },
+      { value: 'REJECTED', label: 'Closed: rejected' },
+      { value: 'WITHDRAWN', label: 'Closed: withdrawn' },
+    ] as const
+  ).filter((c) =>
+    c.value === 'REJECTED' || c.value === 'WITHDRAWN'
+      ? c.value !== stage
+      : shownStage(c.value) !== now,
+  );
+}
 export const interviewTypes = [
   'RECRUITER',
   'ASSESSMENT',
@@ -76,7 +129,7 @@ export const label = (value: string) => {
 };
 /** One pair of words for who moves next, used everywhere the owner is shown. */
 export const ownerLabel = (o: string) =>
-  o === 'ME' ? 'Your move' : o === 'COMPANY' ? 'Waiting on company' : 'Not set';
+  o === 'ME' ? 'Your move' : o === 'COMPANY' ? 'Their move' : 'Not set';
 
 const optionalText = (max: number) =>
   z
@@ -234,6 +287,77 @@ export const prepInput = z
       dsaTopicId: kind === 'dsa-topic' && id ? id : null,
     };
   });
+/** "How did it go?" (WI-161): one press records the result, the stage and the next step. */
+export const answers = ['THROUGH', 'WAITING', 'NOT_THROUGH'] as const;
+export type Answer = (typeof answers)[number];
+export const answerWords: Record<Answer, string> = {
+  THROUGH: 'Through',
+  WAITING: 'Waiting',
+  NOT_THROUGH: 'Not through',
+};
+export const answerInput = z.object({
+  requestId,
+  id: z.string().min(1),
+  answer: z.enum(answers),
+});
+/** Days until the step an answer sets is due. */
+const ANSWER_DAYS = { THROUGH: 3, WAITING: 5 } as const;
+/**
+ * What an answer changes besides the round (WI-161). Through moves an application that was not
+ * yet interviewing into Interviewing and asks the owner to book the next round; Waiting leaves
+ * the stage and waits on the company; Not through closes the application as rejected, which
+ * clears its next step (WI-160's close).
+ */
+export function answerPlan(
+  answer: Answer,
+  stage: string,
+  roundTitle: string,
+  today: string,
+): {
+  stage: Stage | null;
+  next: {
+    nextAction: string;
+    nextActionDate: string;
+    actionOwner: 'ME' | 'COMPANY';
+  } | null;
+} {
+  if (answer === 'NOT_THROUGH') return { stage: 'REJECTED', next: null };
+  if (answer === 'THROUGH')
+    return {
+      stage: shownStage(stage) === 'Interviewing' ? null : 'RECRUITER_SCREEN',
+      next: {
+        nextAction: 'Book the next round',
+        nextActionDate: shiftDay(today, ANSWER_DAYS.THROUGH),
+        actionOwner: 'ME',
+      },
+    };
+  return {
+    stage: null,
+    next: {
+      nextAction: `Hear back after ${roundTitle}`.slice(0, 200),
+      nextActionDate: shiftDay(today, ANSWER_DAYS.WAITING),
+      actionOwner: 'COMPANY',
+    },
+  };
+}
+/** The result note an answer writes in the history: "Coding: through". */
+export const answerNote = (roundTitle: string, answer: Answer) =>
+  `${roundTitle}: ${answerWords[answer].toLowerCase()}`;
+/**
+ * A finished interview's outcome in one word, from its result in the history (WI-161):
+ * "Through", "Waiting" or "Not through" when the owner answered How did it go?, else what
+ * the round's status says.
+ */
+export function roundOutcome(status: string, note: string | null | undefined) {
+  const said = note?.split(': ').pop()?.trim();
+  const answer = (Object.values(answerWords) as string[]).find(
+    (w) => w.toLowerCase() === said,
+  );
+  if (status === 'COMPLETED') return answer ?? 'Done';
+  if (status === 'CANCELLED') return 'Cancelled';
+  if (status === 'NO_SHOW') return 'No-show';
+  return null;
+}
 export const noteInput = z.object({
   requestId,
   id: z.string().min(1),
@@ -306,6 +430,38 @@ export function nextRound<T extends RoundLike>(rounds: T[], now: Date) {
   return rounds
     .filter((r) => r.status === 'SCHEDULED' && roundEnd(r) > now)
     .sort((a, b) => +a.scheduledStart - +b.scheduledStart)[0];
+}
+/**
+ * Each interview's place in the loop (WI-161, the owner's review): "Round 1", "Round 2", by
+ * when it is, cancelled ones left out, so Stripe's second round and Shopify's first read apart.
+ */
+export function roundNumbers(
+  rounds: { id: string; status: string; scheduledStart: Date }[],
+) {
+  return new Map(
+    rounds
+      .filter((r) => r.status !== 'CANCELLED')
+      .sort(
+        (a, b) =>
+          +a.scheduledStart - +b.scheduledStart || a.id.localeCompare(b.id),
+      )
+      .map((r, i) => [r.id, i + 1] as const),
+  );
+}
+/**
+ * Where an application stands in one short tag for its row (WI-161): the round its move is
+ * about ("Round 2"), else the stage ("Applied", "Offer").
+ */
+export function standing(
+  app: {
+    stage: string;
+    rounds: { id: string; status: string; scheduledStart: Date }[];
+  },
+  roundId: string | undefined,
+) {
+  const n = roundId ? roundNumbers(app.rounds).get(roundId) : undefined;
+  if (n && isOpen(app.stage) && app.stage !== 'OFFER') return `Round ${n}`;
+  return shownStage(app.stage);
 }
 /** Scheduled rounds whose time has passed without a recorded result. */
 export const resultNeeded = <T extends RoundLike>(rounds: T[], now: Date) =>
@@ -386,7 +542,7 @@ export const isWaiting = (app: { stage: string; actionOwner: string }) =>
 export const needsAction = (app: { stage: string; actionOwner: string }) =>
   isOpen(app.stage) && app.actionOwner === 'ME';
 
-export const views = [
+const views = [
   'active',
   'offer',
   'closed',
@@ -447,7 +603,7 @@ export const scheduleBlockTitle = (company: string, roundTitle: string) =>
   `${company} — ${roundTitle}`;
 
 export type Move = {
-  /** Names the move: "Send follow-up", "Prepare Coding", "Log the Coding result". */
+  /** Names the move: "Send follow-up", "Prepare Coding", "Coding ended". */
   title: string;
   /** The role and the due context: "Platform Engineer · Due today". */
   context: string;
@@ -459,6 +615,13 @@ export type Move = {
   urgent: boolean;
   /** The interview the move is about, when it is about one (WI-160: a row names it once). */
   roundId?: string;
+  /**
+   * What the move asks for (WI-161), which picks its one button: How did it go? for a result,
+   * Prepare for an interview, Done for the owner's own step, Decide for an offer's step; the
+   * company's move and a closed application have none, and an open one without a step asks
+   * for one.
+   */
+  kind: 'result' | 'prepare' | 'step' | 'offer' | 'wait' | 'none' | 'closed';
 };
 /**
  * One line per application for the list: the next move in Today's words. The first
@@ -478,10 +641,16 @@ export function applicationMove(
       detail: '',
       due: Number.MAX_SAFE_INTEGER,
       urgent: false,
+      kind: 'closed',
     };
   const reason = attention(app, now, zone)[0];
   const follow = followUpState(app, today);
   const action = app.nextAction ?? 'Follow up';
+  // The owner's own step, or an offer's (its deadline is the owner's to answer).
+  // A step that is due is the owner's to act on whoever owned it: a company that has not
+  // answered by then is followed up (WI-161).
+  const dueKind = app.stage === 'OFFER' ? 'offer' : 'step';
+  const stepKind = app.actionOwner === 'COMPANY' ? 'wait' : dueKind;
   if (reason?.kind === 'FOLLOW_UP_OVERDUE')
     return {
       title: action,
@@ -489,15 +658,18 @@ export function applicationMove(
       detail: `Overdue by ${reason.days} day${reason.days === 1 ? '' : 's'}`,
       due: +app.nextActionDate!,
       urgent: true,
+      kind: dueKind,
     };
   if (reason?.kind === 'RESULT_NEEDED')
     return {
-      title: `Log the ${reason.round.title} result`,
-      context: `${app.role} · Interview ended ${weekdayDate(dayKey(reason.round.scheduledStart, zone))}`,
-      detail: `Interview ended ${weekdayDate(dayKey(reason.round.scheduledStart, zone))}`,
+      // WI-161: the result is asked as How did it go?; the move says what is waiting for it.
+      title: `${reason.round.title} ended`,
+      context: `${app.role} · ${weekdayDate(dayKey(reason.round.scheduledStart, zone))}`,
+      detail: weekdayDate(dayKey(reason.round.scheduledStart, zone)),
       due: +reason.round.scheduledStart,
       urgent: true,
       roundId: reason.round.id,
+      kind: 'result',
     };
   if (reason?.kind === 'INTERVIEW_SOON') {
     const isToday = dayKey(reason.round.scheduledStart, zone) === today;
@@ -508,6 +680,7 @@ export function applicationMove(
       due: +reason.round.scheduledStart,
       urgent: isToday,
       roundId: reason.round.id,
+      kind: 'prepare',
     };
   }
   if (reason?.kind === 'FOLLOW_UP_TODAY')
@@ -517,6 +690,7 @@ export function applicationMove(
       detail: `Due today`,
       due: +app.nextActionDate!,
       urgent: true,
+      kind: dueKind,
     };
   const round = nextRound(app.rounds, now);
   if (round)
@@ -527,6 +701,7 @@ export function applicationMove(
       due: +round.scheduledStart,
       urgent: false,
       roundId: round.id,
+      kind: 'prepare',
     };
   if (follow.state === 'upcoming')
     return {
@@ -535,6 +710,7 @@ export function applicationMove(
       detail: `Due ${shortDate(follow.date)}`,
       due: +app.nextActionDate!,
       urgent: false,
+      kind: stepKind,
     };
   if (app.actionOwner === 'COMPANY') {
     const days = lastActivityDays(app.lastActivityAt, now, zone);
@@ -544,6 +720,7 @@ export function applicationMove(
       detail: `Last activity ${days ? `${days} day${days === 1 ? '' : 's'} ago` : 'today'}`,
       due: Number.MAX_SAFE_INTEGER - 1,
       urgent: false,
+      kind: 'wait',
     };
   }
   return {
@@ -552,8 +729,80 @@ export function applicationMove(
     detail: `No date set`,
     due: Number.MAX_SAFE_INTEGER - 2,
     urgent: false,
+    kind: app.nextAction ? stepKind : 'none',
   };
 }
+/**
+ * The open applications split for /jobs (WI-161, the owner's decision of 2026-12-07): "Your
+ * move", everything the owner acts on (a result, an interview, a step, an offer, a step to
+ * set), soonest first; and "Waiting on them", the company's move, oldest news first.
+ */
+export function splitMoves<
+  T extends AppLike & { role: string; lastActivityAt: Date; company: string },
+>(apps: T[], now: Date, zone: string) {
+  const rows = apps
+    .filter((a) => isOpen(a.stage))
+    .map((app) => ({ app, move: applicationMove(app, now, zone) }));
+  const order = (a: (typeof rows)[number], b: (typeof rows)[number]) =>
+    Number(b.move.urgent) - Number(a.move.urgent) ||
+    a.move.due - b.move.due ||
+    a.app.company.localeCompare(b.app.company);
+  return {
+    mine: rows.filter((r) => r.move.kind !== 'wait').sort(order),
+    theirs: rows
+      .filter((r) => r.move.kind === 'wait')
+      .sort(
+        (a, b) =>
+          +a.app.lastActivityAt - +b.app.lastActivityAt ||
+          a.app.company.localeCompare(b.app.company),
+      ),
+  };
+}
+
+/**
+ * The job steps a day's list shows on Home and Goal (WI-161, the owner's decision 4): an open
+ * application's own dated step that is the owner's (or an offer's, whoever answers), on its
+ * day; today also shows the ones that are late. They are read from the application, never
+ * copied: not a week goal, not counted for the streak, and Done marks the step done.
+ */
+export function dayJobSteps<
+  A extends {
+    id: string;
+    company: string;
+    stage: string;
+    nextAction: string | null;
+    nextActionDate: Date | null;
+    actionOwner: string;
+  },
+>(apps: A[], day: string, today: string) {
+  return apps
+    .filter(
+      (a) =>
+        isOpen(a.stage) &&
+        a.nextActionDate &&
+        (a.actionOwner === 'ME' || a.stage === 'OFFER') &&
+        (calendarDate(a.nextActionDate) === day ||
+          (day === today && calendarDate(a.nextActionDate) < today)),
+    )
+    .map((a) => {
+      const date = calendarDate(a.nextActionDate!);
+      const late = day === today ? daysBetween(date, today) : 0;
+      return {
+        app: a,
+        title:
+          a.nextAction ??
+          (a.stage === 'OFFER' ? 'Answer the offer' : 'Follow up'),
+        date,
+        late,
+        offer: a.stage === 'OFFER',
+      };
+    })
+    .sort(
+      (x, y) => y.late - x.late || x.app.company.localeCompare(y.app.company),
+    );
+}
+export type DayJobStep = ReturnType<typeof dayJobSteps>[number];
+
 /**
  * The one filled primary on an application page: log the earliest result that is due,
  * else mark the next action done when it is yours and dated, else set one.
@@ -736,22 +985,27 @@ export function activityLine(
 ) {
   const at = (d: Date) => formatInTimeZone(d, zone, 'd MMM, HH:mm');
   switch (a.type) {
+    // The five stages' words (WI-161); inside the interviews the stored step is kept.
     case 'CREATED':
-      return `Added as ${label(a.toStage ?? 'SAVED')}`;
+      return `Added as ${stageWords(a.toStage ?? 'SAVED')}`;
     case 'STAGE_CHANGED':
-      return a.fromStage
-        ? `${label(a.fromStage)} to ${label(a.toStage ?? '')}`
-        : `Moved to ${label(a.toStage ?? '')}`;
+      return a.fromStage &&
+        shownStage(a.fromStage) === 'Interviewing' &&
+        shownStage(a.toStage ?? '') === 'Interviewing'
+        ? `Interviewing: ${label(a.fromStage)} to ${label(a.toStage ?? '')}`
+        : a.fromStage
+          ? `${stageWords(a.fromStage)} to ${stageWords(a.toStage ?? '')}`
+          : `Moved to ${stageWords(a.toStage ?? '')}`;
     case 'INTERVIEW_SCHEDULED':
       return `Interview scheduled: ${a.note ?? ''}${a.newStart ? ` for ${at(a.newStart)}` : ''}`;
     case 'INTERVIEW_RESCHEDULED':
       return `Interview rescheduled: ${a.previousStart ? at(a.previousStart) : '?'} to ${a.newStart ? at(a.newStart) : '?'}`;
     case 'INTERVIEW_RESULT':
-      return `Interview result — ${a.note ?? ''}`;
+      return `Interview · ${a.note ?? ''}`;
     case 'FOLLOW_UP_SET':
-      return 'Next action updated';
+      return 'Next step set';
     case 'FOLLOW_UP_DONE':
-      return 'Next action completed';
+      return 'Next step done';
     case 'NOTE':
       return 'Note';
   }

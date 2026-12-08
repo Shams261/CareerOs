@@ -8,7 +8,12 @@ import { generateThroughSunday } from '@/features/schedule/service';
 import { dateInput } from '@/features/schedule/domain';
 import { blockTargets, ownKinds } from '@/features/schedule/page-data';
 import { kindSuggestions } from '@/features/schedule/kinds';
-import { todaysInterviews, jobTodaySummary } from '@/features/jobs/service';
+import {
+  jobSteps,
+  jobTodaySummary,
+  todaysInterviews,
+} from '@/features/jobs/service';
+import { dayJobSteps } from '@/features/jobs/domain';
 import { openNotes } from '@/features/notes/service';
 import { revisionDue } from '@/features/roadmap/service';
 import { dsaSnapshot } from '@/features/dsa/service';
@@ -62,6 +67,9 @@ export async function todayPage(
   // after it (WI-061). They are memoized: the parts take the same promises.
   // Practice and Jobs can be off (WI-153): an area that is off is not read.
   const areas = areasOf(user);
+  // The day's job steps (WI-161): read beside the rest, from today on.
+  const stepRows = areas.jobs && day >= today ? jobSteps(user, day) : null;
+  stepRows?.catch(() => undefined);
   if (isToday)
     for (const preload of [
       areas.jobs ? jobTodaySummary(user, now) : null,
@@ -255,6 +263,9 @@ export async function todayPage(
   // Home (WI-152): the day's goals without a time, the four states of the top, and the one
   // acknowledgement after a goal. All derived from the records just read.
   const untimed = untimedGoals(weekRows, day, user.timezone, isToday);
+  // An application's own step due this day, and today the late ones (WI-161, decision 4):
+  // read from the application, never a goal, never counted.
+  const jobStepsOfDay = stepRows ? dayJobSteps(await stepRows, day, today) : [];
   // A goal is counted once: by its row on the day's list when it has one, else here. A goal
   // with a session behind it that is still to finish today (two of five) is not done yet.
   const onList = (g: (typeof untimed)[number]) =>
@@ -321,6 +332,7 @@ export async function todayPage(
       zone: user.timezone,
     }),
     untimed,
+    jobSteps: jobStepsOfDay,
     goalsToday,
     weekNow,
     hero,

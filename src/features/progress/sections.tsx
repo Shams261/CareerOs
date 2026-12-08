@@ -1,3 +1,7 @@
+import { funnelSnapshot } from '@/features/jobs/service';
+import { FunnelTable } from '@/features/jobs/funnel-table';
+import { weekOf } from '@/lib/day';
+import { dayKey } from '@/lib/time';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Suspense } from 'react';
@@ -152,5 +156,26 @@ export async function SeasonSection({ user, now }: { user: Owner; now: Date }) {
         Look back <ArrowRight size={14} aria-hidden="true" />
       </Link>
     </p>
+  );
+}
+
+/**
+ * The job search's funnel (WI-161, the owner's decision 1: moved from Jobs), only while Jobs is
+ * on and once three applications are out: how far the applications of each week got.
+ */
+export async function FunnelSection({ user, now }: { user: Owner; now: Date }) {
+  const funnel = await funnelSnapshot(user, now);
+  if (funnel.sent < 3) return null;
+  return (
+    <section className={PANEL} aria-labelledby="funnel-h">
+      <h2 id="funnel-h" className="m-0 mb-1 text-[1.15rem]">
+        Job search
+      </h2>
+      <FunnelTable
+        weeks={funnel.weeks}
+        all={funnel.all}
+        thisMonday={weekOf(dayKey(now, user.timezone))}
+      />
+    </section>
   );
 }

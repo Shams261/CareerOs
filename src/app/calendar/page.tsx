@@ -41,6 +41,9 @@ import { roadmapList } from '@/features/roadmap/service';
 import { TargetLine, TargetsPanel } from '@/features/roadmap/target-card';
 import { weekBoard } from '@/features/week/board';
 import { GoalBoard } from '@/features/quicklog/goal-board';
+import { JobSteps } from '@/features/jobs/day-steps';
+import { jobSteps } from '@/features/jobs/service';
+import { dayJobSteps } from '@/features/jobs/domain';
 import { GoalAddBar } from '@/features/quicklog/goal-add-bar';
 import { weekGoals } from '@/features/week/page-data';
 import {
@@ -86,7 +89,10 @@ export default async function Calendar({
   // Goal (WI-152): the Target, the week's goals with what is recorded on them, and for this
   // week what last week left open and what the roadmaps offer next.
   // WI-153: with Practice off, the curriculum shown in Practice offers nothing here.
-  const { practice } = areasOf(user);
+  const { practice, jobs } = areasOf(user);
+  // The week's job steps (WI-161, decision 4), from today to its Sunday.
+  const stepRows =
+    jobs && days[6] >= today ? jobSteps(user, days[6]) : Promise.resolve([]);
   const [page, weekRows, lastRows, targetSet, roadmaps, practiceNextStep] =
     await Promise.all([
       planPage(user, today, days),
@@ -145,7 +151,15 @@ export default async function Calendar({
   const weekBlocks = plans.flatMap((p) => p.blocks);
   // One list for the week (2026-12-05): each goal once, under its day; a planned row that is
   // no goal's occurrence under its day too; the days already past in one fold.
+  const steps = await stepRows;
+  const stepsOn = new Map(
+    days
+      .filter((d) => d >= today)
+      .map((d) => [d, dayJobSteps(steps, d, today)] as const)
+      .filter(([, list]) => list.length),
+  );
   const board = weekBoard({
+    alsoDays: new Set(stepsOn.keys()),
     goals: weekRows,
     blocks: weekBlocks
       .filter((b) => b.status !== 'CANCELLED')
@@ -349,6 +363,14 @@ export default async function Calendar({
           over={weekOver}
           ahead={days[0] > today}
           renderBlock={(b) => blockRow(b)}
+          renderDay={(d) =>
+            stepsOn.has(d) ? (
+              <JobSteps
+                steps={stepsOn.get(d)!}
+                className="border-t border-divider px-5 phone:px-4"
+              />
+            ) : null
+          }
         />
         {board.earlier.length > 0 && (
           <div className="border-t border-divider px-5 py-2 phone:px-4">

@@ -6,7 +6,6 @@ import { PreparePanel } from '@/features/prep/panel';
 import type { ApplicationView } from '../page-data';
 import { buttonProps, linkProps } from '@/components/ui/button-class';
 import { PLAIN_LIST, ui } from '@/components/ui/classes';
-import { cn } from '@/lib/utils';
 
 /** The prep docs and Prepare with Rumi (WI-042), inside the next round or in the rail. */
 export function PrepTools({ v }: { v: ApplicationView }) {
@@ -32,7 +31,7 @@ export function PrepTools({ v }: { v: ApplicationView }) {
         panel="prep-rumi"
         {...buttonProps({ variant: 'secondary', size: 'small' })}
       >
-        {docs.length ? 'Prepare again' : `Prepare with ${AGENT_NAME}`}
+        {docs.length ? 'Prepare again' : 'Prepare'}
       </PanelButton>
       <SidePanel id="prep-rumi" title={`Prepare with ${AGENT_NAME}`}>
         <PreparePanel

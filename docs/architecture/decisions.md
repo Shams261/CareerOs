@@ -926,3 +926,24 @@ Persona, banned words, the never-read fields, the write classes and the model ar
 - Items done before this record on a roadmap the owner then switches on get their ladder from the day they were done; the old 7/14/30/60 dates are replaced on those items only, by the owner's own switch.
 - A new workspace has no roadmaps and no DSA problems until its owner adds them. `ensureCurriculum` is gone.
 - The deck's page, the Schedule form (`ScheduleTargetForm`), the item card (`item-body.tsx`, `week-items.tsx`), Practice's own lesson list and the roadmap bands are deleted; Practice's lessons now have Details and the follow-up copies too.
+
+## ADR-041 — Jobs as one list of moves: five stages on screen, How did it go?, job steps in the day
+
+**Status:** Accepted (2026-12-07, the owner's six decisions on the Jobs review; WI-161). Amends ADR-008 (the application page and its stage pipeline) and ADR-036 (Home's and Goal's day lists also show an application's dated step, which is not a goal).
+
+**Context.** Three reviewers walked Jobs on 2026-12-07 (`output/review-7/final/report.html`, letters Q to Z). The list was grouped by eleven stages, so an overdue result sat in group two and tomorrow's interview in group five; the row, the application's card and the bell each had their own rule for "what's next"; a result asked whether the interview happened, not how it went, and left the next step empty; the next interview sat under the old ones' full debriefs; a follow-up or an offer's deadline never reached Home or Goal; and interview formats, a funnel table, a weekly facts line and up to six Rumi buttons filled the pages. WI-160 fixed the data faults first.
+
+**Decision.**
+
+- **One list of moves.** `/jobs` is "Your move" (every open application whose next move is the owner's, urgent first, then by when, the offer in it) and "Waiting on them" (the company's move), split by `splitMoves` from the one rule `applicationMove`, whose `kind` picks each row's one button (How did it go?, Prepare, Done, Set a step). The closed applications are one link away (`?view=closed`). One facts line, one live search for a long list; the rail, the weekly facts, the view tabs, the filter form and the More menu are gone.
+- **Five stages on screen, eleven stored.** `shownStage` maps the six interview stages to "Interviewing" and Rejected or Withdrawn to "Closed"; nothing stored or in the history changes and there is no migration. The stage is one menu (`StageMenu`, `stageChoices`): a press saves it, with Undo; "Interviewing" is stored as `RECRUITER_SCREEN`; thin dots show where the search stands.
+- **How did it go?** Three buttons (`AnswerButtons`) on an interview that has started: one press (`answerRound`, under the owner lock) records the result with the answer in its history note, settles the block, and applies `answerPlan`: Through moves an application not yet interviewing into Interviewing and sets "Book the next round" in three days, the owner's move; Waiting sets "Hear back after <round>" in five days, the company's move; Not through closes the application as rejected through WI-160's close. Its Undo (`restore-answer`, `undoAnswer`) puts the result, the block, the stage and the step back, and keeps a step set since. Cancelled and No-show are in the round's ⋯; the notes of a finished interview are "Notes".
+- **The application page leads with the move.** The company in the header's band, the role and the stage under it, then the one next step in the list's words with its one button and, when an interview leads, the owner's own step as a second line. Interviews still to come are open, soonest first, with their prep; the finished ones are one line each ("12 Nov · System design · Through"). One Prepare, on the next interview only; Debrief only on the latest finished interview without notes. The interview formats card is gone (its data and services stay for Rumi).
+- **Job steps in the day.** `dayJobSteps` gives Home's day (today: also the late ones) and each day of Goal an open application's dated step that is the owner's, and an offer's answer on its day, with Done (`NextActionBox`). They are read from the application (`jobSteps`), never copied: not a week goal, not in the seven, not counted for the streak.
+- **The funnel is on Progress**, only while Jobs is on (`FunnelSection`).
+
+**Consequences.**
+
+- No migration; the stored stages, the history and Rumi's tools are unchanged. An application moved to Interviewing from the menu is stored as a recruiter screen.
+- The bell, the list and the card say an ended interview the same way ("Coding ended").
+- `filterApplications`, `upcomingInterviews`, `funnelRows`, `pagePrimary` and `weeklyJobSummary` are no longer read by a page; they stay with their tests for WI-162's delete.

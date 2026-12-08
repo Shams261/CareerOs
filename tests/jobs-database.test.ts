@@ -12,7 +12,7 @@ import {
   completeFollowUp,
   createApplication,
   DUPLICATE_TOKEN,
-  jobSnapshot,
+  jobSteps,
   jobTodaySummary,
   recordRoundResult,
   rescheduleRound,
@@ -551,8 +551,10 @@ describe.skipIf(!url)('job pipeline PostgreSQL integrity', () => {
         where: { applicationId: a.id, type: 'FOLLOW_UP_SET' },
       }),
     ).toBe(1);
-    const snap = await jobSnapshot(user, now);
-    expect(snap.weekly.followUpsDue).toBeGreaterThanOrEqual(1);
+    // WI-161: the owner's dated step is a job step for Home's and Goal's day lists.
+    expect((await jobSteps(user, '2026-09-30')).map((x) => x.id)).toContain(
+      a.id,
+    );
     const summary = await jobTodaySummary(user, now);
     expect(summary!.attention.some((x) => x.app.id === a.id)).toBe(true);
     const request = {
@@ -576,9 +578,10 @@ describe.skipIf(!url)('job pipeline PostgreSQL integrity', () => {
     expect(after).toMatchObject({ actionOwner: 'COMPANY', stage: 'APPLIED' });
     const later = await jobTodaySummary(user, now);
     expect(later!.attention.some((x) => x.app.id === a.id)).toBe(false);
-    expect(
-      (await jobSnapshot(user, now)).weekly.followUpsDone,
-    ).toBeGreaterThanOrEqual(1);
+    // Done: the step is the company's now, so it leaves the day lists.
+    expect((await jobSteps(user, '2026-10-31')).map((x) => x.id)).not.toContain(
+      a.id,
+    );
   });
   it('finds today’s interviews by owner calendar day and excludes closed applications', async () => {
     const a = await add({ company: 'Interview Day Co', stage: 'TECHNICAL' });

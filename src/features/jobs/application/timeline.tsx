@@ -4,16 +4,9 @@ import { Disclosure } from '@/components/disclosure';
 import { NoteForm } from '@/features/jobs/forms';
 import { activityLine, activityNote } from '@/features/jobs/domain';
 import type { ApplicationView } from '../page-data';
+import { LIST_HEADING } from '../classes';
 import { linkProps } from '@/components/ui/button-class';
-import {
-  CARD_FLAT,
-  DSA_ITEM,
-  LEARNING_NOTES,
-  MUTED,
-  PLAIN_LIST,
-  STATUS_LINE,
-  ui,
-} from '@/components/ui/classes';
+import { STATUS_LINE } from '@/components/ui/classes';
 
 /** The newest entries the timeline shows until the owner asks for all (WI-160, UX-14). */
 const TIMELINE_SHOWN = 5;
@@ -27,19 +20,31 @@ export function Timeline({ v }: { v: ApplicationView }) {
   const more =
     !allActivity && (olderActivity || app.activities.length > shown.length);
   return (
-    <section className={CARD_FLAT} aria-labelledby="timeline-heading">
-      <h2 id="timeline-heading">Timeline</h2>
-      <ol className={PLAIN_LIST} data-ui="plain-list">
+    <section aria-labelledby="timeline-heading" className="mb-8">
+      <h2 id="timeline-heading" className={LIST_HEADING}>
+        Timeline
+      </h2>
+      {/* The day in a narrow column, what happened beside it (the owner's review). */}
+      <ol className="m-0 list-none p-0">
         {shown.map((a) => (
-          <li className={DSA_ITEM} data-ui="dsa-item" key={a.id}>
-            <strong>{shortDate(dayKey(a.occurredAt, zone))}</strong> —{' '}
-            {activityLine(a, zone)}
-            {a.note &&
-              !['INTERVIEW_RESULT', 'INTERVIEW_SCHEDULED'].includes(a.type) && (
-                <p className={ui(MUTED, LEARNING_NOTES)}>
-                  {activityNote(a.type, a.note)}
-                </p>
-              )}
+          <li
+            className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 border-t border-t-divider py-2 first:border-t-0"
+            key={a.id}
+          >
+            <span className="pt-px text-[13px] text-meta tabular-nums">
+              {shortDate(dayKey(a.occurredAt, zone))}
+            </span>
+            <span className="min-w-0 text-[14.5px] text-ink [overflow-wrap:anywhere]">
+              {activityLine(a, zone)}
+              {a.note &&
+                !['INTERVIEW_RESULT', 'INTERVIEW_SCHEDULED'].includes(
+                  a.type,
+                ) && (
+                  <span className="mt-0.5 block text-[13.5px] text-meta">
+                    {activityNote(a.type, a.note)}
+                  </span>
+                )}
+            </span>
           </li>
         ))}
       </ol>

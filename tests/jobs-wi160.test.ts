@@ -138,14 +138,19 @@ describe('Jobs fixes (WI-160)', () => {
     const check = src('features/jobs/prep-check.tsx');
     expect(check).not.toContain('flex-[1_0_auto]');
     expect(check).toContain('phone:min-h-11');
-    // J: choosing a stage never saves it; the Move button does.
-    const stage = src('features/jobs/stage-row.tsx');
-    expect(stage).not.toMatch(/requestSubmit|onChange/);
-    expect(stage).toMatch(/>\s*Move\s*</);
+    // J: choosing a stage never saves it on a focus or an arrow key; a press does. Since
+    // WI-161 the stage is one menu of buttons, each a submit of its own (no select at all).
+    const stage = src('features/jobs/stage-menu.tsx');
+    expect(stage).not.toMatch(/requestSubmit|onChange|<select/);
+    expect(stage).toMatch(/<button type="submit"/);
     // D: a row's words take the room; no column beside them.
+    // Since WI-161 the row is a card: the initial, the words, the one button; on a phone
+    // only the decorative chevron is hidden, never a column of words.
     const row = src('features/jobs/components.tsx');
-    expect(row).toContain('grid-cols-[minmax(0,1fr)_auto]');
-    expect(row).not.toContain('phone:hidden');
+    expect(row).toMatch(/grid-cols-\[2\.5rem_minmax\(0,1fr\)_auto\]/);
+    expect(row.match(/phone:hidden/g)?.length).toBe(
+      row.match(/className="text-meta phone:hidden"/g)?.length,
+    );
     // H: the prep forms' link choices are not sent with the application page.
     expect(src('features/jobs/page-data.ts')).not.toMatch(/\blinks\b/);
     expect(src('features/jobs/prep-form.tsx')).toContain('useLinkOptions');

@@ -6,7 +6,11 @@ import { locked, type ScheduleUser } from '@/server/lock';
 import { execute } from '@/features/execution/service';
 import { addNote } from '@/features/notes/service';
 import { addPriority, removePriority } from '@/features/review/service';
-import { restoreStage } from '@/features/jobs/service';
+import {
+  answerUndoInput,
+  restoreStage,
+  undoAnswer,
+} from '@/features/jobs/service';
 import { closedState, stages } from '@/features/jobs/domain';
 import { setRestDay } from '@/features/nudges/service';
 import { cardInput, keepCard } from '@/features/ai/service';
@@ -172,6 +176,8 @@ const kinds = {
    * A stage change undone: the application goes back to the stage it left, and a close
    * brings back what it cancelled and cleared (WI-160).
    */
+  /** How did it go? undone (WI-161): the result, the stage and the step as they were. */
+  'restore-answer': answerUndoInput,
   'restore-stage': z.object({
     id: z.string().min(1),
     stage: z.enum(stages),
@@ -567,6 +573,10 @@ export async function restore(
       const { id } = kinds[k].parse(payload);
       await removePriority(user, id);
       return 'Priority removed.';
+    }
+    case 'restore-answer': {
+      await undoAnswer(user, kinds[k].parse(payload));
+      return 'Result undone.';
     }
     case 'restore-stage': {
       await restoreStage(user, kinds[k].parse(payload));

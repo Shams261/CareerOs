@@ -18,6 +18,7 @@ import {
 } from '@/features/progress/close-card';
 import {
   EarlierWeeks,
+  FunnelSection,
   ProgressSection,
   SeasonSection,
 } from '@/features/progress/sections';
@@ -108,6 +109,11 @@ export default async function Progress() {
       <ProgressSection name="Your season">
         <SeasonSection user={user} now={now} />
       </ProgressSection>
+      {user.jobsOn && (
+        <ProgressSection name="Job search">
+          <FunnelSection user={user} now={now} />
+        </ProgressSection>
+      )}
     </div>
   );
 }

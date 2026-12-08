@@ -10,7 +10,6 @@ import { formatInTimeZone } from 'date-fns-tz';
 import {
   createApplicationAction,
   detailsAction,
-  formatsAction,
   followUpAction,
   followUpDoneAction,
   jobNoteAction,
@@ -33,7 +32,7 @@ import {
   stages,
 } from './domain';
 import { Button } from '@/components/ui/button';
-import { aiPolicyLabel, practiceFormats, typeLabel, typeText } from './formats';
+import { aiPolicyLabel, typeText } from './formats';
 import { hhmm } from '@/lib/time';
 import { CHECK, DSA_FORM, FORM_GRID } from '@/components/ui/classes';
 
@@ -260,7 +259,7 @@ function FollowUpFields({ app }: { app?: JobApplication }) {
   return (
     <div className={FORM_GRID} data-ui="form-grid">
       <label>
-        Next action
+        Next step
         <input
           name="nextAction"
           maxLength={200}
@@ -293,14 +292,14 @@ export function FollowUpForm({ app }: { app: JobApplication }) {
   return (
     <ActionForm
       action={followUpAction}
-      label="Edit next action"
+      label="Edit next step"
       className={DSA_FORM}
       broadcast="next-action"
       closeOnSuccess
     >
       <input type="hidden" name="id" value={app.id} />
       <FollowUpFields app={app} />
-      <Button>Save next action</Button>
+      <Button>Save next step</Button>
     </ActionForm>
   );
 }
@@ -308,7 +307,7 @@ export function FollowUpDoneForm({ app }: { app: JobApplication }) {
   return (
     <ActionForm
       action={followUpDoneAction}
-      label="Complete next action"
+      label="Next step done"
       className={DSA_FORM}
       resetOnSuccess
       broadcast="next-action"
@@ -326,7 +325,7 @@ export function FollowUpDoneForm({ app }: { app: JobApplication }) {
         />
       </label>
       <FollowUpFields />
-      <Button>Mark done</Button>
+      <Button>Done</Button>
     </ActionForm>
   );
 }
@@ -412,7 +411,6 @@ export function RoundForm({
             <Options values={interviewTypes} text={typeText} />
           </select>
         </label>
-        <AiPolicyField />
         <label>
           Title (optional)
           <input
@@ -424,11 +422,12 @@ export function RoundForm({
       </div>
       <WhenFields zone={zone} />
       <label className={CHECK} data-ui="check">
-        <input type="checkbox" name="addToSchedule" defaultChecked /> Add to my
-        schedule (Today and the calendar)
+        <input type="checkbox" name="addToSchedule" defaultChecked /> Add as a
+        goal on its day
       </label>
       <Disclosure variant="link" label="More details" className="mt-3">
         <div className={FORM_GRID} data-ui="form-grid">
+          <AiPolicyField />
           <label>
             Interviewers (optional)
             <input name="interviewers" maxLength={300} />
@@ -520,38 +519,21 @@ export function RescheduleForm({ round }: { round: InterviewRound }) {
     </ActionForm>
   );
 }
-export function ResultForm({
-  round,
-  stage,
-}: {
-  round: InterviewRound;
-  stage: string;
-}) {
-  const completed = round.status === 'COMPLETED';
+/** A finished interview's notes (WI-161: "Notes", one word for the debrief and the reflection). */
+export function RoundNotesForm({ round }: { round: InterviewRound }) {
   return (
     <ActionForm
       action={resultAction}
-      label="Log interview result"
+      label="Interview notes"
       className={DSA_FORM}
       broadcast={`round-${round.id}`}
       closeOnSuccess
     >
       <input type="hidden" name="id" value={round.id} />
       <input type="hidden" name="requestId" value={randomUUID()} />
-      {completed ? (
-        <input type="hidden" name="status" value="COMPLETED" />
-      ) : (
-        <label>
-          Result
-          <select name="status" defaultValue="COMPLETED">
-            <option value="COMPLETED">Completed</option>
-            <option value="CANCELLED">Cancelled</option>
-            <option value="NO_SHOW">No-show</option>
-          </select>
-        </label>
-      )}
+      <input type="hidden" name="status" value="COMPLETED" />
       <label>
-        How did it go? (optional)
+        How it went
         <textarea
           name="outcomeNotes"
           rows={2}
@@ -587,23 +569,35 @@ export function ResultForm({
             defaultValue={round.toImprove ?? ''}
           />
         </label>
-        {!completed && (
-          <label>
-            Also move application to (optional)
-            <select name="stage" defaultValue="">
-              <option value="">Keep {label(stage)}</option>
-              {stages
-                .filter((s) => s !== stage)
-                .map((s) => (
-                  <option key={s} value={s}>
-                    {label(s)}
-                  </option>
-                ))}
-            </select>
-          </label>
-        )}
       </div>
-      <Button>{completed ? 'Save reflection' : 'Save result'}</Button>
+      <Button>Save notes</Button>
+    </ActionForm>
+  );
+}
+/**
+ * An interview that did not happen (WI-161): Cancelled or No-show from its ⋯. The result is
+ * recorded alone; the stage and the next step stay as they are.
+ */
+export function RoundStatusForm({
+  round,
+  status,
+}: {
+  round: { id: string; title: string };
+  status: 'CANCELLED' | 'NO_SHOW';
+}) {
+  const text = status === 'CANCELLED' ? 'It was cancelled' : 'No-show';
+  return (
+    <ActionForm
+      action={resultAction}
+      label={`${round.title}: ${text}`}
+      broadcast="rounds"
+    >
+      <input type="hidden" name="id" value={round.id} />
+      <input type="hidden" name="requestId" value={randomUUID()} />
+      <input type="hidden" name="status" value={status} />
+      <Button variant="secondary" size="small">
+        {text}
+      </Button>
     </ActionForm>
   );
 }
@@ -683,7 +677,7 @@ export function JobReminderForm({
 export function ScheduleInterviewForm({
   roundId,
   name,
-  label: text = 'Add interview to schedule',
+  label: text = 'Add as a goal',
 }: {
   roundId: string;
   /** The round's title, so each form on the page has its own name (WI-058). */
@@ -699,43 +693,6 @@ export function ScheduleInterviewForm({
       <Button variant="secondary" size="small">
         {text}
       </Button>
-    </ActionForm>
-  );
-}
-
-/** The formats this company's loop uses (WI-047); upcoming rounds add their own type. */
-export function FormatsForm({
-  id,
-  formats,
-}: {
-  id: string;
-  formats: readonly string[];
-}) {
-  return (
-    <ActionForm
-      action={formatsAction}
-      label="Interview formats"
-      className={DSA_FORM}
-      closeOnSuccess
-    >
-      <input type="hidden" name="id" value={id} />
-      <fieldset className="mx-0 mb-3 border-0 p-0">
-        <legend className="mb-1.5 font-semibold">
-          Rounds this company uses
-        </legend>
-        {practiceFormats.map((f) => (
-          <label className={CHECK} data-ui="check" key={f}>
-            <input
-              type="checkbox"
-              name="formats"
-              value={f}
-              defaultChecked={formats.includes(f)}
-            />{' '}
-            {typeLabel[f]}
-          </label>
-        ))}
-      </fieldset>
-      <Button>Save formats</Button>
     </ActionForm>
   );
 }

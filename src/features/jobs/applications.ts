@@ -124,7 +124,7 @@ export async function updateDetails(user: ScheduleUser, raw: unknown) {
   });
 }
 
-type StageApp = {
+export type StageApp = {
   id: string;
   stage: string;
   appliedAt: Date | null;
@@ -265,15 +265,24 @@ export async function restoreStage(
   const p = restoreInput.parse(raw);
   return locked(user.id, async (tx) => {
     const app = await ownedApplication(tx, user.id, p.id);
-    await moveStage(
-      tx,
-      user,
-      app,
-      p.stage,
-      now,
-      'Stage change undone',
-      randomUUID(),
-    );
+    await restoreStageIn(tx, user, app, p, now, 'Stage change undone');
+  });
+}
+
+/**
+ * `restoreStage` inside the caller's owner lock (WI-161: How did it go?'s Undo moves the stage
+ * back the same way): the stage it left, then what a close changed.
+ */
+export async function restoreStageIn(
+  tx: Tx,
+  user: ScheduleUser,
+  app: StageApp,
+  p: { stage: (typeof stages)[number]; closed?: ClosedState },
+  now: Date,
+  note: string,
+) {
+  {
+    await moveStage(tx, user, app, p.stage, now, note, randomUUID());
     const closed = p.closed;
     if (!closed || !isOpen(p.stage)) return;
     for (const r of closed.rounds) {
@@ -334,7 +343,7 @@ export async function restoreStage(
         },
         data: { readAt: null },
       });
-  });
+  }
 }
 
 export async function changeStage(
@@ -368,6 +377,20 @@ export async function changeStageIn(
   );
 }
 
+/** A next action as its history entry says it: day first, in the page's words (WI-160). */
+export const followUpNote = (
+  nextAction: string | null,
+  date: string | null,
+  owner: string,
+) =>
+  [
+    nextAction ?? 'No next action',
+    date ? `due ${weekdayDate(date)}` : null,
+    owner === 'COMPANY' ? 'their move' : owner === 'ME' ? 'your move' : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
 export async function setFollowUp(
   user: ScheduleUser,
   raw: unknown,
@@ -394,20 +417,11 @@ export async function setFollowUp(
         applicationId: app.id,
         type: 'FOLLOW_UP_SET',
         occurredAt: now,
-        // Day first, in the words the page uses (WI-160): never an ISO date.
-        note: [
-          data.nextAction ?? 'No next action',
-          input.nextActionDate
-            ? `due ${weekdayDate(input.nextActionDate)}`
-            : null,
-          data.actionOwner === 'COMPANY'
-            ? 'their move'
-            : data.actionOwner === 'ME'
-              ? 'your move'
-              : null,
-        ]
-          .filter(Boolean)
-          .join(' · '),
+        note: followUpNote(
+          data.nextAction,
+          input.nextActionDate ?? null,
+          data.actionOwner,
+        ),
       },
     });
     // The reminder about the old next action leaves the bell (ARCH-3).

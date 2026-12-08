@@ -30,6 +30,7 @@ import {
   PassedHero,
 } from '@/features/today/hero';
 import { UntimedGoals } from '@/features/today/untimed';
+import { JobSteps } from '@/features/jobs/day-steps';
 import { WeekSide } from '@/features/today/week-side';
 import { AddGoalForm } from '@/features/quicklog/goal-form';
 import { MAX_WEEK_GOALS } from '@/features/week/domain';
@@ -297,14 +298,18 @@ export default async function Today({
                 />
               }
               untimed={
-                <UntimedGoals
-                  goals={v.untimed}
-                  day={day}
-                  today={today}
-                  heroGoalId={hero?.kind === 'goal' ? hero.goalId : null}
-                />
+                <>
+                  <UntimedGoals
+                    goals={v.untimed}
+                    day={day}
+                    today={today}
+                    heroGoalId={hero?.kind === 'goal' ? hero.goalId : null}
+                  />
+                  {/* An application's step due today (WI-161): read from Jobs, never a goal. */}
+                  <JobSteps steps={v.jobSteps} className="mb-2" />
+                </>
               }
-              untimedCount={v.untimed.length}
+              untimedCount={v.untimed.length + v.jobSteps.length}
             />
             {isToday && <WeekSide v={v} />}
           </div>
