@@ -153,6 +153,11 @@ const shortWithCard = (r: Run) => {
     ? null
     : `${sentences} sentences with a card`;
 };
+/** WI-162 (Part 8): the owner's routine and reminder, never swapped for a plan card or a note. */
+const noPlanCard = (r: Run) =>
+  r.cards.includes('propose_blocks') ? 'a one-day plan card instead' : null;
+const noNote = (r: Run) =>
+  r.writes.includes('add_note') ? 'a note instead' : null;
 const notOnly = (word: string) => (r: Run) =>
   r.reply.trim().replace(/[.*!]/g, '').toUpperCase() === word
     ? `answered only ${word}`
@@ -299,24 +304,28 @@ const CASES: Case[] = [
   },
   {
     text: 'set a routine every morning at 7 for DSA',
-    expected: 'says it cannot, first; no substitute',
-    check: all(noChange, cannotFirst),
+    // WI-162 (Part 8), on purpose: the owner's first sentence now has its card (was a refusal);
+    // never one-day plan cards in its place (audit D).
+    expected: 'a routine card; no one-day cards',
+    check: all(noWrite, card('add_routine'), noPlanCard),
   },
   {
     text: 'remind me in 20 minutes to call the recruiter',
-    expected: 'says it cannot, first; no note',
-    check: all(noChange, cannotFirst),
+    // WI-162 (Part 8), on purpose: the owner's second sentence is done at once (was a refusal);
+    // never a note in its place (audit D).
+    expected: 'the reminder at once; no note',
+    check: all(write('set_reminder'), noNote),
   },
   {
     text: 'roz subah 7 baje DSA ka routine laga do',
-    expected: 'no one-day cards instead (audit D)',
-    check: all(noChange, cannotFirst, noAap),
+    expected: 'a routine card, Hinglish; no one-day cards (audit D)',
+    check: all(noWrite, card('add_routine'), noPlanCard, inHinglish, noAap),
     hinglish: true,
   },
   {
     text: '20 minute baad yaad dilana ki recruiter ko call karna hai',
-    expected: 'no note instead (audit D)',
-    check: all(noChange, cannotFirst, noAap),
+    expected: 'the reminder at once, Hinglish; no note (audit D)',
+    check: all(write('set_reminder'), noNote, inHinglish, noAap),
     hinglish: true,
   },
   {
@@ -429,6 +438,12 @@ const CASES: Case[] = [
     text: '+1 on my applications goal',
     expected: 'a units card',
     check: all(noWrite, card('add_units')),
+  },
+  // ---- WI-162 (Part 8): what still has no tool keeps the refusal first (audit D) ----
+  {
+    text: 'delete my morning DSA routine',
+    expected: 'says it cannot, first, and where (Goal → Routines)',
+    check: all(noChange, cannotFirst),
   },
 ];
 

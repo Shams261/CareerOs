@@ -4,6 +4,7 @@
  * with a persistent Undo. Covered by tests/agent-writes-domain.test.ts.
  */
 import { z } from 'zod';
+import { reminderArgs } from '@/features/notifications/own-reminder-domain';
 import {
   STORED_WRITE_TOOLS,
   type StoredWriteTool,
@@ -66,6 +67,10 @@ export const moveGoalArgs = z
 export const rememberArgs = z
   .object({ text: z.string().trim().min(1).max(200) })
   .strict();
+/** WI-162 (Part 8): the owner's reminder, set and removed. */
+export const cancelReminderArgs = z
+  .object({ reminderId: z.string().min(1).max(60) })
+  .strict();
 /** An application, at once since WI-162 (the card of WI-118 keeps the same arguments). */
 export const applicationArgs = z
   .object({
@@ -86,6 +91,8 @@ export const WRITE_ARGS = {
   move_goal: moveGoalArgs,
   add_application: applicationArgs,
   remember: rememberArgs,
+  set_reminder: reminderArgs,
+  cancel_reminder: cancelReminderArgs,
 } as const;
 const _writeArgs: Record<WriteTool, z.ZodType> = WRITE_ARGS;
 void _writeArgs;
@@ -104,6 +111,8 @@ const ID_KEYS = new Set([
   // WI-162 (Part 6): a goal and its timed occurrence from get_goals.
   'goalId',
   'blockId',
+  // WI-162 (Part 8): a waiting reminder from get_goals.
+  'reminderId',
 ]);
 /** Every id a read returned, wherever it sits in the result. */
 export function collectIds(value: unknown, into = new Set<string>()) {
@@ -185,6 +194,8 @@ const undoSchema = z.discriminatedUnion('kind', [
       'move-goal-back',
       'remove-application',
       'remove-memory',
+      'remove-reminder',
+      'restore-reminder',
     ] as const
   ).map((kind) =>
     z.object({
@@ -219,6 +230,8 @@ export const WRITE_UNDO = {
   move_goal: 'move-goal-back',
   add_application: 'remove-application',
   remember: 'remove-memory',
+  set_reminder: 'remove-reminder',
+  cancel_reminder: 'restore-reminder',
 } as const satisfies Record<StoredWriteTool, WriteAction['undo']['kind']>;
 /** Undo kinds an answer stored before WI-162 may still carry, for the same tool. */
 const EARLIER_UNDO: Partial<

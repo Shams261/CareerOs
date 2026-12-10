@@ -12,8 +12,18 @@ export async function reminderSwitchAction(_s: ActionState, form: FormData) {
   return runAction(
     async () => {
       const user = await owner();
-      const which = z.enum(['plan', 'goal', 'wrap']).parse(form.get('which'));
+      const which = z
+        .enum(['plan', 'goal', 'wrap', 'own'])
+        .parse(form.get('which'));
       const on = form.get('on') === '1';
+      // WI-162 (Part 8): the fifth switch, the reminders the owner asks Rumi for.
+      if (which === 'own') {
+        await db().user.update({
+          where: { id: user.id },
+          data: { remindOwn: on },
+        });
+        return `Your reminders are ${on ? 'on' : 'off'}.`;
+      }
       await db().user.update({
         where: { id: user.id },
         data: { [MOMENT_FIELD[which]]: on },

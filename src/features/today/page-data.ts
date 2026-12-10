@@ -30,6 +30,8 @@ import { doneBanner, forDay, homeHero, untimedGoals } from './home-goals';
 import { blockBody, blockNudgeOver } from '@/features/nudges/domain';
 import { dayPrint } from '@/features/day-print/domain';
 import { closeDayOpen } from '@/features/close-day/domain';
+import { ownReminders } from '@/features/notifications/own-reminder';
+import { ownReminderWords } from '@/features/notifications/own-reminder-domain';
 import { previewSlots, stopTime } from '@/features/close-day/service';
 import {
   agendaEntries,
@@ -266,6 +268,14 @@ export async function todayPage(
   // An application's own step due this day, and today the late ones (WI-161, decision 4):
   // read from the application, never a goal, never counted.
   const jobStepsOfDay = stepRows ? dayJobSteps(await stepRows, day, today) : [];
+  // The owner's reminders still to ring today (WI-162, Part 8, D19): rows beside the job steps.
+  const remindersToday = isToday
+    ? (await ownReminders(user, now, bounds.end)).map((r) => ({
+        id: r.id,
+        words: ownReminderWords(r.metadata) ?? r.body,
+        when: hhmm(r.scheduledFor, user.timezone),
+      }))
+    : [];
   // A goal is counted once: by its row on the day's list when it has one, else here. A goal
   // with a session behind it that is still to finish today (two of five) is not done yet.
   const onList = (g: (typeof untimed)[number]) =>
@@ -333,6 +343,7 @@ export async function todayPage(
     }),
     untimed,
     jobSteps: jobStepsOfDay,
+    reminders: remindersToday,
     goalsToday,
     weekNow,
     hero,

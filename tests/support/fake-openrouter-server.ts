@@ -95,6 +95,32 @@ function pickTool(question: string, system: string) {
   const last = /from \d{4}-\d{2}-\d{2} to (\d{4}-\d{2}-\d{2})/.exec(
     system,
   )?.[1];
+  // WI-162 (Part 8): a one-off reminder and a routine, by their words.
+  const reminder = /remind me in (\d+) min(?:ute)?s?:?\s*(?:to\s+)?(.+)/.exec(
+    q,
+  );
+  if (reminder)
+    return [
+      'set_reminder',
+      { words: reminder[2].trim(), minutes: Number(reminder[1]) },
+    ] as const;
+  const routine =
+    /routine every (day|weekday)s? at (\d{1,2})(?::(\d{2}))?:?\s*(?:for\s+)?(.+)/.exec(
+      q,
+    );
+  if (routine)
+    return [
+      'add_routine',
+      {
+        title: routine[4].trim(),
+        days:
+          routine[1] === 'day'
+            ? ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
+            : ['mon', 'tue', 'wed', 'thu', 'fri'],
+        start: `${routine[2].padStart(2, '0')}:${routine[3] ?? '00'}`,
+        minutes: 60,
+      },
+    ] as const;
   // WI-162 (Part 7): the day's verbs, by their words.
   const titled = /add a goal:\s*(.+)/.exec(q);
   if (titled) return ['add_goal', { title: titled[1].trim() }] as const;

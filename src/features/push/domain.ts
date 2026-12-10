@@ -58,7 +58,10 @@ export const LOCK_SCREEN_TEXT: Record<string, string> = {
 export function rumiPushText(metadata: unknown) {
   if (!metadata || typeof metadata !== 'object') return null;
   const m = metadata as Record<string, unknown>;
-  return m.source === 'rumi-reminder' && typeof m.push === 'string' && m.push
+  // WI-162 (ADR-042, amending ADR-035): the owner's own reminder shows the words they gave.
+  return (m.source === 'rumi-reminder' || m.source === 'owner-reminder') &&
+    typeof m.push === 'string' &&
+    m.push
     ? m.push.slice(0, 300)
     : null;
 }

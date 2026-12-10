@@ -5,7 +5,7 @@ import { savedRumiButton, savedTextSize, savedTheme } from '@/server/theme';
 import { activeSessions, currentSession } from '@/server/session';
 import { healthCheck } from '@/server/health';
 import { pushConfig } from '@/lib/env';
-import { dayKey } from '@/lib/time';
+import { dayKey, hhmm, weekdayDate } from '@/lib/time';
 import { setupState } from '@/features/setup/service';
 import { curriculumSummary } from '@/features/curriculum/service';
 import { activeDevices } from '@/features/push/service';
@@ -13,6 +13,8 @@ import { aiState } from '@/features/ai/service';
 import { memories } from '@/features/agent/service';
 import { agentSetting, rumiStyle } from '@/features/agent/memory-service';
 import { lastSentText } from './domain';
+import { ownReminders } from '@/features/notifications/own-reminder';
+import { ownReminderWords } from '@/features/notifications/own-reminder-domain';
 
 export type SettingsOwner = Awaited<ReturnType<typeof owner>>;
 const ago = (d: Date | null | undefined, now: Date) =>
@@ -50,6 +52,7 @@ export async function settingsPage(
     sessions,
     sentRows,
     curriculum,
+    waiting,
   ] = await Promise.all([
     // Revision's two rows and Jobs' two (WI-153); the retired kinds are not shown.
     db().notificationPreference.findMany({ where: { userId: user.id } }),
@@ -71,6 +74,8 @@ export async function settingsPage(
       _max: { scheduledFor: true },
     }),
     curriculumSummary(),
+    // WI-162 (Part 8): the owner's reminders still to ring, under their switch.
+    ownReminders(user, now),
   ]);
   const today = dayKey(now, user.timezone);
   const prefOf = (type: string) => prefs.find((p) => p.type === type) ?? null;
@@ -80,6 +85,14 @@ export async function settingsPage(
     now,
     flash,
     today,
+    ownReminders: waiting.map((r) => {
+      const day = dayKey(r.scheduledFor, user.timezone);
+      return {
+        id: r.id,
+        words: ownReminderWords(r.metadata) ?? r.body,
+        when: `${day === today ? 'Today' : weekdayDate(day)} · ${hhmm(r.scheduledFor, user.timezone)}`,
+      };
+    }),
     theme,
     size,
     rumiButton,

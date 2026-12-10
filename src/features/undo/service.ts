@@ -16,7 +16,7 @@ import { setRestDay } from '@/features/nudges/service';
 import { cardInput, keepCard } from '@/features/ai/service';
 import { reopenProposal } from '@/features/agent/plans';
 import { undoRequest } from '@/features/agent/requests';
-import { saveBlock } from '@/features/schedule/editing';
+import { deleteRoutine, saveBlock } from '@/features/schedule/editing';
 import { removeMemory } from '@/features/agent/service';
 import { keepLineIn } from '@/features/agent/memory-service';
 import { followPractice } from '@/features/roadmap/follow';
@@ -28,6 +28,10 @@ import {
 import { moveGoalBackIn, removeAddedGoalsIn } from '@/features/quicklog/goals';
 import { removeLoggedWorkIn } from '@/features/quicklog/service';
 import { plural } from '@/lib/copy';
+import {
+  removeOwnReminder,
+  restoreOwnReminder,
+} from '@/features/notifications/own-reminder';
 import { UserError } from '@/lib/action-error';
 
 /** A roadmap item's Practice roles (WI-147), as the schema has them. */
@@ -102,6 +106,15 @@ const kinds = {
   'remove-logged-work': z.object({
     blockId: z.string().min(1),
     sessionId: z.string().min(1),
+  }),
+  // WI-162 (Part 8): the owner's reminder goes while it waits, and comes back while its time
+  // is still to come.
+  'remove-reminder': z.object({ id: z.string().min(1) }),
+  // WI-162 (Part 8.2): a routine Rumi added goes, with its goals nobody touched.
+  'remove-routine': z.object({ id: z.string().min(1) }),
+  'restore-reminder': z.object({
+    words: z.string().min(1).max(200),
+    at: z.iso.datetime(),
   }),
   // A Start Rumi made, cancelled within its minute (D18).
   'cancel-start': z.object({
@@ -822,6 +835,20 @@ export async function restore(
       const p = kinds[k].parse(payload);
       await locked(user.id, (tx) => removeLoggedWorkIn(tx, user, p));
       return 'Logged time removed.';
+    }
+    case 'remove-routine': {
+      const gone = await deleteRoutine(user, kinds[k].parse(payload).id);
+      return gone.cancelled
+        ? `Routine removed, with ${plural(gone.cancelled, 'goal')}.`
+        : 'Routine removed.';
+    }
+    case 'remove-reminder': {
+      await removeOwnReminder(user, kinds[k].parse(payload).id, new Date());
+      return 'Reminder removed.';
+    }
+    case 'restore-reminder': {
+      await restoreOwnReminder(user, kinds[k].parse(payload), new Date());
+      return 'Reminder back.';
     }
     case 'cancel-start': {
       const p = kinds[k].parse(payload);

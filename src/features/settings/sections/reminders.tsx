@@ -10,6 +10,8 @@ import {
   RevisionToggle,
 } from '@/features/reminders/toggle';
 import { reminderContext } from '../domain';
+import { OwnReminders } from '@/features/notifications/own-reminders';
+import { FeedbackOutlet } from '@/components/feedback-outlet';
 import type { SettingsView } from '../page-data';
 import {
   AGENDA_HEAD,
@@ -60,6 +62,7 @@ export function RemindersGroup({ v }: { v: SettingsView }) {
     followUpPref,
     interviewPref,
     sent,
+    ownReminders,
   } = v;
   const revisionOn =
     !!revisionPref?.enabled || (user.practiceOn && !!dsaRevisionPref?.enabled);
@@ -133,6 +136,21 @@ export function RemindersGroup({ v }: { v: SettingsView }) {
             </>
           }
         />
+        {/* WI-162 (Part 8, D3, D10): the fifth, the reminders the owner asks Rumi for. */}
+        <SettingRow
+          source="notification"
+          icon={<Bell size={22} />}
+          label="Yours"
+          title="Your reminders: the ones you ask Rumi for, even in quiet hours"
+          context={`${user.remindOwn ? 'On' : 'Off'}${ownReminders.length ? ` · ${ownReminders.length} waiting` : ''}${sent(['REMINDER'])}`}
+          control={
+            <ReminderToggle
+              which="own"
+              label="Your reminders"
+              on={user.remindOwn}
+            />
+          }
+        />
         {user.jobsOn && (
           <>
             <SettingRow
@@ -156,6 +174,8 @@ export function RemindersGroup({ v }: { v: SettingsView }) {
           </>
         )}
       </ul>
+      <OwnReminders rows={ownReminders} className="mt-2" />
+      <FeedbackOutlet channel="own-reminders" className="mt-2" />
       <SidePanel id="reminder-revision" title="Revision time">
         <RevisionTimeForm on={revisionOn} time={revisionTime} />
       </SidePanel>

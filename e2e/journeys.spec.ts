@@ -727,6 +727,68 @@ test('the day’s verbs from the drawer on a phone, each with its receipt, and t
   );
 });
 
+test('a reminder in the owner’s words waits on Home and in Settings, and a routine card says what it adds', async ({
+  page,
+}) => {
+  // WI-162 (Part 8): the owner's two sentences. Nothing is left behind.
+  await page.goto('/today');
+  await page.getByRole('button', { name: /^Open Rumi/ }).click();
+  const drawer = page.getByRole('dialog', { name: 'Rumi' });
+  await drawer.getByRole('button', { name: 'New conversation' }).click();
+  const box = drawer.getByPlaceholder('Ask Rumi', { exact: true });
+  const say = async (text: string) => {
+    await box.fill(text);
+    await drawer.getByRole('button', { name: 'Send' }).click();
+    await expect(drawer.getByRole('button', { name: 'Send' })).toBeVisible({
+      timeout: 20_000,
+    });
+  };
+  await say('remind me in 30 minutes to stretch my back');
+  const receipts = drawer.getByRole('list', { name: 'Changes Rumi made' });
+  await expect(receipts).toContainText('Reminder set');
+  await expect(receipts).toContainText('stretch my back');
+  await drawer.getByRole('button', { name: 'Close' }).click();
+  // Home shows it while it waits, with Remove; Undo puts it back.
+  await page.reload();
+  const mine = page.getByRole('list', { name: 'Your reminders' });
+  await expect(mine).toContainText('stretch my back');
+  await mine.getByRole('button', { name: 'Remove' }).click();
+  await expect(mine).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(
+    page.getByRole('list', { name: 'Your reminders' }),
+  ).toContainText('stretch my back');
+  // Settings: the fifth switch, and the waiting one under it.
+  await page.goto('/settings');
+  await expect(
+    page
+      .getByRole('listitem')
+      .filter({ hasText: 'Your reminders: the ones you ask Rumi for' }),
+  ).toContainText('1 waiting');
+  await expect(
+    page.getByRole('list', { name: 'Your reminders' }),
+  ).toContainText('stretch my back');
+  await accessible(page);
+  await page
+    .getByRole('list', { name: 'Your reminders' })
+    .getByRole('button', { name: 'Remove' })
+    .click();
+  await expect(page.getByRole('list', { name: 'Your reminders' })).toHaveCount(
+    0,
+  );
+  // The routine: a card that says what it adds; one press; Undo takes it back.
+  await page.goto('/today');
+  await page.getByRole('button', { name: /^Open Rumi/ }).click();
+  await drawer.getByRole('button', { name: 'New conversation' }).click();
+  await say('set a routine every day at 21 for evening reading');
+  const routine = drawer.getByRole('group', { name: 'Routine card' });
+  await expect(routine).toContainText('Every day · 21:00–22:00');
+  await routine.getByRole('button', { name: 'Add routine' }).click();
+  await expect(routine).toContainText('Routine added');
+  await routine.getByRole('button', { name: 'Undo' }).click();
+  await expect(routine).toContainText('Undone');
+});
+
 test('an answer cut short says so with Continue, and an empty one offers Try again', async ({
   page,
 }) => {
