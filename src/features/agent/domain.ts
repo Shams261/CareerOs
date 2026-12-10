@@ -59,17 +59,16 @@ export const HISTORY = 12;
  * answer (explain, teach, code, an interview question) has room. Money is charged for what is
  * written, not for the ceiling. An answer that still runs out says "Cut short." with Continue.
  */
-export const CEILING = { ordinary: 1200, study: 6000 } as const;
+// Merge C's eval, the owner's choice of 2026-12-10: the ordinary ceiling is 2,000, since the
+// model's hidden thinking took up to 1,120 of 1,200 and cut answers about the records. No
+// reasoning setting is sent; the eval measures one with --reasoning.
+export const CEILING = { ordinary: 2000, study: 6000 } as const;
 /** Words that ask to be taught, in English and Hinglish (a study question). */
 const STUDY_WORDS =
   /\b(explain|teach|how does|how do|why does|why do|what is|what are|difference between|example|code|write a function|implement|interview question|in depth|in detail|samjha(o|do|iye)?|kaise kaam|kya hota hai|fark|udaharan)\b/i;
-/**
- * WI-162 (Part 9.2, D13): saved study answers. Words that point at the owner's own records;
- * a question with one is never saved for reuse (its answer depends on the records).
- */
-// Merge C's eval: "the trade-offs I should name in an interview" is still a study question, so
-// only words that point at the owner's own records count (a possessive, a day, "due"), never a
-// topic word such as interview, goal or plan.
+// The ceiling's list (merge C's eval): "the trade-offs I should name in an interview" is still
+// a study question, so only words that point at the owner's own records count (a possessive, a
+// day, "due"), never a topic word such as interview, goal or plan.
 const RECORDS_WORDS =
   /\b(today|tonight|tomorrow|yesterday|this week|last week|next week|my|mine|our|due|aaj|kal|is hafte|mera|meri|mere|hamara|hamari)\b/i;
 /**
@@ -629,6 +628,15 @@ export const questionText = (text: string) =>
     .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+/**
+ * WI-162 (Part 9.2, D13; split from the ceiling's list after merge C's eval, the owner's rule):
+ * saving is strict. A question that names any of the owner's records, or a fact the prompt
+ * itself carries (the streak, the Target), is never saved for reuse, even when it asks to be
+ * taught ("streak kya hai, samjhao"), since its answer may come from the owner's facts with no
+ * tool.
+ */
+const SAVING_WORDS =
+  /\b(today|tomorrow|yesterday|week|month|my|mine|me|goals?|plans?|targets?|streak|schedule|applications?|interviews?|rounds?|roadmaps?|aaj|kal|hafta|hafte|mera|meri|mere|mujhe|maine)\b/i;
 /** The language an answer is in, as its question asks: Hinglish or English. */
 export const answerLang = (text: string) =>
   (
@@ -644,7 +652,10 @@ export const answerLang = (text: string) =>
  * where it comes from, whatever its item's title says.
  */
 export const savableQuestion = (text: string, explain = false) =>
-  answerBudget(text, { explain }).study;
+  explain ||
+  (STUDY_WORDS.test(text) &&
+    !RECORDS_WORDS.test(text) &&
+    !SAVING_WORDS.test(text));
 
 /**
  * WI-162 (merge C's eval: Hinglish questions answered in English, once with "aap"): a question

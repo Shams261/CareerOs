@@ -100,6 +100,11 @@ type Run = {
   ungrounded: string[];
   /** The card guard sent this answer back once (merge B's eval). */
   sentBack: boolean;
+  /**
+   * What the model wrote before the guard sent it back (merge C's eval, the owner's ask): the
+   * words streamed until the reset, so the answers file shows what the guard caught.
+   */
+  takenBack: string[];
 };
 type Case = {
   text: string;
@@ -681,10 +686,22 @@ async function main() {
           null;
         let conversationId: string | null = null;
         let error: string | null = null;
+        // A reset takes back what was streamed: the guard's send-back (or, with enforce, the
+        // number check's rewrite). Keep those words.
+        let streamed = '';
+        const takenBack: string[] = [];
         try {
           const sent = await sendMessage(
             user,
-            { text: c.text, onStream: () => {} },
+            {
+              text: c.text,
+              onStream: (e) => {
+                if ('reset' in e) {
+                  if (streamed.trim()) takenBack.push(streamed.trim());
+                  streamed = '';
+                } else streamed += e.text;
+              },
+            },
             new Date(),
             watch.fetcher,
           );
@@ -721,6 +738,7 @@ async function main() {
           sentBack:
             !!message?.metadata &&
             (message.metadata as Record<string, unknown>).sentBack === 'card',
+          takenBack,
         };
         // Put the fixture back: every change undone, the conversation gone (and with it the
         // message's count against the hourly limit).
@@ -856,7 +874,7 @@ async function main() {
           `# ${r.label}\n\n${r.rows
             .map(
               (row) =>
-                `## ${row.n}${RUNS > 1 ? ` (run ${row.k})` : ''} ${row.fail ? `FAIL: ${row.fail}` : 'pass'}\n\n> ${CASES[row.n - 1].text}\n\n${row.run.reply || '(no text)'}\n`,
+                `## ${row.n}${RUNS > 1 ? ` (run ${row.k})` : ''} ${row.fail ? `FAIL: ${row.fail}` : 'pass'}\n\n> ${CASES[row.n - 1].text}\n\n${row.run.takenBack.map((t) => `Sent back first:\n\n${t.replace(/^/gm, '    ')}\n\nThen:\n\n`).join('')}${row.run.reply || '(no text)'}\n`,
             )
             .join('\n')}`,
       )

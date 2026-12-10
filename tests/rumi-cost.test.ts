@@ -77,6 +77,20 @@ describe('two ceilings and a shorter history (Part 9.1, pure)', () => {
     ).toBe(CEILING.study);
     expect(answerBudget('teach me binary search').study).toBe(true);
     expect(answerBudget('mujhe binary search samjhao').study).toBe(true);
+    // The owner's rule after merge C's eval: saving keeps the strict list. A study question
+    // that names a record, or a fact the prompt carries (the streak, the Target), has room but
+    // is never saved.
+    expect(answerBudget('streak kya hai, samjhao').study).toBe(true);
+    expect(savableQuestion('streak kya hai, samjhao')).toBe(false);
+    expect(savableQuestion('explain how my Target is chosen')).toBe(false);
+    expect(
+      savableQuestion(
+        'Explain consistent hashing in full depth, the trade-offs I should name in an interview',
+      ),
+    ).toBe(false);
+    expect(savableQuestion('Explain consistent hashing')).toBe(true);
+    expect(savableQuestion('mujhe binary search samjhao')).toBe(false);
+    expect(savableQuestion('binary search samjhao')).toBe(true);
     expect(answerBudget('What is due for revision?').maxTokens).toBe(
       CEILING.ordinary,
     );
@@ -427,6 +441,28 @@ describe.skipIf(!url)('cost and truth (WI-162 Part 9, PostgreSQL)', () => {
       new Date(+now + 180_000),
     );
     expect(heaps.bodies).toHaveLength(1);
+  });
+
+  it('never saves a tool-free answer to a question about the streak, even one that asks to be taught', async () => {
+    // The owner's rule after merge C's eval: the streak is in the prompt's own facts, so its
+    // answer needs no tool and must still never be reused.
+    const first = await ask('streak kya hai, samjhao', [
+      { content: 'Tumhara streak abhi 0 din ka hai…' },
+    ]);
+    expect(first.bodies[0].max_tokens).toBe(CEILING.study);
+    expect(
+      await prisma.agentMessage.count({
+        where: { userId: user.id, questionKey: { not: null } },
+      }),
+    ).toBe(0);
+    const again = await ask(
+      'streak kya hai, samjhao',
+      [{ content: 'Asked again.' }],
+      {},
+      user,
+      new Date(+now + 60_000),
+    );
+    expect(again.bodies).toHaveLength(1);
   });
 
   it('measures numbers not in the reads and shows nothing; enforce asks once and then says so', async () => {
