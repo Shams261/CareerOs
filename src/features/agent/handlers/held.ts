@@ -6,6 +6,7 @@ import 'server-only';
  * same service, the same refusals and the same Undo as the change made at once.
  */
 import { UserError } from '@/lib/action-error';
+import { weekdayDate } from '@/lib/time';
 import { WRITE_CARD_WORDS, type WriteTool } from '@/features/agent/text';
 import type { ActionCard } from '../request-domain';
 import { WRITES } from './write-map';
@@ -21,8 +22,11 @@ function describe(tool: WriteTool, args: Record<string, unknown>) {
     a.body ??
     (a.company ? `${a.company} · ${a.role}` : undefined) ??
     (tool === 'rest_today' ? 'Today' : undefined);
+  // Days as the screens write them ("Fri 11 Dec"), never ISO (merge C's acceptance run).
   const extra = [
-    a.day,
+    typeof a.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(a.day)
+      ? weekdayDate(a.day)
+      : a.day,
     a.start,
     a.minutes ? `${a.minutes} min` : undefined,
   ].filter(Boolean);

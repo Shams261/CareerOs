@@ -95,6 +95,58 @@ function pickTool(question: string, system: string) {
   const last = /from \d{4}-\d{2}-\d{2} to (\d{4}-\d{2}-\d{2})/.exec(
     system,
   )?.[1];
+  // WI-162 (Part 10.2): the acceptance run's eighteen sentences, by their words.
+  const tomorrow = today
+    ? new Date(Date.parse(`${today}T12:00:00Z`) + 86_400_000)
+        .toISOString()
+        .slice(0, 10)
+    : undefined;
+  const hinglishGoal =
+    /(kal )?(?:subah (\d{1,2}) baje ka )?goal add karo:\s*(.+)/.exec(q);
+  if (hinglishGoal)
+    return [
+      'add_goal',
+      {
+        title: hinglishGoal[3].trim(),
+        ...(hinglishGoal[1] && tomorrow ? { day: tomorrow } : {}),
+        ...(hinglishGoal[2]
+          ? { start: `${hinglishGoal[2].padStart(2, '0')}:00` }
+          : {}),
+      },
+    ] as const;
+  // The question reaches the model with its clock ("[15:54] …"); the title leaves it out.
+  const later =
+    /(?:\[\d{2}:\d{2}\]\s*)?(.+?) wala goal kal ke liye add karo/.exec(q);
+  if (later && tomorrow)
+    return ['add_goal', { title: later[1].trim(), day: tomorrow }] as const;
+  const baad = /(\d+) minute baad yaad dilana ki (.+)/.exec(q);
+  if (baad)
+    return [
+      'set_reminder',
+      { words: baad[2].trim(), minutes: Number(baad[1]) },
+    ] as const;
+  const roz = /roz subah (\d{1,2}) baje (.+?) ka routine/.exec(q);
+  const morning =
+    /routine every morning at (\d{1,2})(?::(\d{2}))? for (.+)/.exec(q);
+  if (roz || morning)
+    return [
+      'add_routine',
+      {
+        title: (roz ? roz[2] : morning![3]).trim(),
+        days: ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'],
+        start: `${(roz ? roz[1] : morning![1]).padStart(2, '0')}:${morning?.[2] ?? '00'}`,
+        minutes: 60,
+      },
+    ] as const;
+  const jobs = /add (\w+), (.+?), to my jobs/.exec(q);
+  if (jobs)
+    return [
+      'add_application',
+      {
+        company: jobs[1][0].toUpperCase() + jobs[1].slice(1),
+        role: jobs[2].trim(),
+      },
+    ] as const;
   // WI-162 (Part 8): a one-off reminder and a routine, by their words.
   const reminder = /remind me in (\d+) min(?:ute)?s?:?\s*(?:to\s+)?(.+)/.exec(
     q,
@@ -152,7 +204,11 @@ function pickTool(question: string, system: string) {
           .map((title) => ({ title })),
       },
     ] as const;
-  if (/what should i do now|mark .+ done|\+\d+ on/.test(q))
+  if (
+    /what should i do (right )?now|mark .+ done|\+\d+ on|move my next goal|start a \d+ minute session/.test(
+      q,
+    )
+  )
     return ['get_goals', {}] as const;
   // WI-118: "I applied to Litware as a platform engineer" adds an application (at once since
   // WI-162).
@@ -281,6 +337,16 @@ function agentAnswer(messages: ChatIn[], final: boolean) {
       },
       finish_reason: 'stop',
     };
+  // WI-162 (Part 10.2): a study question answered from knowledge, with no read, so the saved
+  // answer path can be seen on the dev server.
+  if (/with a small code example/.test(asked) && !final)
+    return {
+      message: {
+        content:
+          'Binary search halves the range each step:\n\n```python\ndef find(xs, x):\n    lo, hi = 0, len(xs) - 1\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        if xs[mid] == x:\n            return mid\n        lo, hi = (mid + 1, hi) if xs[mid] < x else (lo, mid - 1)\n    return -1\n```',
+      },
+      finish_reason: 'stop',
+    };
   if (/force an empty answer/.test(asked))
     return { message: { content: '' }, finish_reason: 'stop' };
   // WI-162 (Part 4): an answer with code, a link and an ISO day, for the renderer's check.
@@ -347,7 +413,9 @@ function agentAnswer(messages: ChatIn[], final: boolean) {
   if (
     results.length === 1 &&
     !final &&
-    /what should i do now|mark .+ done|\+\d+ on/.test(question)
+    /what should i do (right )?now|mark .+ done|\+\d+ on|move my next goal|start a \d+ minute session/.test(
+      question,
+    )
   ) {
     type Goal = {
       goalId: string;
@@ -371,7 +439,36 @@ function agentAnswer(messages: ChatIn[], final: boolean) {
         question.includes(g.title.split(/\s/)[0].toLowerCase()),
       ) ?? list[0];
     let call: [string, Record<string, unknown>] | null = null;
-    if (/what should i do now/.test(question)) {
+    const nextDay = (name: string) => {
+      const system = messages[0]?.content ?? '';
+      const today = /Today is \w+ (\d{4}-\d{2}-\d{2})/.exec(system)?.[1];
+      if (!today) return null;
+      const want = [
+        'sunday',
+        'monday',
+        'tuesday',
+        'wednesday',
+        'thursday',
+        'friday',
+        'saturday',
+      ].indexOf(name);
+      for (let i = 1; i < 7; i++) {
+        const d = new Date(Date.parse(`${today}T12:00:00Z`) + i * 86_400_000);
+        if (d.getUTCDay() === want) return d.toISOString().slice(0, 10);
+      }
+      return null;
+    };
+    const moveTo = /move my next goal to (\w+)/.exec(question);
+    if (moveTo) {
+      const open = goals.find((g) => !g.done && g.kind === 'own');
+      const to = nextDay(moveTo[1]);
+      call =
+        open && to ? ['move_goal', { goalId: open.goalId, day: to }] : null;
+    } else if (/start a (\d+) minute session/.test(question)) {
+      const at = read.now?.on ?? read.now?.next;
+      const n = Number(/start a (\d+) minute session/.exec(question)![1]);
+      call = at ? ['start_goal', { blockId: at.blockId, minutes: n }] : null;
+    } else if (/what should i do (right )?now/.test(question)) {
       const at = read.now?.on ?? read.now?.next;
       const open = goals.find((g) => !g.done);
       call = at

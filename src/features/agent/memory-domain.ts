@@ -28,8 +28,8 @@ export const STALE_DAYS = 60;
 /** Extraction calls a day, and the share of the month's cap after which they stop. */
 export const EXTRACT_RATE = { day: 20 } as const;
 export const EXTRACT_CAP_SHARE = 0.9;
-/** An owner message under this many characters is never worth a call. */
-const EXTRACT_MIN_CHARS = 40;
+/** An owner message under this many characters is never worth a call (40 before WI-162). */
+const EXTRACT_MIN_CHARS = 20;
 /** How much of each owner message the extraction sees. */
 const EXTRACT_CLIP = 1000;
 const EXTRACT_MAX_TOKENS = 160;
@@ -70,13 +70,16 @@ export const isActive = (row: { expiresAt: Date | null }, today: string) =>
 
 /** The words that mark a message as being about the owner, not a question for Rumi. */
 const FIRST_PERSON =
-  /\b(i|i'm|i’m|i am|my|me|mera|meri|mere|mujhe|main|mai|hum|usually|prefer|always|never|best|rest day|from now|goal|target|aim|aadat|pasand)\b/i;
+  /\b(i|i'm|i’m|i am|my|me|mera|meri|mere|mujhe|main|mai|hum|humara|apna|apni|maine|usually|prefer|always|never|best|rest day|from now|goal|target|aim|aadat|pasand|roz|hamesha)\b/i;
+/** WI-162 (Part 10.1, D8): a statement that asks to be remembered always qualifies. */
+const REMEMBER = /^(remember|yaad rakh|yaad rakhna|note that)\b/i;
 /**
  * Whether an owner message is worth one extraction call: long enough, a statement rather than
  * a question, and about the owner. Cheap and deterministic, so most messages cost nothing.
  */
 export function shouldExtract(text: string) {
   const t = text.trim();
+  if (REMEMBER.test(t)) return true;
   if (t.length < EXTRACT_MIN_CHARS) return false;
   if (t.endsWith('?')) return false;
   return FIRST_PERSON.test(t);
