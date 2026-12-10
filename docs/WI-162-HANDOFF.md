@@ -62,7 +62,7 @@ The live failure was a long answer cut mid-word and stored as whole. Its cause i
 ## 7. Owner steps
 
 1. **Step 0, done (2026-12-08):** Talk on the Android phone. English was heard right; "kal subah 9 baje ka goal add karo" was heard as "call subha no bajega goal add Karo" with Hindi and Hinglish chosen: the phone's recognizer, not the app. Typing works. Rumi also invented the title "Study goal" for an untitled goal: merge B asks for the title instead.
-2. **Before merge A:** apply the migration to production: `pnpm db:backup`, `pnpm db:restore:verify <file>`, then `pnpm db:deploy` against the Supabase URL; say "migration done". The release before this one runs on the migrated database unchanged (the upgrade test).
+2. **Before merge A (done 2026-12-10, "migration done"):** apply the migration to production: `pnpm db:backup`, `pnpm db:restore:verify <file>`, then `pnpm db:deploy` against the Supabase URL; say "migration done". The release before this one runs on the migrated database unchanged (the upgrade test).
 3. Push, CI, your yes, the merge.
 
 ## 8. Gate
