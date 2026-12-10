@@ -84,7 +84,7 @@ export const TOOL_DEFS = [
     args: noArgs,
     idArgs: [],
     describe:
-      'The owner’s week as Home and Goal show it, Monday to Sunday: each goal with its goalId, kind, day, times (with blockId), done or not, progress for a counted goal, and why it cannot change when it cannot; today’s goals in Home’s order, with or without a time; what is on now or next; the week’s line exactly as Progress says it; and, while Jobs is on, the application steps due this week. Read it before naming, starting, finishing or moving a goal, and for “how am I doing this week?”.',
+      'The owner’s week as Home and Goal show it, Monday to Sunday: each goal with its goalId, kind, day, times (with blockId), done or not, progress for a counted goal, and why it cannot change when it cannot; today’s goals in Home’s order, with or without a time; what is on now or next; the week’s line exactly as Progress says it; the owner’s reminders still to ring (with reminderId); and, while Jobs is on, the application steps due this week. Read it before naming, starting, finishing or moving a goal, and for “how am I doing this week?” or “what reminders do I have?”.',
   }),
   tool({
     name: 'get_schedule',
@@ -342,6 +342,38 @@ export const TOOL_DEFS = [
     refresh: ['/rumi', '/settings'],
     brief: 'a line in "Rumi knows"',
   }),
+  // WI-162 (Part 8, D3, D10, D19): the owner's one-off reminder, in their words.
+  tool({
+    name: 'set_reminder',
+    cls: 'write',
+    area: null,
+    args: WRITE_ARGS.set_reminder,
+    idArgs: [],
+    describe:
+      'Set a one-off reminder at once, in the owner’s words ("call the recruiter"), in a number of minutes from now or at a day and a local time; it rings on their devices and shows in the bell, even in quiet hours. A reminder that repeats ("every day at 9") is a routine: say so and offer add_routine. Refused in words: a passed time, more than 30 days ahead, 20 already waiting, or their reminders switched off.',
+    hints: {
+      words: 'What to remind them of, in their words',
+      minutes: 'Minutes from now, if they said "in N minutes"',
+      day: 'YYYY-MM-DD, with time, if they said a day or a clock time',
+      time: 'HH:MM, 24-hour, local',
+    },
+    undo: { kind: WRITE_UNDO.set_reminder },
+    refresh: WRITE_PAGES,
+    brief: 'a one-off reminder in their words',
+  }),
+  tool({
+    name: 'cancel_reminder',
+    cls: 'write',
+    area: null,
+    args: WRITE_ARGS.cancel_reminder,
+    idArgs: ['reminderId'],
+    describe:
+      'Remove one waiting reminder at once (reminderId from get_goals). One that already rang is refused.',
+    hints: { reminderId: 'The reminderId from get_goals' },
+    undo: { kind: WRITE_UNDO.cancel_reminder },
+    refresh: WRITE_PAGES,
+    brief: 'removing a waiting reminder',
+  }),
   // WI-103 (ADR-030 class B): a card each; only the owner's press applies it.
   tool({
     name: 'move_block',
@@ -504,6 +536,25 @@ export const TOOL_DEFS = [
     },
     refresh: CARD_PAGES,
     brief: 'units done on a counted goal',
+  }),
+  tool({
+    name: 'add_routine',
+    cls: 'card',
+    area: null,
+    args: requestArgs.add_routine,
+    idArgs: [],
+    describe:
+      'Card: a routine that repeats ("every morning at 7 for DSA", "roz subah 7 baje"): its title, the days of the week, the start time, how many minutes, and a kind only if they said one. The card says which planned days it joins and which it skips because the time is taken; one press adds it, Undo removes it and its untouched goals. Changing or deleting a routine is on Goal → Routines.',
+    hints: {
+      title: 'The owner’s words, such as "DSA"',
+      days: 'Every day is all seven; weekdays are mon to fri',
+      start: 'HH:MM, 24-hour, local',
+      minutes: 'How long, if they said (60 otherwise)',
+      kind: 'Only if they named a kind',
+    },
+    undo: { kind: REQUEST_UNDO.add_routine },
+    refresh: CARD_PAGES,
+    brief: 'a routine that repeats on chosen days',
   }),
   tool({
     name: 'offer_start',

@@ -19,7 +19,7 @@ exports[`the tool registry (WI-162) > sends the model the same tools array, in i
     "type": "function",
     "function": {
       "name": "get_goals",
-      "description": "The owner’s week as Home and Goal show it, Monday to Sunday: each goal with its goalId, kind, day, times (with blockId), done or not, progress for a counted goal, and why it cannot change when it cannot; today’s goals in Home’s order, with or without a time; what is on now or next; the week’s line exactly as Progress says it; and, while Jobs is on, the application steps due this week. Read it before naming, starting, finishing or moving a goal, and for “how am I doing this week?”.",
+      "description": "The owner’s week as Home and Goal show it, Monday to Sunday: each goal with its goalId, kind, day, times (with blockId), done or not, progress for a counted goal, and why it cannot change when it cannot; today’s goals in Home’s order, with or without a time; what is on now or next; the week’s line exactly as Progress says it; the owner’s reminders still to ring (with reminderId); and, while Jobs is on, the application steps due this week. Read it before naming, starting, finishing or moving a goal, and for “how am I doing this week?” or “what reminders do I have?”.",
       "parameters": {
         "type": "object",
         "additionalProperties": false,
@@ -499,6 +499,60 @@ exports[`the tool registry (WI-162) > sends the model the same tools array, in i
   {
     "type": "function",
     "function": {
+      "name": "set_reminder",
+      "description": "Set a one-off reminder at once, in the owner’s words (\\"call the recruiter\\"), in a number of minutes from now or at a day and a local time; it rings on their devices and shows in the bell, even in quiet hours. A reminder that repeats (\\"every day at 9\\") is a routine: say so and offer add_routine. Refused in words: a passed time, more than 30 days ahead, 20 already waiting, or their reminders switched off.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "words"
+        ],
+        "properties": {
+          "words": {
+            "type": "string",
+            "description": "What to remind them of, in their words"
+          },
+          "minutes": {
+            "type": "integer",
+            "description": "Minutes from now, if they said \\"in N minutes\\"",
+            "minimum": 1,
+            "maximum": 43200
+          },
+          "day": {
+            "type": "string",
+            "description": "YYYY-MM-DD, with time, if they said a day or a clock time"
+          },
+          "time": {
+            "type": "string",
+            "description": "HH:MM, 24-hour, local"
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "cancel_reminder",
+      "description": "Remove one waiting reminder at once (reminderId from get_goals). One that already rang is refused.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reminderId"
+        ],
+        "properties": {
+          "reminderId": {
+            "type": "string",
+            "description": "The reminderId from get_goals"
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
       "name": "move_block",
       "description": "Card: move one study or job goal (by the id from get_today or get_schedule) to a free time from today to this Sunday. The owner presses Move goal.",
       "parameters": {
@@ -821,6 +875,60 @@ exports[`the tool registry (WI-162) > sends the model the same tools array, in i
             "description": "How many they did",
             "minimum": 1,
             "maximum": 1000
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "add_routine",
+      "description": "Card: a routine that repeats (\\"every morning at 7 for DSA\\", \\"roz subah 7 baje\\"): its title, the days of the week, the start time, how many minutes, and a kind only if they said one. The card says which planned days it joins and which it skips because the time is taken; one press adds it, Undo removes it and its untouched goals. Changing or deleting a routine is on Goal → Routines.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "days",
+          "start",
+          "minutes"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "The owner’s words, such as \\"DSA\\""
+          },
+          "days": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 7,
+            "items": {
+              "type": "string",
+              "enum": [
+                "sun",
+                "mon",
+                "tue",
+                "wed",
+                "thu",
+                "fri",
+                "sat"
+              ]
+            }
+          },
+          "start": {
+            "type": "string",
+            "description": "HH:MM, 24-hour, local"
+          },
+          "minutes": {
+            "type": "integer",
+            "description": "How long, if they said (60 otherwise)",
+            "minimum": 5,
+            "maximum": 720
+          },
+          "kind": {
+            "type": "string",
+            "description": "Only if they named a kind"
           }
         }
       }

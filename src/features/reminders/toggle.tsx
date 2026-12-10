@@ -21,7 +21,7 @@ export function ReminderToggle({
   label,
   on,
 }: {
-  which: 'plan' | 'goal' | 'wrap';
+  which: 'plan' | 'goal' | 'wrap' | 'own';
   label: string;
   on: boolean;
 }) {

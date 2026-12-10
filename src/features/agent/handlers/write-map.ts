@@ -8,6 +8,7 @@ import { finishGoal } from './finish-goal';
 import { logWork } from './log-work';
 import { moveGoal } from './move-goal';
 import { remember } from './remember';
+import { cancelReminder, setReminder } from './reminder';
 import { restToday } from './rest-today';
 import { startGoal } from './start-goal';
 import { writeApplication } from './write-application';
@@ -22,4 +23,6 @@ export const WRITES: Record<WriteTool, WriteHandler<unknown>> = {
   move_goal: moveGoal,
   add_application: writeApplication,
   remember,
+  set_reminder: setReminder,
+  cancel_reminder: cancelReminder,
 };

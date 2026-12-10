@@ -7,6 +7,10 @@
 3. In the same request, `deliverPending` sends each new, unread, unsent reminder to every active `PushSubscription` of the owner, as an encrypted Web Push message (VAPID, RFC 8291 `aes128gcm`, TTL 12 hours, urgency normal).
 4. The browser's push service wakes the service worker (`public/sw.js`), which shows the notification. Clicking it focuses an open CareerOS window or opens one at the reminder's page (`/dsa`, `/learn`, `/jobs/<id>`, `/review` or `/today`). Only same-origin paths are accepted; anything else opens `/today`.
 
+## The owner's own reminder (WI-162, ADR-042)
+
+"Remind me in 20 minutes to call the recruiter" writes one `REMINDER` row with the owner's words and its `scheduledFor` in the future (`src/features/notifications/own-reminder.ts`). Nothing creates it but the owner's ask. It rings when the per-minute cron's `deliverPending` reaches its minute, so **its delivery depends on the external per-minute scheduler** (cron-job.org calling `POST /api/notifications/process`): if that stops, the reminder still shows in the bell and on Home at its time, but no push is sent. It is never in-app only, so quiet hours do not hold it back; its lock-screen line is the owner's words (`rumiPushText`, `source: 'owner-reminder'`). Until its time, every notification reader leaves it out (`scheduledFor <= now`); Home's day and Settings → Reminders list it with Remove, and the fifth switch (`User.remindOwn`) turns new ones off.
+
 ## Study Nudges (WI-028, coach in WI-039)
 
 Three optional reminders, all off until the owner turns them on in Settings → Reminders → Study nudges. The rules are `morningDue` and `eveningDue` in `src/features/nudges/domain.ts`; `processStudyNudges` runs first in the same job and lock.

@@ -18,6 +18,7 @@ import { writeReview } from './write-review';
 import { addGoals } from './add-goals';
 import { addUnits } from './add-units';
 import { askFirst, offerStart } from './held';
+import { addRoutine } from './add-routine';
 
 export const CARDS: Record<RequestKind, CardHandler> = {
   move_block: moveBlock,
@@ -32,6 +33,7 @@ export const CARDS: Record<RequestKind, CardHandler> = {
   add_goals: addGoals,
   add_units: addUnits,
   offer_start: offerStart,
+  add_routine: addRoutine,
   ask_first: askFirst,
 };
 

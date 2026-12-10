@@ -62,6 +62,25 @@ async function monthSpend(
   return { spent: sum._sum.costMicros ?? 0, resetDay: w.resetDay };
 }
 
+/** Rumi's chat calls this month: how many, their input and how much of it was cached. */
+export async function rumiCacheUse(user: ScheduleUser, now = new Date()) {
+  const w = monthWindow(dayKey(now, user.timezone), user.timezone);
+  const sum = await db().aiUsage.aggregate({
+    where: {
+      userId: user.id,
+      feature: 'AGENT_CHAT',
+      createdAt: { gte: w.start, lt: w.end },
+    },
+    _count: { _all: true },
+    _sum: { inputTokens: true, cachedTokens: true },
+  });
+  return {
+    calls: sum._count._all,
+    input: sum._sum.inputTokens ?? 0,
+    cached: sum._sum.cachedTokens ?? 0,
+  };
+}
+
 /** The owner's monthly limit (WI-114); null when they have set none. */
 async function monthlyLimit(
   client: Pick<Prisma.TransactionClient, 'aiSetting'>,
@@ -196,6 +215,8 @@ export const settle = (
     costMicros: number;
     inputTokens?: number;
     outputTokens?: number;
+    /** WI-162 (Part 9.1): input tokens read from the provider's cache. */
+    cachedTokens?: number;
     durationMs: number;
     /** A short code for a failed call (WI-150); never the prompt or the answer. */
     failure?: string;

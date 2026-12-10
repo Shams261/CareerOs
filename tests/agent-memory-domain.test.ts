@@ -55,6 +55,20 @@ describe('what Rumi keeps (WI-100)', () => {
       ),
     ).toBe(false);
   });
+  it('lets shorter statements in, Hinglish ones too, and always a "remember" (WI-162, 10.1)', () => {
+    // 20 characters now (was 40).
+    expect(shouldExtract('I study best before 9')).toBe(true);
+    expect(shouldExtract('I study before 9 am')).toBe(false);
+    expect(shouldExtract('maine aaj DSA kiya')).toBe(false);
+    expect(shouldExtract('main roz subah padhta hoon')).toBe(true);
+    // A request to remember always qualifies, however short.
+    expect(shouldExtract('remember: tea, no sugar')).toBe(true);
+    expect(shouldExtract('yaad rakhna ki chai')).toBe(true);
+    expect(shouldExtract('note that I am vegan')).toBe(true);
+    // Still never a question, nor a plain request.
+    expect(shouldExtract('plan tomorrow')).toBe(false);
+    expect(shouldExtract('Is my rest day Saturday?')).toBe(false);
+  });
   it('sends only the owner’s own last two messages, clipped', () => {
     const texts = extractionInput([
       { role: 'USER', content: 'first' },

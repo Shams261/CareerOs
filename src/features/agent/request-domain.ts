@@ -14,6 +14,16 @@ import {
   startGoalArgs,
 } from './write-domain';
 
+/** A routine's days, Sunday first, as the schedule numbers them (`getUTCDay`). */
+export const ROUTINE_DAYS = [
+  'sun',
+  'mon',
+  'tue',
+  'wed',
+  'thu',
+  'fri',
+  'sat',
+] as const;
 /** At most this many cards in one answer. */
 export const REQUESTS_PER_ANSWER = 2;
 const ID = z.string().min(1).max(60);
@@ -104,6 +114,16 @@ export const requestArgs = {
     .object({ goalId: ID, count: z.number().int().min(1).max(1000) })
     .strict(),
   offer_start: startGoalArgs,
+  // WI-162 (Part 8.2): a routine, on a card since it touches many days.
+  add_routine: z
+    .object({
+      title: z.string().trim().min(1).max(160),
+      days: z.array(z.enum(ROUTINE_DAYS)).min(1).max(7),
+      start: HHMM,
+      minutes: z.number().int().min(5).max(720),
+      kind: z.string().trim().min(1).max(40).optional(),
+    })
+    .strict(),
   // 7.3 (D18): a change Rumi would make at once, held as a card for the owner's press.
   ask_first: z
     .object({
@@ -131,6 +151,7 @@ export const REQUEST_UNDO = {
   add_goals: 'remove-added-goals',
   add_units: null,
   offer_start: 'cancel-start',
+  add_routine: 'remove-routine',
   // The held change's own undo (`WRITE_UNDO`), checked by `undoOf`.
   ask_first: null,
 } as const satisfies Record<RequestKind, string | null>;

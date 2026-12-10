@@ -371,8 +371,8 @@ describe('Rumi per area', () => {
     expect(prompt).toMatch(/one person working towards their own goals/);
     // WI-162 (audit I), on purpose: the cards are one list from the registry.
     expect(prompt).toMatch(
-      // WI-162 (Part 7), on purpose: three cards join the end of the list.
-      /applies: move_block \([^)]*\), delete_block \([^)]*\), write_review \([^)]*\), mark_item \([^)]*\), set_goal \([^)]*\), add_goals \([^)]*\), add_units \([^)]*\) and offer_start \([^)]*\)\./,
+      // WI-162 (Parts 7 and 8), on purpose: four cards join the end of the list.
+      /applies: move_block \([^)]*\), delete_block \([^)]*\), write_review \([^)]*\), mark_item \([^)]*\), set_goal \([^)]*\), add_goals \([^)]*\), add_units \([^)]*\), add_routine \([^)]*\) and offer_start \([^)]*\)\./,
     );
   });
   it('with both on the prompt keeps its lines as before', () => {

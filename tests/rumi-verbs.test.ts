@@ -470,7 +470,8 @@ describe.skipIf(!url)('the daily verbs (WI-162 Part 7, PostgreSQL)', () => {
     expect(held.cards[0]).toMatchObject({
       kind: 'ask_first',
       args: { tool: 'add_goal' },
-      summary: ['Add goal: System design', day],
+      // Merge C's acceptance run, on purpose: the day as the screens write it, not ISO.
+      summary: ['Add goal: System design', 'Tue 3 Nov'],
     });
     expect(await goals()).toHaveLength(0);
     await applyRequest(user, held.id, held.cards[0].id, now);

@@ -43,6 +43,8 @@ import { streakFor } from '@/features/streak/service';
 import { weekNumber } from '@/features/progress/domain';
 import { jobSteps } from '@/features/jobs/reads';
 import { dayJobSteps } from '@/features/jobs/domain';
+import { waitingReminders } from '@/features/notifications/own-reminder';
+import { ownReminderWords } from '@/features/notifications/own-reminder-domain';
 import { revisionState } from '@/features/roadmap/domain';
 
 const label = (d: Date) => d.toISOString().slice(0, 10);
@@ -327,20 +329,23 @@ async function getGoals(user: Reader, now: Date) {
   const monday = weekOf(today);
   const sunday = shiftDay(monday, 6);
   const areas = areasFor(user);
-  const [week, streak, plan, running, study, steps] = await Promise.all([
-    weekGoals(user, monday, now),
-    streakFor(user, now),
-    db().dailyPlan.findUnique({
-      where: { userId_date: { userId: user.id, date: new Date(today) } },
-      select: { blocks: { select: blockSelect } },
-    }),
-    db().actualSession.findFirst({
-      where: { userId: user.id, endedAt: null },
-      select: { id: true, startedAt: true, category: true, taskId: true },
-    }),
-    studyKinds(user.id),
-    areas.jobs ? jobSteps(user, sunday) : Promise.resolve([]),
-  ]);
+  const [week, streak, plan, running, study, steps, reminders] =
+    await Promise.all([
+      weekGoals(user, monday, now),
+      streakFor(user, now),
+      db().dailyPlan.findUnique({
+        where: { userId_date: { userId: user.id, date: new Date(today) } },
+        select: { blocks: { select: blockSelect } },
+      }),
+      db().actualSession.findFirst({
+        where: { userId: user.id, endedAt: null },
+        select: { id: true, startedAt: true, category: true, taskId: true },
+      }),
+      studyKinds(user.id),
+      areas.jobs ? jobSteps(user, sunday) : Promise.resolve([]),
+      // WI-162 (Part 8): the owner's reminders still to ring.
+      waitingReminders(db(), user.id, now),
+    ]);
   // A goal of an area that is off, or a test record, is left out (WI-153, audit K).
   const shown = (g: WeekGoalView) =>
     !isTestNamed(g.title) &&
@@ -438,6 +443,15 @@ async function getGoals(user: Reader, now: Date) {
               },
             }
           : null,
+    reminders: {
+      waiting: reminders.length,
+      list: reminders.map((r) => ({
+        reminderId: r.id,
+        day: dayKey(r.scheduledFor, zone),
+        at: hhmm(r.scheduledFor, zone),
+        words: ownReminderWords(r.metadata) ?? r.body,
+      })),
+    },
     ...(areas.jobs
       ? {
           jobSteps: weekDaysFrom(today, sunday).flatMap((d) =>

@@ -184,6 +184,9 @@ export const WRITE_TOOLS = [
   'move_goal',
   'add_application',
   'remember',
+  // WI-162 (Part 8): the owner's one-off reminder.
+  'set_reminder',
+  'cancel_reminder',
 ] as const;
 export const STORED_WRITE_TOOLS = [...WRITE_TOOLS, 'add_block'] as const;
 export type WriteTool = (typeof WRITE_TOOLS)[number];
@@ -202,6 +205,8 @@ export const WRITE_WORDS: Record<StoredWriteTool, string> = {
   move_goal: 'moving the goal',
   add_application: 'adding the application',
   remember: 'keeping that in mind',
+  set_reminder: 'setting the reminder',
+  cancel_reminder: 'removing the reminder',
 };
 /** Where a change's receipt links to (WI-162, 3.2): the page that shows what changed. */
 export const WRITE_LINKS: Record<
@@ -218,6 +223,8 @@ export const WRITE_LINKS: Record<
   move_goal: { href: '/calendar', label: 'Open Goal' },
   add_application: { href: '/jobs', label: 'Open Jobs' },
   remember: { href: '/settings#rumi-memory', label: 'Settings' },
+  set_reminder: { href: '/today', label: 'Open Home' },
+  cancel_reminder: { href: '/today', label: 'Open Home' },
 };
 /**
  * A change made at once, shown as a card instead (WI-162, 7.3 "Ask before changing anything",
@@ -243,6 +250,16 @@ export const WRITE_CARD_WORDS: Record<
     eyebrow: 'Rumi knows',
     apply: 'Keep it',
     done: 'Kept.',
+  },
+  set_reminder: {
+    eyebrow: 'Reminder',
+    apply: 'Set reminder',
+    done: 'Reminder set.',
+  },
+  cancel_reminder: {
+    eyebrow: 'Reminder',
+    apply: 'Remove reminder',
+    done: 'Reminder removed.',
   },
 };
 
@@ -301,6 +318,11 @@ export const REQUEST_WORDS: Record<
     final: 'This cannot be undone.',
   },
   offer_start: { eyebrow: 'Now', apply: 'Start', done: 'Started.' },
+  add_routine: {
+    eyebrow: 'Routine',
+    apply: 'Add routine',
+    done: 'Routine added.',
+  },
   // 7.3: a change Rumi would make at once, held for the owner's press; its words are the
   // change's own (`WRITE_CARD_WORDS`), these only name the kind.
   ask_first: { eyebrow: 'Change', apply: 'Do it', done: 'Done.' },

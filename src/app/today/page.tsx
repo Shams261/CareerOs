@@ -31,6 +31,7 @@ import {
 } from '@/features/today/hero';
 import { UntimedGoals } from '@/features/today/untimed';
 import { JobSteps } from '@/features/jobs/day-steps';
+import { OwnReminders } from '@/features/notifications/own-reminders';
 import { WeekSide } from '@/features/today/week-side';
 import { AddGoalForm } from '@/features/quicklog/goal-form';
 import { MAX_WEEK_GOALS } from '@/features/week/domain';
@@ -309,9 +310,14 @@ export default async function Today({
                   <JobSteps steps={v.jobSteps} className="mb-2" />
                   {/* Outside the list: Done can take its last row away. */}
                   <FeedbackOutlet channel="job-steps" className="mb-2" />
+                  {/* The owner's reminders still to ring today (WI-162, D19): not goals. */}
+                  <OwnReminders rows={v.reminders} className="mb-2" />
+                  <FeedbackOutlet channel="own-reminders" className="mb-2" />
                 </>
               }
-              untimedCount={v.untimed.length + v.jobSteps.length}
+              untimedCount={
+                v.untimed.length + v.jobSteps.length + v.reminders.length
+              }
             />
             {isToday && <WeekSide v={v} />}
           </div>

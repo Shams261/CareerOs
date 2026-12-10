@@ -421,3 +421,13 @@ export function evaluateProvider(endpoints: unknown, zdr: unknown) {
     return { ok: false as const, reason: `The price on ${ENDPOINT} changed` };
   return { ok: true as const, reason: null };
 }
+
+/**
+ * WI-162 (Part 9.1): how much of what Rumi read this month came from the provider's cache, as
+ * one line beside the month's spend. Hidden until 20 calls, so a first day says nothing odd.
+ */
+export function cacheLine(u: { calls: number; input: number; cached: number }) {
+  if (u.calls < 20 || u.input <= 0) return null;
+  const share = Math.round((Math.min(u.cached, u.input) / u.input) * 100);
+  return `${share}% of what Rumi read this month came from cache.`;
+}

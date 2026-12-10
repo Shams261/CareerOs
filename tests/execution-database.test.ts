@@ -482,9 +482,13 @@ describe.skipIf(!url)('daily execution persistence', () => {
       goalId: '',
     };
     // Wednesday is added; Thursday overlaps the one-off block and is left alone.
-    expect(await saveRoutine(user, input, { sync: false }, now)).toEqual({
+    // WI-162 (Part 8.2), on purpose: the result now names those days too (Rumi's card says
+    // them before the press).
+    expect(await saveRoutine(user, input, { sync: false }, now)).toMatchObject({
       changed: 0,
       added: 1,
+      addedDays: ['2026-09-23'],
+      skippedDays: ['2026-09-24'],
     });
     const study = await prisma.routineBlock.findFirstOrThrow({
       where: { userId: user.id, title: 'Study' },
@@ -507,7 +511,9 @@ describe.skipIf(!url)('daily execution persistence', () => {
         { sync: false },
         now,
       ),
-    ).toEqual({ changed: 0, added: 1 });
+      // WI-162 (Part 8.2), on purpose: the result also names the days joined and skipped
+      // (for Rumi's routine card); the counts are what this test holds.
+    ).toMatchObject({ changed: 0, added: 1 });
     // With overlap allowed, both days are filled.
     expect(
       await saveRoutine(
@@ -516,7 +522,7 @@ describe.skipIf(!url)('daily execution persistence', () => {
         { sync: false, allowOverlap: true },
         now,
       ),
-    ).toEqual({ changed: 0, added: 2 });
+    ).toMatchObject({ changed: 0, added: 2 });
     expect(
       await prisma.timeBlock.count({
         where: { dailyPlan: { userId: user.id } },

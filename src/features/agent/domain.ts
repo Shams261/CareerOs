@@ -54,7 +54,43 @@ export const MAX_ROUNDS = 6;
 export const HISTORY = 12;
 /** The output ceiling of one chat call. */
 // WI-143: room for a full explanation when the owner asks to learn something.
-const CHAT_MAX_TOKENS = 3000;
+/**
+ * WI-162 (Part 9, D12): two answer ceilings. An ordinary answer stays to the point; a study
+ * answer (explain, teach, code, an interview question) has room. Money is charged for what is
+ * written, not for the ceiling. An answer that still runs out says "Cut short." with Continue.
+ */
+// Merge C's eval, the owner's choice of 2026-12-10: the ordinary ceiling is 2,000, since the
+// model's hidden thinking took up to 1,120 of 1,200 and cut answers about the records. No
+// reasoning setting is sent; the eval measures one with --reasoning.
+export const CEILING = { ordinary: 2000, study: 6000 } as const;
+/** Words that ask to be taught, in English and Hinglish (a study question). */
+const STUDY_WORDS =
+  /\b(explain|teach|how does|how do|why does|why do|what is|what are|difference between|example|code|write a function|implement|interview question|in depth|in detail|samjha(o|do|iye)?|kaise kaam|kya hota hai|fark|udaharan)\b/i;
+// The ceiling's list (merge C's eval): "the trade-offs I should name in an interview" is still
+// a study question, so only words that point at the owner's own records count (a possessive, a
+// day, "due"), never a topic word such as interview, goal or plan.
+const RECORDS_WORDS =
+  /\b(today|tonight|tomorrow|yesterday|this week|last week|next week|my|mine|our|due|aaj|kal|is hafte|mera|meri|mere|hamara|hamari)\b/i;
+/**
+ * The ceiling for one question: a study one (Explain it, or words that ask to be taught) gets
+ * room; anything else stays short. `large` carries a conversation that already needed room.
+ */
+export function answerBudget(
+  text: string,
+  {
+    explain = false,
+    large = false,
+  }: { explain?: boolean; large?: boolean } = {},
+) {
+  // A question about the owner's records is never a study one ("What is on today?"), unless
+  // Explain it asked it.
+  const study =
+    explain || (STUDY_WORDS.test(text) && !RECORDS_WORDS.test(text));
+  return {
+    study,
+    maxTokens: study || large ? CEILING.study : CEILING.ordinary,
+  };
+}
 export const REPLY_MAX = 12_000;
 const TITLE_MAX = 60;
 /** "Rumi knows": the caps live in memory-domain.ts since WI-100; re-exported for the forms. */
@@ -297,7 +333,13 @@ export function systemPrompt({
     // WI-162 (Part 6, audit O): the week is the owner's Monday to Sunday, as Progress says it.
     'For the owner’s goals (this week’s, today’s, those without a time, and their ids) read get_goals. "This week" is the owner’s Monday to Sunday, never the last seven days: say the week’s line as get_goals gives it, and read get_activity with thisWeek for the time recorded since Monday.',
     // WI-162: the lists of changes come from the registry, so a new tool is named here by itself.
-    `You can make these changes yourself, at most ${WRITES_PER_ANSWER} in one answer and only when the owner asks for that change: ${both(changesOf('write', areas))}. After a change, say what you did ("Added …") and that Undo is under your answer; never say something changed unless its result says "done": true. Anything else you change is a card, at most ${REQUESTS_PER_ANSWER} in one answer, which only the owner's press applies: ${both(changesOf('card', areas))}. For a card say "here is a card", never that it is done. Name ${either(['a goal', ...on(jobs, 'application', 'round'), ...on(practice, 'problem'), 'roadmap item'])} only by an id from your reads in this conversation or the page you were opened on (${practice ? 'find_problems finds a problem, find_items an item' : 'find_items finds an item'}). To plan several goals or suggest times, call propose_blocks for one day from ${today} to ${planAhead ?? planUntil}: the owner sees a card and only their press of its button ("Add 2 goals") adds them, so say the goals are on the card, never that they are added. A day after ${planUntil} is in next week: when that week is not prepared yet, the card says so and its press prepares the week from the routines first. Plan only in free time, at realistic lengths (get_patterns), and give each goal a reason from the records. When the owner asks you to plan, read the day and propose a card at once, with realistic lengths (45 to 60 minutes) in the free time that fits; ask how long they have only when no free time is left. The move card stays in ${today} to ${planUntil}. For a change in Silsila you cannot make, say what to do and on which page.`,
+    `You can make these changes yourself, at most ${WRITES_PER_ANSWER} in one answer and only when the owner asks for that change: ${both(changesOf('write', areas))}. After a change, say what you did ("Added …") and that Undo is under your answer (that line is a receipt, never call it a card); never say something changed unless its result says "done": true. Anything else you change is a card, at most ${REQUESTS_PER_ANSWER} in one answer, which only the owner's press applies: ${both(changesOf('card', areas))}. For a card say "here is a card", never that it is done. Name ${either(['a goal', ...on(jobs, 'application', 'round'), ...on(practice, 'problem'), 'roadmap item'])} only by an id from your reads in this conversation or the page you were opened on (${practice ? 'find_problems finds a problem, find_items an item' : 'find_items finds an item'}). To plan several goals or suggest times, call propose_blocks for one day from ${today} to ${planAhead ?? planUntil}: the owner sees a card and only their press of its button ("Add 2 goals") adds them, so say the goals are on the card, never that they are added. A day after ${planUntil} is in next week: when that week is not prepared yet, the card says so and its press prepares the week from the routines first. Plan only in free time, at realistic lengths (get_patterns), and give each goal a reason from the records. When the owner asks you to plan, read the day and propose a card at once, with realistic lengths (45 to 60 minutes) in the free time that fits; ask how long they have only when no free time is left. The move card stays in ${today} to ${planUntil}. For a change in Silsila you cannot make, say what to do and on which page.`,
+    // WI-162 (Part 10.2): the week card is Stage 2; a plan card covers one day.
+    'Asked to plan the whole week, say in your first sentence that you plan two days per answer (one card each), then make the cards for the first two days that have free time.',
+    // WI-162 (Part 9.1, D12): short about the records, room only for teaching.
+    'An answer about the owner’s records is at most about 80 words unless they ask for more; use a list only for three or more items. An explanation, a lesson or code may be as long as it needs.',
+    // WI-162 (Part 8): the owner's reminder is one-off; a repeating one is a routine.
+    'A reminder is one-off: set_reminder, in the owner’s words, at the minutes or the day and time they said; say when it will ring (and, when its result says so, that it rings in quiet hours or only in the bell). "Every day at 9 remind me…" or "roz subah 7 baje…" repeats, so it is a routine: say so and offer add_routine. Read get_goals to see or remove waiting reminders.',
     // WI-162 (Part 7, 7.2): the day's verbs, one named target each, nothing invented.
     'A change made at once names one record by an id you read in this conversation (get_goals for goals). When a name fits several goals, ask in words and list them; never pick one. Never make up a goal’s title or kind: when the owner asked for a goal without saying what it is, ask what it is first; a kind only when they named one. A counted goal ("2 of 5") takes units with add_units, never finish_goal. "What should I do now?" names one thing, from get_goals: what is on or next, else the first open goal of the week, else the current study’s next problem, and makes an offer_start card for it; it never starts anything by itself. When a change\'s result says it was shown as a card, say the card waits for their press.',
     // WI-162 (audit M): a card only when asked, and then the card speaks for itself.
@@ -306,7 +348,7 @@ export function systemPrompt({
     'When the owner’s words do not name the goal ("move it", "that one", "isko kal karo", "remove it") and nothing earlier in this conversation named one, ask which in one short question that names the goals it could be; make no card until they say. Never make a card to remove a goal unless the owner named what to remove. When the owner is tired or asks you to lighten the day, that is an offer in words: say which goals could move or go and ask which; make a card only for the ones they then name.',
     `You cannot plan beyond ${planAhead ?? planUntil}; for later days, say what to do then.`,
     // WI-162 (audit D): a refusal comes first; a substitute is only ever offered.
-    "When the owner asks for something no tool of yours does (such as a repeating routine or a reminder at a time), your first sentence says plainly that you cannot do it. Then you may offer something close in words (\"I can add tomorrow's goal instead, shall I?\"), and make it only after the owner says yes. Never do something else in its place without asking: not a one-day goal for a routine, not a note for a reminder, not today's hours for the week's goals. Goals for the week are added with add_goals (one card for all of them), never with a plan card, which puts goals at times on one day.",
+    "When the owner asks for something no tool of yours does (such as changing or deleting a routine, which is on Goal → Routines), your first sentence says plainly that you cannot do it. Then you may offer something close in words (\"I can add tomorrow's goal instead, shall I?\"), and make it only after the owner says yes. Never do something else in its place without asking: not a one-day goal for a routine, not a note for a reminder, not today's hours for the week's goals. Goals for the week are added with add_goals (one card for all of them), never with a plan card, which puts goals at times on one day.",
     'After each answer you keep notes of what the owner states about themselves (a goal, a habit, a preference, a situation) in "Rumi knows", which they can see and remove in Settings; never ask them to repeat what is already there.',
     ...on(
       jobs,
@@ -413,11 +455,13 @@ export function chatBody(
    * workspace's cached prefix (tools, then the system prompt) holds until a switch changes it.
    */
   areas: Areas = ALL_AREAS,
+  /** WI-162 (D12): the answer's ceiling (`answerBudget`). */
+  maxTokens: number = CEILING.ordinary,
 ) {
   return {
     model: MODEL,
     messages: withCacheMarks(messages),
-    max_tokens: CHAT_MAX_TOKENS,
+    max_tokens: maxTokens,
     tools: toolsFor(areas),
     tool_choice: final ? 'none' : 'auto',
     provider: PINNED_PROVIDER,
@@ -428,6 +472,7 @@ export function chatBody(
 export const chatReservation = (
   messages: ChatMessage[],
   areas: Areas = ALL_AREAS,
+  maxTokens: number = CEILING.ordinary,
 ) =>
   Math.ceil(
     (Math.ceil(
@@ -437,7 +482,7 @@ export const chatReservation = (
     ) +
       20) *
       PRICE.input +
-      CHAT_MAX_TOKENS * PRICE.output,
+      maxTokens * PRICE.output,
   );
 
 /**
@@ -448,15 +493,27 @@ export const chatReservation = (
 export function historyWindow(
   stored: { role: 'USER' | 'ASSISTANT'; content: string; metadata?: unknown }[],
 ): ChatMessage[] {
-  return stored.slice(-HISTORY).map((m) => {
+  const window = stored.slice(-HISTORY);
+  const latest = window.map((m) => m.role).lastIndexOf('ASSISTANT');
+  return window.map((m, i) => {
     if (m.role === 'USER') return { role: 'user' as const, content: m.content };
     const state = stateLine(m.metadata);
+    // WI-162 (Part 9.1): the latest answer goes whole (a follow-up needs it); an older long one
+    // is shortened, so a long study answer is not re-sent with every message after it.
+    const text =
+      i !== latest && m.content.length > LONG_ANSWER
+        ? `${m.content.slice(0, SHORT_ANSWER)}… ${NOT_SHOWN}`
+        : m.content;
     return {
       role: 'assistant' as const,
-      content: state ? `${m.content}\n\n${state}` : m.content,
+      content: state ? `${text}\n\n${state}` : text,
     };
   });
 }
+/** An older answer longer than this is sent as its start (WI-162, Part 9.1). */
+const LONG_ANSWER = 1500;
+const SHORT_ANSWER = 600;
+export const NOT_SHOWN = '[the rest of this long answer is not shown]';
 
 /** A new conversation is named by its first message's first line. */
 export function conversationTitle(text: string) {
@@ -551,7 +608,8 @@ const CARD_CLAIMS = [
   /\bhere(?:'s|’s| is) (?:a|the|your) card\b/i,
   /\b(?:is|are|it's|it’s|that's|that’s) (?:now )?on (?:a|the) card\b/i,
   /\bon a card for you\b/i,
-  /\bcard (?:is|'s|’s) (?:now )?(?:ready|there|below|waiting)\b/i,
+  // Merge C's eval: "No card is ready" is the plain no the guard asks for, never a claim.
+  /(?<!\bno )(?<!\bnot a )\bcard (?:is|'s|’s) (?:now )?(?:ready|there|below|waiting)\b/i,
   // "I've put it on a card", "I have made a card": a done act. A bare "I put it on a card" can
   // be an offer ("until you tell me and I put it on a card"), so it is not one; nor a "no".
   /\bI(?:'ve|’ve| have| just) (?:just )?(?:put|made|added|created|prepared|set up)\b(?![^.?!\n]{0,80}?\b(?:no|not|never)\b)[^.?!\n]{0,80}?\bcards?\b/i,
@@ -562,4 +620,48 @@ export const claimsCard = (text: string) =>
   CARD_CLAIMS.some((r) => r.test(text));
 /** Sent back once when an answer claims a card it did not make. Never shown to the owner. */
 export const NO_CARD_MADE =
-  '[Silsila: your answer says a card is ready, but you called no tool, so there is no card. Call the tool for it now, or answer again saying plainly that you made no card.]';
+  '[Silsila: your answer says a card is ready, but you called no tool, so there is no card. Call the tool for it now; if you do not know which item the owner means, ask them which instead and say plainly that you made no card.]';
+
+/** A question as its key reads it: lower case, no punctuation, single spaces. */
+export const questionText = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+/**
+ * WI-162 (Part 9.2, D13; split from the ceiling's list after merge C's eval, the owner's rule):
+ * saving is strict. A question that names any of the owner's records, or a fact the prompt
+ * itself carries (the streak, the Target), is never saved for reuse, even when it asks to be
+ * taught ("streak kya hai, samjhao"), since its answer may come from the owner's facts with no
+ * tool.
+ */
+const SAVING_WORDS =
+  /\b(today|tomorrow|yesterday|week|month|my|mine|me|goals?|plans?|targets?|streak|schedule|applications?|interviews?|rounds?|roadmaps?|aaj|kal|hafta|hafte|mera|meri|mere|mujhe|maine)\b/i;
+/** The language an answer is in, as its question asks: Hinglish or English. */
+export const answerLang = (text: string) =>
+  (
+    text.match(
+      /\b(hai|hain|kya|karo|karna|kaise|kaisa|mujhe|samjha\w*|ka|ki|ke|ko|mein|aur|nahi|kaun|kyun|raha|rahi|aaj|kal|baje|baad|yaad|wala|mera|meri|mere|tum|abhi|kuch|bhi|dilana|laga|bana)\b/gi,
+    ) ?? []
+  ).length >= 2
+    ? 'hinglish'
+    : 'english';
+/**
+ * Whether a question may have its answer saved: a study question (Explain it, or words that ask
+ * to be taught) that names nothing of the owner's records. Explain it is a study question by
+ * where it comes from, whatever its item's title says.
+ */
+export const savableQuestion = (text: string, explain = false) =>
+  explain ||
+  (STUDY_WORDS.test(text) &&
+    !RECORDS_WORDS.test(text) &&
+    !SAVING_WORDS.test(text));
+
+/**
+ * WI-162 (merge C's eval: Hinglish questions answered in English, once with "aap"): a question
+ * in Hinglish carries one line for this turn only, so the answer comes in Hinglish with "tum".
+ * It rides on the question (never stored), so the cached prompt is unchanged.
+ */
+export const HINGLISH_NOTE =
+  '[Silsila: the owner wrote in Hinglish. Answer in Hinglish, with "tum" (never "aap"), the app\'s words in English.]';

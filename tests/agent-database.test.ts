@@ -78,6 +78,10 @@ const ARGS: Record<ToolName, Record<string, unknown>> = {
   log_work: {},
   move_goal: {},
   remember: {},
+  // WI-162 (Part 8): the reminder and the routine.
+  set_reminder: {},
+  cancel_reminder: {},
+  add_routine: {},
   add_goals: {},
   add_units: {},
   offer_start: {},

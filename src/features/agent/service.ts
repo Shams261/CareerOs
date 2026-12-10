@@ -1,4 +1,6 @@
 import 'server-only';
+import { createHash } from 'node:crypto';
+import { GROUNDING, groundingNote, listLengths, ungrounded } from './grounding';
 import { activeTarget } from '@/features/goals/service';
 import { streakFacts } from '@/features/streak/domain';
 import { streakFor } from '@/features/streak/service';
@@ -53,6 +55,12 @@ import {
   readToolCall,
   callEnding,
   CALLS_PER_ROUND,
+  answerBudget,
+  answerLang,
+  CEILING,
+  HINGLISH_NOTE,
+  questionText,
+  savableQuestion,
   cardStream,
   cardText,
   claimsCard,
@@ -111,6 +119,8 @@ import {
   type Proposal,
   type Suggestion,
   readCut,
+  readNotGrounded,
+  readSaved,
   readStopped,
   messageView,
   carriedStreak,
@@ -292,6 +302,33 @@ export async function removeMemory(user: ScheduleUser, id: string) {
  * questions, are counted, so a refused or failed question never uses one up. The refusal
  * names the count and when the next message is free.
  */
+/**
+ * The latest saved answer to a study question of the owner's (WI-162, Part 9.2): the answer
+ * that followed the last question with this key, when it still exists.
+ */
+async function savedFor(
+  tx: Prisma.TransactionClient,
+  user: ScheduleUser,
+  key: string,
+) {
+  const asked = await tx.agentMessage.findFirst({
+    where: { userId: user.id, role: 'USER', questionKey: key },
+    orderBy: { createdAt: 'desc' },
+    select: { conversationId: true, createdAt: true },
+  });
+  if (!asked) return null;
+  return tx.agentMessage.findFirst({
+    where: {
+      conversationId: asked.conversationId,
+      userId: user.id,
+      role: 'ASSISTANT',
+      createdAt: { gt: asked.createdAt },
+    },
+    orderBy: { createdAt: 'asc' },
+    select: { id: true, content: true, createdAt: true },
+  });
+}
+
 export async function checkRate(
   tx: Prisma.TransactionClient,
   user: ScheduleUser,
@@ -302,19 +339,30 @@ export async function checkRate(
     role: 'ASSISTANT' as const,
     createdAt: { gte: since },
   });
-  const [hour, day] = await Promise.all([
+  // WI-162 (Part 9.2): a saved answer reused costs nothing and is not counted.
+  const saved = { metadata: { path: ['saved'], equals: true } } as const;
+  const dayStart = dayBounds(dayKey(now, user.timezone), user.timezone).start;
+  const [recent, all, reused] = await Promise.all([
     tx.agentMessage.findMany({
       where: answered(new Date(+now - 3600_000)),
       orderBy: { createdAt: 'desc' },
-      take: AGENT_RATE.hour,
-      select: { createdAt: true },
+      take: AGENT_RATE.hour * 2,
+      select: { createdAt: true, metadata: true },
     }),
-    tx.agentMessage.count({
-      where: answered(
-        dayBounds(dayKey(now, user.timezone), user.timezone).start,
-      ),
-    }),
+    tx.agentMessage.count({ where: answered(dayStart) }),
+    tx.agentMessage.count({ where: { ...answered(dayStart), ...saved } }),
   ]);
+  const hour = recent
+    .filter(
+      (m) =>
+        !(
+          m.metadata &&
+          typeof m.metadata === 'object' &&
+          (m.metadata as Record<string, unknown>).saved === true
+        ),
+    )
+    .slice(0, AGENT_RATE.hour);
+  const day = all - reused;
   const refusal = rateRefusal(
     hour.map((h) => h.createdAt),
     day,
@@ -351,6 +399,8 @@ export async function sendMessage(
     signal?: AbortSignal;
     /** WI-162 (audit F): the roadmap item Explain it names. */
     item?: string | null;
+    /** WI-162 (Part 9.2): Ask again: the saved answer is skipped and the model asked. */
+    fresh?: boolean;
   },
   now = new Date(),
   fetcher: Fetcher = fetch,
@@ -369,6 +419,20 @@ export async function sendMessage(
   )?.rumiAsksFirst;
   await ready(user, cfg, now, fetcher, { requireEnabled: false });
   const requestId = input.requestId ? z.uuid().parse(input.requestId) : null;
+  // WI-162 (Part 9.2, D13): a study question's key; its saved answer is reused, never a records
+  // one. The key holds the words, the answer's language, Rumi's style and Explain it's item.
+  const key = savableQuestion(text, !!input.item)
+    ? createHash('sha256')
+        .update(
+          JSON.stringify([
+            questionText(text),
+            answerLang(text),
+            await rumiStyle(user),
+            input.item ?? null,
+          ]),
+        )
+        .digest('hex')
+    : null;
   const opened = await locked(user.id, async (tx) => {
     // WI-162 (audit L): a question already asked with this id is never run again.
     if (requestId) {
@@ -378,7 +442,10 @@ export async function sendMessage(
       });
       if (asked) return { repeat: true as const };
     }
-    await checkRate(tx, user, now);
+    // A saved answer to the same study question: no model call, no limit counted.
+    const savedAnswer =
+      key && !input.fresh ? await savedFor(tx, user, key) : null;
+    if (!savedAnswer) await checkRate(tx, user, now);
     let id = input.conversationId ?? null;
     if (id) {
       const own = await tx.agentConversation.findFirst({
@@ -395,7 +462,7 @@ export async function sendMessage(
           data: { userId: user.id, title: conversationTitle(text) },
         })
       ).id;
-    await tx.agentMessage.create({
+    const asked = await tx.agentMessage.create({
       data: {
         conversationId: id,
         userId: user.id,
@@ -403,13 +470,40 @@ export async function sendMessage(
         content: text,
         createdAt: now,
         requestId,
+        ...(savedAnswer ? { questionKey: key } : {}),
         ...(input.voice ? { metadata: voiceInput.parse(input.voice) } : {}),
       },
+      select: { id: true },
     });
     await tx.agentConversation.update({
       where: { id },
       data: { updatedAt: now },
     });
+    if (savedAnswer) {
+      const reused = await tx.agentMessage.create({
+        data: {
+          conversationId: id,
+          userId: user.id,
+          role: 'ASSISTANT',
+          content: savedAnswer.content,
+          createdAt: new Date(+now + 1),
+          metadata: {
+            saved: true,
+            savedFrom: {
+              messageId: savedAnswer.id,
+              day: dayKey(savedAnswer.createdAt, user.timezone),
+            },
+          },
+        },
+      });
+      return {
+        repeat: false as const,
+        saved: reused,
+        conversationId: id,
+        askedId: asked.id,
+        history: [],
+      };
+    }
     const history = await tx.agentMessage.findMany({
       where: { conversationId: id },
       orderBy: { createdAt: 'desc' },
@@ -418,7 +512,9 @@ export async function sendMessage(
     });
     return {
       repeat: false as const,
+      saved: null,
       conversationId: id,
+      askedId: asked.id,
       history: history.reverse(),
     };
   });
@@ -429,7 +525,20 @@ export async function sendMessage(
     if (prior?.running) throw new StillAnswering(prior.conversationId);
     throw new AnswerRanOut(prior?.conversationId ?? '');
   }
-  const { conversationId, history } = opened;
+  if (opened.saved)
+    return { conversationId: opened.conversationId, message: opened.saved };
+  const { conversationId, history, askedId } = opened;
+  // WI-162 (Part 9.1, D12): the answer's ceiling. A conversation where a tool-free answer ran
+  // out under the small one (it was really a long explanation) keeps the large one.
+  const budget = answerBudget(text, {
+    explain: !!input.item,
+    large: history.some(
+      (m) =>
+        m.role === 'ASSISTANT' &&
+        !!m.metadata &&
+        (m.metadata as Record<string, unknown>).large === true,
+    ),
+  });
   const today = dayKey(now, user.timezone);
   const [rows, goal, style, nudges, streak, week, streakSaid] =
     await Promise.all([
@@ -514,6 +623,10 @@ export async function sendMessage(
       !!input.voice,
     ),
   ];
+  // WI-162 (merge C's eval): a Hinglish question is answered in Hinglish, said for this turn.
+  const question = messages.at(-1);
+  if (answerLang(text) === 'hinglish' && question?.role === 'user')
+    question.content = `${question.content}\n\n${HINGLISH_NOTE}`;
   const started = Date.now();
   // Stored after the question even when the test clock (`now`) is ahead of the real one.
   const later = () => new Date(+now + Math.max(1, Date.now() - started));
@@ -575,6 +688,28 @@ export async function sendMessage(
   let cut = false;
   // WI-162: an answer that claimed a card it never made is sent back once (`claimsCard`).
   let toldNoCard = false;
+  // WI-162 (Part 9.3): the reads of this answer, and whether `enforce` asked once more.
+  const readTexts: string[] = [];
+  const readLists: number[] = [];
+  let groundAsked = false;
+  /** The answer's times, dates and numbers its reads do not ground (never a study answer). */
+  const unsure = (answer: string) =>
+    GROUNDING.mode === 'off' || budget.study || !readTexts.length
+      ? []
+      : ungrounded(
+          answer,
+          [
+            // The owner's words and the prompt's facts; never Silsila's own notes to the model
+            // ("[Silsila: …]"), which quote the very numbers they question.
+            ...messages
+              .filter((m) => m.role === 'system' || m.role === 'user')
+              .map((m) => (typeof m.content === 'string' ? m.content : ''))
+              .filter((t) => !t.startsWith('[Silsila:')),
+            ...readTexts,
+            JSON.stringify({ actions, requests, proposals }),
+          ],
+          readLists,
+        );
   // A card made earlier in this conversation and still waiting may be the one the answer means
   // ("it is on the card above"): then the answer is not sent back, so no second card is made.
   const waitingCard = history.some(
@@ -597,8 +732,8 @@ export async function sendMessage(
         user,
         cfg,
         feature: 'AGENT_CHAT',
-        body: chatBody(messages, final, areas),
-        reserve: chatReservation(messages, areas),
+        body: chatBody(messages, final, areas, budget.maxTokens),
+        reserve: chatReservation(messages, areas, budget.maxTokens),
         now,
         fetcher,
         words: WORDS,
@@ -635,6 +770,7 @@ export async function sendMessage(
         costMicros: cost.micros,
         inputTokens: cost.input,
         outputTokens: cost.output,
+        cachedTokens: cost.cached,
         durationMs,
         ...(failure ? { failure: failure.slice(0, 60) } : {}),
       });
@@ -739,6 +875,9 @@ export async function sendMessage(
             } else {
               result = await runTool(user, read.name, read.args, now);
               collectIds(result, seen);
+              // WI-162 (Part 9.3): what the reads said, for the number check.
+              readTexts.push(toolContent(result));
+              listLengths(result, readLists);
             }
           }
           messages.push({
@@ -766,6 +905,26 @@ export async function sendMessage(
           { role: 'user', content: NO_CARD_MADE },
         );
         continue;
+      }
+      // WI-162 (Part 9.3): in `enforce`, an answer with numbers its reads do not hold is asked
+      // to rewrite once (one of the message's six calls).
+      if (
+        content &&
+        GROUNDING.mode === 'enforce' &&
+        !groundAsked &&
+        !ending &&
+        round < MAX_ROUNDS
+      ) {
+        const missing = unsure(content);
+        if (missing.length) {
+          groundAsked = true;
+          input.onStream?.({ reset: true });
+          messages.push(
+            { role: 'assistant', content },
+            { role: 'user', content: groundingNote(missing) },
+          );
+          continue;
+        }
       }
       if (content) {
         // Sent back once and still claiming a card that is not there: a plain line instead.
@@ -799,6 +958,8 @@ export async function sendMessage(
     console.error('[agent] chat failed CutOff');
     throw new AnswerRanOut(conversationId);
   }
+  // WI-162 (Part 9.3): measured on every records answer; shown only in `enforce`.
+  const missing = reply && !stopped ? unsure(reply) : [];
   const saved = await db().agentMessage.create({
     data: {
       conversationId,
@@ -809,6 +970,24 @@ export async function sendMessage(
         tools: used,
         costMicros: spent,
         ...(cut ? { cut: true } : {}),
+        ...(missing.length
+          ? GROUNDING.mode === 'enforce'
+            ? { ungrounded: missing, notGrounded: true }
+            : { ungrounded: missing }
+          : {}),
+        // WI-162 (merge B's eval): the card guard sent this answer back once.
+        ...(toldNoCard ? { sentBack: 'card' } : {}),
+        // Cut under the small ceiling with no tool: Continue and what follows get room.
+        ...(cut &&
+        !used.length &&
+        (budget.maxTokens === CEILING.ordinary ||
+          history.some(
+            (m) =>
+              m.role === 'ASSISTANT' &&
+              (m.metadata as Record<string, unknown> | null)?.large === true,
+          ))
+          ? { large: true }
+          : {}),
         ...(stopped ? { stopped: true } : {}),
         ...(streakLine && carriedStreak(used) ? { streak: true } : {}),
         ...(proposals.length ? { proposals } : {}),
@@ -827,6 +1006,20 @@ export async function sendMessage(
     where: { id: conversationId },
     data: { updatedAt: saved.createdAt },
   });
+  // A study answer that read nothing, changed nothing and finished is kept for reuse (9.2).
+  if (
+    key &&
+    !used.length &&
+    !actions.length &&
+    !requests.length &&
+    !proposals.length &&
+    !cut &&
+    !stopped
+  )
+    await db().agentMessage.update({
+      where: { id: askedId },
+      data: { questionKey: key },
+    });
   return { conversationId, message: saved };
 }
 
@@ -850,6 +1043,10 @@ export type AskResult =
         cut: boolean;
         /** WI-162 (audit U): the owner pressed Stop; the page says "Stopped.". */
         stopped: boolean;
+        /** WI-162 (Part 9.2): the day of the saved answer this one reuses. */
+        saved: string | null;
+        /** WI-162 (Part 9.3): numbers not in the records, shown only in `enforce`. */
+        notGrounded: string[] | null;
       };
       budget: string;
       /** Whether the month is near its cap; the chat shows the budget only then (WI-060). */
@@ -905,6 +1102,8 @@ export async function askRumi(
   requestId?: string | null,
   /** WI-162 (audit F): the roadmap item Explain it names. */
   item?: string | null,
+  /** WI-162 (Part 9.2): Ask again, past a saved answer. */
+  fresh = false,
 ): Promise<AskResult> {
   // WI-162 (audit U): the owner's Stop reaches this question's run, and only it.
   const stop = requestId ? stoppable(user.id, requestId) : null;
@@ -924,6 +1123,7 @@ export async function askRumi(
         requestId,
         signal: stop?.signal,
         item,
+        fresh,
       },
       new Date(),
       fetcher,
@@ -993,6 +1193,8 @@ async function answered(
       ...readMetadata(message.metadata),
       cut: readCut(message.metadata),
       stopped: readStopped(message.metadata),
+      saved: readSaved(message.metadata),
+      notGrounded: readNotGrounded(message.metadata),
       tools: readTools(message.metadata),
     },
     budget: budgetLine(state.spent, state.limit),

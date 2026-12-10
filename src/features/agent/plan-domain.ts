@@ -270,7 +270,34 @@ export const messageView = (m: {
   tools: readTools(m.metadata),
   cut: readCut(m.metadata),
   stopped: readStopped(m.metadata),
+  saved: readSaved(m.metadata),
+  notGrounded: readNotGrounded(m.metadata),
 });
+/**
+ * WI-162 (Part 9.3): the numbers still not in the records after `enforce` asked once more, for
+ * the line under the answer. Measured ones (`ungrounded` alone) are never shown.
+ */
+export function readNotGrounded(raw: unknown): string[] | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const m = raw as Record<string, unknown>;
+  return m.notGrounded === true && Array.isArray(m.ungrounded)
+    ? m.ungrounded.filter((t): t is string => typeof t === 'string').slice(0, 8)
+    : null;
+}
+/** WI-162 (Part 9.2): the day an answer was saved, when this one is its reuse. */
+export function readSaved(raw: unknown): string | null {
+  const from =
+    raw && typeof raw === 'object'
+      ? (raw as Record<string, unknown>).savedFrom
+      : null;
+  const day =
+    from && typeof from === 'object'
+      ? (from as Record<string, unknown>).day
+      : null;
+  return typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day)
+    ? day
+    : null;
+}
 /** WI-162 (audit U): the owner pressed Stop on this answer. */
 export const readStopped = (raw: unknown) =>
   !!raw &&

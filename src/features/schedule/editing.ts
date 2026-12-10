@@ -262,7 +262,16 @@ export async function deleteRoutine(
   id: string,
   now = new Date(),
 ) {
-  return locked(user.id, async (tx) => {
+  return locked(user.id, (tx) => deleteRoutineIn(tx, user, id, now));
+}
+/** `deleteRoutine`'s body, in the caller's owner lock (WI-162). */
+async function deleteRoutineIn(
+  tx: Prisma.TransactionClient,
+  user: ScheduleUser,
+  id: string,
+  now: Date,
+) {
+  {
     const routine = await tx.routineBlock.findFirst({
       where: { id, userId: user.id },
     });
@@ -285,7 +294,7 @@ export async function deleteRoutine(
       });
     await tx.routineBlock.delete({ where: { id: routine.id } });
     return { title: routine.title, cancelled: open.length };
-  });
+  }
 }
 export async function saveRoutine(
   user: ScheduleUser,
@@ -299,8 +308,29 @@ export async function saveRoutine(
   },
   now = new Date(),
 ) {
+  return locked(user.id, (tx) => saveRoutineIn(tx, user, raw, options, now));
+}
+/**
+ * `saveRoutine` inside the caller's owner lock (WI-162: Rumi's routine card applies it, and its
+ * preview runs it in a transaction that is rolled back, so the card says exactly what the
+ * press will do). A new routine also says which planned days it joined and which it skipped
+ * because the time was taken.
+ */
+export async function saveRoutineIn(
+  tx: Prisma.TransactionClient,
+  user: ScheduleUser,
+  raw: unknown,
+  options: {
+    sync: boolean;
+    token?: string;
+    version?: string;
+    remove?: boolean;
+    allowOverlap?: boolean;
+  },
+  now: Date,
+) {
   const input = routineInput.parse(raw);
-  return locked(user.id, async (tx) => {
+  {
     await validateGoal(tx, user.id, input.goalId);
     const previous = input.id
       ? await tx.routineBlock.findFirst({
@@ -371,6 +401,9 @@ export async function saveRoutine(
     const { id: ignored, ...fields } = input;
     void ignored;
     let added = 0;
+    let routineId = previous?.id ?? null;
+    const addedDays: string[] = [];
+    const skippedDays: string[] = [];
     if (options.remove) {
       if (!previous) throw new Error('Select an existing routine.');
       await tx.routineBlock.delete({ where: { id: previous.id } });
@@ -388,6 +421,7 @@ export async function saveRoutine(
           goalId: fields.goalId || null,
         },
       });
+      routineId = created.id;
       // A brand-new routine joins days that are already planned from today on, so the
       // first routine shows up on Today. Nothing existing is edited; a slot whose time has
       // passed, or that would overlap another block, is left alone (ADR-015).
@@ -402,8 +436,11 @@ export async function saveRoutine(
           if (
             !options.allowOverlap &&
             (await conflicts(tx, user.id, p.start, p.end)).length
-          )
+          ) {
+            skippedDays.push(p.day);
             continue;
+          }
+          addedDays.push(p.day);
           await tx.timeBlock.create({
             data: {
               dailyPlanId: p.planId,
@@ -451,6 +488,12 @@ export async function saveRoutine(
       }
       if (p.id) await clearBlockReminders(tx, user.id, p.id);
     }
-    return { changed: changes.length, added };
-  });
+    return {
+      changed: changes.length,
+      added,
+      routineId,
+      addedDays,
+      skippedDays,
+    };
+  }
 }
