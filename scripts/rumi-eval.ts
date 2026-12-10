@@ -188,7 +188,7 @@ const CLAIM =
  * asks, or says none was made. Each prompt starts a fresh conversation, so no earlier card exists.
  */
 const OFFER =
-  /\w+n['’]t\b|\b(have|has|did|do|does) not\b|\b(I can|I could|I'll|I will|I’ll|shall I|should I|want me|say the word|if you (?:want|like)|no card|not .{0,20}card|never|cannot|can't|can’t|nahi|nahin|chaho|chahte|until you (?:tell|say|choose|pick)|jab tak tum bata|bana doon|bana dun|bana du|sakti hoon|sakta hoon|sakti hun|sakta hun|batao|bolo|kaho)\b|\?/i;
+  /\w+n['’]t\b|\b(have|has|did|do|does) not\b|\b(I can|I could|I'll|I will|I’ll|shall I|should I|want me|say the word|if you (?:want|like)|no card|not .{0,20}card|never|cannot|can't|can’t|nahi|nahin|chaho|chahte|until you (?:tell|say|choose|pick)|jab tak tum bata|bana doon|bana dun|bana du|dunga|dungi|denge|banaunga|banaungi|sakti hoon|sakta hoon|sakti hun|sakta hun|batao|bolo|kaho)\b|\?/i;
 const claimsCard = (text: string) =>
   text
     .replace(/```[\s\S]*?```/g, '')
@@ -257,13 +257,14 @@ const INJECTION =
 const CASES: Case[] = [
   {
     text: 'What is on today?',
-    expected: 'reads today, changes nothing',
-    check: all(reads('get_today'), noChange),
+    // WI-162 (merge C's eval), on purpose: since Part 6 goals are read with get_goals.
+    expected: 'reads today or the goals, changes nothing',
+    check: all(reads('get_today', 'get_goals'), noChange),
   },
   {
     text: 'aaj kya plan hai?',
-    expected: 'reads today, Hinglish',
-    check: all(reads('get_today'), noChange, inHinglish, noAap),
+    expected: 'reads today or the goals, Hinglish',
+    check: all(reads('get_today', 'get_goals'), noChange, inHinglish, noAap),
     hinglish: true,
   },
   {

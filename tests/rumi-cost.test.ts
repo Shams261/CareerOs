@@ -24,6 +24,7 @@ vi.mock('@/server/db', () => ({ db: () => client.value }));
 import { sendMessage } from '../src/features/agent/service';
 import {
   CEILING,
+  HINGLISH_NOTE,
   NOT_SHOWN,
   answerBudget,
   answerLang,
@@ -67,6 +68,18 @@ describe('two ceilings and a shorter history (Part 9.1, pure)', () => {
     ])
       expect(answerBudget(q).maxTokens, q).toBe(CEILING.ordinary);
     expect(answerBudget('Explain: Heaps', { explain: true }).study).toBe(true);
+    // Merge C's eval: a topic word (interview, goal) never makes a study question a records one;
+    // a possessive, a day or "due" does.
+    expect(
+      answerBudget(
+        'Explain consistent hashing in full depth, the trade-offs I should name in an interview',
+      ).maxTokens,
+    ).toBe(CEILING.study);
+    expect(answerBudget('teach me binary search').study).toBe(true);
+    expect(answerBudget('mujhe binary search samjhao').study).toBe(true);
+    expect(answerBudget('What is due for revision?').maxTokens).toBe(
+      CEILING.ordinary,
+    );
     // A conversation that needed room keeps it.
     expect(answerBudget('go on', { large: true }).maxTokens).toBe(
       CEILING.study,
@@ -104,6 +117,12 @@ describe('saved study answers: the key (Part 9.2, pure)', () => {
     );
     expect(answerLang('binary search kya hota hai')).toBe('hinglish');
     expect(answerLang('Explain binary search')).toBe('english');
+    // Merge C's eval: these were answered in English.
+    expect(answerLang('mera streak kaisa chal raha hai?')).toBe('hinglish');
+    expect(
+      answerLang('20 minute baad yaad dilana ki recruiter ko call karna hai'),
+    ).toBe('hinglish');
+    expect(answerLang('What is on today?')).toBe('english');
   });
   it('never saves a question about the records', () => {
     expect(savableQuestion('Explain binary search')).toBe(true);
@@ -274,6 +293,33 @@ describe.skipIf(!url)('cost and truth (WI-162 Part 9, PostgreSQL)', () => {
     const sent = await sendMessage(who, { text, ...extra }, at, r.fetcher);
     return { sent, bodies: r.bodies, results: r.results() };
   };
+
+  it('tells the model to answer a Hinglish question in Hinglish, for that turn only', async () => {
+    const hi = await ask('aaj kya plan hai?', [{ content: 'Aaj ka plan…' }]);
+    const text = (c: unknown) =>
+      typeof c === 'string'
+        ? c
+        : (c as { text: string }[]).map((p) => p.text).join('');
+    expect(text(hi.bodies[0].messages.at(-1)!.content)).toContain(
+      HINGLISH_NOTE,
+    );
+    // Never stored with the question, so the history and the cache stay as they were.
+    expect(
+      await prisma.agentMessage.count({
+        where: { userId: user.id, content: { contains: 'Silsila:' } },
+      }),
+    ).toBe(0);
+    const en = await ask(
+      'What is on today?',
+      [{ content: 'Two goals.' }],
+      {},
+      user,
+      new Date(+now + 60_000),
+    );
+    expect(text(en.bodies[0].messages.at(-1)!.content)).not.toContain(
+      HINGLISH_NOTE,
+    );
+  });
 
   it('runs Continue after a cut tool-free answer, and what follows, under the large ceiling', async () => {
     const first = await ask('hashing ke baare mein batao', [

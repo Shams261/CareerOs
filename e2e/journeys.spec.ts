@@ -705,6 +705,7 @@ test('the day’s verbs from the drawer on a phone, each with its receipt, and t
   await expect(row.getByRole('status')).toContainText(
     'shows a card for every change',
   );
+  await page.waitForLoadState('networkidle');
   await page.goto('/today');
   await page.getByRole('button', { name: /^Open Rumi/ }).click();
   await drawer.getByRole('button', { name: 'New conversation' }).click();
@@ -719,6 +720,8 @@ test('the day’s verbs from the drawer on a phone, each with its receipt, and t
   await expect(held).toContainText('Goal added');
   await held.getByRole('button', { name: 'Undo' }).click();
   await expect(held).toContainText('Undone');
+  // Undo refreshes the page; let it settle before leaving (WebKit, 2026-12-10).
+  await page.waitForLoadState('networkidle');
   // Off again, for the journeys after this one.
   await page.goto('/settings');
   await brake.uncheck();
@@ -758,6 +761,7 @@ test('a reminder in the owner’s words waits on Home and in Settings, and a rou
   await expect(
     page.getByRole('list', { name: 'Your reminders' }),
   ).toContainText('stretch my back');
+  await page.waitForLoadState('networkidle');
   // Settings: the fifth switch, and the waiting one under it.
   await page.goto('/settings');
   await expect(
@@ -776,6 +780,7 @@ test('a reminder in the owner’s words waits on Home and in Settings, and a rou
   await expect(page.getByRole('list', { name: 'Your reminders' })).toHaveCount(
     0,
   );
+  await page.waitForLoadState('networkidle');
   // The routine: a card that says what it adds; one press; Undo takes it back.
   await page.goto('/today');
   await page.getByRole('button', { name: /^Open Rumi/ }).click();

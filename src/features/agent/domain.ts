@@ -67,8 +67,11 @@ const STUDY_WORDS =
  * WI-162 (Part 9.2, D13): saved study answers. Words that point at the owner's own records;
  * a question with one is never saved for reuse (its answer depends on the records).
  */
+// Merge C's eval: "the trade-offs I should name in an interview" is still a study question, so
+// only words that point at the owner's own records count (a possessive, a day, "due"), never a
+// topic word such as interview, goal or plan.
 const RECORDS_WORDS =
-  /\b(today|tomorrow|yesterday|week|month|my|mine|me|goals?|plans?|streak|schedule|applications?|interviews?|rounds?|roadmaps?|aaj|kal|hafta|hafte|mera|meri|mere|mujhe|maine)\b/i;
+  /\b(today|tonight|tomorrow|yesterday|this week|last week|next week|my|mine|our|due|aaj|kal|is hafte|mera|meri|mere|hamara|hamari)\b/i;
 /**
  * The ceiling for one question: a study one (Explain it, or words that ask to be taught) gets
  * room; anything else stays short. `large` carries a conversation that already needed room.
@@ -630,7 +633,7 @@ export const questionText = (text: string) =>
 export const answerLang = (text: string) =>
   (
     text.match(
-      /\b(hai|hain|kya|karo|kaise|mujhe|samjha\w*|ka|ki|ke|mein|aur|nahi|kaun|kyun)\b/gi,
+      /\b(hai|hain|kya|karo|karna|kaise|kaisa|mujhe|samjha\w*|ka|ki|ke|ko|mein|aur|nahi|kaun|kyun|raha|rahi|aaj|kal|baje|baad|yaad|wala|mera|meri|mere|tum|abhi|kuch|bhi|dilana|laga|bana)\b/gi,
     ) ?? []
   ).length >= 2
     ? 'hinglish'
@@ -642,3 +645,11 @@ export const answerLang = (text: string) =>
  */
 export const savableQuestion = (text: string, explain = false) =>
   answerBudget(text, { explain }).study;
+
+/**
+ * WI-162 (merge C's eval: Hinglish questions answered in English, once with "aap"): a question
+ * in Hinglish carries one line for this turn only, so the answer comes in Hinglish with "tum".
+ * It rides on the question (never stored), so the cached prompt is unchanged.
+ */
+export const HINGLISH_NOTE =
+  '[Silsila: the owner wrote in Hinglish. Answer in Hinglish, with "tum" (never "aap"), the app\'s words in English.]';

@@ -58,6 +58,7 @@ import {
   answerBudget,
   answerLang,
   CEILING,
+  HINGLISH_NOTE,
   questionText,
   savableQuestion,
   cardStream,
@@ -622,6 +623,10 @@ export async function sendMessage(
       !!input.voice,
     ),
   ];
+  // WI-162 (merge C's eval): a Hinglish question is answered in Hinglish, said for this turn.
+  const question = messages.at(-1);
+  if (answerLang(text) === 'hinglish' && question?.role === 'user')
+    question.content = `${question.content}\n\n${HINGLISH_NOTE}`;
   const started = Date.now();
   // Stored after the question even when the test clock (`now`) is ahead of the real one.
   const later = () => new Date(+now + Math.max(1, Date.now() - started));
