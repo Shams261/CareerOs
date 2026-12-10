@@ -169,15 +169,81 @@ export function readingLine(tools: readonly string[]) {
     : `${AGENT_NAME} is reading your records…`;
 }
 
-export const WRITE_TOOLS = ['add_note', 'add_block', 'rest_today'] as const;
+/**
+ * Rumi's changes made at once (ADR-030 class A; WI-162 Part 7 adds the daily verbs, decision
+ * D2). `add_block` is retired (WI-162): answers stored before keep its receipt and Undo, so the
+ * stored list keeps its name.
+ */
+export const WRITE_TOOLS = [
+  'add_note',
+  'rest_today',
+  'add_goal',
+  'start_goal',
+  'finish_goal',
+  'log_work',
+  'move_goal',
+  'add_application',
+  'remember',
+] as const;
+export const STORED_WRITE_TOOLS = [...WRITE_TOOLS, 'add_block'] as const;
 export type WriteTool = (typeof WRITE_TOOLS)[number];
+export type StoredWriteTool = (typeof STORED_WRITE_TOOLS)[number];
 export const isWrite = (name: string): name is WriteTool =>
   (WRITE_TOOLS as readonly string[]).includes(name);
 /** The words while a write runs (the progress line), and on the row under the answer. */
-export const WRITE_WORDS: Record<WriteTool, string> = {
+export const WRITE_WORDS: Record<StoredWriteTool, string> = {
   add_note: 'adding a note',
   add_block: 'adding a goal',
   rest_today: 'marking a rest day',
+  add_goal: 'adding a goal',
+  start_goal: 'starting',
+  finish_goal: 'marking it done',
+  log_work: 'logging the time',
+  move_goal: 'moving the goal',
+  add_application: 'adding the application',
+  remember: 'keeping that in mind',
+};
+/** Where a change's receipt links to (WI-162, 3.2): the page that shows what changed. */
+export const WRITE_LINKS: Record<
+  StoredWriteTool,
+  { href: string; label: string }
+> = {
+  add_note: { href: '/today', label: 'Open Home' },
+  add_block: { href: '/calendar', label: 'Open Goal' },
+  rest_today: { href: '/today', label: 'Open Home' },
+  add_goal: { href: '/calendar', label: 'Open Goal' },
+  start_goal: { href: '/focus', label: 'Open Focus' },
+  finish_goal: { href: '/today', label: 'Open Home' },
+  log_work: { href: '/today', label: 'Open Home' },
+  move_goal: { href: '/calendar', label: 'Open Goal' },
+  add_application: { href: '/jobs', label: 'Open Jobs' },
+  remember: { href: '/settings#rumi-memory', label: 'Settings' },
+};
+/**
+ * A change made at once, shown as a card instead (WI-162, 7.3 "Ask before changing anything",
+ * and "What now?"'s Start): its eyebrow, its button and the receipt's word.
+ */
+export const WRITE_CARD_WORDS: Record<
+  WriteTool,
+  { eyebrow: string; apply: string; done: string }
+> = {
+  add_note: { eyebrow: 'Note', apply: 'Add note', done: 'Note added.' },
+  rest_today: { eyebrow: 'Rest', apply: 'Rest today', done: 'Rest day.' },
+  add_goal: { eyebrow: 'Goal', apply: 'Add goal', done: 'Goal added.' },
+  start_goal: { eyebrow: 'Now', apply: 'Start', done: 'Started.' },
+  finish_goal: { eyebrow: 'Goal', apply: 'Done', done: 'Done.' },
+  log_work: { eyebrow: 'Log', apply: 'Log it', done: 'Logged.' },
+  move_goal: { eyebrow: 'Move', apply: 'Move goal', done: 'Moved.' },
+  add_application: {
+    eyebrow: 'Jobs',
+    apply: 'Add application',
+    done: 'Added to Jobs.',
+  },
+  remember: {
+    eyebrow: 'Rumi knows',
+    apply: 'Keep it',
+    done: 'Kept.',
+  },
 };
 
 /** The words on a card. */
@@ -222,6 +288,22 @@ export const REQUEST_WORDS: Record<
     done: 'Interview added.',
   },
   set_goal: { eyebrow: 'Target', apply: 'Set target', done: 'Target set.' },
+  // WI-162 (Part 7): several goals for the week in one press, units of a counted goal, Start.
+  add_goals: {
+    eyebrow: 'This week',
+    apply: 'Add to this week',
+    done: 'Added to this week.',
+  },
+  add_units: {
+    eyebrow: 'Goal',
+    apply: 'Log it',
+    done: 'Logged.',
+    final: 'This cannot be undone.',
+  },
+  offer_start: { eyebrow: 'Now', apply: 'Start', done: 'Started.' },
+  // 7.3: a change Rumi would make at once, held for the owner's press; its words are the
+  // change's own (`WRITE_CARD_WORDS`), these only name the kind.
+  ask_first: { eyebrow: 'Change', apply: 'Do it', done: 'Done.' },
 };
 
 export type LinePart = 'morning' | 'midday' | 'evening';

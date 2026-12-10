@@ -10,15 +10,7 @@ import { z } from 'zod';
 import { ALL_AREAS, type Areas } from '@/features/areas/domain';
 import { PROPOSAL_BLOCKS, proposeArgs } from './plan-domain';
 import { REQUEST_UNDO, requestArgs } from './request-domain';
-import {
-  BLOCK_MAX_MINUTES,
-  FIND_LIMIT,
-  WRITE_UNDO,
-  blockArgs,
-  findArgs,
-  noteArgs,
-  restArgs,
-} from './write-domain';
+import { FIND_LIMIT, WRITE_ARGS, WRITE_UNDO, findArgs } from './write-domain';
 
 /** How far tools look: the schedule up to 14 days at a time, activity up to 28 days back. */
 export const SCHEDULE_SPAN = 14;
@@ -189,7 +181,7 @@ export const TOOL_DEFS = [
     area: null,
     args: proposeArgs,
     idArgs: [],
-    describe: `Propose up to ${PROPOSAL_BLOCKS} study goals for one day from today to six days ahead (a day in next week included). Nothing is added: the owner sees a card and only their press adds the goals; for next week not prepared yet, the press prepares it from the routines first. Read the day first (get_schedule). Each goal needs a reason from the records, such as "Technical: 0 min in 5 days". Never for this week's goals (the list on Goal): those you cannot set.`,
+    describe: `Propose up to ${PROPOSAL_BLOCKS} study goals for one day from today to six days ahead (a day in next week included). Nothing is added: the owner sees a card and only their press adds the goals; for next week not prepared yet, the press prepares it from the routines first. Read the day first (get_schedule). Each goal needs a reason from the records, such as "Technical: 0 min in 5 days". Never for this week's goals: those are add_goals.`,
     hints: {
       day: 'YYYY-MM-DD, today to six days ahead',
       'blocks[].title': 'Short, such as "Graphs: BFS practice"',
@@ -207,7 +199,7 @@ export const TOOL_DEFS = [
     name: 'add_note',
     cls: 'write',
     area: null,
-    args: noteArgs,
+    args: WRITE_ARGS.add_note,
     idArgs: [],
     describe:
       'Add a note to the owner’s notes on Home, in their own words. Use only when the owner asks to note or remember something for themselves.',
@@ -219,34 +211,136 @@ export const TOOL_DEFS = [
     brief: 'their words as a note on Home',
   }),
   tool({
-    name: 'add_block',
-    cls: 'write',
-    area: null,
-    args: blockArgs,
-    idArgs: [],
-    describe: `Add one goal to a day, in free time from today to this Sunday, ${BLOCK_MAX_MINUTES / 60} hours at most, starting later than now. Use only when the owner asks for that one goal; read the day first. A clash or a passed time is refused and nothing is added: then offer times with propose_blocks.`,
-    hints: {
-      day: 'YYYY-MM-DD, today to this Sunday',
-      title: 'Short, such as "Graphs: BFS practice"',
-      kind: 'A kind the owner uses, such as DSA or Technical',
-      start: HHMM_HINT,
-      end: END_HINT,
-    },
-    undo: { kind: WRITE_UNDO.add_block },
-    refresh: WRITE_PAGES,
-    brief: 'one goal in free time, today to this Sunday',
-  }),
-  tool({
     name: 'rest_today',
     cls: 'write',
     area: null,
-    args: restArgs,
+    args: WRITE_ARGS.rest_today,
     idArgs: [],
     describe:
       'Mark today as a rest day: evening check-ins stop for today. Use only when the owner says they are resting today.',
     undo: { kind: WRITE_UNDO.rest_today },
     refresh: WRITE_PAGES,
     brief: 'today as a rest day',
+  }),
+  // WI-162 (Part 7, decision D2): the day's verbs, at once with Undo, through the services
+  // Home's buttons call. `add_block` is retired: `add_goal` adds a goal with or without a time.
+  tool({
+    name: 'add_goal',
+    cls: 'write',
+    area: null,
+    args: WRITE_ARGS.add_goal,
+    idArgs: [],
+    describe:
+      'Add one goal the owner names, at once, for today or a later day, with a start time only when they said one (without one it waits on its day). Never make up its title or its kind: when the owner gave no title, ask for it first. A full week (seven goals), a clash or a passed day is refused in words: say so and offer a choice.',
+    hints: {
+      title: 'The owner’s words for the goal',
+      day: 'YYYY-MM-DD, today or later; leave out for today',
+      start: 'HH:MM, 24-hour, only if they said a time',
+      minutes: 'Only if they said how long',
+      kind: 'Only if they named a kind, such as DSA',
+    },
+    undo: { kind: WRITE_UNDO.add_goal },
+    refresh: WRITE_PAGES,
+    brief: 'one goal they name, for today or a later day',
+  }),
+  tool({
+    name: 'start_goal',
+    cls: 'write',
+    area: null,
+    args: WRITE_ARGS.start_goal,
+    idArgs: ['goalId', 'blockId', 'problemId', 'itemId'],
+    describe:
+      'Start a session now, at once: a goal (goalId from get_goals), a time on today’s list (blockId from get_goals, such as what is on or next), a problem or a lesson, or with only a title something new ("25 minutes of DSA"). The owner can cancel it for one minute. A running session is refused: say which and that Focus has it.',
+    hints: {
+      goalId: 'The goalId from get_goals',
+      blockId: 'The blockId from get_goals',
+      problemId: 'The problemId from find_problems',
+      itemId: 'The itemId from find_items',
+      title: 'Only for something new with no goal',
+      minutes: 'How long, if they said (25 otherwise)',
+      kind: 'Only if they named a kind',
+    },
+    undo: { kind: WRITE_UNDO.start_goal },
+    refresh: WRITE_PAGES,
+    brief: 'starting a session now',
+  }),
+  tool({
+    name: 'finish_goal',
+    cls: 'write',
+    area: null,
+    args: WRITE_ARGS.finish_goal,
+    idArgs: ['goalId'],
+    describe:
+      'Mark one of the owner’s own goals done, at once (goalId from get_goals), with the minutes only if they said them. A counted goal takes units on add_units; a problem’s or a roadmap item’s goal is recorded there (offer log_attempt or mark_item).',
+    hints: {
+      goalId: 'The goalId from get_goals',
+      minutes: 'Only if they said how long it took',
+    },
+    undo: { kind: WRITE_UNDO.finish_goal },
+    refresh: WRITE_PAGES,
+    brief: 'a goal done',
+  }),
+  tool({
+    name: 'log_work',
+    cls: 'write',
+    area: null,
+    args: WRITE_ARGS.log_work,
+    idArgs: [],
+    describe:
+      'Log work the owner already did, at once: what, how many minutes (5 to 600), the kind only if they named one, and when it ended if they said (now otherwise). Time that overlaps recorded time is refused: say which.',
+    hints: {
+      title: 'What they worked on, in their words',
+      minutes: 'How many minutes',
+      kind: 'Only if they named a kind',
+      endedAt: 'HH:MM today, only if they said when it ended',
+    },
+    undo: { kind: WRITE_UNDO.log_work },
+    refresh: WRITE_PAGES,
+    brief: 'work already done, with its minutes',
+  }),
+  tool({
+    name: 'move_goal',
+    cls: 'write',
+    area: null,
+    args: WRITE_ARGS.move_goal,
+    idArgs: ['goalId'],
+    describe:
+      'Move one goal (goalId from get_goals) to a later day of its week, at once; its time keeps its clock time and what was done today stays on today. Into next week, tell the owner to use Move on Goal. To change only the time within a day, use the move card.',
+    hints: {
+      goalId: 'The goalId from get_goals',
+      day: 'YYYY-MM-DD, a later day of the same week',
+    },
+    undo: { kind: WRITE_UNDO.move_goal },
+    refresh: WRITE_PAGES,
+    brief: 'a goal to a later day of its week',
+  }),
+  tool({
+    name: 'add_application',
+    cls: 'write',
+    area: 'jobs',
+    args: WRITE_ARGS.add_application,
+    idArgs: [],
+    describe:
+      'Add a job application the owner tells you about, at once: company and role, saved or applied, and the day applied if they said. The same company and role is refused (it is in Jobs); the same company with another role comes back as a card for the owner to press.',
+    hints: { appliedOn: 'YYYY-MM-DD, if they said' },
+    undo: { kind: WRITE_UNDO.add_application },
+    refresh: CARD_PAGES,
+    brief: 'a new job application',
+  }),
+  tool({
+    name: 'remember',
+    cls: 'write',
+    area: null,
+    args: WRITE_ARGS.remember,
+    idArgs: [],
+    describe:
+      'Keep a line in "Rumi knows" at once, when the owner asks you to remember something about themselves ("remember that I study best before 9", "yaad rakhna ki…"). Their words, short. Refused while "Rumi knows" is off in Settings.',
+    hints: {
+      text: 'What to remember, in their words (200 characters at most)',
+    },
+    undo: { kind: WRITE_UNDO.remember },
+    refresh: ['/rumi', '/settings'],
+    brief: 'a line in "Rumi knows"',
   }),
   // WI-103 (ADR-030 class B): a card each; only the owner's press applies it.
   tool({
@@ -342,19 +436,6 @@ export const TOOL_DEFS = [
     brief: 'a roadmap item started or done; find it with find_items',
   }),
   tool({
-    name: 'add_application',
-    cls: 'card',
-    area: 'jobs',
-    args: requestArgs.add_application,
-    idArgs: [],
-    describe:
-      'Card: add a job application the owner tells you about: company and role, saved or applied, and the day applied if they said. The owner presses Add application.',
-    hints: { appliedOn: 'YYYY-MM-DD, if they said' },
-    undo: { kind: REQUEST_UNDO.add_application },
-    refresh: CARD_PAGES,
-    brief: 'a new job application',
-  }),
-  tool({
     name: 'add_round',
     cls: 'card',
     area: 'jobs',
@@ -387,6 +468,63 @@ export const TOOL_DEFS = [
     undo: { kind: REQUEST_UNDO.set_goal },
     refresh: CARD_PAGES,
     brief: 'the owner’s Target',
+  }),
+  // WI-162 (Part 7): several goals for this week in one press, units of a counted goal, and
+  // "What now?"'s Start, which waits for the owner's press.
+  tool({
+    name: 'add_goals',
+    cls: 'card',
+    area: null,
+    args: requestArgs.add_goals,
+    idArgs: [],
+    describe:
+      'Card: several goals for this week at once ("is hafte ke teen goal set karo: A, B, C"), each with a day only if they said one. The week lists seven at most. One press adds them all; one Undo removes them.',
+    hints: {
+      'goals[].title': 'The owner’s words for the goal',
+      'goals[].day': 'YYYY-MM-DD this week, only if they said a day',
+    },
+    undo: { kind: REQUEST_UNDO.add_goals },
+    refresh: CARD_PAGES,
+    brief: 'this week’s goals, several in one press',
+  }),
+  tool({
+    name: 'add_units',
+    cls: 'card',
+    area: null,
+    args: requestArgs.add_units,
+    idArgs: ['goalId'],
+    describe:
+      'Card: units done on a counted goal ("+1 on my reading goal", "2 problems ho gaye"), goalId from get_goals. Units cannot be undone; the card says so.',
+    hints: {
+      goalId: 'The goalId from get_goals',
+      count: 'How many they did',
+    },
+    undo: {
+      none: 'Units on a counted goal are append-only (ADR-036): the card says so.',
+    },
+    refresh: CARD_PAGES,
+    brief: 'units done on a counted goal',
+  }),
+  tool({
+    name: 'offer_start',
+    cls: 'card',
+    area: null,
+    args: requestArgs.offer_start,
+    idArgs: ['goalId', 'blockId', 'problemId', 'itemId'],
+    describe:
+      'Card with one button, Start, for "what should I do now?": the one thing that is on or next (from get_goals), else the first open goal of the week, else the current study’s next problem. Nothing starts until the owner presses it.',
+    hints: {
+      goalId: 'The goalId from get_goals',
+      blockId: 'The blockId from get_goals',
+      problemId: 'The problemId from a read',
+      itemId: 'The itemId from a read',
+      title: 'Only for something new',
+      minutes: 'How long, if they said',
+      kind: 'Only if they named a kind',
+    },
+    undo: { kind: REQUEST_UNDO.offer_start },
+    refresh: CARD_PAGES,
+    brief: 'one thing to start, which they press',
   }),
 ] as const;
 
@@ -430,8 +568,12 @@ export function unseenId(
   args: Record<string, unknown>,
   seen: ReadonlySet<string>,
 ) {
-  for (const key of BY_NAME.get(name)?.idArgs ?? []) {
+  const def = BY_NAME.get(name);
+  for (const key of def?.idArgs ?? []) {
     const v = args[key];
+    // WI-162 (Part 7): an optional id left out names nothing (Start takes one of four).
+    if (v === undefined && def!.args.shape[key]?.safeParse(undefined).success)
+      continue;
     if (typeof v !== 'string' || !seen.has(v)) return key;
   }
   return null;

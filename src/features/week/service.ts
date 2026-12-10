@@ -279,7 +279,16 @@ export async function removeWeekGoal(
   id: string,
   now = new Date(),
 ) {
-  return locked(user.id, async (tx) => {
+  return locked(user.id, (tx) => removeWeekGoalIn(tx, user, id, now));
+}
+/** `removeWeekGoal` inside the caller's owner lock (WI-162: the Undo of a goal Rumi added). */
+export async function removeWeekGoalIn(
+  tx: Tx,
+  user: ScheduleUser,
+  id: string,
+  now: Date,
+) {
+  {
     const g = await owned(tx, user.id, id);
     const week = mustWeek(g);
     mustChange(g, 'remove', user, now);
@@ -318,7 +327,7 @@ export async function removeWeekGoal(
     await tx.weekGoal.delete({ where: { id } });
     await renumber(tx, user.id, week);
     return { ...g, week };
-  });
+  }
 }
 
 type GoalWork = {

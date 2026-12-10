@@ -7,10 +7,20 @@ import 'server-only';
 import { randomUUID } from 'node:crypto';
 import type { ScheduleUser } from '@/server/lock';
 import type { WriteTool } from '@/features/agent/text';
+import { weekdayDate } from '@/lib/time';
 import type { WriteAction } from '../write-domain';
+import type { ActionCard } from '../request-domain';
 import type { Tx } from './card';
 
-export type Outcome = { result: unknown; action?: WriteAction };
+/**
+ * What a write gives back: the model's result, the change with its Undo, or (WI-162: a likely
+ * duplicate application) a card for the owner to press instead.
+ */
+export type Outcome = {
+  result: unknown;
+  action?: WriteAction;
+  card?: ActionCard;
+};
 type WriteCtx<B> = {
   tx: Tx;
   user: ScheduleUser;
@@ -40,3 +50,6 @@ export const action = (
 export const refused = (error: string): Outcome => ({
   result: { done: false, error },
 });
+/** "Today" or "Wed 9 Dec": a day as a receipt says it. */
+export const dayWords = (day: string, today: string) =>
+  day === today ? 'Today' : weekdayDate(day);

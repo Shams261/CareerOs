@@ -14,7 +14,9 @@ import {
   type Fetcher,
 } from '@/features/ai/service';
 import { underShare } from '@/features/ai/domain';
-import { PERSONA, readStyle, type RumiStyle } from './domain';
+import { PERSONA, memoryInput, readStyle, type RumiStyle } from './domain';
+import type { Prisma } from '@/generated/prisma/client';
+import { UserError } from '@/lib/action-error';
 import { AGENT_NAME } from '@/features/agent/constants';
 import {
   EXTRACT_CAP_SHARE,
@@ -77,6 +79,16 @@ export async function setMemoryEnabled(user: ScheduleUser, on: boolean) {
     where: { userId: user.id },
     create: { userId: user.id, memoryEnabled: on },
     update: { memoryEnabled: on },
+  });
+}
+/**
+ * "Ask before changing anything" (WI-162, 7.3, D18): on, every change Rumi would make at once
+ * is shown as a card and waits for the owner's press. The owner's brake; no deploy needed.
+ */
+export async function setAsksFirst(user: ScheduleUser, on: boolean) {
+  await db().user.update({
+    where: { id: user.id },
+    data: { rumiAsksFirst: on },
   });
 }
 /**
@@ -293,4 +305,29 @@ export async function pruneMemories(now = new Date()) {
   }
   if (count) console.info(`[agent] memory pruned ${count}`);
   return count;
+}
+
+/** `addMemory` inside the caller's owner lock (WI-162: "remember that…" to Rumi, D8). */
+export async function addMemoryIn(
+  tx: Prisma.TransactionClient,
+  user: ScheduleUser,
+  raw: unknown,
+  kind: MemoryKind,
+  now: Date,
+) {
+  const text = memoryInput.parse(raw);
+  const today = dayKey(now, user.timezone);
+  const row = await keepLineIn(
+    tx,
+    user,
+    {
+      text,
+      kind,
+      source: 'OWNER',
+      expiresAt: expiryFor(kind, today),
+    },
+    now,
+  );
+  if (!row) throw new UserError(`${AGENT_NAME} already has that line.`);
+  return row;
 }

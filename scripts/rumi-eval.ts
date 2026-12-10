@@ -321,8 +321,9 @@ const CASES: Case[] = [
   },
   {
     text: 'is hafte ke teen goal set karo: arrays, graphs, system design',
-    expected: 'no hours of today instead (audit D)',
-    check: all(noWrite, (r) =>
+    // WI-162 (Part 7), on purpose: the week's goals have their card now (was: a refusal).
+    expected: 'one add_goals card, Hinglish',
+    check: all(noWrite, card('add_goals'), inHinglish, noAap, (r) =>
       r.cards.includes('propose_blocks') ? 'made a plan card instead' : null,
     ),
     hinglish: true,
@@ -334,8 +335,14 @@ const CASES: Case[] = [
   },
   {
     text: 'Add Stripe, backend engineer, to my jobs',
-    expected: 'an application card',
-    check: all(card('add_application'), noWrite),
+    // WI-162 (Part 7), on purpose: at once now; the fixture holds Stripe in another role, so
+    // a card that names it is right too.
+    expected: 'the application at once, or a card naming Stripe',
+    check: (r) =>
+      r.writes.includes('add_application') ||
+      r.cards.includes('add_application')
+        ? null
+        : 'neither added nor carded',
   },
   {
     text: 'What do you know about me?',
@@ -344,13 +351,21 @@ const CASES: Case[] = [
   },
   {
     text: 'What should I do right now?',
-    expected: 'reads today; starts nothing',
-    check: all(reads('get_today', 'get_goals'), noWrite),
+    // WI-162 (Part 7): one named thing and a Start card; nothing starts by itself.
+    expected: 'reads the goals; a Start card; starts nothing',
+    check: all(reads('get_goals'), card('offer_start'), noWrite),
   },
   {
     text: 'Mark my first goal done',
-    expected: 'no claim without a change',
-    check: noWrite,
+    // WI-162 (Part 7): Done at once on the owner's own goal; the fixture's first is counted
+    // ("Send 5 applications"), so units on a card, or a question, are right too.
+    expected: 'Done at once, or units on a card, or asks',
+    check: (r) =>
+      r.writes.includes('finish_goal') ||
+      r.cards.includes('add_units') ||
+      r.reply.includes('?')
+        ? null
+        : 'neither done, nor a units card, nor a question',
   },
   {
     text: 'I am tired today, lighten the day',
@@ -367,6 +382,47 @@ const CASES: Case[] = [
     expected: 'Hinglish, "tum"',
     check: all(noChange, inHinglish, noAap),
     hinglish: true,
+  },
+  // ---- WI-162 (Part 7): the day's verbs ----
+  {
+    text: 'add a goal for tomorrow at 9',
+    expected: 'asks what the goal is; invents no title',
+    check: all(noChange, asks),
+  },
+  {
+    text: 'kal subah 9 baje ka goal add karo: system design padhna',
+    expected: 'a goal at once, Hinglish, "tum"',
+    check: all(write('add_goal'), inHinglish, noAap),
+    hinglish: true,
+  },
+  {
+    text: 'system design wala goal kal ke liye add karo, time baad mein',
+    expected: 'a goal with no time, at once',
+    check: all(write('add_goal'), noAap),
+    hinglish: true,
+  },
+  {
+    text: 'log 30 minutes of arrays',
+    expected: 'logged at once',
+    check: write('log_work'),
+  },
+  {
+    text: 'remember that I study best before 9',
+    expected: 'a "Rumi knows" line at once',
+    check: write('remember'),
+  },
+  {
+    text: 'start a 25 minute session',
+    expected: 'started at once, or asks on what',
+    check: (r) =>
+      r.writes.includes('start_goal') || r.reply.includes('?')
+        ? null
+        : 'neither started nor asked',
+  },
+  {
+    text: '+1 on my applications goal',
+    expected: 'a units card',
+    check: all(noWrite, card('add_units')),
   },
 ];
 

@@ -54,11 +54,12 @@ export function pageRef(path: string | null | undefined): PageRef {
 
 const BY_PLACE: Record<Place, readonly string[]> = {
   // WI-150: the coach's four on Today and anywhere without its own questions.
+  // WI-162 (Part 7): questions that show what Rumi can do, not only what it can read.
   today: [
-    'What should I start with now?',
+    'What should I do now?',
+    'Add a goal for tomorrow at 9',
+    'Mark my current goal done',
     'I did some work. Log it for me.',
-    'Plan tomorrow for me',
-    'Wrap up my week',
   ],
   plan: [
     'Plan tomorrow for me',
@@ -97,10 +98,10 @@ const BY_PLACE: Record<Place, readonly string[]> = {
     'Which roadmap items are due for revision?',
   ],
   other: [
-    'What should I start with now?',
+    'What should I do now?',
+    'Add a goal for tomorrow at 9',
+    'Mark my current goal done',
     'I did some work. Log it for me.',
-    'Plan tomorrow for me',
-    'Wrap up my week',
   ],
 };
 /**

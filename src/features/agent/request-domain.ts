@@ -6,7 +6,13 @@
  */
 import { z } from 'zod';
 import { interviewTypes } from '@/features/jobs/domain';
-import { REQUEST_WORDS } from './text';
+import { REQUEST_WORDS, WRITE_TOOLS } from './text';
+import {
+  WRITE_ARGS,
+  WRITE_UNDO,
+  applicationArgs,
+  startGoalArgs,
+} from './write-domain';
 
 /** At most this many cards in one answer. */
 export const REQUESTS_PER_ANSWER = 2;
@@ -59,14 +65,8 @@ export const requestArgs = {
     .strict(),
   // WI-118: four more cards.
   mark_item: z.object({ itemId: ID, mark: z.enum(['start', 'done']) }).strict(),
-  add_application: z
-    .object({
-      company: z.string().trim().min(1).max(120),
-      role: z.string().trim().min(1).max(160),
-      stage: z.enum(['SAVED', 'APPLIED']).optional(),
-      appliedOn: DAY.optional(),
-    })
-    .strict(),
+  // At once since WI-162; the card stays for answers stored before and for a likely duplicate.
+  add_application: applicationArgs,
   add_round: z
     .object({
       applicationId: ID,
@@ -82,6 +82,33 @@ export const requestArgs = {
       title: z.string().trim().min(1).max(160),
       targetDate: DAY.optional(),
       targetRole: z.string().trim().min(1).max(120).optional(),
+    })
+    .strict(),
+  // WI-162 (Part 7): the week's goals in one press, units of a counted goal, and Start.
+  add_goals: z
+    .object({
+      goals: z
+        .array(
+          z
+            .object({
+              title: z.string().trim().min(1).max(160),
+              day: DAY.optional(),
+            })
+            .strict(),
+        )
+        .min(1)
+        .max(7),
+    })
+    .strict(),
+  add_units: z
+    .object({ goalId: ID, count: z.number().int().min(1).max(1000) })
+    .strict(),
+  offer_start: startGoalArgs,
+  // 7.3 (D18): a change Rumi would make at once, held as a card for the owner's press.
+  ask_first: z
+    .object({
+      tool: z.enum(WRITE_TOOLS),
+      args: z.record(z.string(), z.unknown()),
     })
     .strict(),
 } as const;
@@ -101,7 +128,22 @@ export const REQUEST_UNDO = {
   add_application: 'remove-application',
   add_round: 'remove-round',
   set_goal: 'remove-goal',
+  add_goals: 'remove-added-goals',
+  add_units: null,
+  offer_start: 'cancel-start',
+  // The held change's own undo (`WRITE_UNDO`), checked by `undoOf`.
+  ask_first: null,
 } as const satisfies Record<RequestKind, string | null>;
+/**
+ * Kinds a stored answer may carry that no card tool makes (WI-162): a held change (7.3), and an
+ * application, which is made at once now and shown as a card only for a likely duplicate.
+ */
+export const STORED_ONLY_KINDS = ['ask_first', 'add_application'] as const;
+/** The undo a card of this kind leaves once applied. */
+const undoOf = (c: { kind: RequestKind; args: Record<string, unknown> }) =>
+  c.kind === 'ask_first'
+    ? WRITE_UNDO[c.args.tool as keyof typeof WRITE_UNDO]
+    : REQUEST_UNDO[c.kind];
 
 /** Yes, partial, no as the stored outcome (a card stored before WI-162 carries one). */
 export const solvedOf = (w: (typeof SOLVED_WORDS)[number]) =>
@@ -145,8 +187,15 @@ export function readRequests(raw: unknown): ActionCard[] {
     const r = requestSchema.safeParse(x);
     if (!r.success) return [];
     if (!requestArgs[r.data.kind].safeParse(r.data.args).success) return [];
-    if (r.data.undo && r.data.undo.kind !== REQUEST_UNDO[r.data.kind])
+    // A held change carries the change's own arguments, parsed as the change parses them.
+    if (
+      r.data.kind === 'ask_first' &&
+      !WRITE_ARGS[r.data.args.tool as keyof typeof WRITE_ARGS].safeParse(
+        r.data.args.args,
+      ).success
+    )
       return [];
+    if (r.data.undo && r.data.undo.kind !== undoOf(r.data)) return [];
     return [r.data];
   });
 }

@@ -49,7 +49,6 @@ import {
   historyWindow,
   withClock,
   MAX_ROUNDS,
-  memoryInput,
   messageInput,
   readToolCall,
   callEnding,
@@ -74,18 +73,13 @@ import {
 } from '@/features/agent/constants';
 import { runTool } from './tools';
 import {
+  addMemoryIn,
   extractMemories,
-  keepLineIn,
   memoryRows,
   rumiStyle,
   type Kept,
 } from './memory-service';
-import {
-  expiryFor,
-  isActive,
-  memoryLines,
-  type MemoryKind,
-} from './memory-domain';
+import { isActive, memoryLines, type MemoryKind } from './memory-domain';
 import { linesToday } from './lines';
 import { runWrite } from './writes';
 import { prepareRequest } from './requests';
@@ -279,23 +273,7 @@ export async function addMemory(
   kind: MemoryKind = 'PREFERENCE',
   now = new Date(),
 ) {
-  const text = memoryInput.parse(raw);
-  const today = dayKey(now, user.timezone);
-  return locked(user.id, async (tx) => {
-    const row = await keepLineIn(
-      tx,
-      user,
-      {
-        text,
-        kind,
-        source: 'OWNER',
-        expiresAt: expiryFor(kind, today),
-      },
-      now,
-    );
-    if (!row) throw new Error(`${AGENT_NAME} already has that line.`);
-    return row;
-  });
+  return locked(user.id, (tx) => addMemoryIn(tx, user, raw, kind, now));
 }
 /** Removes one line and returns it, so Undo can put it back (WI-100). */
 export async function removeMemory(user: ScheduleUser, id: string) {
@@ -382,6 +360,13 @@ export async function sendMessage(
   const text = messageInput.parse(input.text);
   // WI-153: Practice and Jobs can be off; Rumi then has neither their tools nor their lines.
   const areas = areasOf(user);
+  // WI-162 (7.3): the owner's brake, read once per message.
+  const asksFirst = !!(
+    await db().user.findUnique({
+      where: { id: user.id },
+      select: { rumiAsksFirst: true },
+    })
+  )?.rumiAsksFirst;
   await ready(user, cfg, now, fetcher, { requireEnabled: false });
   const requestId = input.requestId ? z.uuid().parse(input.requestId) : null;
   const opened = await locked(user.id, async (tx) => {
@@ -718,7 +703,26 @@ export async function sendMessage(
                   done: false,
                   error: `Read it first: ${missing} must come from a read in this conversation.`,
                 };
-              else {
+              else if (asksFirst) {
+                // WI-162 (7.3, D18): "Ask before changing anything" holds every change as a
+                // card; the press runs the same change with the same Undo.
+                if (requests.length >= REQUESTS_PER_ANSWER)
+                  result = {
+                    shown: false,
+                    error: `At most ${REQUESTS_PER_ANSWER} cards in one answer.`,
+                  };
+                else {
+                  const made = await prepareRequest(
+                    user,
+                    'ask_first',
+                    { tool: read.name, args: read.args },
+                    now,
+                    requests,
+                  );
+                  if (made.card) requests.push(made.card);
+                  result = made.result;
+                }
+              } else {
                 const tool = read.name as WriteTool;
                 input.onWrite?.(tool);
                 const made = await runWrite(user, tool, read.args, now, {
@@ -727,6 +731,9 @@ export async function sendMessage(
                   inAnswer: actions.length,
                 });
                 if (made.action) actions.push(made.action);
+                // A likely duplicate (an application) comes back as a card instead.
+                if (made.card && requests.length < REQUESTS_PER_ANSWER)
+                  requests.push(made.card);
                 result = made.result;
               }
             } else {
@@ -805,7 +812,9 @@ export async function sendMessage(
         ...(stopped ? { stopped: true } : {}),
         ...(streakLine && carriedStreak(used) ? { streak: true } : {}),
         ...(proposals.length ? { proposals } : {}),
-        ...(actions.length ? { actions } : {}),
+        ...(actions.length
+          ? { actions: actions as Prisma.InputJsonValue[] }
+          : {}),
         ...(requests.length
           ? { requests: requests as Prisma.InputJsonValue[] }
           : {}),

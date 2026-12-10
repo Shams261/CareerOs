@@ -25,7 +25,7 @@ export function DatePick({
       <button
         type="button"
         className="inline-flex min-h-9 min-w-[15rem] cursor-pointer items-center justify-center gap-1 rounded-md phone:min-h-11 phone:min-w-[7.4rem] border-0 bg-transparent px-2 text-[1.02rem] font-medium text-ink-2 hover:bg-surface hover:text-ink"
-        aria-label={`${long}. Open another day`}
+
         onClick={() => {
           const el = input.current;
           if (!el) return;
@@ -36,8 +36,11 @@ export function DatePick({
           }
         }}
       >
+        {/* The name is the date as shown, then what the press does (WCAG 2.5.3, label in
+            name: on a phone the short date shows, so a label of the long one mismatched). */}
         <span className="phone:hidden">{long}</span>
         <span className="hidden phone:inline">{short}</span>
+        <span className="sr-only">. Open another day</span>
         <ChevronDown size={15} aria-hidden="true" />
       </button>
       <input

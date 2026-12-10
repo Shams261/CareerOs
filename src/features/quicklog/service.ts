@@ -282,6 +282,15 @@ export async function logWork(
   raw: unknown,
   now = new Date(),
 ) {
+  return locked(user.id, (tx) => logWorkIn(tx, user, raw, now));
+}
+/** `logWork` inside the caller's owner lock (WI-162: Rumi's "log 30 minutes of arrays"). */
+export async function logWorkIn(
+  tx: Tx,
+  user: ScheduleUser,
+  raw: unknown,
+  now: Date,
+) {
   const input = z
     .object({
       title: z.string().trim().min(1, 'Say what you worked on.').max(160),
@@ -295,7 +304,47 @@ export async function logWork(
     })
     .parse(raw);
   const end = endedAt(input.endLocal, user, now);
-  return locked(user.id, (tx) => recordPast(tx, user, input, end));
+  return recordPast(tx, user, input, end);
+}
+
+/**
+ * Undo of work Rumi logged (WI-162): its time and its goal go, while nothing else was recorded
+ * on them (no attempt or activity linked to the session, no other session on the goal). The
+ * row stays as "Deleted", as when a goal is deleted, so a calendar sync takes its event away.
+ */
+export async function removeLoggedWorkIn(
+  tx: Tx,
+  user: ScheduleUser,
+  { blockId, sessionId }: { blockId: string; sessionId: string },
+) {
+  const block = await tx.timeBlock.findFirst({
+    where: { id: blockId, dailyPlan: { userId: user.id } },
+    include: {
+      sessions: {
+        select: {
+          id: true,
+          _count: { select: { dsaAttempts: true, learningActivities: true } },
+        },
+      },
+    },
+  });
+  if (!block || block.status === 'CANCELLED')
+    throw new UserError('This work is no longer logged.');
+  const [only] = block.sessions;
+  if (
+    block.sessions.length !== 1 ||
+    only.id !== sessionId ||
+    only._count.dsaAttempts ||
+    only._count.learningActivities
+  )
+    throw new UserError(
+      'More was recorded on this work since, so it stays. Change it on Home.',
+    );
+  await tx.actualSession.delete({ where: { id: sessionId } });
+  await tx.timeBlock.update({
+    where: { id: blockId },
+    data: { status: 'CANCELLED', skipReason: 'Deleted', completedAt: null },
+  });
 }
 
 /**

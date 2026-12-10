@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  blockArgs,
+  addGoalArgs,
   collectIds,
   findArgs,
   noteArgs,
@@ -40,7 +40,8 @@ describe('the write tools (WI-102)', () => {
     for (const w of [...WRITE_TOOLS, 'find_problems'])
       expect(names).toContain(w);
     expect(TOOL_ARGS.add_note).toBe(noteArgs);
-    expect(TOOL_ARGS.add_block).toBe(blockArgs);
+    // WI-162 (Part 7), on purpose: add_block is retired; add_goal adds a goal now.
+    expect(TOOL_ARGS.add_goal).toBe(addGoalArgs);
     expect(TOOL_ARGS.rest_today).toBe(restArgs);
     expect(TOOL_ARGS.find_problems).toBe(findArgs);
     expect(READ_WORDS.find_problems).toBe('practice');
@@ -56,12 +57,10 @@ describe('the write tools (WI-102)', () => {
     ).toBe(false);
     expect(
       readToolCall(
-        call('add_block', {
+        call('add_goal', {
           day: '2026-11-04',
           title: 'Graphs',
-          kind: 'DSA',
           start: '25:00',
-          end: '19:00',
         }),
       ).ok,
     ).toBe(false);
@@ -70,15 +69,13 @@ describe('the write tools (WI-102)', () => {
     );
     expect(
       readToolCall(
-        call('add_block', {
+        call('add_goal', {
           day: '2026-11-04',
           title: 'Graphs',
-          kind: 'DSA',
           start: '18:00',
-          end: '19:00',
         }),
       ),
-    ).toMatchObject({ ok: true, name: 'add_block' });
+    ).toMatchObject({ ok: true, name: 'add_goal' });
     expect(spanMinutes('18:00', '21:01')).toBe(181);
   });
 });
@@ -112,9 +109,16 @@ describe('ids a read returned', () => {
     );
   });
   it('refuses a write that names a record it never read', () => {
-    // Class A writes name no record; a card that names one (WI-103) must have read it.
-    for (const t of WRITE_TOOLS) expect(toolDef(t)?.idArgs).toEqual([]);
+    // WI-162 (Part 7), on purpose: the day's verbs name a goal they read (Done, Start, Move),
+    // so writes have id arguments too; the ones that name no record still have none.
+    for (const t of ['add_note', 'rest_today', 'add_goal', 'log_work'] as const)
+      expect(toolDef(t)?.idArgs).toEqual([]);
+    expect(toolDef('finish_goal')?.idArgs).toEqual(['goalId']);
     const seen = new Set(['b1']);
+    // Start takes one of four ids: one left out names nothing, one given must have been read.
+    expect(unseenId('start_goal', { title: 'DSA' }, seen)).toBeNull();
+    expect(unseenId('start_goal', { blockId: 'b1' }, seen)).toBeNull();
+    expect(unseenId('start_goal', { goalId: 'g9' }, seen)).toBe('goalId');
     expect(unseenId('move_block', { blockId: 'b1' }, seen)).toBeNull();
     expect(unseenId('move_block', { blockId: 'b2' }, seen)).toBe('blockId');
     expect(unseenId('move_block', {}, seen)).toBe('blockId');
@@ -137,7 +141,8 @@ describe('limits', () => {
       /At most 2 changes/,
     );
     expect(writeRefusal({ ...ok, today: WRITES_PER_DAY })).toMatch(
-      /20 changes today/,
+      // WI-162 (Part 7), on purpose: 60 a day now that the day's verbs are changes.
+      /60 changes today/,
     );
   });
 });

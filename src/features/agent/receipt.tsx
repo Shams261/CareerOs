@@ -7,7 +7,7 @@
  * "Undoing…"; after it, the row is struck through and says "Undone". A change that cannot be
  * undone says so instead.
  */
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
@@ -25,6 +25,7 @@ export function Receipt({
   final,
   undone = false,
   onUndone,
+  until,
   as: Tag = 'div',
 }: {
   /** What changed, such as "Note added" or "Moved". */
@@ -40,12 +41,29 @@ export function Receipt({
   /** Already undone (from the stored answer). */
   undone?: boolean;
   onUndone?: () => void;
+  /**
+   * WI-162 (D18): the undo is "Cancel" and offered only until this instant (a Start's minute);
+   * after it the row keeps only its link (Focus stops a session).
+   */
+  until?: string;
   as?: 'div' | 'li';
 }) {
   const router = useRouter();
   const [gone, setGone] = useState(undone);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [expired, setExpired] = useState(false);
+  useEffect(() => {
+    if (!until) return;
+    const left = Date.parse(until) - Date.now();
+    if (left <= 0) {
+      const t = setTimeout(() => setExpired(true), 0);
+      return () => clearTimeout(t);
+    }
+    const t = setTimeout(() => setExpired(true), left);
+    return () => clearTimeout(t);
+  }, [until]);
+  const canUndo = undo && !expired;
   return (
     <Tag
       className="flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-md border border-l-[3px] border-border border-l-primary bg-surface px-3 py-1.5 text-[14px] data-[status=undone]:border-l-border"
@@ -74,7 +92,7 @@ export function Receipt({
               {link.label}
             </Link>
           )}
-          {undo ? (
+          {canUndo ? (
             <button
               type="button"
               className={ui(
@@ -97,7 +115,7 @@ export function Receipt({
                 router.refresh();
               }}
             >
-              {busy ? UNDOING : 'Undo'}
+              {busy ? UNDOING : until ? 'Cancel' : 'Undo'}
             </button>
           ) : final ? (
             <span className={MUTED}>{final}</span>

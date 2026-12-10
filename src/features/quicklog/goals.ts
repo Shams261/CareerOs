@@ -19,6 +19,7 @@ import {
   addOwnGoalIn,
   logGoalWorkIn,
   pinGoalDayIn,
+  removeWeekGoalIn,
 } from '@/features/week/service';
 import {
   endedAt,
@@ -107,7 +108,8 @@ export async function startGoal(
     .parse(raw);
   return locked(user.id, (tx) => startGoalIn(tx, user, input, now));
 }
-async function startGoalIn(
+/** `startGoal` inside the caller's owner lock (WI-162: Rumi's Start). */
+export async function startGoalIn(
   tx: Tx,
   user: ScheduleUser,
   input: { goalId: string; minutes?: number },
@@ -189,9 +191,18 @@ export async function finishGoal(
   raw: unknown,
   now = new Date(),
 ) {
+  return locked(user.id, (tx) => finishGoalIn(tx, user, raw, now));
+}
+/** `finishGoal` inside the caller's owner lock (WI-162: Rumi's Done). */
+export async function finishGoalIn(
+  tx: Tx,
+  user: ScheduleUser,
+  raw: unknown,
+  now: Date,
+) {
   const input = finishInput.parse(raw);
   const end = input.minutes ? endedAt(input.endLocal, user, now) : now;
-  return locked(user.id, async (tx) => {
+  {
     const g = await ownedGoal(tx, user.id, input.goalId);
     if (goalKind(g) !== 'own')
       throw new UserError(
@@ -270,7 +281,7 @@ export async function finishGoal(
       progress,
       added,
     };
-  });
+  }
 }
 
 /**
@@ -283,16 +294,40 @@ export async function moveGoal(
   raw: unknown,
   now = new Date(),
 ) {
+  return locked(user.id, (tx) => moveGoalIn(tx, user, raw, now));
+}
+/**
+ * `moveGoal` inside the caller's owner lock (WI-162: Rumi's Move), with what it changed, so an
+ * Undo can put the goal back: its day before, the times it moved (where they were) and the
+ * times it closed for the day (their status before).
+ */
+export async function moveGoalIn(
+  tx: Tx,
+  user: ScheduleUser,
+  raw: unknown,
+  now: Date,
+) {
   const input = z
     .object({ goalId: z.string().min(1), day: z.iso.date() })
     .parse(raw);
   const today = dayKey(now, user.timezone);
   if (input.day <= today)
     throw new UserError('Choose a later day to move it to.');
-  return locked(user.id, async (tx) => {
+  {
     const g = await ownedGoal(tx, user.id, input.goalId);
     if (g.completedAt) throw new UserError('This goal is already done.');
     const from = g.day ? g.day.toISOString().slice(0, 10) : today;
+    const before = {
+      day: g.day ? g.day.toISOString().slice(0, 10) : null,
+      moved: [] as {
+        id: string;
+        day: string;
+        endDay: string;
+        startLocal: string;
+        endLocal: string;
+      }[],
+      closed: [] as { id: string; status: string }[],
+    };
     let moved = 0;
     for (const b of await openOccurrences(tx, user.id, g, from)) {
       if (b.sessions.some((s) => !s.endedAt))
@@ -300,12 +335,20 @@ export async function moveGoal(
           'Pause the running session before moving the goal.',
         );
       if (b.sessions.length) {
+        before.closed.push({ id: b.id, status: b.status });
         await tx.timeBlock.update({
           where: { id: b.id },
           data: { status: 'COMPLETED', completedAt: now, isOverride: true },
         });
         continue;
       }
+      before.moved.push({
+        id: b.id,
+        day: dayKey(b.plannedStart, user.timezone),
+        endDay: dayKey(b.plannedEnd, user.timezone),
+        startLocal: hhmm(b.plannedStart, user.timezone),
+        endLocal: hhmm(b.plannedEnd, user.timezone),
+      });
       const overnight =
         dayKey(b.plannedEnd, user.timezone) >
         dayKey(b.plannedStart, user.timezone);
@@ -335,8 +378,9 @@ export async function moveGoal(
       day: input.day,
       carried: goal.id !== g.id,
       moved,
+      before,
     };
-  });
+  }
 }
 
 const dayGoalInput = ownGoalInput.extend({
@@ -390,7 +434,25 @@ export async function addDayGoal(
       title: input.title,
     };
   }
-  return locked(user.id, async (tx) => {
+  return locked(user.id, (tx) => addDayGoalIn(tx, user, input, now));
+}
+/**
+ * `addDayGoal` for today or a later day, inside the caller's owner lock (WI-162: Rumi's "add a
+ * goal"). A past day is the page's alone (`addDayGoal`).
+ */
+export async function addDayGoalIn(
+  tx: Tx,
+  user: ScheduleUser,
+  raw: unknown,
+  now: Date,
+) {
+  const input = dayGoalInput.parse(raw);
+  const today = dayKey(now, user.timezone);
+  const day = input.day ?? today;
+  if (day < today) throw new UserError('That day has passed.');
+  if (input.start && day !== today)
+    throw new UserError('A goal can only start now when it is for today.');
+  {
     const timed = !!input.startLocal && !input.start;
     const goal = await addOwnGoalIn(
       tx,
@@ -433,7 +495,7 @@ export async function addDayGoal(
       started: input.start,
       title: goal.title,
     };
-  });
+  }
 }
 
 /**
@@ -510,4 +572,129 @@ function timedWindow(day: string, startLocal: string, minutes: number) {
     endDay: total >= 1440 ? shiftDay(day, 1) : day,
     endLocal: `${pad(Math.floor((total % 1440) / 60))}:${pad(total % 60)}`,
   };
+}
+
+/**
+ * Undo of goals Rumi added (WI-162, audit J): each goes, with its planned times, only while it
+ * is as it was added: not done, no units logged, never started, its time not changed since
+ * (`version`, the time's `updatedAt` when Rumi added it). The rest stay, and the words say so.
+ */
+export async function removeAddedGoalsIn(
+  tx: Tx,
+  user: ScheduleUser,
+  goals: { goalId: string; blockId?: string; version?: string }[],
+  now: Date,
+) {
+  let removed = 0;
+  let kept = 0;
+  for (const p of goals) {
+    const g = await tx.weekGoal.findFirst({
+      where: { id: p.goalId, userId: user.id },
+      select: { completedAt: true, _count: { select: { entries: true } } },
+    });
+    if (!g) continue;
+    const touched = await tx.timeBlock.count({
+      where: {
+        weekGoalId: p.goalId,
+        dailyPlan: { userId: user.id },
+        OR: [
+          { sessions: { some: {} } },
+          { status: { notIn: ['PLANNED', 'CANCELLED'] } },
+        ],
+      },
+    });
+    const block = p.blockId
+      ? await tx.timeBlock.findFirst({
+          where: { id: p.blockId, dailyPlan: { userId: user.id } },
+          select: { updatedAt: true },
+        })
+      : null;
+    if (
+      g.completedAt ||
+      g._count.entries ||
+      touched ||
+      (block && p.version && block.updatedAt.toISOString() !== p.version)
+    ) {
+      kept += 1;
+      continue;
+    }
+    await removeWeekGoalIn(tx, user, p.goalId, now);
+    removed += 1;
+  }
+  if (!removed && kept)
+    throw new UserError(
+      'It was started or changed since, so Undo leaves it. Remove it on Goal if you want it gone.',
+    );
+  return { removed, kept };
+}
+
+/**
+ * Undo of Rumi's Move (WI-162): the goal goes back to its day, its times back to where they
+ * were, and the times the Move closed for the day back to their status. Refused once the goal
+ * is done, or a moved time was started or changed since.
+ */
+export async function moveGoalBackIn(
+  tx: Tx,
+  user: ScheduleUser,
+  p: {
+    goalId: string;
+    day: string | null;
+    moved: {
+      id: string;
+      day: string;
+      endDay: string;
+      startLocal: string;
+      endLocal: string;
+      version: string;
+    }[];
+    closed: { id: string; status: string }[];
+  },
+) {
+  const g = await ownedGoal(tx, user.id, p.goalId);
+  if (g.completedAt) throw new UserError('This goal is done, so it stays.');
+  for (const m of p.moved) {
+    const b = await tx.timeBlock.findFirst({
+      where: { id: m.id, dailyPlan: { userId: user.id } },
+      include: { sessions: { select: { id: true } } },
+    });
+    if (
+      !b ||
+      b.status !== 'PLANNED' ||
+      b.sessions.length ||
+      b.updatedAt.toISOString() !== m.version
+    )
+      throw new UserError(
+        'Its time was started or changed since, so Undo leaves it. Move it on Goal.',
+      );
+    await saveBlockIn(
+      tx,
+      user,
+      {
+        id: b.id,
+        title: b.title,
+        description: b.description ?? '',
+        category: b.category,
+        goalId: b.goalId ?? '',
+        priority: b.priority,
+        day: m.day,
+        startLocal: m.startLocal,
+        endDay: m.endDay,
+        endLocal: m.endLocal,
+      },
+      true,
+      b.updatedAt.toISOString(),
+    );
+  }
+  for (const c of p.closed)
+    await tx.timeBlock.updateMany({
+      where: { id: c.id, dailyPlan: { userId: user.id } },
+      data: {
+        status: c.status as 'PLANNED' | 'IN_PROGRESS',
+        completedAt: null,
+      },
+    });
+  await tx.weekGoal.update({
+    where: { id: g.id },
+    data: { day: p.day ? new Date(p.day) : null },
+  });
 }

@@ -17,10 +17,14 @@ import {
   toolOn,
   unseenId,
 } from '../src/features/agent/registry';
-import { requestArgs } from '../src/features/agent/request-domain';
+import {
+  STORED_ONLY_KINDS,
+  requestArgs,
+} from '../src/features/agent/request-domain';
 import {
   REQUEST_WORDS,
   READ_WORDS,
+  WRITE_CARD_WORDS,
   WRITE_TOOLS,
   WRITE_WORDS,
 } from '../src/features/agent/text';
@@ -63,11 +67,21 @@ describe('the tool registry (WI-162)', () => {
   });
 
   it('has a handler for every card and write, and no kind falls through to another', () => {
-    expect(sorted(of('card'))).toEqual(sorted(Object.keys(requestArgs)));
-    expect(sorted(Object.keys(CARDS))).toEqual(sorted(of('card')));
-    expect(sorted(Object.keys(REQUEST_WORDS))).toEqual(sorted(of('card')));
+    // WI-162 (Part 7), on purpose: two card kinds have no card tool. An application is added
+    // at once now and shown as a card only for a likely duplicate; a held change (7.3) is made
+    // by the loop. Both still need their words and handlers for stored answers.
+    const kinds = [...of('card'), ...STORED_ONLY_KINDS];
+    expect(sorted(kinds)).toEqual(sorted(Object.keys(requestArgs)));
+    expect(sorted(Object.keys(CARDS))).toEqual(sorted(kinds));
+    expect(sorted(Object.keys(REQUEST_WORDS))).toEqual(sorted(kinds));
     expect(sorted(WRITE_TOOLS)).toEqual(sorted(of('write')));
     expect(sorted(Object.keys(WRITES))).toEqual(sorted(of('write')));
+    // 7.3: every change made at once can be held as a card, so each has card words.
+    for (const n of of('write'))
+      expect(
+        WRITE_CARD_WORDS[n as keyof typeof WRITE_CARD_WORDS]?.apply,
+        n,
+      ).toBeTruthy();
     // Each card kind has its own handler object, never another kind's.
     const handlers = Object.values(CARDS);
     expect(new Set(handlers).size).toBe(handlers.length);

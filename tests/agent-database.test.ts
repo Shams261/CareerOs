@@ -70,8 +70,17 @@ const ARGS: Record<ToolName, Record<string, unknown>> = {
   // Cards and writes, handled by the message loop; through runTool they only refuse.
   propose_blocks: {},
   add_note: {},
-  add_block: {},
   rest_today: {},
+  // WI-162 (Part 7): the day's verbs and their cards.
+  add_goal: {},
+  start_goal: {},
+  finish_goal: {},
+  log_work: {},
+  move_goal: {},
+  remember: {},
+  add_goals: {},
+  add_units: {},
+  offer_start: {},
   move_block: {},
   delete_block: {},
   change_stage: {},

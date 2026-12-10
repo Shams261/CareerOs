@@ -95,7 +95,41 @@ function pickTool(question: string, system: string) {
   const last = /from \d{4}-\d{2}-\d{2} to (\d{4}-\d{2}-\d{2})/.exec(
     system,
   )?.[1];
-  // WI-118: "I applied to Litware as a platform engineer" makes an application card.
+  // WI-162 (Part 7): the day's verbs, by their words.
+  const titled = /add a goal:\s*(.+)/.exec(q);
+  if (titled) return ['add_goal', { title: titled[1].trim() }] as const;
+  const logged = /log (\d+) min(?:ute)?s? (?:of )?(.+)/.exec(q);
+  if (logged)
+    return [
+      'log_work',
+      { title: logged[2].trim(), minutes: Number(logged[1]) },
+    ] as const;
+  const started = /start (\d+) min(?:ute)?s? (?:of )?(.+)/.exec(q);
+  if (started)
+    return [
+      'start_goal',
+      { title: started[2].trim(), minutes: Number(started[1]) },
+    ] as const;
+  const kept = /remember that (.+)|yaad rakhna ki (.+)/.exec(q);
+  if (kept) return ['remember', { text: (kept[1] ?? kept[2]).trim() }] as const;
+  const week =
+    /this week'?s goals:\s*(.+)|is hafte ke[^:]*goal[^:]*:\s*(.+)/.exec(q);
+  if (week)
+    return [
+      'add_goals',
+      {
+        goals: (week[1] ?? week[2])
+          .split(/,| and /)
+          .map((t) => t.trim())
+          .filter(Boolean)
+          .slice(0, 7)
+          .map((title) => ({ title })),
+      },
+    ] as const;
+  if (/what should i do now|mark .+ done|\+\d+ on/.test(q))
+    return ['get_goals', {}] as const;
+  // WI-118: "I applied to Litware as a platform engineer" adds an application (at once since
+  // WI-162).
   if (/applied to|add (an )?application/.test(q))
     return [
       'add_application',
@@ -213,6 +247,14 @@ function agentAnswer(messages: ChatIn[], final: boolean) {
       },
       finish_reason: 'length',
     };
+  // WI-162 (Part 7): a goal without a title is asked about, never invented.
+  if (/add a goal/.test(asked) && !/add a goal:/.test(asked) && !final)
+    return {
+      message: {
+        content: 'What is the goal? Tell me what it is and I will add it.',
+      },
+      finish_reason: 'stop',
+    };
   if (/force an empty answer/.test(asked))
     return { message: { content: '' }, finish_reason: 'stop' };
   // WI-162 (Part 4): an answer with code, a link and an ISO day, for the renderer's check.
@@ -274,6 +316,69 @@ function agentAnswer(messages: ChatIn[], final: boolean) {
         finish_reason: 'tool_calls',
       };
     }
+  }
+  // WI-162 (Part 7): after get_goals, the verb the question asked for, on the goal it read.
+  if (
+    results.length === 1 &&
+    !final &&
+    /what should i do now|mark .+ done|\+\d+ on/.test(question)
+  ) {
+    type Goal = {
+      goalId: string;
+      title: string;
+      kind: string;
+      done: boolean;
+      progress?: string;
+    };
+    let read: {
+      week?: { goals?: Goal[] };
+      now?: { on?: { blockId: string }; next?: { blockId: string } } | null;
+    } = {};
+    try {
+      read = JSON.parse(results[0].content ?? '{}');
+    } catch {
+      read = {};
+    }
+    const goals = read.week?.goals ?? [];
+    const named = (list: Goal[]) =>
+      list.find((g) =>
+        question.includes(g.title.split(/\s/)[0].toLowerCase()),
+      ) ?? list[0];
+    let call: [string, Record<string, unknown>] | null = null;
+    if (/what should i do now/.test(question)) {
+      const at = read.now?.on ?? read.now?.next;
+      const open = goals.find((g) => !g.done);
+      call = at
+        ? ['offer_start', { blockId: at.blockId }]
+        : open
+          ? ['offer_start', { goalId: open.goalId }]
+          : null;
+    } else if (/\+(\d+) on/.test(question)) {
+      const counted = named(goals.filter((g) => !g.done && g.progress));
+      const n = Number(/\+(\d+) on/.exec(question)![1]);
+      call = counted
+        ? ['add_units', { goalId: counted.goalId, count: n }]
+        : null;
+    } else {
+      const own = named(
+        goals.filter((g) => !g.done && g.kind === 'own' && !g.progress),
+      );
+      call = own ? ['finish_goal', { goalId: own.goalId }] : null;
+    }
+    if (call)
+      return {
+        message: {
+          content: null,
+          tool_calls: [
+            {
+              id: `call_${chats}`,
+              type: 'function',
+              function: { name: call[0], arguments: JSON.stringify(call[1]) },
+            },
+          ],
+        },
+        finish_reason: 'tool_calls',
+      };
   }
   if (!results.length && !final) {
     const [name, args] = pickTool(

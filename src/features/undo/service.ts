@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { db } from '@/server/db';
 import { Prisma } from '@/generated/prisma/client';
 import { locked, type ScheduleUser } from '@/server/lock';
-import { execute } from '@/features/execution/service';
+import { cancelStartIn, execute } from '@/features/execution/service';
 import { addNote } from '@/features/notes/service';
 import { addPriority, removePriority } from '@/features/review/service';
 import {
@@ -20,7 +20,14 @@ import { saveBlock } from '@/features/schedule/editing';
 import { removeMemory } from '@/features/agent/service';
 import { keepLineIn } from '@/features/agent/memory-service';
 import { followPractice } from '@/features/roadmap/follow';
-import { reopenFromItemIn } from '@/features/week/service';
+import {
+  removeWeekGoalIn,
+  reopenFromItemIn,
+  setWeekGoalDone,
+} from '@/features/week/service';
+import { moveGoalBackIn, removeAddedGoalsIn } from '@/features/quicklog/goals';
+import { removeLoggedWorkIn } from '@/features/quicklog/service';
+import { plural } from '@/lib/copy';
 import { UserError } from '@/lib/action-error';
 
 /** A roadmap item's Practice roles (WI-147), as the schema has them. */
@@ -51,6 +58,57 @@ const kinds = {
   'remove-application': z.object({ id: z.string().min(1) }),
   'remove-round': z.object({ id: z.string().min(1) }),
   'remove-goal': z.object({ id: z.string().min(1) }),
+  // WI-162 (Part 7): the undo of Rumi's daily changes. Goals it added go while untouched.
+  'remove-added-goals': z.object({
+    goals: z
+      .array(
+        z.object({
+          goalId: z.string().min(1),
+          blockId: z.string().min(1).optional(),
+          version: z.string().min(1).optional(),
+        }),
+      )
+      .min(1)
+      .max(7),
+  }),
+  // Done becomes Not done, on the day it was done (the existing path, WI-156's rules).
+  'reopen-goal': z.object({ goalId: z.string().min(1) }),
+  // A goal Rumi moved goes back to its day and its times to where they were.
+  'move-goal-back': z.object({
+    goalId: z.string().min(1),
+    day: z.iso.date().nullable(),
+    moved: z
+      .array(
+        z.object({
+          id: z.string().min(1),
+          day: z.iso.date(),
+          endDay: z.iso.date(),
+          startLocal: z.string().regex(/^\d{2}:\d{2}$/),
+          endLocal: z.string().regex(/^\d{2}:\d{2}$/),
+          version: z.string().min(1),
+        }),
+      )
+      .max(20),
+    closed: z
+      .array(
+        z.object({
+          id: z.string().min(1),
+          status: z.enum(['PLANNED', 'IN_PROGRESS']),
+        }),
+      )
+      .max(20),
+  }),
+  // Work Rumi logged: its time and its session go, while nothing else was recorded on them.
+  'remove-logged-work': z.object({
+    blockId: z.string().min(1),
+    sessionId: z.string().min(1),
+  }),
+  // A Start Rumi made, cancelled within its minute (D18).
+  'cancel-start': z.object({
+    sessionId: z.string().min(1),
+    made: z.boolean(),
+    goalId: z.string().min(1).optional(),
+  }),
   // WI-162 (audit J): a goal Rumi added goes again, while nobody started or changed it.
   'remove-added-block': z.object({
     id: z.string().min(1),
@@ -737,6 +795,41 @@ export async function restore(
     case 'remove-goal': {
       await deleteGoal(user, kinds[k].parse(payload).id);
       return 'Goal removed.';
+    }
+    case 'remove-added-goals': {
+      const { goals } = kinds[k].parse(payload);
+      const { removed, kept } = await locked(user.id, (tx) =>
+        removeAddedGoalsIn(tx, user, goals, new Date()),
+      );
+      return kept
+        ? `${plural(removed, 'goal')} removed. ${plural(kept, 'goal')} started or changed since, so ${kept === 1 ? 'it stays' : 'they stay'}.`
+        : removed === 1
+          ? 'Goal removed.'
+          : `${removed} goals removed.`;
+    }
+    case 'reopen-goal': {
+      await setWeekGoalDone(user, kinds[k].parse(payload).goalId, false);
+      return 'Not done.';
+    }
+    case 'move-goal-back': {
+      const p = kinds[k].parse(payload);
+      await locked(user.id, (tx) => moveGoalBackIn(tx, user, p));
+      return 'Moved back.';
+    }
+    case 'remove-logged-work': {
+      const p = kinds[k].parse(payload);
+      await locked(user.id, (tx) => removeLoggedWorkIn(tx, user, p));
+      return 'Logged time removed.';
+    }
+    case 'cancel-start': {
+      const p = kinds[k].parse(payload);
+      const now = new Date();
+      await locked(user.id, async (tx) => {
+        await cancelStartIn(tx, user, p, now);
+        // The goal Start made for it goes too, as if it never was.
+        if (p.goalId) await removeWeekGoalIn(tx, user, p.goalId, now);
+      });
+      return 'Cancelled.';
     }
   }
 }

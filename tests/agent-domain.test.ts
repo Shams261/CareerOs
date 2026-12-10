@@ -195,7 +195,8 @@ describe('what is sent', () => {
     // WI-102 (ADR-030): three small changes at once; everything else stays a card or a pointer.
     // WI-162 (audit I), on purpose: the sentence is now built from the registry's list.
     expect(prompt).toMatch(/Anything else you change is a card/);
-    expect(prompt).toMatch(/add_note .* add_block .* rest_today/);
+    // WI-162 (Part 7), on purpose: add_block is retired and the day's verbs join the list.
+    expect(prompt).toMatch(/add_note .* rest_today .* add_goal .* remember/);
     expect(prompt).toMatch(
       /never say something changed unless its result says "done": true/,
     );
