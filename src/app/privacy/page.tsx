@@ -106,8 +106,8 @@ export default async function Privacy() {
           enabled, and reminders delivered to the in-app inbox.
         </li>
         <li>
-          Revision cards the owner keeps from Grill Me, and a ledger of each AI
-          request with its model, token counts and cost. No Grill Me or Listen
+          Revision cards the owner keeps from Quiz me, and a ledger of each AI
+          request with its model, token counts and cost. No Quiz me or Listen
           prompt or answer text is stored.
         </li>
         <li>
@@ -144,7 +144,7 @@ export default async function Privacy() {
         through the browser&rsquo;s push service.
       </p>
       <p>
-        Grill Me (optional) sends a roadmap item&rsquo;s title, scope,
+        Quiz me (optional) sends a roadmap item&rsquo;s title, scope,
         &ldquo;done when&rdquo; line and reference names, only the ones the
         owner ticks and sees before sending, through OpenRouter to Claude Haiku
         5.5 on Google Vertex AI, using an endpoint with zero data retention and

@@ -44,12 +44,15 @@ export function RumiButton({
   keyLabel,
   pref,
   buttonRef,
+  busy = false,
 }: {
   open: boolean;
   onToggle: () => void;
   keyLabel: string;
   pref: ButtonPref;
   buttonRef: RefObject<HTMLButtonElement | null>;
+  /** WI-162 (audit U): an answer is being written while the drawer is closed. */
+  busy?: boolean;
 }) {
   const path = usePathname();
   const [hovered, setHovered] = useState(false);
@@ -147,13 +150,19 @@ export function RumiButton({
         ref={buttonRef}
         type="button"
         className={FAB}
-        aria-label={open ? `Close ${AGENT_NAME}` : `Ask ${AGENT_NAME}`}
+        aria-label={
+          open
+            ? `Close ${AGENT_NAME}`
+            : busy
+              ? `Open ${AGENT_NAME}, answering`
+              : `Open ${AGENT_NAME}`
+        }
         aria-expanded={open}
         aria-controls="rumi-drawer"
         title={
           open
             ? `Close ${AGENT_NAME}`
-            : `Ask ${AGENT_NAME} · ${keyLabel} · drag to move`
+            : `Open ${AGENT_NAME} · ${keyLabel} · drag to move`
         }
         onFocus={() => setHovered(true)}
         onPointerDown={(e) => {
@@ -212,6 +221,13 @@ export function RumiButton({
           happy={hovered}
           className={FAB_MARK}
         />
+        {busy && (
+          <span
+            aria-hidden="true"
+            data-ui="rumi-busy"
+            className="absolute top-1 right-1 size-3 rounded-pill border-2 border-surface bg-primary motion-safe:animate-pulse"
+          />
+        )}
       </button>
       {!open && (
         <button

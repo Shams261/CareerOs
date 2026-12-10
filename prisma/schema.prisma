@@ -148,6 +148,9 @@ enum NotificationType {
   STUDY_BLOCK
   /// WI-101: Rumi's afternoon line while a study block is still ahead.
   STUDY_MIDDAY
+  /// WI-162 (ADR-042): a one-off reminder the owner asked Rumi for. Its lock-screen line is the
+  /// owner's own words; only the owner's ask creates it, never the reminder job.
+  REMINDER
 }
 
 model User {
@@ -192,6 +195,12 @@ model User {
   /// record is deleted or changed.
   practiceOn         Boolean                  @default(true)
   jobsOn             Boolean                  @default(true)
+  /// WI-162 (ADR-042): the fifth reminder switch, "Your reminders": the one-off reminders the
+  /// owner asks Rumi for. They ring in quiet hours too.
+  remindOwn          Boolean                  @default(true)
+  /// WI-162 (ADR-042): "Ask before changing anything". On, every change Rumi would make at once
+  /// is shown as a card and waits for the owner's press.
+  rumiAsksFirst      Boolean                  @default(false)
   createdAt          DateTime                 @default(now()) @db.Timestamptz(3)
   updatedAt          DateTime                 @updatedAt @db.Timestamptz(3)
   goals              Goal[]                   @relation("GoalOwner")
@@ -1240,6 +1249,9 @@ model AiUsage {
   /// WI-150: why a call failed, as a short code ("HTTP 404", "rule number", "CutOff",
   /// "TimeoutError"), never the prompt or the answer. Null for a call that worked.
   failure      String?
+  /// WI-162: the input tokens of the call that were read from the prompt cache. Null for a call
+  /// made before WI-162 or one whose usage line did not arrive.
+  cachedTokens Int?
   createdAt    DateTime  @default(now()) @db.Timestamptz(3)
 
   @@index([userId, createdAt])
@@ -1290,11 +1302,20 @@ model AgentMessage {
   role           AgentRole
   content        String            @db.Text
   metadata       Json?
+  /// WI-162: the page's id for one question, on the owner's message, so a repeated request runs
+  /// once. Null on Rumi's answers and on messages before WI-162.
+  requestId      String?
+  /// WI-162: on the owner's message of a study question whose answer may be reused, a hash of the
+  /// question, its language, the style and the item it was asked from. Never set for a question
+  /// about the owner's records.
+  questionKey    String?
   createdAt      DateTime          @default(now()) @db.Timestamptz(3)
   memories       AgentMemory[]
 
+  @@unique([userId, requestId])
   @@index([conversationId, createdAt])
   @@index([userId, role, createdAt])
+  @@index([userId, questionKey])
 }
 
 /// WI-040: "Rumi knows", lines the owner wrote for Rumi to keep in mind. Sent with every message.

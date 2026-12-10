@@ -99,13 +99,18 @@ export function dictationError(code: string) {
   }
 }
 
-/** A reply as lines to read aloud: paragraphs and list items, without the bold marks. */
+/**
+ * A reply as lines to read aloud: paragraphs and list items, without the bold marks. Code is
+ * not read out (WI-162): it stays on the screen.
+ */
 export function speakableLines(text: string) {
   return renderText(text)
     .flatMap((b) =>
-      b.type === 'p'
-        ? [b.spans.map((s) => s.text).join('')]
-        : b.items.map((item) => item.map((s) => s.text).join('')),
+      b.type === 'code'
+        ? []
+        : b.type === 'p'
+          ? [b.spans.map((s) => s.text).join('')]
+          : b.items.map((item) => item.map((s) => s.text).join('')),
     )
     .map((l) => l.trim())
     .filter(Boolean)

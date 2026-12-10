@@ -23,16 +23,90 @@ import { readVoiceLang } from './voice-domain';
 import { voiceSettingsInput } from '@/features/agent/voice-schema';
 import { answerSuggestion, applyProposal, dismissProposal } from './plans';
 import { applyRequest, appliedWords, dismissRequest } from './requests';
+import { refreshFor } from './registry';
 import { draftWeek } from './draft';
 import { weekSummary } from './summary';
 import { keepWeekSummary } from '@/features/review/service';
 import { AiRefusal, AiUnavailable } from '@/features/ai/service';
-import { addMemory, deleteConversation, removeMemory } from './service';
+import { addedGoals } from './words';
+import {
+  addMemory,
+  answerFor,
+  deleteConversation,
+  drawerStart,
+  pageAbout,
+  removeMemory,
+  renameConversation,
+  type AskResult,
+} from './service';
+import { stopAnswer } from './stops';
+import { pageInput } from './page-schema';
 
 export type { AskResult } from './service';
 
+/**
+ * WI-162 (audit L): what became of a question the page sent, read back when its stream broke
+ * or while its first run is still answering. Never runs the question again.
+ */
+export async function answerForAction(requestId: string): Promise<AskResult> {
+  try {
+    return await answerFor(await owner(), z.uuid().parse(requestId));
+  } catch (error) {
+    return {
+      ok: false,
+      retry: true,
+      message: failure(error, 'agent', 'Not sent: no connection. Try again.'),
+    };
+  }
+}
+
 const perform = (work: () => Promise<string>) =>
   runAction(work, { area: 'agent' });
+
+/**
+ * WI-162 (audit U): Stop on the owner's question with this id. The running answer keeps what
+ * arrived, marked stopped, and its stream still brings it to the page.
+ */
+export async function stopAnswerAction(requestId: string) {
+  try {
+    return { ok: stopAnswer((await owner()).id, z.uuid().parse(requestId)) };
+  } catch (error) {
+    failure(error, 'agent', '');
+    return { ok: false };
+  }
+}
+
+/** WI-162 (audit F): what the drawer opens on; null when it cannot be read now. */
+export async function drawerStartAction(page: string | null) {
+  try {
+    return await drawerStart(await owner(), pageInput.parse(page) ?? null);
+  } catch (error) {
+    failure(error, 'agent', '');
+    return null;
+  }
+}
+
+/** WI-162 (audit R): what the page the drawer is open on shows, or null. */
+export async function pageAboutAction(page: string | null) {
+  try {
+    return await pageAbout(await owner(), pageInput.parse(page) ?? null);
+  } catch (error) {
+    failure(error, 'agent', '');
+    return null;
+  }
+}
+
+/** History's Rename (WI-162). */
+export async function renameConversationAction(_s: ActionState, f: FormData) {
+  return perform(async () => {
+    await renameConversation(
+      await owner(),
+      z.string().min(1).parse(f.get('id')),
+      f.get('title'),
+    );
+    return 'Renamed.';
+  });
+}
 
 export async function deleteConversationAction(_s: ActionState, f: FormData) {
   return perform(async () => {
@@ -112,7 +186,7 @@ export async function voiceSettingsAction(_s: ActionState, f: FormData) {
     });
     await setVoiceSettings(await owner(), v);
     return v.consent
-      ? 'Voice saved. The microphone shows in Ask Rumi.'
+      ? 'Voice saved. The microphone shows in Rumi.'
       : 'Voice saved. The microphone is hidden.';
   });
 }
@@ -211,7 +285,7 @@ const cardIds = (f: FormData) =>
     .object({ messageId: z.string().min(1), cardId: z.string().min(1) })
     .parse({ messageId: f.get('messageId'), cardId: f.get('cardId') });
 
-/** Add to plan (WI-041): the proposal's blocks, re-checked and written all or none, with Undo. */
+/** The plan card's Add (WI-041): the proposal's blocks, re-checked and written all or none, with Undo. */
 export async function applyProposalAction(
   _s: ActionState,
   f: FormData,
@@ -263,10 +337,10 @@ export async function applyProposalAction(
     );
     forgetAll();
     syncSoon(user);
-    for (const path of ['/rumi', '/today', '/calendar']) revalidatePath(path);
+    for (const path of refreshFor(['propose_blocks'])) revalidatePath(path);
     return {
       ok: true,
-      message: `Added ${ids.length} ${ids.length === 1 ? 'block' : 'blocks'} to ${weekdayDate(day)}.`,
+      message: `${addedGoals(ids.length)} · ${weekdayDate(day)}`,
       undo: {
         kind: 'cancel-blocks',
         payload: { ids, messageId, proposalId: cardId },
@@ -296,18 +370,13 @@ export async function applyRequestAction(
       blocker: f.get('blocker') ?? undefined,
       carryForward: f.get('carryForward') ?? undefined,
       rating: f.get('rating') ?? undefined,
+      // WI-162: the attempt card's "How did it go?" press.
+      result: f.get('result') ?? undefined,
     });
     forgetAll();
     syncSoon(user);
-    for (const path of [
-      '/rumi',
-      '/today',
-      '/calendar',
-      '/jobs',
-      '/dsa',
-      '/review',
-    ])
-      revalidatePath(path);
+    // The pages the card's tool declares in the registry (WI-162).
+    for (const path of refreshFor([done.kind])) revalidatePath(path);
     return {
       ok: true,
       message: appliedWords(done.kind),

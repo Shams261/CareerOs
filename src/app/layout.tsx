@@ -21,8 +21,6 @@ import { CommandBar, CommandButton } from '@/features/command/bar';
 import { StreakChip } from '@/features/streak/chip';
 import { AttentionBell, AttentionSkeleton } from '@/features/today/attention';
 import { AttentionBoundary } from '@/features/today/attention-boundary';
-import { streakFacts } from '@/features/streak/domain';
-import { streakOrNull } from '@/features/streak/service';
 import { QuietBoundary } from '@/components/quiet-boundary';
 import { linkProps } from '@/components/ui/button-class';
 import { MUTED, ui } from '@/components/ui/classes';
@@ -194,8 +192,8 @@ export default async function RootLayout({
 }
 
 /**
- * Rumi's drawer with the streak and the week it opens on (WI-150); a memoized read. Without
- * the streak (a failed read, WI-156) Rumi still opens, with no brief.
+ * Rumi's drawer (WI-060). Since WI-162 it carries no streak line (the header's pill shows it):
+ * it reads what to open on when it is first opened.
  */
 async function RumiWithBrief({
   button,
@@ -203,12 +201,9 @@ async function RumiWithBrief({
   button: Awaited<ReturnType<typeof savedRumiButton>>;
 }) {
   const session = await currentSession();
-  const s = session ? await streakOrNull(session.user) : null;
-  const brief = s ? streakFacts(s) : null;
   return (
     <RumiDrawer
       button={button}
-      brief={brief}
       sees={session ? rumiReads(areasOf(session.user)) : undefined}
     />
   );

@@ -327,23 +327,29 @@ describe("an open item's controls (WI-159's polish)", () => {
     join(process.cwd(), 'src/features/roadmap/item-list.tsx'),
     'utf8',
   );
-  it('has exactly Ask Rumi, Add to this week, Asked, Edit and Remove in its ⋯, in that order', () => {
+  // WI-162 (audit F), on purpose: Rumi's tools sit straight in the ⋯ under a "Rumi" label (no
+  // "Ask Rumi" middle panel); the rest follow in WI-159's order.
+  it('has Rumi’s tools, then Add to this week, Asked, Edit and Remove in its ⋯, in that order', () => {
     const menu = list.slice(
       list.indexOf('<MoreMenu label={`More for ${r.title}`}'),
     );
     const body = menu.slice(0, menu.indexOf('</MoreMenu>'));
     const entries = [
       ...body.matchAll(
-        />\s*(Ask \{AGENT_NAME\}|Add to this week|Asked in an interview|Edit|Remove|[A-Z][^<>{}]*?)\s*</g,
+        />\s*(Add to this week|Asked in an interview|Edit|Remove|[A-Z][^<>{}]*?)\s*</g,
       ),
     ].map((m) => m[1].trim());
     expect(entries).toEqual([
-      'Ask {AGENT_NAME}',
       'Add to this week',
       'Asked in an interview',
       'Edit',
       'Remove',
     ]);
+    expect(body.indexOf('aria-label={AGENT_NAME}')).toBeGreaterThan(-1);
+    expect(body.indexOf('rumi.map(')).toBeLessThan(
+      body.indexOf('Add to this week'),
+    );
+    expect(list).not.toMatch(/item-rumi:/);
   });
   it('copies the study prompt in one press, its follow-ups under "More prompts"', () => {
     expect(list).toMatch(

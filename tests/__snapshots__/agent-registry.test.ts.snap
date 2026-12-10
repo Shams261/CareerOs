@@ -1,0 +1,601 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the tool registry (WI-162) > sends the model the same tools array, in its fixed order 1`] = `
+"[
+  {
+    "type": "function",
+    "function": {
+      "name": "get_today",
+      "description": "Today: the local time, each goal with its time, kind, title (study and job goals and the goals the owner added; the rest of the routine only as busy) and state, recorded minutes, a running session, and whether today is a rest day or closed.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {}
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_schedule",
+      "description": "Planned goals per day between two dates (YYYY-MM-DD, at most 14 days, from 28 days back to 14 ahead), with their state.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "First day, YYYY-MM-DD"
+          },
+          "to": {
+            "type": "string",
+            "description": "Last day, YYYY-MM-DD"
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_activity",
+      "description": "Recorded study per kind and day for the last N days (1–28): the owner's study kinds, total minutes per kind (0 when none), the last day each kind was recorded, minutes per day, study goal titles with their state, and roadmap items marked done per roadmap.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "days"
+        ],
+        "properties": {
+          "days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 28
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_roadmaps",
+      "description": "Each roadmap shared with the assistant: items done and left, in progress, the next item, whether its revision is on, and items due for revision. With revision off nothing on it is ever due and Done starts no revision; with it on, Done starts revisions 3, 7 and 14 days later, which the owner marks.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {}
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_practice",
+      "description": "Practice problems: counts by confidence (Shaky, Okay, Solid), due for revision, and the last 10 attempts.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {}
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_jobs",
+      "description": "Active job applications (company, role, stage as the screen shows it, next action date, the interview formats of the loop) and upcoming interview rounds with their type, whether AI is allowed, and their prep items. Practise the formats of the next interviews first.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {}
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_patterns",
+      "description": "The owner’s patterns over the last 28 days: the three-hour window with the most recorded study, and recorded minutes as a share of planned per kind. Use them to plan realistic times and lengths.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {}
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_prep_docs",
+      "description": "The latest interview prep doc per application (up to three): company, role, the day it was written, its topics and its seven-day plan, each with the owner’s matching roadmap items and problems.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {}
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "find_problems",
+      "description": "Up to 8 of the owner's practice problems whose title contains the words, with their topic, difficulty and confidence.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Words from the title, such as \\"two sum\\""
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "find_items",
+      "description": "Up to 8 items of the owner's roadmaps whose title contains the words, with their roadmap, section and status. An item that follows Practice is marked by recording an attempt on its problem instead.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Words from the item title, such as \\"two pointers\\""
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "propose_blocks",
+      "description": "Propose up to 6 study goals for one day from today to six days ahead (a day in next week included). Nothing is added: the owner sees a card and only their press adds the goals; for next week not prepared yet, the press prepares it from the routines first. Read the day first (get_schedule). Each goal needs a reason from the records, such as \\"Technical: 0 min in 5 days\\". Never for this week's goals (the list on Goal): those you cannot set.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "day",
+          "blocks"
+        ],
+        "properties": {
+          "day": {
+            "type": "string",
+            "description": "YYYY-MM-DD, today to six days ahead"
+          },
+          "blocks": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "title",
+                "kind",
+                "start",
+                "end",
+                "reason"
+              ],
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "description": "Short, such as \\"Graphs: BFS practice\\""
+                },
+                "kind": {
+                  "type": "string",
+                  "description": "A study kind the owner uses, such as DSA or Technical"
+                },
+                "start": {
+                  "type": "string",
+                  "description": "HH:MM, 24-hour, local"
+                },
+                "end": {
+                  "type": "string",
+                  "description": "HH:MM, 24-hour, same day"
+                },
+                "reason": {
+                  "type": "string",
+                  "description": "One short line from the records"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "add_note",
+      "description": "Add a note to the owner’s notes on Home, in their own words. Use only when the owner asks to note or remember something for themselves.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "body"
+        ],
+        "properties": {
+          "body": {
+            "type": "string",
+            "description": "The note, as the owner said it (500 characters at most)"
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "add_block",
+      "description": "Add one goal to a day, in free time from today to this Sunday, 3 hours at most, starting later than now. Use only when the owner asks for that one goal; read the day first. A clash or a passed time is refused and nothing is added: then offer times with propose_blocks.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "day",
+          "title",
+          "kind",
+          "start",
+          "end"
+        ],
+        "properties": {
+          "day": {
+            "type": "string",
+            "description": "YYYY-MM-DD, today to this Sunday"
+          },
+          "title": {
+            "type": "string",
+            "description": "Short, such as \\"Graphs: BFS practice\\""
+          },
+          "kind": {
+            "type": "string",
+            "description": "A kind the owner uses, such as DSA or Technical"
+          },
+          "start": {
+            "type": "string",
+            "description": "HH:MM, 24-hour, local"
+          },
+          "end": {
+            "type": "string",
+            "description": "HH:MM, 24-hour, same day"
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "rest_today",
+      "description": "Mark today as a rest day: evening check-ins stop for today. Use only when the owner says they are resting today.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {}
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "move_block",
+      "description": "Card: move one study or job goal (by the id from get_today or get_schedule) to a free time from today to this Sunday. The owner presses Move goal.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "blockId",
+          "day",
+          "start",
+          "end"
+        ],
+        "properties": {
+          "blockId": {
+            "type": "string",
+            "description": "The goal id from a read"
+          },
+          "day": {
+            "type": "string",
+            "description": "YYYY-MM-DD, today to this Sunday"
+          },
+          "start": {
+            "type": "string",
+            "description": "HH:MM, 24-hour, local"
+          },
+          "end": {
+            "type": "string",
+            "description": "HH:MM, 24-hour, same day"
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "delete_block",
+      "description": "Card: remove one study or job goal (by the id from a read), with any recorded time on it. The owner presses Remove goal; Undo brings it back.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "blockId"
+        ],
+        "properties": {
+          "blockId": {
+            "type": "string",
+            "description": "The goal id from a read"
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "change_stage",
+      "description": "Card: change one application’s stage (by the applicationId from get_jobs). The owner presses Change stage.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "applicationId",
+          "stage"
+        ],
+        "properties": {
+          "applicationId": {
+            "type": "string",
+            "description": "The applicationId from get_jobs"
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "SAVED",
+              "APPLIED",
+              "RECRUITER_SCREEN",
+              "ASSESSMENT",
+              "TECHNICAL",
+              "SYSTEM_DESIGN",
+              "BEHAVIORAL",
+              "FINAL",
+              "OFFER",
+              "REJECTED",
+              "WITHDRAWN"
+            ]
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "log_attempt",
+      "description": "Card: a practice attempt the owner describes (problemId from find_problems or get_practice). The card asks how it went (on my own, with hints, needed the solution) and the owner's press records it; never say how it went for them. One card per problem. Attempts cannot be undone.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "problemId"
+        ],
+        "properties": {
+          "problemId": {
+            "type": "string",
+            "description": "The problemId from a read"
+          },
+          "minutes": {
+            "type": "integer",
+            "description": "Only if the owner said how long it took",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "write_review",
+      "description": "Card: a draft of a day’s review (today or earlier, without a review yet) from what the owner told you; they edit it on the card and press Save review.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "day",
+          "notes"
+        ],
+        "properties": {
+          "day": {
+            "type": "string",
+            "description": "YYYY-MM-DD, today or earlier"
+          },
+          "notes": {
+            "type": "string",
+            "description": "What happened, in the owner’s words, two or three sentences"
+          },
+          "blocker": {
+            "type": "string",
+            "description": "What got in the way, if they said"
+          },
+          "carryForward": {
+            "type": "string",
+            "description": "What carries to tomorrow, if they said"
+          },
+          "rating": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "mark_item",
+      "description": "Card: mark one roadmap item started or done (itemId from find_items). Not for an item that follows Practice. The owner presses Mark item.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "itemId",
+          "mark"
+        ],
+        "properties": {
+          "itemId": {
+            "type": "string"
+          },
+          "mark": {
+            "type": "string",
+            "enum": [
+              "start",
+              "done"
+            ]
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "add_application",
+      "description": "Card: add a job application the owner tells you about: company and role, saved or applied, and the day applied if they said. The owner presses Add application.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "company",
+          "role"
+        ],
+        "properties": {
+          "company": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "SAVED",
+              "APPLIED"
+            ]
+          },
+          "appliedOn": {
+            "type": "string",
+            "description": "YYYY-MM-DD, if they said"
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "add_round",
+      "description": "Card: add an interview round to an application (applicationId from get_jobs or the page), with its type, day and local start time, and the end if they said. The owner presses Add interview.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "applicationId",
+          "type",
+          "day",
+          "start"
+        ],
+        "properties": {
+          "applicationId": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "RECRUITER",
+              "ASSESSMENT",
+              "CODING",
+              "SYSTEM_DESIGN",
+              "BEHAVIORAL",
+              "HIRING_MANAGER",
+              "FINAL",
+              "AI_ASSISTED",
+              "CODE_REVIEW",
+              "DEBUGGING",
+              "PRACTICAL",
+              "OTHER"
+            ]
+          },
+          "day": {
+            "type": "string",
+            "description": "YYYY-MM-DD"
+          },
+          "start": {
+            "type": "string",
+            "description": "HH:MM, 24-hour, local"
+          },
+          "end": {
+            "type": "string",
+            "description": "HH:MM, if they said"
+          },
+          "title": {
+            "type": "string",
+            "description": "A short name, if they gave one"
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "set_goal",
+      "description": "Card: the Target the owner states (their big dated aim), with its date and role if they said. The owner presses Set target.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "targetDate": {
+            "type": "string",
+            "description": "YYYY-MM-DD, if they said"
+          },
+          "targetRole": {
+            "type": "string",
+            "description": "The role, if they said"
+          }
+        }
+      }
+    }
+  }
+]"
+`;

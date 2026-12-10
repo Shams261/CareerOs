@@ -36,7 +36,7 @@ export type Command = {
   ask?: string;
   /** Extra words that find it ("search", "week") without being shown. */
   keywords?: string;
-  /** Listed only when a typed word starts its verb ("grill"), so it never crowds Open. */
+  /** Listed only when a typed word starts its verb or a keyword ("quiz", "grill"), so it never crowds Open. */
   explicit?: boolean;
 };
 
@@ -65,7 +65,15 @@ export function score(command: Command, query: string): number | null {
   const typed = words(query);
   if (!typed.length) return command.explicit ? null : 0;
   const verb = words(command.verb);
-  if (command.explicit && !typed.some((w) => verb.some((v) => v.startsWith(w))))
+  // WI-162: an explicit command's keywords name it too ("grill" still finds Quiz me).
+  const named = [
+    ...verb,
+    ...words(command.explicit ? (command.keywords ?? '') : ''),
+  ];
+  if (
+    command.explicit &&
+    !typed.some((w) => named.some((v) => v.startsWith(w)))
+  )
     return null;
   const title = words(command.title);
   const all = [
@@ -131,7 +139,7 @@ export function askCommand(query: string): Command | null {
 
 /** The places in the navigation and the pages beside them, always available. */
 export const PLACES: Command[] = [
-  ['/rumi', 'Ask Rumi', 'assistant chat ai'],
+  ['/rumi', 'Rumi', 'ask assistant chat ai'],
   ['/today', 'Home', 'today day agenda goals'],
   ['/calendar', 'Goal', 'plan week target calendar routines'],
   ['/roadmap', 'Roadmap', 'study revision'],

@@ -52,7 +52,7 @@ export function WeekShortcuts({
   const grill = useGrill();
   const grillKey: Shortcut = {
     key: 'g',
-    label: 'Grill me on the open item',
+    label: 'Quiz me on the open item',
     press: 'row-grill',
   };
   return (

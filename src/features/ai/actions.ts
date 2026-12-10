@@ -54,7 +54,7 @@ export async function grillAction(
       '[study] grill failed',
       error instanceof Error ? error.name : 'Error',
     );
-    return { ok: false, message: 'Grill Me is unavailable right now.', budget };
+    return { ok: false, message: 'Quiz me is unavailable right now.', budget };
   }
 }
 
@@ -99,7 +99,7 @@ export async function aiEnabledAction(_s: ActionState, f: FormData) {
       create: { userId: user.id, enabled },
       update: { enabled },
     });
-    return enabled ? 'Grill Me is on.' : 'Grill Me is off.';
+    return enabled ? 'Quiz me is on.' : 'Quiz me is off.';
   });
 }
 /** Settings (WI-114): the owner's monthly AI limit, or none. */
@@ -120,7 +120,7 @@ export async function aiLimitAction(_s: ActionState, f: FormData) {
 export async function aiCheckAction(): Promise<ActionState> {
   return perform(async () => {
     const result = await checkAgain(await owner());
-    if (!result.ok) throw new Error(`${result.reason}. Grill Me stays off.`);
-    return 'The provider check passed. Grill Me is available.';
+    if (!result.ok) throw new Error(`${result.reason}. Quiz me stays off.`);
+    return 'The provider check passed. Quiz me is available.';
   });
 }

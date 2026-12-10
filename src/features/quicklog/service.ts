@@ -310,96 +310,106 @@ export async function quickAttempt(
   raw: unknown,
   now = new Date(),
 ) {
-  const input = z
-    .object({
-      problemId: z.string().min(1),
-      requestId: z.uuid(),
-      result: z.enum(['YES', 'PARTIAL', 'NO']),
-      blockId: z.string().optional(),
-      minutes: z.preprocess(
-        (v) => (v === '' || v == null ? undefined : v),
-        z.coerce.number().int().min(5).max(600).optional(),
-      ),
-    })
-    .parse(raw);
-  return locked(user.id, async (tx) => {
-    // A second press of the same submission returns the attempt already saved.
-    const prior = await tx.dsaAttempt.findUnique({
+  const input = quickAttemptInput.parse(raw);
+  return locked(user.id, (tx) => quickAttemptIn(tx, user, input, now));
+}
+const quickAttemptInput = z.object({
+  problemId: z.string().min(1),
+  requestId: z.uuid(),
+  result: z.enum(['YES', 'PARTIAL', 'NO']),
+  blockId: z.string().optional(),
+  minutes: z.preprocess(
+    (v) => (v === '' || v == null ? undefined : v),
+    z.coerce.number().int().min(5).max(600).optional(),
+  ),
+});
+/**
+ * The same, inside the caller's owner lock (WI-162: Rumi's attempt card applies it under the
+ * lock of its press).
+ */
+export async function quickAttemptIn(
+  tx: Prisma.TransactionClient,
+  user: ScheduleUser,
+  raw: unknown,
+  now: Date,
+) {
+  const input = quickAttemptInput.parse(raw);
+  // A second press of the same submission returns the attempt already saved.
+  const prior = await tx.dsaAttempt.findUnique({
+    where: {
+      userId_requestId: { userId: user.id, requestId: input.requestId },
+    },
+  });
+  if (prior) return prior;
+  const problem = await tx.dsaProblem.findFirst({
+    where: { id: input.problemId, userId: user.id },
+    select: { id: true, title: true },
+  });
+  if (!problem) throw new Error('Problem not found in your workspace.');
+  let duration: number | undefined;
+  let sessionId: string | undefined;
+  if (input.blockId) {
+    const block = await tx.timeBlock.findFirst({
       where: {
-        userId_requestId: { userId: user.id, requestId: input.requestId },
+        id: input.blockId,
+        dailyPlan: { userId: user.id },
+        dsaProblemId: problem.id,
       },
-    });
-    if (prior) return prior;
-    const problem = await tx.dsaProblem.findFirst({
-      where: { id: input.problemId, userId: user.id },
-      select: { id: true, title: true },
-    });
-    if (!problem) throw new Error('Problem not found in your workspace.');
-    let duration: number | undefined;
-    let sessionId: string | undefined;
-    if (input.blockId) {
-      const block = await tx.timeBlock.findFirst({
-        where: {
-          id: input.blockId,
-          dailyPlan: { userId: user.id },
-          dsaProblemId: problem.id,
-        },
-        select: {
-          sessions: {
-            where: { endedAt: { not: null } },
-            orderBy: { endedAt: 'desc' },
-            select: {
-              id: true,
-              startedAt: true,
-              endedAt: true,
-              _count: {
-                select: { dsaAttempts: { where: { problemId: problem.id } } },
-              },
+      select: {
+        sessions: {
+          where: { endedAt: { not: null } },
+          orderBy: { endedAt: 'desc' },
+          select: {
+            id: true,
+            startedAt: true,
+            endedAt: true,
+            _count: {
+              select: { dsaAttempts: { where: { problemId: problem.id } } },
             },
           },
         },
-      });
-      // A session is spent by the first attempt on this problem logged with it: a stale page
-      // saves the attempt alone, and the same minutes are never given to two attempts. An
-      // attempt on another problem never spends them (WI-154).
-      if (
-        block?.sessions.length &&
-        !block.sessions.some((s) => s._count.dsaAttempts)
-      ) {
-        const total = block.sessions.reduce(
-          (n, s) => n + minutesBetween(s.startedAt, s.endedAt!),
-          0,
-        );
-        duration = Math.min(1440, Math.max(1, total));
-        sessionId = block.sessions[0].id;
-      }
-    } else if (input.minutes) {
-      const past = await recordPast(
-        tx,
-        user,
-        {
-          title: problem.title,
-          category: 'DSA',
-          minutes: input.minutes,
-          target: `problem:${problem.id}`,
-        },
-        now,
+      },
+    });
+    // A session is spent by the first attempt on this problem logged with it: a stale page
+    // saves the attempt alone, and the same minutes are never given to two attempts. An
+    // attempt on another problem never spends them (WI-154).
+    if (
+      block?.sessions.length &&
+      !block.sessions.some((s) => s._count.dsaAttempts)
+    ) {
+      const total = block.sessions.reduce(
+        (n, s) => n + minutesBetween(s.startedAt, s.endedAt!),
+        0,
       );
-      duration = input.minutes;
-      sessionId = past.sessionId;
+      duration = Math.min(1440, Math.max(1, total));
+      sessionId = block.sessions[0].id;
     }
-    return recordAttemptIn(
+  } else if (input.minutes) {
+    const past = await recordPast(
       tx,
       user,
       {
-        problemId: problem.id,
-        requestId: input.requestId,
-        confidenceAfter: RESULT[input.result],
-        solvedIndependently: input.result,
-        durationMinutes: duration,
+        title: problem.title,
+        category: 'DSA',
+        minutes: input.minutes,
+        target: `problem:${problem.id}`,
       },
       now,
-      sessionId,
     );
-  });
+    duration = input.minutes;
+    sessionId = past.sessionId;
+  }
+  return recordAttemptIn(
+    tx,
+    user,
+    {
+      problemId: problem.id,
+      requestId: input.requestId,
+      confidenceAfter: RESULT[input.result],
+      solvedIndependently: input.result,
+      durationMinutes: duration,
+    },
+    now,
+    sessionId,
+  );
 }

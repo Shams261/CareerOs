@@ -7,11 +7,7 @@ import { quickAttemptAction } from '@/features/quicklog/actions';
 import { FORM_SUCCESS, ui } from '@/components/ui/classes';
 import { problemNotesAction } from './actions';
 
-const ANSWERS = [
-  ['YES', 'On my own'],
-  ['PARTIAL', 'With hints'],
-  ['NO', 'Needed the solution'],
-] as const;
+import { HOW_IT_WENT as ANSWERS } from './answers';
 const CARD =
   'mb-6 scroll-mt-24 rounded-xl border border-border bg-surface p-5 [box-shadow:var(--shadow-sm)] phone:p-4';
 /** A card's heading: 17px semibold, a little tight, as Home's and Goal's. */

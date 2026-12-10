@@ -5,7 +5,7 @@
  * planned time). Covered by tests/agent-plans.test.ts.
  */
 import { z } from 'zod';
-import { hhmm, localInstant } from '@/lib/time';
+import { hhmm, localInstant, weekdayDate } from '@/lib/time';
 import { shiftDay, weekDays } from '@/lib/day';
 import { categoryGroup } from '@/lib/categories';
 import { readActions, type WriteAction } from './write-domain';
@@ -14,7 +14,6 @@ import { cardViews, type CardView } from './request-domain';
 /** At most this many blocks in one proposal, and proposals in one answer. */
 export const PROPOSAL_BLOCKS = 6;
 export const PROPOSALS_PER_ANSWER = 2;
-export const SUGGESTIONS_PER_ANSWER = 1;
 /** Patterns read this many days back and need this much recorded time to say anything. */
 export const PATTERN_DAYS = 28;
 const PATTERN_MIN_MINUTES = 120;
@@ -41,12 +40,6 @@ export const proposeArgs = z
   })
   .strict();
 export type ProposeArgs = z.infer<typeof proposeArgs>;
-export const suggestArgs = z
-  .object({
-    text: z.string().trim().min(1).max(200),
-    reason: z.string().trim().min(1).max(160),
-  })
-  .strict();
 
 /**
  * What Rumi changes itself or by a move card stays in today to this week's Sunday, the days
@@ -101,6 +94,8 @@ export type Proposal = {
   blockIds?: string[];
   /** WI-116: the Monday of next week, when Add to plan prepares that week first. */
   prepares?: string;
+  /** WI-162: applied once, then undone (the card is open again). */
+  undone?: boolean;
 };
 export type Suggestion = {
   id: string;
@@ -172,6 +167,8 @@ const proposalSchema = z.object({
   status: z.enum(['shown', 'applied', 'dismissed']),
   blockIds: z.array(z.string()).optional(),
   prepares: z.string().optional(),
+  /** WI-162: applied once, then undone (the card is open again). */
+  undone: z.boolean().optional(),
 });
 const suggestionSchema = z.object({
   id: z.string(),
@@ -214,6 +211,71 @@ export function readMetadata(raw: unknown): {
     requests: cardViews(o),
   };
 }
+/**
+ * WI-162 (audit C): what became of an answer's cards and changes, as one line of data for the
+ * history sent to the model, or null when the answer made none. A state that changes later
+ * changes the line (one cache miss on the next turn).
+ */
+export function stateLine(raw: unknown): string | null {
+  const m = readMetadata(raw);
+  const quote = (t: string) => `"${t.replace(/\s+/g, ' ').slice(0, 60)}"`;
+  const was = (status: string, undone?: boolean) =>
+    status === 'applied'
+      ? 'applied'
+      : status === 'dismissed'
+        ? 'dismissed'
+        : undone
+          ? 'applied, then undone'
+          : 'not pressed';
+  const parts = [
+    ...m.proposals.map(
+      (p) => `plan card for ${weekdayDate(p.day)}: ${was(p.status, p.undone)}`,
+    ),
+    ...m.requests.map(
+      (c) =>
+        `${c.kind.replace(/_/g, ' ')} card ${quote(c.summary[0] ?? '')}: ${was(c.status, c.undone)}`,
+    ),
+    ...m.actions.map(
+      (a) =>
+        `${a.label.toLowerCase()} ${quote(a.detail)}: ${a.status === 'undone' ? 'done, then undone' : 'done'}`,
+    ),
+    ...m.suggestions.map((s) => `suggestion ${quote(s.text)}: ${s.status}`),
+  ];
+  return parts.length ? `[what became of this: ${parts.join('; ')}]` : null;
+}
+/** WI-162: whether an answer was cut before it finished (`metadata.cut`). */
+/** WI-162: an answer whose card still waits for the owner's press (neither applied nor dismissed). */
+export const hasOpenCard = (raw: unknown) => {
+  const m = readMetadata(raw);
+  return [...m.proposals, ...m.requests].some((c) => c.status === 'shown');
+};
+export const readCut = (raw: unknown) =>
+  !!raw &&
+  typeof raw === 'object' &&
+  (raw as Record<string, unknown>).cut === true;
+/**
+ * One stored message as the chat draws it (WI-162: one shape for the page and the drawer):
+ * its text, its cards and changes, its reads, and whether it was cut or stopped.
+ */
+export const messageView = (m: {
+  id: string;
+  role: 'USER' | 'ASSISTANT';
+  content: string;
+  metadata: unknown;
+}) => ({
+  id: m.id,
+  role: m.role,
+  content: m.content,
+  ...readMetadata(m.metadata),
+  tools: readTools(m.metadata),
+  cut: readCut(m.metadata),
+  stopped: readStopped(m.metadata),
+});
+/** WI-162 (audit U): the owner pressed Stop on this answer. */
+export const readStopped = (raw: unknown) =>
+  !!raw &&
+  typeof raw === 'object' &&
+  (raw as Record<string, unknown>).stopped === true;
 /** The ids an answer's reads returned (WI-102), for the answers after it. */
 export function readSeen(raw: unknown): string[] {
   const seen =
@@ -224,6 +286,15 @@ export function readSeen(raw: unknown): string[] {
     (t): t is string => typeof t === 'string' && t.length <= 60,
   );
 }
+
+/**
+ * WI-162 (audit M): an answer that was given the streak facts and read the day or the plan
+ * carried them; the conversation is not given them again.
+ */
+export const carriedStreak = (tools: readonly string[]) =>
+  tools.some((t) =>
+    ['get_today', 'get_schedule', 'propose_blocks'].includes(t),
+  );
 
 /** The tool names an answer used, from its stored metadata, for its "Read:" line (WI-055). */
 export function readTools(raw: unknown): string[] {

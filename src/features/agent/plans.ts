@@ -29,10 +29,11 @@ import {
   takenLabel,
   type ProposeArgs,
   type Proposal,
-  type Suggestion,
 } from './plan-domain';
 import { addable } from '@/features/agent/card-rules';
+import { patchAnswer } from './metadata';
 import { studyKinds } from './tools';
+import { addGoalsLabel } from './words';
 
 type Tx = Prisma.TransactionClient;
 
@@ -175,6 +176,11 @@ export async function proposeBlocks(
     status: 'shown',
     ...(prepares ? { prepares } : {}),
   };
+  // WI-162 (audit I): the button's own words, so Rumi names the one the owner sees.
+  const button = addGoalsLabel(
+    blocks.filter((b) => !b.conflict).length,
+    !!prepares,
+  );
   return {
     proposal,
     result: {
@@ -182,25 +188,18 @@ export async function proposeBlocks(
       day: args.day,
       ...(prepares
         ? {
-            preparesWeek: `${prepares}: Add to plan prepares this week from the routines first`,
+            preparesWeek: `${prepares}: ${button} prepares this week from the routines first`,
           }
         : {}),
-      blocks: blocks.map((b) => ({
+      goals: blocks.map((b) => ({
         title: b.title,
         time: `${b.start}–${b.end}`,
         ...(b.conflict ? { wontBeAdded: b.conflict } : { ok: true }),
       })),
-      note: 'Shown to the owner as a card. Nothing is added until they press Add to plan.',
+      note: `Shown to the owner as a card. Nothing is added until they press ${button}.`,
     },
   };
 }
-
-export const newSuggestion = (text: string, reason: string): Suggestion => ({
-  id: randomUUID(),
-  text,
-  reason,
-  status: 'shown',
-});
 
 /** Loads one of the owner's answers and its cards, for a change under the lock. */
 async function answerOf(tx: Tx, user: ScheduleUser, messageId: string) {
@@ -214,16 +213,11 @@ async function answerOf(tx: Tx, user: ScheduleUser, messageId: string) {
       ? (message.metadata as Record<string, unknown>)
       : {};
   const meta = readMetadata(base);
+  // Only the plans and suggestions are written back (WI-162, `patchAnswer`).
   const save = () =>
-    tx.agentMessage.update({
-      where: { id: message.id },
-      data: {
-        metadata: {
-          ...base,
-          proposals: meta.proposals,
-          suggestions: meta.suggestions,
-        } as Prisma.InputJsonValue,
-      },
+    patchAnswer(tx, user, message.id, {
+      proposals: meta.proposals,
+      suggestions: meta.suggestions,
     });
   return { meta, save };
 }
@@ -296,6 +290,7 @@ export async function applyProposal(
       ids.push(saved.id);
     }
     p.status = 'applied';
+    delete p.undone;
     p.blockIds = ids;
     await save();
     return { day: p.day, ids };
@@ -316,7 +311,7 @@ export async function dismissProposal(
   });
 }
 
-/** After Undo cancelled the added blocks, the card offers Add to plan again. */
+/** After Undo cancelled the added goals, the card offers its Add again. */
 export async function reopenProposal(
   user: ScheduleUser,
   messageId: string,
@@ -327,6 +322,7 @@ export async function reopenProposal(
     const p = meta.proposals.find((x) => x.id === proposalId);
     if (!p || p.status !== 'applied') return;
     p.status = 'shown';
+    p.undone = true;
     delete p.blockIds;
     await save();
   });

@@ -36,6 +36,12 @@ export const LIMIT_CHOICES: readonly MonthlyLimit[] = [
 const LIMIT_RANGE = { min: 100_000, max: 1_000_000_000 } as const;
 export const RATE = { hour: 20, day: 60 } as const;
 export const TIMEOUT_MS = 20_000;
+/**
+ * WI-162 (audit A, ARCH-2): a streamed answer has three clocks instead of one: to its first
+ * chunk, between two chunks, and in all. Render keeps a response open far longer than the
+ * total (its HTTP limit is 100 minutes). Tests shorten them; nothing else changes them.
+ */
+export const STREAM_CLOCKS = { first: 20_000, idle: 10_000, total: 90_000 };
 /** A provider check older than this is repeated before the next request. */
 export const CHECK_MAX_AGE_MS = 36 * 3600_000;
 

@@ -33,7 +33,7 @@ export function AiSettings({ state, zone }: { state: State; zone: string }) {
   if (!state.configured)
     return (
       <p>
-        Grill Me needs an OpenRouter key on the server (OPENROUTER_API_KEY).
+        Quiz me needs an OpenRouter key on the server (OPENROUTER_API_KEY).
         Without it, no AI control appears anywhere.
       </p>
     );
@@ -55,18 +55,18 @@ export function AiSettings({ state, zone }: { state: State; zone: string }) {
       </p>
       {state.blocked && (
         <p className={FORM_MESSAGE} data-ui="form-message" role="status">
-          Grill Me is off: {state.blocked}. It stays off until a check passes.
+          Quiz me is off: {state.blocked}. It stays off until a check passes.
         </p>
       )}
       <LimitForm limit={state.limit} />
-      <ActionForm action={aiEnabledAction} label="Grill Me switch">
+      <ActionForm action={aiEnabledAction} label="Quiz me switch">
         <label className={CHECK} data-ui="check">
           <input
             type="checkbox"
             name="enabled"
             defaultChecked={state.enabled}
           />
-          Offer Grill me on roadmap items
+          Offer Quiz me on roadmap items
         </label>
         <Button variant="secondary" size="small">
           Save

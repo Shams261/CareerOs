@@ -278,7 +278,9 @@ export async function searchCommands(
       out.push({
         id: `grill:${i.id}`,
         group: 'Roadmap',
-        verb: 'Grill me',
+        verb: 'Quiz me',
+        // Its old name still finds it (WI-162).
+        keywords: 'grill',
         title: i.title,
         meta,
         href,

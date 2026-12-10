@@ -4,6 +4,7 @@ import { forgetAll } from '@/server/memo';
 import { syncSoon } from '@/features/calendar/background';
 import type { ScheduleUser } from '@/server/lock';
 import type { WriteAction } from './write-domain';
+import { refreshFor } from './registry';
 
 /**
  * After an answer that changed something (WI-102): the snapshots go, a new block reaches the
@@ -13,5 +14,7 @@ export function afterWrites(user: ScheduleUser, actions: WriteAction[]) {
   if (!actions.length) return;
   forgetAll();
   if (actions.some((a) => a.tool === 'add_block')) syncSoon(user);
-  for (const path of ['/today', '/calendar']) revalidatePath(path);
+  // The pages each tool declares in the registry (WI-162).
+  for (const path of refreshFor(actions.map((a) => a.tool)))
+    revalidatePath(path);
 }

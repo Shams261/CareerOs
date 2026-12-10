@@ -56,9 +56,10 @@ describe('areas', () => {
     expect(hrefShown(null, NEITHER)).toBe(true);
   });
   it('names in Rumi’s line only what it reads', () => {
-    expect(rumiReads(ALL_AREAS)).toBe('schedule, study, practice and jobs');
-    expect(rumiReads(NO_PRACTICE)).toBe('schedule, study and jobs');
-    expect(rumiReads(NEITHER)).toBe('schedule and study');
+    // WI-162 (audit I): the screen's word, "goals", on purpose instead of "schedule".
+    expect(rumiReads(ALL_AREAS)).toBe('goals, study, practice and jobs');
+    expect(rumiReads(NO_PRACTICE)).toBe('goals, study and jobs');
+    expect(rumiReads(NEITHER)).toBe('goals and study');
   });
   it('leaves the bell’s reminders of an area that is off', () => {
     expect(hiddenNotificationTypes(ALL_AREAS)).toEqual([]);
@@ -333,7 +334,10 @@ describe('Rumi per area', () => {
     expect(prompt).not.toMatch(/log_attempt|find_problems|practice problems/);
     expect(prompt).not.toMatch(/one problem or lesson/);
     expect(prompt).toMatch(/one goal done/);
-    expect(prompt).toMatch(/Today, Plan, Roadmap, Jobs\)/);
+    // WI-162 (audit I), on purpose: the pages by the menu's names.
+    expect(prompt).toMatch(
+      /The pages are Home, Goal, Progress, Roadmap, Jobs and Settings\./,
+    );
     // Jobs is still on: the engineer preparing for interviews stays.
     expect(prompt).toMatch(/software engineer preparing for interviews/);
     expect(
@@ -355,7 +359,9 @@ describe('Rumi per area', () => {
     expect(prompt).not.toMatch(
       /get_jobs|get_prep_docs|change_stage|add_application|add_round|Prepare with Rumi/,
     );
-    expect(prompt).toMatch(/Today, Plan, Roadmap, Practice\)/);
+    expect(prompt).toMatch(
+      /The pages are Home, Goal, Practice, Progress, Roadmap and Settings\./,
+    );
     expect(prompt).toMatch(/log_attempt/);
   });
   it('with both off the prompt is neutral: no engineer, no interviews', () => {
@@ -363,24 +369,25 @@ describe('Rumi per area', () => {
     expect(prompt).not.toMatch(/software engineer|interview/i);
     expect(prompt).not.toMatch(/\bjobs?\b|Practice/);
     expect(prompt).toMatch(/one person working towards their own goals/);
+    // WI-162 (audit I), on purpose: the cards are one list from the registry.
     expect(prompt).toMatch(
-      /call move_block, delete_block or write_review, at most/,
+      /applies: move_block \([^)]*\), delete_block \([^)]*\), write_review \([^)]*\), mark_item \([^)]*\) and set_goal \([^)]*\)\./,
     );
-    expect(prompt).toMatch(/Likewise mark_item .* and set_goal make cards/);
   });
   it('with both on the prompt keeps its lines as before', () => {
     const prompt = systemPrompt(base);
     expect(prompt).toBe(systemPrompt({ ...base, areas: ALL_AREAS }));
+    // WI-162 (audit I), on purpose: the cards are one list from the registry, in its order,
+    // and a goal is named as the screen names it.
     expect(prompt).toMatch(
-      /call move_block, delete_block, change_stage, log_attempt or write_review, at most/,
+      /applies: move_block \([^)]*\), delete_block \([^)]*\), change_stage \([^)]*\), log_attempt \([^)]*\), write_review/,
     );
     expect(prompt).toMatch(
-      /for moving or deleting a study or job block, changing an application's stage, recording a practice attempt the owner describes, or drafting a day's review,/,
+      /Name a goal, application, round, problem or roadmap item only by an id/,
     );
     expect(prompt).toMatch(
-      /Name a block, application, round, problem or roadmap item only by an id/,
+      /The pages are Home, Goal, Practice, Progress, Roadmap, Jobs and Settings\./,
     );
-    expect(prompt).toMatch(/Today, Plan, Roadmap, Practice, Jobs\)/);
   });
   it('refuses a call to a tool of an area that is off', () => {
     const call = (name: string) => ({

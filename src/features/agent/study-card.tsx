@@ -4,7 +4,8 @@ import { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { AGENT_NAME } from './constants';
 import { RumiMark } from './mark';
-import type { StudyRequest } from '@/lib/rumi';
+import { quizHeading, type StudyRequest } from '@/lib/rumi';
+import { shownTitle } from '@/lib/item-href';
 import { buttonProps } from '@/components/ui/button-class';
 
 // Loaded when a chip asks for them, so the drawer on every page stays light.
@@ -33,8 +34,8 @@ export function StudyCard({
   }, [study]);
   const title =
     study.kind === 'grill'
-      ? `Grill me · ${study.item.title}`
-      : `Read it to me · ${study.item.title}`;
+      ? quizHeading(shownTitle(study.item.title))
+      : `Read it to me · ${shownTitle(study.item.title)}`;
   return (
     <section
       ref={box}

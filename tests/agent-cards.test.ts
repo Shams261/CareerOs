@@ -389,50 +389,52 @@ describe.skipIf(!url)('Rumi’s cards (WI-103, PostgreSQL)', () => {
         difficulty: 'EASY',
       },
     });
+    // WI-162 (audit E): changed on purpose. Two calls for one problem make one card; the card
+    // never carries a guessed result (the old confidence and solved are not kept); the owner's
+    // press of "How did it go?" is the attempt, through Practice's quick attempt.
     const { id, cards, results } = await ask([
       { tools: [{ name: 'find_problems', args: { text: 'two sum' } }] },
       {
         tools: [
           {
             name: 'log_attempt',
-            args: { problemId: p.id, confidence: 'shaky', solved: 'yes' },
+            args: { problemId: p.id, minutes: 25 },
           },
           {
             name: 'log_attempt',
-            args: {
-              problemId: p.id,
-              confidence: 'solid',
-              solved: 'yes',
-              minutes: 25,
-            },
+            args: { problemId: p.id, confidence: 'solid', solved: 'yes' },
           },
         ],
       },
       { content: 'Card.' },
     ]);
-    expect(results[1].error).toMatch(/okay or solid/);
+    expect(cards).toHaveLength(1);
+    expect(results[2].error).toMatch(/one card per problem/);
+    expect(cards[0].args).toEqual({ problemId: p.id, minutes: 25 });
     expect(cards[0].summary).toEqual([
       'Two Sum · easy · Arrays ' + topic.name.slice(7),
-      'Solved on my own · Solid · 25 min',
-      'Attempts stay as recorded: there is no Undo.',
+      '25 min',
+      'How did it go? Your press records the attempt.',
     ]);
-    expect(await applyRequest(user, id, cards[0].id, now)).toEqual({
-      kind: 'log_attempt',
-      undo: false,
-    });
+    // Without the owner's answer nothing is recorded.
+    await expect(applyRequest(user, id, cards[0].id, now)).rejects.toThrow(
+      /Choose how it went/,
+    );
+    expect(
+      await applyRequest(user, id, cards[0].id, now, { result: 'PARTIAL' }),
+    ).toEqual({ kind: 'log_attempt', undo: false });
     const attempts = await prisma.dsaAttempt.findMany({
       where: { userId: user.id },
     });
     expect(attempts).toHaveLength(1);
     expect(attempts[0]).toMatchObject({
-      confidenceAfter: 'GREEN',
-      solvedIndependently: 'YES',
+      confidenceAfter: 'YELLOW',
+      solvedIndependently: 'PARTIAL',
       durationMinutes: 25,
-      notes: '',
     });
-    await expect(applyRequest(user, id, cards[0].id, now)).rejects.toThrow(
-      /already applied/,
-    );
+    await expect(
+      applyRequest(user, id, cards[0].id, now, { result: 'YES' }),
+    ).rejects.toThrow(/already applied/);
     expect(await prisma.dsaAttempt.count({ where: { userId: user.id } })).toBe(
       1,
     );

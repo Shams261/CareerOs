@@ -82,10 +82,13 @@ export const hiddenNotificationTypes = (a: Areas) => [
   ...(a.jobs ? [] : ['INTERVIEW' as const, 'JOB_FOLLOW_UP' as const]),
 ];
 
-/** What Rumi reads, naming only the areas that are on: "schedule, study, practice and jobs". */
+/**
+ * What Rumi reads, naming only the areas that are on: "goals, study, practice and jobs" (the
+ * screen's word since WI-162, never "schedule").
+ */
 export const rumiReads = (a: Areas) => {
   const parts = [
-    'schedule',
+    'goals',
     'study',
     ...(a.practice ? ['practice'] : []),
     ...(a.jobs ? ['jobs'] : []),

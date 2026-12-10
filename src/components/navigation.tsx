@@ -31,7 +31,8 @@ const items = [
   ['/progress', 'Progress', TrendingUp],
   ['/roadmap', 'Roadmap', Route],
   ['/jobs', 'Jobs', Briefcase],
-  ['/rumi', 'Ask Rumi', RumiNavMark],
+  // WI-162 (audit F): the menu says Rumi; "Ask Rumi" stays the words of a hand-over.
+  ['/rumi', 'Rumi', RumiNavMark],
   ['/settings', 'Settings', Settings],
 ] as const;
 /**

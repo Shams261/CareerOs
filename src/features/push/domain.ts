@@ -46,6 +46,9 @@ export const LOCK_SCREEN_TEXT: Record<string, string> = {
   STUDY_BLOCK: 'A study goal has started. Open Silsila to begin or move it.',
   // WI-101: Rumi's afternoon line; the line itself stays in the app.
   STUDY_MIDDAY: 'Rumi has a line for the afternoon.',
+  // WI-162: the owner's own reminder. Its lock-screen line is the owner's words (ADR-042); this
+  // general line is only the fallback when those words cannot be read.
+  REMINDER: 'You asked to be reminded.',
 };
 /**
  * Rumi's reminders (WI-150) bring their own lock-screen line: times, the streak and a

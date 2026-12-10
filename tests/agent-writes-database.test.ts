@@ -252,7 +252,9 @@ describe.skipIf(!url)('Rumi’s small writes (WI-102, PostgreSQL)', () => {
       tool: 'add_block',
       label: 'Goal added',
       detail: 'Wed 4 Nov · 19:00–20:00 · Graphs · DSA',
-      undo: { kind: 'cancel-block' },
+      // WI-162 (audit J): changed on purpose. Undo removes the goal Rumi added (while nobody
+      // touched it) instead of leaving a cancelled row on Home.
+      undo: { kind: 'remove-added-block' },
     });
     const added = await prisma.timeBlock.findMany({
       where: { dailyPlan: { userId: user.id }, title: 'Graphs' },

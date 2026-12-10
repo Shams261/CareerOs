@@ -13,23 +13,36 @@ import { isTestNamed } from '@/lib/test-data';
 import { shiftDay } from '@/lib/day';
 import type { ScheduleUser } from '@/server/lock';
 import { blockResolution, resolutionText } from '@/features/schedule/row';
-import { categoryGroup } from '@/lib/categories';
-import { closedStages } from '@/features/jobs/domain';
+import { categoryGroup, categoryKey } from '@/lib/categories';
+import { DSA_ROADMAP_KEY } from '@/lib/item-href';
+import { areasOf, type AreaFlags, type Areas } from '@/features/areas/domain';
+import { closedStages, stageWords } from '@/features/jobs/domain';
+import { confidenceWord } from '@/features/dsa/words';
 import { DEFAULT_NUDGES } from '@/features/nudges/domain';
 import { PATTERN_DAYS, patterns } from './plan-domain';
 import { latestPrepDocs } from '@/features/prep/service';
+import { goalVisible, titleVisible } from './domain';
 import {
   ACTIVITY_DAYS,
   SCHEDULE_SPAN,
-  goalVisible,
-  titleVisible,
   type ToolName,
-} from './domain';
+  type ToolsOf,
+} from './registry';
 import { FIND_LIMIT } from './write-domain';
 import { revisionIsDue } from '@/features/dsa/domain';
 import { revisionState } from '@/features/roadmap/domain';
 
 const label = (d: Date) => d.toISOString().slice(0, 10);
+/** The owner with their areas (WI-153); a reader leaves out what an area that is off holds. */
+type Reader = ScheduleUser & Partial<AreaFlags>;
+const areasFor = (user: Reader) => areasOf(user as AreaFlags);
+/** WI-162 (audit K): an interview's or a job search's goal, which Jobs being off hides. */
+const jobGoal = (b: { category: string; interviewRoundId: string | null }) =>
+  !!b.interviewRoundId ||
+  ['JOB_SEARCH', 'INTERVIEW'].includes(categoryKey(b.category));
+/** WI-162 (audit K): Practice's DSA curriculum roadmap is left out while Practice is off. */
+const roadmapShown = (a: Areas) =>
+  a.practice ? {} : { OR: [{ key: null }, { key: { not: DSA_ROADMAP_KEY } }] };
 const span = (s: Date, e: Date, zone: string) =>
   `${hhmm(s, zone)}–${hhmm(e, zone)}`;
 
@@ -72,9 +85,19 @@ export async function studyKinds(userId: string) {
  * One block as sent: study and job blocks and the owner's own goals with kind, title and
  * state (`goalVisible`); the rest only "busy".
  */
-function blockOut(b: Block, now: Date, zone: string, study: string[]) {
+function blockOut(
+  b: Block,
+  now: Date,
+  zone: string,
+  study: string[],
+  areas: Areas,
+) {
   const time = span(b.plannedStart, b.plannedEnd, zone);
-  if (!goalVisible(b, study) || isTestNamed(b.title))
+  if (
+    !goalVisible(b, study) ||
+    isTestNamed(b.title) ||
+    (!areas.jobs && jobGoal(b))
+  )
     return { time, busy: true };
   const recorded = b.sessions.reduce(
     (n, s) => n + minutes(s.startedAt, s.endedAt ?? now),
@@ -93,7 +116,7 @@ function blockOut(b: Block, now: Date, zone: string, study: string[]) {
 const byStart = (a: Block, b: Block) => +a.plannedStart - +b.plannedStart;
 const live = (b: Block) => b.status !== 'CANCELLED';
 
-async function getToday(user: ScheduleUser, now: Date) {
+async function getToday(user: Reader, now: Date) {
   const today = dayKey(now, user.timezone);
   const [plan, running, study] = await Promise.all([
     db().dailyPlan.findUnique({
@@ -116,7 +139,10 @@ async function getToday(user: ScheduleUser, now: Date) {
     time: hhmm(now, user.timezone),
     restDay: !!plan?.restAt,
     closed: !!plan?.reviewedAt,
-    blocks: blocks.map((b) => blockOut(b, now, user.timezone, study)),
+    // WI-162 (audit I): a planned block is a goal on screen, so in what Rumi reads too.
+    goals: blocks.map((b) =>
+      blockOut(b, now, user.timezone, study, areasFor(user)),
+    ),
     running: running
       ? {
           kind: categoryGroup(running.category),
@@ -128,7 +154,7 @@ async function getToday(user: ScheduleUser, now: Date) {
 }
 
 async function getSchedule(
-  user: ScheduleUser,
+  user: Reader,
   now: Date,
   { from, to }: { from: string; to: string },
 ) {
@@ -159,13 +185,13 @@ async function getSchedule(
     const day = label(b.dailyPlan.date);
     days.set(day, [
       ...(days.get(day) ?? []),
-      blockOut(b, now, user.timezone, study),
+      blockOut(b, now, user.timezone, study, areasFor(user)),
     ]);
   }
   return {
     from,
     to,
-    days: [...days].map(([day, list]) => ({ day, blocks: list })),
+    days: [...days].map(([day, list]) => ({ day, goals: list })),
   };
 }
 
@@ -198,7 +224,11 @@ async function getActivity(
         userId: user.id,
         status: 'DONE',
         completedAt: { gte: start, lte: now },
-        roadmap: { studyAi: true, archivedAt: null },
+        roadmap: {
+          studyAi: true,
+          archivedAt: null,
+          ...roadmapShown(areasFor(user)),
+        },
       },
       select: {
         title: true,
@@ -211,13 +241,13 @@ async function getActivity(
   type Day = {
     day: string;
     minutes: Record<string, number>;
-    studyBlocks: { title: string; kind: string; state: string }[];
+    studyGoals: { title: string; kind: string; state: string }[];
     roadmapDone: Record<string, number>;
   };
   const out = new Map<string, Day>();
   const at = (day: string) => {
     if (!out.has(day))
-      out.set(day, { day, minutes: {}, studyBlocks: [], roadmapDone: {} });
+      out.set(day, { day, minutes: {}, studyGoals: [], roadmapDone: {} });
     return out.get(day)!;
   };
   // Every study kind is named, at 0 when nothing was recorded, so Rumi can name a gap ("no
@@ -240,8 +270,13 @@ async function getActivity(
       lastRecorded[kind] = day;
   }
   for (const b of blocks) {
-    if (!titleVisible(b.category, study) || isTestNamed(b.title)) continue;
-    at(label(b.dailyPlan.date)).studyBlocks.push({
+    if (
+      !titleVisible(b.category, study) ||
+      isTestNamed(b.title) ||
+      (!areasFor(user).jobs && jobGoal(b))
+    )
+      continue;
+    at(label(b.dailyPlan.date)).studyGoals.push({
       title: b.title,
       kind: categoryGroup(b.category),
       state: resolutionText[blockResolution(b, now)],
@@ -265,10 +300,14 @@ async function getActivity(
   };
 }
 
-async function getRoadmaps(user: ScheduleUser, now: Date) {
+async function getRoadmaps(user: Reader, now: Date) {
   const today = dayKey(now, user.timezone);
   const roadmaps = await db().roadmap.findMany({
-    where: { userId: user.id, archivedAt: null },
+    where: {
+      userId: user.id,
+      archivedAt: null,
+      ...roadmapShown(areasFor(user)),
+    },
     orderBy: { ordering: 'asc' },
     select: {
       title: true,
@@ -313,6 +352,8 @@ async function getRoadmaps(user: ScheduleUser, now: Date) {
         .sort((a, b) => +a.nextRevisionAt! - +b.nextRevisionAt!);
       return {
         title: r.title,
+        // WI-162 (audit I): off, nothing on it is due and Done starts no revision (ADR-040).
+        revision: r.revisionOn || r.key === DSA_ROADMAP_KEY ? 'on' : 'off',
         // WI-147: the DSA curriculum's lessons and problems are on the Practice page.
         ...(r.surface === 'PRACTICE' ? { shownOn: 'Practice page' } : {}),
         done: items.filter((i) => i.status === 'DONE').length,
@@ -391,10 +432,11 @@ async function getPractice(user: ScheduleUser, now: Date) {
       advanced: phase('ADVANCED'),
       notClassified: mine.filter((p) => !p.phase).length,
     },
+    // WI-162 (audit I): the words the screen shows, never the stored colours.
     confidence: {
-      red: count('RED'),
-      yellow: count('YELLOW'),
-      green: count('GREEN'),
+      shaky: count('RED'),
+      okay: count('YELLOW'),
+      solid: count('GREEN'),
     },
     // Practice's one rule for due (ADR-038).
     dueForRevision: mine.filter((p) => revisionIsDue(p, today)).length,
@@ -407,7 +449,7 @@ async function getPractice(user: ScheduleUser, now: Date) {
         problem: a.problem.title,
         difficulty: a.problem.difficulty.toLowerCase(),
         topic: a.problem.topic.name,
-        confidence: a.confidenceAfter.toLowerCase(),
+        confidence: confidenceWord(a.confidenceAfter),
         solved: a.solvedIndependently.toLowerCase().replace(/_/g, ' '),
         ...(a.durationMinutes ? { minutes: a.durationMinutes } : {}),
       })),
@@ -452,7 +494,8 @@ async function getJobs(user: ScheduleUser, now: Date) {
         applicationId: a.id,
         company: a.company,
         role: a.role,
-        stage: a.stage.toLowerCase().replace(/_/g, ' '),
+        // The five stages the screen shows (WI-161).
+        stage: stageWords(a.stage),
         ...(a.appliedAt ? { appliedOn: label(a.appliedAt) } : {}),
         ...(a.nextActionDate
           ? {
@@ -529,12 +572,16 @@ export async function getPatterns(user: ScheduleUser, now: Date) {
  * `find_items` (WI-118): up to eight items of the owner's Study AI roadmaps whose title holds
  * every word, with their id, so a card can mark one. Item notes are never read.
  */
-async function findItems(user: ScheduleUser, { text }: { text: string }) {
+async function findItems(user: Reader, { text }: { text: string }) {
   const words = text.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 5);
   const rows = await db().roadmapItem.findMany({
     where: {
       userId: user.id,
-      roadmap: { studyAi: true, archivedAt: null },
+      roadmap: {
+        studyAi: true,
+        archivedAt: null,
+        ...roadmapShown(areasFor(user)),
+      },
       AND: words.map((w) => ({
         title: { contains: w, mode: 'insensitive' as const },
       })),
@@ -602,7 +649,7 @@ async function findProblems(user: ScheduleUser, { text }: { text: string }) {
         difficulty: p.difficulty.toLowerCase(),
         ...(p.attemptsCount
           ? {
-              confidence: p.confidence.toLowerCase(),
+              confidence: confidenceWord(p.confidence),
               attempts: p.attemptsCount,
             }
           : { attempts: 0 }),
@@ -611,36 +658,38 @@ async function findProblems(user: ScheduleUser, { text }: { text: string }) {
   };
 }
 
+/**
+ * The readers, one per read tool the registry declares (WI-162): a read the registry adds
+ * without a reader here does not compile.
+ */
+const READERS: Record<
+  ToolsOf<'read'>,
+  (user: Reader, args: Record<string, unknown>, now: Date) => Promise<unknown>
+> = {
+  get_today: (user, _args, now) => getToday(user, now),
+  get_schedule: (user, args, now) =>
+    getSchedule(user, now, args as { from: string; to: string }),
+  get_activity: (user, args, now) =>
+    getActivity(user, now, args as { days: number }),
+  get_roadmaps: (user, _args, now) => getRoadmaps(user, now),
+  get_practice: (user, _args, now) => getPractice(user, now),
+  get_jobs: (user, _args, now) => getJobs(user, now),
+  get_patterns: (user, _args, now) => getPatterns(user, now),
+  get_prep_docs: (user) => latestPrepDocs(user),
+  find_problems: (user, args) => findProblems(user, args as { text: string }),
+  find_items: (user, args) => findItems(user, args as { text: string }),
+};
+
 /** Runs one validated tool for the signed-in owner. */
 export function runTool(
-  user: ScheduleUser,
+  user: Reader,
   name: ToolName,
   args: Record<string, unknown>,
   now: Date,
 ): Promise<unknown> {
-  switch (name) {
-    case 'get_today':
-      return getToday(user, now);
-    case 'get_schedule':
-      return getSchedule(user, now, args as { from: string; to: string });
-    case 'get_activity':
-      return getActivity(user, now, args as { days: number });
-    case 'get_roadmaps':
-      return getRoadmaps(user, now);
-    case 'get_practice':
-      return getPractice(user, now);
-    case 'get_jobs':
-      return getJobs(user, now);
-    case 'get_patterns':
-      return getPatterns(user, now);
-    case 'get_prep_docs':
-      return latestPrepDocs(user);
-    case 'find_problems':
-      return findProblems(user, args as { text: string });
-    case 'find_items':
-      return findItems(user, args as { text: string });
-    default:
-      // Cards and writes, not reads: the message loop handles them (WI-041, WI-102, WI-103).
-      return Promise.resolve({ error: 'Not a read tool.' });
-  }
+  const read = READERS[name as ToolsOf<'read'>];
+  // Cards and writes, not reads: the message loop handles them (WI-041, WI-102, WI-103).
+  return read
+    ? read(user, args, now)
+    : Promise.resolve({ error: 'Not a read tool.' });
 }

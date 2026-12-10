@@ -571,14 +571,14 @@ test('Rumi proposes tomorrow, the plan is added and undone', async ({
 }) => {
   await page.goto('/rumi');
   await page
-    .getByPlaceholder('Ask Rumi about your week, roadmap or interviews')
+    .getByPlaceholder('Ask Rumi', { exact: true })
     .fill('kal ka plan bana do');
   await page.getByRole('button', { name: 'Send' }).click();
-  const card = page.getByRole('group', { name: /^Plan for / });
+  const card = page.getByRole('group', { name: /^Goals for / });
   await expect(card).toBeVisible({ timeout: 20_000 });
   // WI-116: on a Sunday tomorrow is in next week, and the card prepares that week first.
   await card
-    .getByRole('button', { name: /to plan$|^Prepare the week and add/ })
+    .getByRole('button', { name: /^Add \d+ goals?$|^Prepare the week and add/ })
     .click();
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(
@@ -595,7 +595,7 @@ test('Rumi adds a note at once and Undo takes it back', async ({ page }) => {
       .then((t) => t.includes('call the recruiter on friday'));
   await page.goto('/rumi');
   await page
-    .getByPlaceholder('Ask Rumi about your week, roadmap or interviews')
+    .getByPlaceholder('Ask Rumi', { exact: true })
     .fill('note: call the recruiter on Friday');
   await page.getByRole('button', { name: 'Send' }).click();
   const changes = page.getByRole('list', { name: 'Changes Rumi made' });
@@ -619,17 +619,22 @@ test('Rumi adds an application on a card, and Undo removes it', async ({
   // WI-118: a card the owner presses, then Undo.
   await page.goto('/rumi');
   await page
-    .getByPlaceholder('Ask Rumi about your week, roadmap or interviews')
+    .getByPlaceholder('Ask Rumi', { exact: true })
     .fill('I applied to Litware as a platform engineer, add application');
   await page.getByRole('button', { name: 'Send' }).click();
-  const apply = page.getByRole('button', { name: 'Add application' });
+  // Exact: a conversation's ⋯ is named after its title, which holds the words too (WI-162).
+  const apply = page.getByRole('button', {
+    name: 'Add application',
+    exact: true,
+  });
   await expect(apply).toBeVisible({ timeout: 20_000 });
   // The chat names its conversation in the URL after the answer; wait for it, so Back returns
   // to this conversation and not a bare /rumi (a WebKit flake seen on 2026-12-07).
   await page.waitForURL(/\/rumi\?c=/);
   await accessible(page);
   await apply.click();
-  await expect(page.getByText('Added to Jobs.')).toBeVisible();
+  // WI-162: the receipt says what changed, with its Undo beside it.
+  await expect(page.getByText('Added to Jobs')).toBeVisible();
   await page.goto('/jobs');
   await expect(page.getByText('Litware').first()).toBeVisible();
   await page.goBack();
@@ -638,6 +643,179 @@ test('Rumi adds an application on a card, and Undo removes it', async ({
   await expect(apply).toBeVisible();
   await page.goto('/jobs');
   await expect(page.getByText('Litware')).toHaveCount(0);
+});
+
+test('an answer cut short says so with Continue, and an empty one offers Try again', async ({
+  page,
+}) => {
+  // WI-162 (audit A): the fake model cuts an answer or sends none when asked to.
+  await page.goto('/rumi');
+  const box = page.getByPlaceholder('Ask Rumi', { exact: true });
+  await box.fill('Explain consistent hashing, force a cut');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByText('Cut short.')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible();
+  await page.waitForURL(/\/rumi\?c=/);
+  await accessible(page);
+  await box.fill('force an empty answer');
+  await page.getByRole('button', { name: 'Send' }).click();
+  // On the question's own bubble (WI-162); the screen reader's status line says it too.
+  await expect(
+    page
+      .getByRole('log')
+      .getByText('The answer ran out before it began. Try again.'),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+});
+
+test('an answer with code keeps its indentation and Copy, and dates read as the screen does', async ({
+  page,
+}) => {
+  // WI-162 (audit G and I): the fake model answers with a fenced block, a link and an ISO day.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/rumi');
+  await page
+    .getByPlaceholder('Ask Rumi', { exact: true })
+    .fill('two pointers, show me code');
+  await page.getByRole('button', { name: 'Send' }).click();
+  const code = page.locator('[data-ui="rumi-code"]');
+  await expect(code).toBeVisible({ timeout: 20_000 });
+  // The block shows while the answer is written; read it once the answer is done.
+  await expect(page.getByRole('button', { name: 'Send' })).toBeVisible({
+    timeout: 20_000,
+  });
+  expect(await code.locator('pre code').textContent()).toContain(
+    '\n    i, j = 0, len(nums) - 1\n',
+  );
+  const log = page.getByRole('log');
+  await expect(log.getByText(/Revise it on Tue 17 Nov\./)).toBeVisible();
+  await expect(log.getByText('2026-11-17')).toHaveCount(0);
+  await expect(
+    page.getByRole('link', { name: 'https://example.com/two-pointers' }),
+  ).toHaveAttribute('rel', 'noopener noreferrer');
+  await expect(
+    page.locator('code', { hasText: 'pair([1, 2, 4], 6)' }),
+  ).toBeVisible();
+  // The block scrolls inside itself; the page never scrolls sideways at 390px.
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  await code.getByRole('button', { name: 'Copy' }).click();
+  await expect(
+    code.getByRole('button', { name: /^(Copied|Not copied)$/ }),
+  ).toBeVisible();
+  await accessible(page);
+});
+
+test('Rumi is one screen: its title in the band, the composer in view, typed text kept', async ({
+  page,
+}) => {
+  // WI-162 (audit F): /rumi has the drawer's layout; at 390px the composer is on the first
+  // screen, above the phone's bar, and stays there after two answers.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/rumi');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Rumi' }),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'History' })).toBeVisible();
+  const box = page.getByPlaceholder('Ask Rumi', { exact: true });
+  const above = async () => {
+    const b = (await box.boundingBox())!;
+    const bar = (await page
+      .getByRole('navigation', { name: 'Bottom navigation' })
+      .boundingBox())!;
+    expect(b.y).toBeGreaterThan(0);
+    expect(b.y + b.height).toBeLessThanOrEqual(bar.y);
+  };
+  await above();
+  await box.fill('What is on today?');
+  await page.getByRole('button', { name: 'Send' }).click();
+  // Typed while the first answer is written: the address changes, the text and the chat stay.
+  await box.fill('kept while it answered');
+  await page.waitForURL(/\/rumi\?c=/, { timeout: 20_000 });
+  await expect(page.getByText('Read: today').first()).toBeVisible();
+  await expect(box).toHaveValue('kept while it answered');
+  await box.fill('What is due for revision?');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByRole('button', { name: 'Send' })).toBeVisible({
+    timeout: 20_000,
+  });
+  await above();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  await accessible(page);
+});
+
+test('History groups and searches the conversations, and the drawer reopens today’s', async ({
+  page,
+}) => {
+  // WI-162 (audit F): the conversation updated last today is where the drawer opens.
+  await page.goto('/rumi');
+  const box = page.getByPlaceholder('Ask Rumi', { exact: true });
+  await box.fill('Which application needs me next?');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await page.waitForURL(/\/rumi\?c=/, { timeout: 20_000 });
+  const history = page.getByRole('navigation', { name: 'History' });
+  await expect(history.getByRole('region', { name: 'Today' })).toBeVisible();
+  await history
+    .getByPlaceholder('Search conversations')
+    .fill('which application');
+  await expect(
+    history.getByRole('link', { name: /^Which application needs me next\?/ }),
+  ).toBeVisible();
+  await expect(
+    history.getByRole('link', { name: /^What is on today\?/ }),
+  ).toHaveCount(0);
+  await history.getByPlaceholder('Search conversations').fill('zzz nothing');
+  await expect(history).toContainText('No conversation has those words.');
+  await page.goto('/today');
+  await page.getByRole('button', { name: /^Open Rumi/ }).click();
+  const drawer = page.getByRole('dialog', { name: 'Rumi' });
+  await expect(
+    drawer.getByText('Which application needs me next?').first(),
+  ).toBeVisible();
+  await expect(drawer.getByRole('link', { name: 'History' })).toBeVisible();
+  await accessible(page);
+  await drawer.getByRole('button', { name: 'New conversation' }).click();
+  await expect(
+    drawer.getByRole('list', { name: 'Suggested questions' }),
+  ).toBeVisible();
+  await drawer.getByRole('button', { name: 'Close' }).click();
+});
+
+test('at the hour’s limit the refusal names a time and the question goes back in the box', async ({
+  page,
+}) => {
+  // WI-162 (audit H): the hour's answers are filled for the owner, then cleared again.
+  const run = (arg: string) =>
+    execFileSync('pnpm', ['exec', 'tsx', 'scripts/e2e-rumi-limit.ts', arg], {
+      encoding: 'utf8',
+      env: { ...process.env, E2E_DATABASE_URL: appEnv.DATABASE_URL },
+    });
+  run('fill');
+  try {
+    await page.goto('/rumi');
+    const box = page.getByPlaceholder('Ask Rumi', { exact: true });
+    await box.fill('One more question');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(
+      page.locator('[data-ui="form-message"][role="alert"]'),
+    ).toHaveText(
+      /^60 messages in the last hour\. The next one is free at \d\d:\d\d\.$/,
+    );
+    await expect(box).toHaveValue('One more question');
+    await expect(
+      page.getByRole('log').getByText('One more question'),
+    ).toHaveCount(0);
+    await accessible(page);
+  } finally {
+    run('clear');
+  }
 });
 
 test('a move card is applied and undone', async ({ page }) => {
@@ -657,7 +835,7 @@ test('a move card is applied and undone', async ({ page }) => {
   ).toHaveCount(1);
   await page.goto('/rumi');
   await page
-    .getByPlaceholder('Ask Rumi about your week, roadmap or interviews')
+    .getByPlaceholder('Ask Rumi', { exact: true })
     .fill('move my heaps block to the morning');
   await page.getByRole('button', { name: 'Send' }).click();
   const card = page.getByRole('group', { name: 'Move card' });
@@ -668,9 +846,13 @@ test('a move card is applied and undone', async ({ page }) => {
   await expect(card).toContainText('From Today · 00:40–00:55');
   await accessible(page);
   await card.getByRole('button', { name: 'Move goal' }).click();
-  await expect(card).toContainText('Moved.');
-  await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.getByText('Goal back in its slot.')).toBeVisible();
+  await expect(card).toContainText('Moved');
+  // WI-162 (audit B): the receipt's Undo is still there after the old 8-second fade.
+  await page.waitForTimeout(9_000);
+  await card.getByRole('button', { name: 'Undo' }).click();
+  // One word after any Undo; the card is open again, with one state.
+  await expect(card.getByText('Undone')).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Move goal' })).toBeVisible();
   // Undo's answer refreshes this page in place, and the router may still replace its address;
   // a goto during that is cut short (WebKit, Firefox), so it is tried again until it lands.
   await expect(async () => {
@@ -715,37 +897,30 @@ test('a roadmap item is studied with Rumi: Quiz me as a card, Explain it as a qu
   await page.reload();
   const item = page.locator('[data-week-item][data-open]');
   await expect(item).toContainText('Design a rate limiter');
-  // The prompt is one press on the row; the ⋯ holds exactly Ask Rumi, Add to this week, Asked
-  // in an interview, Edit and Remove, in that order (WI-159's polish).
+  // The prompt is one press on the row; the ⋯ holds Rumi's tools under its label, then Add to
+  // this week, Asked in an interview, Edit and Remove (WI-162, audit F: no middle panel).
   await expect(item.getByRole('button', { name: 'Copy prompt' })).toBeVisible();
   await item.getByRole('button', { name: /^More for / }).click();
-  await expect(
-    item.locator('[data-ui="more-menu-items"]:visible').getByRole('button'),
-  ).toHaveText([
-    'Ask Rumi',
+  const menu = item.locator('[data-ui="more-menu-items"]:visible');
+  await expect(menu.getByRole('button')).toHaveText([
+    'Quiz me',
+    'Explain it',
     'Add to this week',
     'Asked in an interview',
     'Edit',
     'Remove',
   ]);
-  // Ask Rumi is one entry; its choices open in place.
-  await item.getByRole('button', { name: 'Ask Rumi', exact: true }).click();
-  const choices = page.getByRole('dialog', {
-    name: 'Ask Rumi about Design a rate limiter',
-  });
-  await expect(choices.getByRole('button')).toContainText([
-    'Quiz me',
-    'Explain it',
-  ]);
-  await choices.getByRole('button', { name: 'Quiz me' }).click();
-  const drawer = page.getByRole('dialog', { name: 'Ask Rumi' });
+  await expect(menu.getByRole('group', { name: 'Rumi' })).toBeVisible();
+  await menu.getByRole('button', { name: 'Quiz me' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Rumi' });
   const card = drawer.getByRole('region', {
-    name: 'Grill me · Design a rate limiter',
+    // WI-162 (audit I): one name, Quiz me, and the item's title as the screen shows it.
+    name: 'Quiz · Design a rate limiter',
   });
   await expect(card).toBeVisible();
   await expect(card).toContainText('What will be sent');
   await accessible(page);
-  await card.getByRole('button', { name: /^Close Grill me/ }).click();
+  await card.getByRole('button', { name: /^Close Quiz/ }).click();
   await expect(card).toHaveCount(0);
   // Escape closes the drawer and only it: the item behind stays open.
   await page.evaluate(() =>
@@ -755,11 +930,12 @@ test('a roadmap item is studied with Rumi: Quiz me as a card, Explain it as a qu
   await expect(drawer).toBeHidden();
   await expect(item).toHaveAttribute('data-open', 'true');
   await item.getByRole('button', { name: /^More for / }).click();
-  await item.getByRole('button', { name: 'Ask Rumi', exact: true }).click();
-  await choices.getByRole('button', { name: 'Explain it' }).click();
-  await expect(
-    drawer.locator('article[data-role="owner"]').last(),
-  ).toContainText('Explain Design a rate limiter', { timeout: 10_000 });
+  await menu.getByRole('button', { name: 'Explain it' }).click();
+  // WI-162 (audit F): a short question names the item; its scope goes as data.
+  await expect(drawer.locator('article[data-role="owner"]').last()).toHaveText(
+    /Explain: Design a rate limiter$/,
+    { timeout: 10_000 },
+  );
   await page.keyboard.press('Escape');
 
   // Revision on (ADR-040): the item done before it gets its three dates from that day; the
@@ -860,9 +1036,7 @@ test('the microphone shows only after consent and fills the composer', async ({
   });
   await page.goto('/rumi');
   await expect(page.locator('#rumi-input')).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Speak your question' }),
-  ).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Dictate' })).toHaveCount(0);
   // Consent in Settings → Voice.
   await page.goto('/settings');
   await page.locator('button[data-panel="rumi-voice"]').click();
@@ -871,10 +1045,10 @@ test('the microphone shows only after consent and fills the composer', async ({
   await expect(panel).toContainText('Speech to text');
   await panel.getByLabel('I understand; show the microphone button').check();
   await panel.getByRole('button', { name: 'Save' }).click();
-  await expect(panel).toContainText('The microphone shows in Ask Rumi.');
+  await expect(panel).toContainText('The microphone shows in Rumi.');
   await accessible(page);
   await page.goto('/rumi');
-  await page.getByRole('button', { name: 'Speak your question' }).click();
+  await page.getByRole('button', { name: 'Dictate' }).click();
   await expect(page.locator('#rumi-input')).toHaveValue('what is on today');
   await accessible(page);
 });
@@ -1115,10 +1289,12 @@ test('the Rumi button shows on every page and the key opens the drawer', async (
     ).toBeVisible();
   }
   await page.keyboard.press('ControlOrMeta+/');
-  const drawer = page.getByRole('dialog', { name: 'Ask Rumi' });
+  const drawer = page.getByRole('dialog', { name: 'Rumi' });
   await expect(drawer).toBeVisible();
   await expect(drawer.getByRole('textbox', { name: 'Ask Rumi' })).toBeFocused();
-  // WI-117: the questions follow the page the drawer is open on (Practice here).
+  // WI-162 (audit F), on purpose: the drawer opens on today's conversation; a new one shows
+  // the questions, which follow the page it is open on (WI-117: Practice here).
+  await drawer.getByRole('button', { name: 'New conversation' }).click();
   await expect(
     drawer.getByRole('button', { name: 'Which problem should I do next?' }),
   ).toBeVisible();
@@ -1163,13 +1339,16 @@ test('the week draft adds a day and Undo takes it back', async ({ page }) => {
   await page.reload();
   await page.getByRole('button', { name: 'Draft next week with Rumi' }).click();
   await expect(page).toHaveURL(/\/rumi\?c=/, { timeout: 20_000 });
-  const card = page.getByRole('group', { name: /^Plan for / }).first();
+  const card = page.getByRole('group', { name: /^Goals for / }).first();
   await expect(card).toContainText('Graphs: BFS');
   await accessible(page);
-  await card.getByRole('button', { name: /to plan$/ }).click();
-  await expect(card).toContainText('Added.');
-  await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.getByText(/Goal cancelled|Goals cancelled/)).toBeVisible();
+  await card.getByRole('button', { name: /^Add \d+ goals?$/ }).click();
+  await expect(card).toContainText('Added');
+  // WI-162: the plan card keeps its Undo after a reload too.
+  await page.reload();
+  const again = page.getByRole('group', { name: /^Goals for / }).first();
+  await again.getByRole('button', { name: 'Undo' }).click();
+  await expect(again.getByText('Undone')).toBeVisible();
 });
 
 test('Settings saves the dark theme and stays accessible', async ({ page }) => {
@@ -1902,11 +2081,13 @@ test('Version 2: one streak on Today, the bell, Progress, the reminders switch a
   await accessible(page);
   await fitsPhone(page, '/dsa');
 
-  // Rumi opens with the streak and the week in one line.
+  // WI-162 (UX-7), on purpose: Rumi's first screen is one line and the questions; the streak
+  // is the header's pill, not a second line in the chat.
   await page.goto('/rumi');
+  await expect(page.getByText(/days counted this week/)).toHaveCount(0);
   await expect(
-    page.getByRole('status').filter({ hasText: /days counted this week/ }),
-  ).toContainText(/of 7 days counted this week\. \d of 2 points saved\./);
+    page.getByText('I never read your notes.', { exact: false }),
+  ).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'I did some work. Log it for me.' }),
   ).toBeVisible();

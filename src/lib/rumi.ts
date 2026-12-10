@@ -4,6 +4,13 @@
  * (the roadmap) can open Rumi without the two features importing each other.
  */
 export const AGENT_NAME = 'Rumi';
+/**
+ * Quiz me (WI-162, audit I: one name; the code keeps `grill`): its name, its card's heading
+ * and its questions, wherever it is offered.
+ */
+export const QUIZ = 'Quiz me';
+export const quizHeading = (title: string) => `Quiz · ${title}`;
+export const questionOf = (at: number, of: number) => `Question ${at} of ${of}`;
 /** Set on <body> while the drawer is available on this page. */
 export const DRAWER_FLAG = 'rumiDrawer';
 
@@ -33,6 +40,3 @@ export function studyWithRumi(request: StudyRequest) {
   window.dispatchEvent(new CustomEvent(STUDY_EVENT, { detail: request }));
   return true;
 }
-/** The question Explain it sends: the item's title and what it covers. */
-export const explainQuestion = (item: StudyRequest['item']) =>
-  `Explain ${item.title}${item.scope ? ` (${item.scope.replace(/\s+/g, ' ').trim().slice(0, 300)})` : ''} the way you would to someone preparing for an interview, with an example.`;

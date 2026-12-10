@@ -6,6 +6,8 @@
 import { DRAWER_FLAG } from '@/lib/rumi';
 
 export const ASK_KEY = 'silsila-rumi-ask';
+/** WI-162 (audit F): the roadmap item Explain it names, beside its short question. */
+export const ASK_ITEM_KEY = 'silsila-rumi-ask-item';
 export const ASK_EVENT = 'silsila:ask-rumi';
 /** Opens the Rumi drawer (WI-060). */
 export const OPEN_RUMI_EVENT = 'silsila:open-rumi';

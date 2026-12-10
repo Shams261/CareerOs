@@ -25,6 +25,7 @@ import {
   type Ticks,
 } from './domain';
 import { buttonProps } from '@/components/ui/button-class';
+import { questionOf } from '@/lib/rumi';
 import {
   ACTIONS,
   CHECK,
@@ -51,6 +52,44 @@ const MARKS: [Mark, string][] = [
  * are gone when it closes; only Keep as card saves anything. Keys: Space reveals, 1–3 mark,
  * K keeps, N moves on.
  */
+/**
+ * WI-162 (audit F, UX-10): what the owner allowed Quiz me to send, kept on this device, so the
+ * next quiz starts at once with one line that says it and a way to change it.
+ */
+const SENDS_KEY = 'silsila-quiz-sends';
+function rememberedTicks(): Ticks | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(SENDS_KEY) ?? 'null') as unknown;
+    if (!v || typeof v !== 'object') return null;
+    const t = v as Record<string, unknown>;
+    return {
+      title: t.title !== false,
+      scope: t.scope === true,
+      checkpoint: t.checkpoint === true,
+      references: t.references === true,
+    };
+  } catch {
+    return null;
+  }
+}
+/** "Sends the title, scope and done when". */
+function sendsLine(t: Ticks, item: StudyItem) {
+  const parts = [
+    t.title && 'title',
+    t.scope && item.scope?.trim() && 'scope',
+    t.checkpoint && item.checkpoint?.trim() && 'done when',
+    t.references &&
+      Array.isArray(item.references) &&
+      item.references.length &&
+      'reference names',
+  ].filter(Boolean) as string[];
+  const list =
+    parts.length < 2
+      ? parts.join('')
+      : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
+  return `Sends the ${list}`;
+}
+
 export function GrillMe({
   item,
   budget,
@@ -76,11 +115,18 @@ export function GrillMe({
   const heading = useRef<HTMLHeadingElement>(null);
   const revealed = useRef<HTMLUListElement>(null);
   const references = Array.isArray(item.references) && item.references.length;
+  // Started from what the owner allowed before; Change opens the fields again.
+  const [quick, setQuick] = useState(false);
 
-  const send = () =>
+  const send = (with_: Ticks = ticks) =>
     start(async () => {
       setError('');
-      const r = await grillAction(item.id, ticks);
+      try {
+        localStorage.setItem(SENDS_KEY, JSON.stringify(with_));
+      } catch {
+        /* the next quiz asks again */
+      }
+      const r = await grillAction(item.id, with_);
       if (r.budget) setSpent(r.budget);
       if (r.ok) {
         setLadder(r.ladder);
@@ -94,6 +140,28 @@ export function GrillMe({
   useEffect(() => {
     if (ladder) heading.current?.focus();
   }, [ladder, at]);
+  // A quiz after the first starts at once from what was allowed then (WI-162).
+  const begun = useRef(false);
+  useEffect(() => {
+    if (begun.current) return;
+    begun.current = true;
+    const kept = rememberedTicks();
+    if (!kept) return;
+    const next = {
+      title: kept.title,
+      scope: kept.scope && !!item.scope?.trim(),
+      checkpoint: kept.checkpoint && !!item.checkpoint?.trim(),
+      references: kept.references && !!references,
+    };
+    if (!hasSubstance(studyInput(item, next))) return;
+    // The remembered fields apply at once; the quiz starts on the same press.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setTicks(next);
+    setQuick(true);
+    send(next);
+    // Once, on the card's first draw.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const done = !!ladder && at >= ladder.rungs.length;
   useEffect(() => {
     if (!ladder || done) return;
@@ -117,6 +185,33 @@ export function GrillMe({
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   });
+
+  if (!ladder && quick)
+    return (
+      <div className={GRILL}>
+        <p className="m-0 flex flex-wrap items-center gap-x-2 text-[14px] text-ink-2">
+          {sendsLine(ticks, item)} ·
+          <button
+            type="button"
+            {...buttonProps(
+              { variant: 'link' },
+              'inline-flex min-h-6 items-center phone:min-h-11',
+            )}
+            onClick={() => setQuick(false)}
+          >
+            Change
+          </button>
+        </p>
+        <p className="m-0 text-[14px]" role="status">
+          {pending ? 'Building the ladder…' : ''}
+        </p>
+        {error && (
+          <p className={FORM_MESSAGE} data-ui="form-message" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+    );
 
   if (!ladder)
     return (
@@ -171,7 +266,7 @@ export function GrillMe({
             Add a scope or “done when” line for better questions.
           </p>
         ) : (
-          <Button type="button" onClick={send} disabled={pending}>
+          <Button type="button" onClick={() => send()} disabled={pending}>
             {pending ? 'Building the ladder…' : 'Send and start'}
           </Button>
         )}
@@ -218,7 +313,7 @@ export function GrillMe({
           size="small"
           onClick={() => setAt(0)}
         >
-          Back to the first rung
+          Back to the first question
         </Button>
       </div>
     );
@@ -229,7 +324,7 @@ export function GrillMe({
   return (
     <div className={GRILL}>
       <p className={EYEBROW}>
-        Rung {at + 1} of {ladder.rungs.length} · {rung.change}
+        {questionOf(at + 1, ladder.rungs.length)} · {rung.change}
       </p>
       <h3 ref={heading} tabIndex={-1} className={QUESTION}>
         {rung.question}
@@ -298,7 +393,7 @@ export function GrillMe({
               )}
             </span>
             <Button type="button" size="small" onClick={() => setAt(at + 1)}>
-              {at + 1 < ladder.rungs.length ? 'Next rung' : 'Finish'}
+              {at + 1 < ladder.rungs.length ? 'Next question' : 'Finish'}
             </Button>
           </div>
         </>

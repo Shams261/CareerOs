@@ -4,7 +4,6 @@
  * with a persistent Undo. Covered by tests/agent-writes-domain.test.ts.
  */
 import { z } from 'zod';
-import { REQUEST_ID_ARGS, type RequestKind } from './request-domain';
 import { WRITE_TOOLS, type WriteTool } from './text';
 
 /** At most this many writes in one answer, and in the owner's day across answers. */
@@ -38,16 +37,6 @@ export const findArgs = z
   .strict();
 export type BlockArgs = z.infer<typeof blockArgs>;
 
-/**
- * The arguments of each write that name a record. None of the class A writes does; the class
- * B cards of WI-103 name blocks, applications and problems, and each must have been read.
- */
-export const WRITE_ID_ARGS: Record<WriteTool, string[]> = {
-  add_note: [],
-  add_block: [],
-  rest_today: [],
-};
-
 /** The keys under which a read sends a record's id. */
 const ID_KEYS = new Set([
   'id',
@@ -79,26 +68,6 @@ export function withoutIds(value: unknown): unknown {
     );
   return value;
 }
-/**
- * The first id argument the model names without having read it, or null. The model may only
- * name records it saw in this conversation's reads; anything else is refused unread.
- */
-export function unseenId(
-  tool: WriteTool | RequestKind,
-  args: Record<string, unknown>,
-  seen: ReadonlySet<string>,
-) {
-  const keys =
-    (WRITE_ID_ARGS as Record<string, string[]>)[tool] ??
-    REQUEST_ID_ARGS[tool as RequestKind] ??
-    [];
-  for (const key of keys) {
-    const v = args[key];
-    if (typeof v !== 'string' || !seen.has(v)) return key;
-  }
-  return null;
-}
-
 /** Why a write cannot run now, or null: the round, the answer's cap and the day's cap. */
 export function writeRefusal({
   round,
@@ -131,9 +100,17 @@ const undoSchema = z.discriminatedUnion('kind', [
     kind: z.literal('remove-note'),
     payload: z.object({ id: z.string().min(1) }).strict(),
   }),
+  // Answers stored before WI-162 undo a goal Rumi added by cancelling it.
   z.object({
     kind: z.literal('cancel-block'),
     payload: z.object({ id: z.string().min(1) }).strict(),
+  }),
+  // WI-162 (audit J): Undo removes the goal Rumi added, while nobody has touched it.
+  z.object({
+    kind: z.literal('remove-added-block'),
+    payload: z
+      .object({ id: z.string().min(1), version: z.string().min(1) })
+      .strict(),
   }),
   z.object({
     kind: z.literal('clear-rest-day'),
@@ -153,13 +130,20 @@ const actionSchema = z
   .strict();
 export type WriteAction = z.infer<typeof actionSchema>;
 /** The undo kind each write leaves; anything else in stored metadata is never run. */
-const UNDO_FOR: Record<WriteTool, WriteAction['undo']['kind']> = {
+export const WRITE_UNDO = {
   add_note: 'remove-note',
-  add_block: 'cancel-block',
+  add_block: 'remove-added-block',
   rest_today: 'clear-rest-day',
-};
+} as const satisfies Record<WriteTool, WriteAction['undo']['kind']>;
+/** Undo kinds an answer stored before WI-162 may still carry, for the same tool. */
+const EARLIER_UNDO: Partial<Record<WriteTool, WriteAction['undo']['kind'][]>> =
+  {
+    add_block: ['cancel-block'],
+  };
 /** A stored action may be undone only with the undo its own tool leaves. */
-export const undoMatches = (a: WriteAction) => UNDO_FOR[a.tool] === a.undo.kind;
+export const undoMatches = (a: WriteAction) =>
+  WRITE_UNDO[a.tool] === a.undo.kind ||
+  !!EARLIER_UNDO[a.tool]?.includes(a.undo.kind);
 /** The actions stored on an answer; anything malformed or mismatched reads as nothing. */
 export function readActions(raw: unknown): WriteAction[] {
   const list =

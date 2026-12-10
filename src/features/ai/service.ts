@@ -1,6 +1,7 @@
 import 'server-only';
 import { UserError } from '@/lib/action-error';
 import { streamReader, type StreamEvent } from './stream';
+import { streamClock } from './clock';
 import { z } from 'zod';
 import { db } from '@/server/db';
 import type { Prisma } from '@/generated/prisma/client';
@@ -26,6 +27,7 @@ import {
   reservationMicros,
   studyInput,
   TIMEOUT_MS,
+  STREAM_CLOCKS,
   withinLimit,
   type MonthlyLimit,
   LADDER_FORMAT,
@@ -44,7 +46,7 @@ export class AiRefusal extends UserError {
 export class AiUnavailable extends UserError {
   name = 'AiUnavailable';
 }
-export const UNAVAILABLE = 'Grill Me is unavailable right now.';
+export const UNAVAILABLE = 'Quiz me is unavailable right now.';
 
 /** Spend this month (pending reservations included), in millionths of a US dollar. */
 async function monthSpend(
@@ -156,7 +158,7 @@ export async function checkAgain(
   fetcher: Fetcher = fetch,
 ) {
   const cfg = aiConfig();
-  if (!cfg) throw new AiRefusal('Grill Me is not configured on this server.');
+  if (!cfg) throw new AiRefusal('Quiz me is not configured on this server.');
   const result = await checkProvider(cfg, fetcher);
   await applyCheck(user.id, result, true, now);
   return result;
@@ -211,7 +213,7 @@ export async function ready(
 ) {
   let setting = await db().aiSetting.findUnique({ where: { userId: user.id } });
   if (requireEnabled && setting && !setting.enabled)
-    throw new AiRefusal('Grill Me is turned off in Settings.');
+    throw new AiRefusal('Quiz me is turned off in Settings.');
   if (!setting?.checkedAt || +now - +setting.checkedAt > CHECK_MAX_AGE_MS) {
     await applyCheck(user.id, await checkProvider(cfg, fetcher), false, now);
     setting = await db().aiSetting.findUnique({ where: { userId: user.id } });
@@ -243,9 +245,9 @@ export type CallWords = {
 };
 const GRILL_WORDS: CallWords = {
   unavailable: UNAVAILABLE,
-  tooMany: 'That is enough Grill Me for now. Try again in a while.',
+  tooMany: 'That is enough Quiz me for now. Try again in a while.',
   budgetUsed: (day) =>
-    `Your monthly AI limit is reached. Grill Me returns on ${shortDate(day)}, or raise the limit in Settings.`,
+    `Your monthly AI limit is reached. Quiz me returns on ${shortDate(day)}, or raise the limit in Settings.`,
   log: '[study] grill',
 };
 
@@ -267,6 +269,7 @@ export async function callModel({
   perFeatureDay,
   guard,
   onStream,
+  signal,
 }: {
   user: ScheduleUser;
   cfg: AiConfig;
@@ -288,6 +291,8 @@ export async function callModel({
   guard?: (tx: Prisma.TransactionClient) => Promise<void>;
   /** WI-119: stream the answer and hand on its text as it is written. */
   onStream?: (e: StreamEvent) => void;
+  /** WI-162 (audit U): the owner's Stop; what arrived before it is kept, ended "Stopped". */
+  signal?: AbortSignal;
 }) {
   const usage = await locked(user.id, async (tx) => {
     if (guard) await guard(tx);
@@ -341,6 +346,8 @@ export async function callModel({
   });
   const started = Date.now();
   let answer: ModelAnswer;
+  // WI-162: a streamed call has three clocks (first chunk, idle, total); the rest keep one.
+  const clock = onStream ? streamClock(STREAM_CLOCKS) : null;
   try {
     const res = await fetcher(`${cfg.baseUrl}/chat/completions`, {
       method: 'POST',
@@ -352,7 +359,10 @@ export async function callModel({
       body: JSON.stringify(
         onStream ? { ...(body as object), stream: true } : body,
       ),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.any([
+        clock?.signal ?? AbortSignal.timeout(TIMEOUT_MS),
+        ...(signal ? [signal] : []),
+      ]),
     });
     if (!res.ok) throw new AiUnavailable(`HTTP ${res.status}`);
     if (onStream && res.body) {
@@ -360,28 +370,64 @@ export async function callModel({
       const decoder = new TextDecoder();
       const stream = res.body.getReader();
       let buffer = '';
-      for (;;) {
-        const { value, done } = await stream.read();
-        if (value) buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop() ?? '';
-        for (const l of lines) reader.line(l);
-        if (done) break;
+      try {
+        for (;;) {
+          const { value, done } = await stream.read();
+          clock?.beat();
+          if (value) buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop() ?? '';
+          for (const l of lines) reader.line(l);
+          if (done) break;
+        }
+        if (buffer) reader.line(buffer);
+        answer = reader.answer() as ModelAnswer;
+      } catch (error) {
+        // WI-162: the stream died after the owner watched text arrive. That text is kept as a
+        // cut answer, ended by the clock or the error that stopped it; without text it fails.
+        const partial = reader.answer() as ModelAnswer;
+        const text = partial.choices?.[0]?.message?.content;
+        if (
+          typeof text !== 'string' ||
+          !text ||
+          partial.provider !== PROVIDER_NAME
+        )
+          throw error;
+        answer = {
+          ...partial,
+          choices: [
+            {
+              ...partial.choices![0],
+              finish_reason: signal?.aborted
+                ? 'Stopped'
+                : (clock?.reason ??
+                  (error instanceof Error ? error.name : 'StreamError')),
+            },
+          ],
+        };
       }
-      if (buffer) reader.line(buffer);
-      answer = reader.answer() as ModelAnswer;
     } else answer = await res.json();
   } catch (error) {
+    clock?.done();
+    // WI-162: a streamed call stopped by its clock may still have been billed, and its usage
+    // line never came: the reservation is kept and the failure says so (ARCH-12).
+    // The owner's Stop is the same: the call may have been billed before it was stopped.
+    const stopped = !!signal?.aborted;
+    const timedOut = !!clock?.reason || stopped;
     await settle(usage.id, {
       outcome: 'FAILED',
-      costMicros: 0,
+      costMicros: timedOut ? reserve : 0,
       durationMs: Date.now() - started,
-      // "HTTP 404" from the check above, else the error's class ("TimeoutError").
-      failure: (error instanceof AiUnavailable
-        ? error.message
-        : error instanceof Error
-          ? error.name
-          : 'Error'
+      // "HTTP 404" from the check above, else the error's class ("TimeoutError", or the
+      // stream clock that ran out: "NoFirstChunk NoUsage").
+      failure: (
+        (stopped
+          ? 'Stopped'
+          : error instanceof AiUnavailable
+            ? error.message
+            : error instanceof Error
+              ? error.name
+              : 'Error') + (timedOut ? ' NoUsage' : '')
       ).slice(0, 60),
     });
     console.error(
@@ -390,7 +436,13 @@ export async function callModel({
     );
     throw new AiUnavailable(words.unavailable);
   }
-  const cost = costMicros(answer.usage);
+  clock?.done();
+  // WI-162 (ARCH-12): a streamed call cut before its usage line arrived cost something; the
+  // ledger keeps the reservation (an upper bound) and says it was estimated.
+  const cost = {
+    ...costMicros(answer.usage),
+    ...(onStream && !answer.usage ? { micros: reserve, estimated: true } : {}),
+  };
   const durationMs = Date.now() - started;
   if (answer.provider !== PROVIDER_NAME) {
     // Answered outside the pinned endpoint: count it, block AI until the owner checks again.
@@ -526,7 +578,7 @@ export async function grill(
   if (!item.roadmap.studyAi)
     throw new AiRefusal('Study AI is off for this roadmap.');
   if (isTestNamed(item.title, item.roadmap.title))
-    throw new AiRefusal('Grill Me skips test records.');
+    throw new AiRefusal('Quiz me skips test records.');
   await ready(user, cfg, now, fetcher);
   const payload = studyInput(item, ticks);
   if (!hasSubstance(payload))

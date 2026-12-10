@@ -24,7 +24,11 @@ import {
 } from '../src/features/agent/service';
 import { grill } from '../src/features/ai/service';
 import { ENDPOINT, MODEL } from '../src/features/ai/domain';
-import { TOOL_NAMES, type ToolName } from '../src/features/agent/domain';
+import {
+  AGENT_RATE,
+  TOOL_NAMES,
+  type ToolName,
+} from '../src/features/agent/domain';
 import { localInstant } from '../src/lib/time';
 import { exportOwnerData } from '../src/server/export';
 
@@ -64,7 +68,6 @@ const ARGS: Record<ToolName, Record<string, unknown>> = {
   find_items: { text: 'two' },
   // Cards and writes, handled by the message loop; through runTool they only refuse.
   propose_blocks: {},
-  suggest_memory: {},
   add_note: {},
   add_block: {},
   rest_today: {},
@@ -332,10 +335,11 @@ describe.skipIf(!url)('Ask Rumi (PostgreSQL)', () => {
       const out = JSON.stringify(await runTool(user, name, ARGS[name], now));
       expect(out, name).not.toMatch(/PRIVATE|OTHER-OWNER|TEST block/);
     }
+    // WI-162 (audit I): the read says "goals", the screen's word, on purpose (was "blocks").
     const today = (await runTool(user, 'get_today', {}, now)) as {
-      blocks: Record<string, unknown>[];
+      goals: Record<string, unknown>[];
     };
-    expect(today.blocks).toEqual([
+    expect(today.goals).toEqual([
       { time: '07:00–08:00', busy: true },
       { time: '09:00–17:00', busy: true },
       {
@@ -380,9 +384,9 @@ describe.skipIf(!url)('Ask Rumi (PostgreSQL)', () => {
   it('keeps the titles of the owner’s own study categories', async () => {
     await block(user.id, 'Spring Boot APIs', '18:00', '19:00', 'Backend');
     const hidden = (await runTool(user, 'get_today', {}, now)) as {
-      blocks: unknown[];
+      goals: unknown[];
     };
-    expect(hidden.blocks).toEqual([{ time: '18:00–19:00', busy: true }]);
+    expect(hidden.goals).toEqual([{ time: '18:00–19:00', busy: true }]);
     await prisma.studyNudgeSetting.create({
       data: { userId: user.id, studyCategories: ['DSA', 'Backend'] },
     });
@@ -560,19 +564,34 @@ describe.skipIf(!url)('Ask Rumi (PostgreSQL)', () => {
     const conv = await prisma.agentConversation.create({
       data: { userId: user.id, title: 'Earlier' },
     });
+    // WI-162 (audit H), on purpose: the hour's whole allowance is answered questions (a failed
+    // one does not count), filled from the constant; the refusal names when the next is free.
     await prisma.agentMessage.createMany({
-      data: Array.from({ length: 30 }, (_, i) => ({
-        conversationId: conv.id,
-        userId: user.id,
-        role: 'USER' as const,
-        content: `earlier ${i}`,
-        createdAt: new Date(+now - 10 * 60_000),
-      })),
+      data: Array.from({ length: AGENT_RATE.hour }, (_, i) => [
+        {
+          conversationId: conv.id,
+          userId: user.id,
+          role: 'USER' as const,
+          content: `earlier ${i}`,
+          createdAt: new Date(+now - 10 * 60_000),
+        },
+        {
+          conversationId: conv.id,
+          userId: user.id,
+          role: 'ASSISTANT' as const,
+          content: `answer ${i}`,
+          createdAt: new Date(+now - 10 * 60_000 + 1000),
+        },
+      ]).flat(),
     });
     const r = fakeRouter([]);
     await expect(
       sendMessage(user, { text: 'One more?' }, now, r.fetcher),
-    ).rejects.toThrow(/enough Rumi for now/);
+    ).rejects.toThrow(
+      new RegExp(
+        `^${AGENT_RATE.hour} messages in the last hour\\. The next one is free at \\d\\d:\\d\\d\\.$`,
+      ),
+    );
     expect(r.chats()).toHaveLength(0);
     // Sixty chat calls in the ledger do not use up Grill Me's 20 an hour.
     await prisma.aiUsage.createMany({

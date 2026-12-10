@@ -54,7 +54,7 @@ export const PLAN_MAIN = 'grid min-w-0 gap-0.5 [overflow-wrap:anywhere]';
 export const PLAN_KIND = 'font-normal text-ink-2';
 /** The × that leaves a block out; on a phone it sits beside both lines. */
 export const PLAN_REMOVE =
-  'inline-grid h-8 w-8 cursor-pointer place-items-center rounded-sm [border:0] bg-transparent text-meta hover:bg-subtle hover:text-ink phone:col-start-2 phone:row-[1/span_2]';
+  'inline-grid h-8 w-8 cursor-pointer place-items-center rounded-sm [border:0] bg-transparent text-meta hover:bg-subtle hover:text-ink phone:col-start-2 phone:row-[1/span_2] phone:h-11 phone:w-11';
 /** A small field on a card, its label above it. */
 export const PLAN_LABEL = 'm-0 grid gap-0.5 text-[13px]';
 /** Curly quotation marks around the owner's own words. */

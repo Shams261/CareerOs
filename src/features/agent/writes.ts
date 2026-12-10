@@ -6,31 +6,16 @@ import 'server-only';
  * model beyond its validated arguments. Covered by tests/agent-writes-database.test.ts.
  */
 import { ownerWords } from '@/lib/action-error';
-import { randomUUID } from 'node:crypto';
-import { db } from '@/server/db';
 import type { Prisma } from '@/generated/prisma/client';
-import { dayBounds, dayKey, weekdayDate } from '@/lib/time';
-import { noteInput } from '@/features/notes/service';
-import { generateInTransaction } from '@/features/schedule/service';
+import { dayBounds, dayKey } from '@/lib/time';
 import { locked, type ScheduleUser } from '@/server/lock';
-import { saveBlockIn } from '@/features/schedule/editing';
-import { setRestDayIn } from '@/features/nudges/service';
-import { AGENT_NAME } from '@/features/agent/constants';
-import { checkBlocks, kindFor, planWindow } from './plan-domain';
-import { knownKinds, takenOn } from './plans';
-import { studyKinds } from './tools';
-import {
-  BLOCK_MAX_MINUTES,
-  readActions,
-  spanMinutes,
-  writeRefusal,
-  type BlockArgs,
-  type WriteAction,
-} from './write-domain';
+import { readActions, writeRefusal } from './write-domain';
 import type { WriteTool } from '@/features/agent/text';
+import { WRITES } from './handlers';
+import { patchAnswer } from './metadata';
+import { refused, type Outcome } from './handlers/write';
 
 type Tx = Prisma.TransactionClient;
-type Outcome = { result: unknown; action?: WriteAction };
 
 /** The changes Rumi made today across the owner's answers, read under the lock. */
 async function writesToday(tx: Tx, user: ScheduleUser, now: Date) {
@@ -41,23 +26,6 @@ async function writesToday(tx: Tx, user: ScheduleUser, now: Date) {
   });
   return rows.reduce((n, r) => n + readActions(r.metadata).length, 0);
 }
-
-const action = (
-  tool: WriteTool,
-  label: string,
-  detail: string,
-  undo: WriteAction['undo'],
-): WriteAction => ({
-  id: randomUUID(),
-  tool,
-  label,
-  detail,
-  undo,
-  status: 'done',
-});
-const refused = (error: string): Outcome => ({
-  result: { done: false, error },
-});
 
 /**
  * Runs one write for the owner. `inAnswer` is how many this answer already made; `round` and
@@ -75,9 +43,9 @@ export async function runWrite(
   }: { round: number; maxRounds: number; inAnswer: number },
 ): Promise<Outcome> {
   const today = dayKey(now, user.timezone);
-  // Read before the lock: the study kinds decide which neighbours a clash may name.
-  const study = tool === 'add_block' ? await studyKinds(user.id) : [];
-  const known = tool === 'add_block' ? await knownKinds(user.id, study) : [];
+  const handler = WRITES[tool];
+  // Read before the lock what the write needs (WI-162: the handler's own `before`).
+  const before = await handler.before?.(user);
   try {
     return await locked(user.id, async (tx) => {
       const refusal = writeRefusal({
@@ -87,37 +55,7 @@ export async function runWrite(
         today: await writesToday(tx, user, now),
       });
       if (refusal) return refused(refusal);
-      if (tool === 'add_note') {
-        const { body } = noteInput.parse(args);
-        const note = await tx.quickNote.create({
-          data: { userId: user.id, body },
-        });
-        return {
-          result: { done: true, added: 'note', body },
-          action: action('add_note', 'Note added', body, {
-            kind: 'remove-note',
-            payload: { id: note.id },
-          }),
-        };
-      }
-      if (tool === 'rest_today') {
-        const plan = await tx.dailyPlan.findUnique({
-          where: { userId_date: { userId: user.id, date: new Date(today) } },
-          select: { restAt: true },
-        });
-        if (plan?.restAt) return refused('Today is already a rest day.');
-        await setRestDayIn(tx, user, today, true, now);
-        return {
-          result: { done: true, restDay: today },
-          action: action(
-            'rest_today',
-            'Rest day',
-            `${weekdayDate(today)} · evening check-ins stop for today`,
-            { kind: 'clear-rest-day', payload: { day: today } },
-          ),
-        };
-      }
-      return addBlock(tx, user, args as BlockArgs, now, today, study, known);
+      return handler.run({ tx, user, now, today, before }, args);
     });
   } catch (error) {
     // A writer's own refusal (an overlap found by saveBlock, a bad note) is the model's answer.
@@ -127,76 +65,12 @@ export async function runWrite(
   }
 }
 
-async function addBlock(
-  tx: Tx,
-  user: ScheduleUser,
-  b: BlockArgs,
-  now: Date,
-  today: string,
-  study: string[],
-  known: string[],
-): Promise<Outcome> {
-  const window = planWindow(today);
-  if (b.day < window.first || b.day > window.last)
-    return refused(
-      `${AGENT_NAME} adds blocks only from ${window.first} to ${window.last}.`,
-    );
-  const length = spanMinutes(b.start, b.end);
-  if (length > BLOCK_MAX_MINUTES)
-    return refused(
-      `A block ${AGENT_NAME} adds is ${BLOCK_MAX_MINUTES / 60} hours at most. Offer a plan with propose_blocks instead.`,
-    );
-  // Routine blocks of that day count as taken, as on Today.
-  await generateInTransaction(tx, user, b.day);
-  const taken = await takenOn(tx, user.id, b.day, user.timezone, study);
-  const [checked] = checkBlocks(
-    b.day,
-    [{ ...b, reason: 'Asked for' }],
-    taken,
-    now,
-    user.timezone,
-    known,
-  );
-  if (checked.conflict)
-    return refused(
-      `${checked.conflict}. Nothing was added; offer other times with propose_blocks.`,
-    );
-  const kind = kindFor(b.kind, known);
-  const saved = await saveBlockIn(
-    tx,
-    user,
-    {
-      title: b.title,
-      category: kind,
-      description: '',
-      priority: 2,
-      day: b.day,
-      endDay: b.day,
-      startLocal: b.start,
-      endLocal: b.end,
-    },
-    false,
-  );
-  return {
-    result: {
-      done: true,
-      added: 'block',
-      day: b.day,
-      time: `${b.start}–${b.end}`,
-      title: b.title,
-    },
-    action: action(
-      'add_block',
-      'Goal added',
-      `${b.day === today ? 'Today' : weekdayDate(b.day)} · ${b.start}–${b.end} · ${b.title} · ${kind}`,
-      { kind: 'cancel-block', payload: { id: saved.id } },
-    ),
-  };
-}
-
 /**
  * Undo on one of Rumi's changes (WI-102): the action is read from the owner's own answer, its
  * stored undo runs only when it is the one its tool leaves, and the action reads "undone".
+ * WI-162 (audit J): the change is claimed under the owner lock first (marked undone), so two
+ * presses run it once; a failed undo gives the claim back. Only the answer's `actions` key is
+ * written, read afresh under the lock, so nothing else on the answer is lost.
  */
 export async function undoWrite(
   user: ScheduleUser,
@@ -204,24 +78,27 @@ export async function undoWrite(
   actionId: string,
   run: (kind: string, payload: unknown) => Promise<string>,
 ) {
-  const message = await db().agentMessage.findFirst({
-    where: { id: messageId, userId: user.id, role: 'ASSISTANT' },
-    select: { id: true, metadata: true },
-  });
-  if (!message) throw new Error('This answer no longer exists.');
-  const base =
-    message.metadata && typeof message.metadata === 'object'
-      ? (message.metadata as Record<string, unknown>)
-      : {};
-  const actions = readActions(base);
-  const a = actions.find((x) => x.id === actionId);
-  if (!a) throw new Error('This change is not on the answer.');
-  if (a.status === 'undone') throw new Error('This change is already undone.');
-  const words = await run(a.undo.kind, a.undo.payload);
-  a.status = 'undone';
-  await db().agentMessage.update({
-    where: { id: message.id },
-    data: { metadata: { ...base, actions } as Prisma.InputJsonValue },
-  });
-  return words;
+  const mark = (status: 'done' | 'undone', expect: 'done' | 'undone') =>
+    locked(user.id, async (tx) => {
+      const message = await tx.agentMessage.findFirst({
+        where: { id: messageId, userId: user.id, role: 'ASSISTANT' },
+        select: { metadata: true },
+      });
+      if (!message) throw new Error('This answer no longer exists.');
+      const actions = readActions(message.metadata);
+      const a = actions.find((x) => x.id === actionId);
+      if (!a) throw new Error('This change is not on the answer.');
+      if (a.status !== expect)
+        throw new Error('This change is already undone.');
+      a.status = status;
+      await patchAnswer(tx, user, messageId, { actions });
+      return a;
+    });
+  const claimed = await mark('undone', 'done');
+  try {
+    return await run(claimed.undo.kind, claimed.undo.payload);
+  } catch (error) {
+    await mark('done', 'undone').catch(() => undefined);
+    throw error;
+  }
 }
