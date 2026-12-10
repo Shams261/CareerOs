@@ -149,6 +149,23 @@ describe('the text beside a card (the eval of 2026-12-09, pure)', () => {
 
 describe('a card claimed in words (the eval of 2026-12-10, pure)', () => {
   it('knows a claim from an offer or a refusal, in English and Hinglish', () => {
+    // Merge C's eval (#9): the plain no the guard asks for is not a claim, so a sent-back answer
+    // that asks which goal is shown, not replaced.
+    expect(
+      claimsCard('Which goal should move to tomorrow? No card is ready yet.'),
+    ).toBe(false);
+    expect(claimsCard('No card is ready.')).toBe(false);
+    expect(claimsCard('Not a card is ready, tell me which one.')).toBe(false);
+    expect(claimsCard("I haven't made a card. Which goal do you mean?")).toBe(
+      false,
+    );
+    expect(claimsCard('Koi card nahi bana. Kaunsa goal?')).toBe(false);
+    expect(claimsCard('card nahi bana, batao kaunsa')).toBe(false);
+    // A real claim still is one.
+    expect(claimsCard('The card is ready below.')).toBe(true);
+    expect(claimsCard("Here's a card to move it to tomorrow.")).toBe(true);
+    expect(claimsCard("I've put it on a card for you.")).toBe(true);
+    expect(claimsCard('Card bana diya, neeche dabao.')).toBe(true);
     for (const claim of [
       'Here is a card to add Stripe, Backend engineer, as saved.',
       'Two Sum is on a card for you with 25 minutes.',
