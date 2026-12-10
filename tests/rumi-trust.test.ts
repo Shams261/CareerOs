@@ -29,12 +29,20 @@ import {
 import { undoWrite } from '../src/features/agent/writes';
 import { readActions } from '../src/features/agent/write-domain';
 import { readRequests } from '../src/features/agent/request-domain';
+import { TOOL_DEFS } from '../src/features/agent/registry';
 import { restore } from '../src/features/undo/service';
 import { DELETED } from '../src/features/deletes/domain';
 import { runTool } from '../src/features/agent/tools';
 import { readPage } from '../src/features/agent/page-context';
 import { pageRef } from '../src/features/agent/page-domain';
-import { historyWindow, systemPrompt } from '../src/features/agent/domain';
+import {
+  cardStream,
+  cardText,
+  claimsCard,
+  historyWindow,
+  NO_CARD_MADE,
+  systemPrompt,
+} from '../src/features/agent/domain';
 import { readMetadata, stateLine } from '../src/features/agent/plan-domain';
 import { ENDPOINT, MODEL } from '../src/features/ai/domain';
 import { localInstant } from '../src/lib/time';
@@ -75,6 +83,64 @@ const proposal = (status: string, extra: Record<string, unknown> = {}) => ({
   ],
   status,
   ...extra,
+});
+
+describe('the text beside a card (the eval of 2026-12-09, pure)', () => {
+  it('ends after the second sentence or before a list, whichever is first', () => {
+    expect(cardText('One. Two. Three.')).toBe('One. Two.');
+    expect(
+      cardText('Two goals are on the card:\n- Arrays 09:00\n- Graphs'),
+    ).toBe('Two goals are on the card:');
+    expect(
+      cardText('Kal ke 2 goals card par hain! Add 2 goals dabao. Bas.'),
+    ).toBe('Kal ke 2 goals card par hain! Add 2 goals dabao.');
+    expect(cardText('Only one sentence')).toBe('Only one sentence');
+    // A time or a date is not a sentence's end.
+    expect(cardText('At 9.30 on Tue 17 Nov. Then 10:00. More.')).toBe(
+      'At 9.30 on Tue 17 Nov. Then 10:00.',
+    );
+  });
+  it('streams only what is kept, so the saved answer reads as it was watched', () => {
+    const text =
+      'Two goals are on the card. Press Add 2 goals. Then more.\n- a';
+    for (const size of [1, 3, 7, 50]) {
+      const seen: string[] = [];
+      const send = cardStream((e) => {
+        if ('text' in e) seen.push(e.text);
+      });
+      for (let i = 0; i < text.length; i += size)
+        send({ text: text.slice(i, i + size) });
+      expect(seen.join('')).toBe(cardText(text));
+    }
+    const list = 'On the card:\n- one\n- two';
+    const seen: string[] = [];
+    const send = cardStream((e) => {
+      if ('text' in e) seen.push(e.text);
+    });
+    for (const ch of list) send({ text: ch });
+    expect(seen.join('')).not.toMatch(/-/);
+    expect(cardText(list)).toBe('On the card:');
+  });
+});
+
+describe('a card claimed in words (the eval of 2026-12-10, pure)', () => {
+  it('knows a claim from an offer or a refusal, in English and Hinglish', () => {
+    for (const claim of [
+      'Here is a card to add Stripe, Backend engineer, as saved.',
+      'Two Sum is on a card for you with 25 minutes.',
+      'Two goals are on the card.',
+      'Kal ke goals ka card bana diya hai.',
+      'Dono goals card par hain.',
+    ])
+      expect(claimsCard(claim), claim).toBe(true);
+    for (const not of [
+      'Say the word and I’ll put it on a card.',
+      'Nothing changes until you tell me and I put it on a card.',
+      'Is hafte ke goals main set nahi kar sakti, isliye abhi koi card nahi banaya.',
+      'Which goal should I move?',
+    ])
+      expect(claimsCard(not), not).toBe(false);
+  });
 });
 
 describe('what became of Rumi’s cards (3.3, pure)', () => {
@@ -156,6 +222,28 @@ describe('what became of Rumi’s cards (3.3, pure)', () => {
     );
     expect(prompt).toMatch(/make it only after the owner says yes/);
     expect(prompt).toMatch(/not a note for a reminder/);
+    // The eval of 2026-12-09: both models answered "is hafte ke teen goal" with a plan card.
+    expect(prompt).toMatch(
+      /This week's goals \(the list on Goal\) are one such thing/,
+    );
+    expect(
+      TOOL_DEFS.find((t) => t.name === 'propose_blocks')?.describe,
+    ).toMatch(/Never for this week's goals/);
+  });
+  it('asks which goal when the words do not say, and offers a lighter day in words (eval)', () => {
+    const prompt = systemPrompt({
+      today: day,
+      weekday: 'Tuesday',
+      zone,
+      memory: [],
+      planUntil: '2026-11-08',
+    });
+    expect(prompt).toMatch(/do not name the goal \("move it"/);
+    expect(prompt).toMatch(/ask which in one short question/);
+    expect(prompt).toMatch(/lighten the day, that is an offer in words/);
+    expect(prompt).toMatch(
+      /Never make a card to remove a goal unless the owner named what to remove/,
+    );
   });
 });
 
@@ -241,6 +329,92 @@ describe.skipIf(!url)('Rumi’s trust (WI-162 Part 3, PostgreSQL)', () => {
   });
   afterEach(async () => {
     await prisma.user.delete({ where: { id: user.id } });
+  });
+
+  it('cuts the text beside a card to two sentences, and leaves an answer without one whole (eval)', async () => {
+    const long =
+      'Stripe is on the card. Nothing is added until you press Add application. Here is why it fits:\n- backend\n- remote';
+    const carded = fakeRouter([
+      {
+        tools: [
+          {
+            name: 'add_application',
+            args: { company: 'Stripe', role: 'Backend engineer' },
+          },
+        ],
+      },
+      { content: long },
+    ]);
+    const sent = await sendMessage(
+      user,
+      { text: 'add Stripe, backend engineer, to my jobs' },
+      now,
+      carded.fetcher,
+    );
+    expect(sent.message.content).toBe(
+      'Stripe is on the card. Nothing is added until you press Add application.',
+    );
+    // Without a card the same shape is kept whole (and claims no card).
+    const free =
+      'Stripe fits. It is remote. Here is why it fits:\n- backend\n- remote';
+    const plain = fakeRouter([{ content: free }]);
+    const whole = await sendMessage(
+      user,
+      { text: 'what fits me?' },
+      new Date(+now + 60_000),
+      plain.fetcher,
+    );
+    expect(whole.message.content).toBe(free);
+  });
+
+  it('sends back once an answer that claims a card it never made (the eval of 2026-12-10)', async () => {
+    const router = fakeRouter([
+      {
+        content:
+          'Here is a card to add Stripe. Nothing is added until you press it.',
+      },
+      {
+        tools: [
+          {
+            name: 'add_application',
+            args: { company: 'Stripe', role: 'Backend engineer' },
+          },
+        ],
+      },
+      { content: 'Stripe is on the card. Press Add application to add it.' },
+    ]);
+    const sent = await sendMessage(
+      user,
+      { text: 'Add Stripe, backend engineer, to my jobs' },
+      now,
+      router.fetcher,
+    );
+    expect(readRequests(sent.message.metadata).map((r) => r.kind)).toEqual([
+      'add_application',
+    ]);
+    expect(sent.message.content).toBe(
+      'Stripe is on the card. Press Add application to add it.',
+    );
+    // The second request carried the false answer and Silsila's note.
+    expect(
+      router.bodies[1].messages.slice(-2).map((m) => textOf(m.content)),
+    ).toEqual([
+      'Here is a card to add Stripe. Nothing is added until you press it.',
+      NO_CARD_MADE,
+    ]);
+    // Once only: a second false claim is kept as the answer, never a loop.
+    const again = fakeRouter([
+      { content: 'Here is a card for it.' },
+      { content: 'Here is a card for it.' },
+    ]);
+    const kept = await sendMessage(
+      user,
+      { text: 'add it' },
+      new Date(+now + 60_000),
+      again.fetcher,
+    );
+    expect(again.bodies).toHaveLength(2);
+    expect(kept.message.content).toBe('Here is a card for it.');
   });
 
   it('tells Rumi that the card it made was dismissed (3.3)', async () => {

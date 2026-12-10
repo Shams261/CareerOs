@@ -173,7 +173,7 @@ export const TOOL_DEFS = [
     area: null,
     args: proposeArgs,
     idArgs: [],
-    describe: `Propose up to ${PROPOSAL_BLOCKS} study goals for one day from today to six days ahead (a day in next week included). Nothing is added: the owner sees a card and only their press adds the goals; for next week not prepared yet, the press prepares it from the routines first. Read the day first (get_schedule). Each goal needs a reason from the records, such as "Technical: 0 min in 5 days".`,
+    describe: `Propose up to ${PROPOSAL_BLOCKS} study goals for one day from today to six days ahead (a day in next week included). Nothing is added: the owner sees a card and only their press adds the goals; for next week not prepared yet, the press prepares it from the routines first. Read the day first (get_schedule). Each goal needs a reason from the records, such as "Technical: 0 min in 5 days". Never for this week's goals (the list on Goal): those you cannot set.`,
     hints: {
       day: 'YYYY-MM-DD, today to six days ahead',
       'blocks[].title': 'Short, such as "Graphs: BFS practice"',

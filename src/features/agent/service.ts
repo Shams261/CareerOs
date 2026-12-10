@@ -54,6 +54,10 @@ import {
   readToolCall,
   callEnding,
   CALLS_PER_ROUND,
+  cardStream,
+  cardText,
+  claimsCard,
+  NO_CARD_MADE,
   REPLY_MAX,
   systemPrompt,
   toolContent,
@@ -582,6 +586,8 @@ export async function sendMessage(
   let cached = 0;
   let reply: string | null = null;
   let cut = false;
+  // WI-162: an answer that claimed a card it never made is sent back once (`claimsCard`).
+  let toldNoCard = false;
   // WI-162 (audit U): the owner pressed Stop; no further round starts.
   let stopped = false;
   // WI-145: a change made in an early round stays recorded with its Undo even when a later
@@ -593,6 +599,8 @@ export async function sendMessage(
         break;
       }
       const final = round === MAX_ROUNDS;
+      // WI-162: once the answer has made a card, its text is cut short by code (`cardText`).
+      const carded = requests.length + proposals.length > 0;
       const { usageId, answer, cost, durationMs } = await callModel({
         user,
         cfg,
@@ -602,7 +610,10 @@ export async function sendMessage(
         now,
         fetcher,
         words: WORDS,
-        onStream: input.onStream,
+        onStream:
+          carded && input.onStream
+            ? cardStream(input.onStream)
+            : input.onStream,
         signal: input.signal,
       });
       spent += cost.micros;
@@ -724,12 +735,30 @@ export async function sendMessage(
         }
         continue;
       }
+      if (
+        content &&
+        !carded &&
+        !ending &&
+        !toldNoCard &&
+        round < MAX_ROUNDS &&
+        claimsCard(content)
+      ) {
+        toldNoCard = true;
+        // The words already streamed are taken back; the next round answers in their place.
+        input.onStream?.({ reset: true });
+        messages.push(
+          { role: 'assistant', content },
+          { role: 'user', content: NO_CARD_MADE },
+        );
+        continue;
+      }
       if (content) {
-        reply = content.slice(0, REPLY_MAX);
+        reply = (carded ? cardText(content) : content).slice(0, REPLY_MAX);
         // A cut answer is kept as far as it came, and says so under it (WI-162); a stopped
         // one says it was stopped.
+        // Text beside a card is cut by code anyway, so a model that ran on is not "Cut short".
         if (ending === 'Stopped') stopped = true;
-        else if (ending) cut = true;
+        else if (ending && !carded) cut = true;
       } else break;
     }
   } catch (error) {

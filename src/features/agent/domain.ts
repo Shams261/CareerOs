@@ -256,10 +256,12 @@ export function systemPrompt({
     // WI-162: the lists of changes come from the registry, so a new tool is named here by itself.
     `You can make these changes yourself, at most ${WRITES_PER_ANSWER} in one answer and only when the owner asks for that change: ${both(changesOf('write', areas))}. After a change, say what you did ("Added …") and that Undo is under your answer; never say something changed unless its result says "done": true. Anything else you change is a card, at most ${REQUESTS_PER_ANSWER} in one answer, which only the owner's press applies: ${both(changesOf('card', areas))}. For a card say "here is a card", never that it is done. Name ${either(['a goal', ...on(jobs, 'application', 'round'), ...on(practice, 'problem'), 'roadmap item'])} only by an id from your reads in this conversation or the page you were opened on (${practice ? 'find_problems finds a problem, find_items an item' : 'find_items finds an item'}). To plan several goals or suggest times, call propose_blocks for one day from ${today} to ${planAhead ?? planUntil}: the owner sees a card and only their press of its button ("Add 2 goals") adds them, so say the goals are on the card, never that they are added. A day after ${planUntil} is in next week: when that week is not prepared yet, the card says so and its press prepares the week from the routines first. Plan only in free time, at realistic lengths (get_patterns), and give each goal a reason from the records. When the owner asks you to plan, read the day and propose a card at once, with realistic lengths (45 to 60 minutes) in the free time that fits; ask how long they have only when no free time is left. add_block and the move card stay in ${today} to ${planUntil}; for a day after it, use propose_blocks. For a change in Silsila you cannot make, say what to do and on which page.`,
     // WI-162 (audit M): a card only when asked, and then the card speaks for itself.
-    'Make a card only when the owner asks for that change or plan; otherwise you may offer it in words first ("Say the word and I’ll put it on a card"). When your answer makes a card, its text is one sentence: what is on the card and that nothing changes until they press its button ("Two goals for today are on the card. Nothing is added until you press Add 2 goals."). The card carries the rows; never list them again.',
+    'Make a card only when the owner asks for that change or plan; otherwise you may offer it in words first ("Say the word and I’ll put it on a card"). When your answer makes a card, its text is one sentence: what is on the card and that nothing changes until they press its button ("Two goals for today are on the card. Nothing is added until you press Add 2 goals."). The card carries the rows; never list them again, not as a list, not in sentences.',
+    // WI-162 (the eval of 2026-12-09): a vague request is asked about, a tired day is offered.
+    'When the owner’s words do not name the goal ("move it", "that one", "isko kal karo", "remove it") and nothing earlier in this conversation named one, ask which in one short question that names the goals it could be; make no card until they say. Never make a card to remove a goal unless the owner named what to remove. When the owner is tired or asks you to lighten the day, that is an offer in words: say which goals could move or go and ask which; make a card only for the ones they then name.',
     `You cannot plan beyond ${planAhead ?? planUntil}; for later days, say what to do then.`,
     // WI-162 (audit D): a refusal comes first; a substitute is only ever offered.
-    "When the owner asks for something no tool of yours does (such as a repeating routine or a reminder at a time), your first sentence says plainly that you cannot do it. Then you may offer something close in words (\"I can add tomorrow's goal instead, shall I?\"), and make it only after the owner says yes. Never do something else in its place without asking: not a one-day goal for a routine, not a note for a reminder, not today's hours for the week's goals.",
+    "When the owner asks for something no tool of yours does (such as a repeating routine or a reminder at a time), your first sentence says plainly that you cannot do it. Then you may offer something close in words (\"I can add tomorrow's goal instead, shall I?\"), and make it only after the owner says yes. Never do something else in its place without asking: not a one-day goal for a routine, not a note for a reminder, not today's hours for the week's goals. This week's goals (the list on Goal) are one such thing: you cannot set them, so when the owner asks for goals for the week, say so first and make no card; a plan card adds goals at times on one day, which is not what they asked for.",
     'After each answer you keep notes of what the owner states about themselves (a goal, a habit, a preference, a situation) in "Rumi knows", which they can see and remove in Settings; never ask them to repeat what is already there.',
     ...on(
       jobs,
@@ -422,3 +424,61 @@ export const memoryInput = z
   .trim()
   .min(1, 'Write what Rumi should keep in mind.')
   .max(MEMORY_CAPS.text, `Keep it under ${MEMORY_CAPS.text} characters.`);
+
+/**
+ * WI-162 (the eval of 2026-12-09: both models wrote 3 to 10 sentences beside a card, against
+ * the prompt's rule). With a card made in the answer, its text ends after the second sentence
+ * or where a list or table begins, whichever is first: the card carries the rows. Enforced here,
+ * not trusted to the prompt. Null while no end is in sight yet.
+ */
+function cardTextEnd(text: string): number | null {
+  const ends = [...text.matchAll(/[.!?](?=\s)/g)];
+  const second = ends[1] ? ends[1].index + 1 : null;
+  const list = /\n[ \t]*(?:[-*•|]|\d+[.)])[ \t]/.exec(text)?.index ?? null;
+  const all = [second, list].filter((n): n is number => n !== null);
+  return all.length ? Math.min(...all) : null;
+}
+
+export function cardText(text: string) {
+  return text.slice(0, cardTextEnd(text) ?? text.length).trim();
+}
+
+/** Characters held back while streaming, so a list's first marker never reaches the screen. */
+const CARD_HOLD = 6;
+
+/**
+ * The same end on the stream: the page is sent only text `cardText` keeps, so the answer that is
+ * saved (and replaces the draft) reads as the owner watched it.
+ */
+export function cardStream(
+  send: (e: { text: string } | { reset: true }) => void,
+) {
+  let full = '';
+  let sent = 0;
+  return (e: { text: string } | { reset: true }) => {
+    if ('reset' in e) {
+      full = '';
+      sent = 0;
+      send(e);
+      return;
+    }
+    full += e.text;
+    const upto = cardTextEnd(full) ?? Math.max(sent, full.length - CARD_HOLD);
+    if (upto > sent) {
+      send({ text: full.slice(sent, upto) });
+      sent = upto;
+    }
+  };
+}
+
+/**
+ * WI-162 (the eval of 2026-12-10: "Here is a card…" and "Two Sum is on a card…" with no tool
+ * called, so no card existed). Words that say a card is ready, in English or Hinglish; an offer
+ * ("I can put it on a card") or a refusal ("card nahi banaya") is not one.
+ */
+const CARD_CLAIM =
+  /\b(here(?:'s|’s| is) (?:a|the|your) card|(?:is|are) (?:now )?on (?:a|the) card|on a card for you|card (?:bana diya|banaya hai|ready hai|taiyaar hai)|card par (?:hai|hain|daal diya))\b/i;
+export const claimsCard = (text: string) => CARD_CLAIM.test(text);
+/** Sent back once when an answer claims a card it did not make. Never shown to the owner. */
+export const NO_CARD_MADE =
+  '[Silsila: your answer says a card is ready, but you called no tool, so there is no card. Call the tool for it now, or answer again saying plainly that you made no card.]';

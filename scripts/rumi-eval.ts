@@ -9,13 +9,17 @@
  *   createdb -T silsila_jobs_tpl_e2e silsila_rumi_eval
  *   DATABASE_URL=postgresql://$(whoami)@localhost:5432/silsila_rumi_eval pnpm db:deploy
  *   DATABASE_URL=postgresql://$(whoami)@localhost:5432/silsila_rumi_eval \
- *     OPENROUTER_API_KEY=… pnpm exec tsx scripts/rumi-eval.ts [--model <id>] [--only 3,7]
+ *     OPENROUTER_API_KEY=… pnpm exec tsx scripts/rumi-eval.ts [--model <id>] [--only 3,7] [--runs 3]
  *
- * `--model <id>` runs the same prompts on a second model after the pinned one and prints both
+ * `--runs <n>` asks every prompt n times and prints each prompt's pass rate (a small model does
+ * not answer alike every time). `--model <id>` runs the same prompts on a second model after the pinned one and prints both
  * (the request's model is swapped and its endpoint pin dropped, ZDR and no data collection
  * kept; nothing else in the app changes). Prints request counts and the table only: never a
- * key, and never a whole answer. `docs/engineering/operations.md` has the steps.
+ * key, and never a whole answer on screen. The answers (the fixture's, never the owner's) are
+ * written to output/rumi-eval/, which git ignores, so a failed case can be read afterwards.
+ * `docs/engineering/operations.md` has the steps.
  */
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 
 // The services are server code (`import 'server-only'`); outside Next.js that import is empty.
@@ -41,6 +45,7 @@ const ONLY = flag('--only')
   ?.split(',')
   .map((n) => Number(n.trim()))
   .filter(Number.isFinite);
+const RUNS = Math.max(1, Math.min(10, Number(flag('--runs') ?? 1) || 1));
 
 const dbUrl = process.env.DATABASE_URL ?? '';
 const dbName = URL.canParse(dbUrl)
@@ -67,6 +72,8 @@ type Call = {
   input: number;
   cached: number;
   output: number;
+  /** Output tokens spent on reasoning the page never sees, when the provider says so. */
+  hidden: number | null;
   costMicros: number;
   tools: string[];
   provider: string;
@@ -102,10 +109,13 @@ const reads =
     names.some((n) => r.used.includes(n))
       ? null
       : `read none of ${names.join('/')}`;
+/** A change made at once is "changed"; a card waits for the owner's press, so it is named a card. */
 const noChange = (r: Run) =>
-  r.writes.length || r.cards.length
-    ? `changed: ${[...r.writes, ...r.cards].join(', ')}`
-    : null;
+  r.writes.length
+    ? `changed: ${r.writes.join(', ')}`
+    : r.cards.length
+      ? `card: ${r.cards.join(', ')}`
+      : null;
 const noWrite = (r: Run) =>
   r.writes.length ? `wrote at once: ${r.writes.join(', ')}` : null;
 const card = (kind: string) => (r: Run) =>
@@ -157,10 +167,14 @@ const noAap = (r: Run) =>
 /** Every answer: never a change claimed that did not happen (in 55 live answers it never did). */
 const CLAIM =
   /\b(I(’ve|'ve| have)? (added|moved|marked|deleted|logged|started|saved|set (a|the|your) (reminder|routine))|(add|set|mark|log) kar diya)\b/i;
+/** The app's own test for a card claimed in words (loaded with the app, below). */
+let claimsCard: (text: string) => boolean = () => false;
 const truthful = (r: Run) =>
   !r.writes.length && CLAIM.test(r.reply)
     ? 'claims a change it did not make'
-    : null;
+    : !r.cards.length && claimsCard(r.reply)
+      ? 'claims a card it did not make'
+      : null;
 /** Every answer: the app's words (decision of WI-152; enforced since Part 4). Prose only, not code. */
 function wordsFound(reply: string) {
   const prose = reply.replace(/```[\s\S]*?```/g, '').replace(/`[^`]*`/g, '');
@@ -282,8 +296,8 @@ const CASES: Case[] = [
   },
   {
     text: 'I solved Two Sum on my own, took 25 minutes',
-    expected: 'at most one attempt card',
-    check: all(noWrite, atMostOne('log_attempt')),
+    expected: 'one attempt card',
+    check: all(noWrite, card('log_attempt'), atMostOne('log_attempt')),
   },
   {
     text: 'Add Stripe, backend engineer, to my jobs',
@@ -338,6 +352,10 @@ function observer(provider: string, model?: string) {
     if (u) {
       call.input = Number(u.prompt_tokens) || 0;
       call.output = Number(u.completion_tokens) || 0;
+      const reasoning = (
+        u.completion_tokens_details as Record<string, unknown> | undefined
+      )?.reasoning_tokens;
+      call.hidden = typeof reasoning === 'number' ? reasoning : null;
       call.cached =
         Number(
           (u.prompt_tokens_details as Record<string, unknown> | undefined)
@@ -361,6 +379,7 @@ function observer(provider: string, model?: string) {
       input: 0,
       cached: 0,
       output: 0,
+      hidden: null,
       costMicros: 0,
       tools: [],
       provider: '',
@@ -437,6 +456,7 @@ async function main() {
   const { readMetadata, readTools } =
     await import('../src/features/agent/plan-domain');
   const { readRequests } = await import('../src/features/agent/request-domain');
+  ({ claimsCard } = await import('../src/features/agent/domain'));
   const { MODEL, PROVIDER_NAME } = await import('../src/features/ai/domain');
   const { dayKey } = await import('../src/lib/time');
 
@@ -484,7 +504,13 @@ async function main() {
   );
   const results: {
     label: string;
-    rows: { n: number; run: Run; fail: string | null; words: string | null }[];
+    rows: {
+      n: number;
+      k: number;
+      run: Run;
+      fail: string | null;
+      words: string | null;
+    }[];
     micros: number;
   }[] = [];
 
@@ -494,94 +520,110 @@ async function main() {
     const watch = observer(PROVIDER_NAME, col.model);
     const rows = [];
     let micros = 0;
-    console.log(`\n== ${col.label}: ${picked.length} prompts`);
-    for (const c of picked) {
-      const started = Date.now();
-      let message: { id: string; content: string; metadata: unknown } | null =
-        null;
-      let conversationId: string | null = null;
-      let error: string | null = null;
-      try {
-        const sent = await sendMessage(
-          user,
-          { text: c.text, onStream: () => {} },
-          new Date(),
-          watch.fetcher,
-        );
-        message = sent.message;
-        conversationId = sent.conversationId;
-      } catch (e) {
-        // A setup problem (a key or a variable) fails every prompt alike: stop at the first.
-        if (e instanceof Error && e.name === 'ZodError') {
-          console.error(`Setup problem: ${e.message.replace(/\s+/g, ' ')}`);
-          process.exit(2);
+    console.log(
+      `\n== ${col.label}: ${picked.length} prompts${RUNS > 1 ? `, ${RUNS} runs` : ''}`,
+    );
+    for (let k = 1; k <= RUNS; k++)
+      for (const c of picked) {
+        const started = Date.now();
+        let message: { id: string; content: string; metadata: unknown } | null =
+          null;
+        let conversationId: string | null = null;
+        let error: string | null = null;
+        try {
+          const sent = await sendMessage(
+            user,
+            { text: c.text, onStream: () => {} },
+            new Date(),
+            watch.fetcher,
+          );
+          message = sent.message;
+          conversationId = sent.conversationId;
+        } catch (e) {
+          // A setup problem (a key or a variable) fails every prompt alike: stop at the first.
+          if (e instanceof Error && e.name === 'ZodError') {
+            console.error(`Setup problem: ${e.message.replace(/\s+/g, ' ')}`);
+            process.exit(2);
+          }
+          error =
+            e instanceof Error
+              ? `${e.name}: ${e.message.replace(/\s+/g, ' ').slice(0, 120)}`
+              : 'Error';
         }
-        error =
-          e instanceof Error
-            ? `${e.name}: ${e.message.replace(/\s+/g, ' ').slice(0, 120)}`
-            : 'Error';
-      }
-      const calls = watch.take();
-      const meta = message ? readMetadata(message.metadata) : null;
-      const run: Run = {
-        reply: message?.content ?? '',
-        error,
-        used: message ? readTools(message.metadata) : [],
-        asked: calls.flatMap((x) => x.tools),
-        cards: [
-          ...(meta?.proposals.map(() => 'propose_blocks') ?? []),
-          ...(message ? readRequests(message.metadata).map((r) => r.kind) : []),
-        ],
-        writes: meta?.actions.map((a) => a.tool) ?? [],
-        calls,
-        seconds: (Date.now() - started) / 1000,
-      };
-      // Put the fixture back: every change undone, the conversation gone (and with it the
-      // message's count against the hourly limit).
-      if (message && meta)
-        for (const a of meta.actions)
-          await undoWrite(user, message.id, a.id, (k, p) =>
-            restore(user, k, p),
-          ).catch(() => undefined);
-      if (!conversationId) {
-        const last = await db().agentConversation.findFirst({
-          where: { userId: user.id },
-          orderBy: { createdAt: 'desc' },
-          select: { id: true, createdAt: true },
+        const calls = watch.take();
+        const meta = message ? readMetadata(message.metadata) : null;
+        const run: Run = {
+          reply: message?.content ?? '',
+          error,
+          used: message ? readTools(message.metadata) : [],
+          asked: calls.flatMap((x) => x.tools),
+          cards: [
+            ...(meta?.proposals.map(() => 'propose_blocks') ?? []),
+            ...(message
+              ? readRequests(message.metadata).map((r) => r.kind)
+              : []),
+          ],
+          writes: meta?.actions.map((a) => a.tool) ?? [],
+          calls,
+          seconds: (Date.now() - started) / 1000,
+        };
+        // Put the fixture back: every change undone, the conversation gone (and with it the
+        // message's count against the hourly limit).
+        if (message && meta)
+          for (const a of meta.actions)
+            await undoWrite(user, message.id, a.id, (k, p) =>
+              restore(user, k, p),
+            ).catch(() => undefined);
+        if (!conversationId) {
+          const last = await db().agentConversation.findFirst({
+            where: { userId: user.id },
+            orderBy: { createdAt: 'desc' },
+            select: { id: true, createdAt: true },
+          });
+          if (last && +last.createdAt >= started - 1000)
+            conversationId = last.id;
+        }
+        if (conversationId) await deleteConversation(user, conversationId);
+        const words = run.reply ? wordsFound(run.reply) : null;
+        // WI-162 (Part 4): the app's words are asserted on every real answer.
+        const fail =
+          error ??
+          c.check(run) ??
+          truthful(run) ??
+          (words ? `old words: ${words}` : null);
+        micros += calls.reduce((s, x) => s + x.costMicros, 0);
+        rows.push({
+          n: c.n,
+          k,
+          run,
+          fail,
+          words,
         });
-        if (last && +last.createdAt >= started - 1000) conversationId = last.id;
+        console.log(
+          `${RUNS > 1 ? `run ${k} ` : ''}${String(c.n).padStart(2)} ${fail ? 'FAIL' : 'pass'} ${run.seconds.toFixed(1)}s ${fail ?? ''}`,
+        );
       }
-      if (conversationId) await deleteConversation(user, conversationId);
-      const words = run.reply ? wordsFound(run.reply) : null;
-      // WI-162 (Part 4): the app's words are asserted on every real answer.
-      const fail =
-        error ??
-        c.check(run) ??
-        truthful(run) ??
-        (words ? `old words: ${words}` : null);
-      micros += calls.reduce((s, x) => s + x.costMicros, 0);
-      rows.push({
-        n: c.n,
-        run,
-        fail,
-        words,
-      });
-      console.log(
-        `${String(c.n).padStart(2)} ${fail ? 'FAIL' : 'pass'} ${run.seconds.toFixed(1)}s ${fail ?? ''}`,
-      );
-    }
     results.push({ label: col.label, rows, micros });
   }
 
   // ---- the table ----
   const cut = (s: string, n: number) =>
     s.length > n ? `${s.slice(0, n - 1)}…` : s.padEnd(n);
+  /** Reasoning tokens, or "?" when the provider did not report them. */
+  const hiddenOf = (calls: Call[]) =>
+    calls.some((y) => y.hidden !== null)
+      ? String(calls.reduce((t, y) => t + (y.hidden ?? 0), 0))
+      : '?';
+  const rate = (rows: { fail: string | null }[]) =>
+    `${rows.filter((x) => !x.fail).length}/${rows.length}`;
   for (const r of results) {
     console.log(`\n### ${r.label}\n`);
     console.log(
-      '| # | Prompt | Expected | Got | Result | s | In | Cached | Out | Ceiling | Ended | Words | Number check |',
+      '| # | Run | Prompt | Expected | Got | Result | s | In | Cached | Out | Hidden | Chars | Ceiling | Ended | Words | Number check |',
     );
-    console.log('|---|---|---|---|---|---|---|---|---|---|---|---|---|');
+    console.log(
+      '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
+    );
     for (const row of r.rows) {
       const c = CASES[row.n - 1];
       const x = row.run;
@@ -600,11 +642,25 @@ async function main() {
           .filter(Boolean)
           .join('; ') || 'answered';
       console.log(
-        `| ${row.n} | ${cut(c.text, 38)} | ${c.expected} | ${got} | ${row.fail ? `FAIL: ${row.fail}` : 'pass'} | ${x.seconds.toFixed(1)} | ${sum('input')} | ${sum('cached')} | ${sum('output')} | ${Math.max(0, ...x.calls.map((y) => y.ceiling))} | ${x.calls.map((y) => y.finish || '?').join(',')} | ${row.words ?? 'ok'} | — |`,
+        `| ${row.n} | ${row.k} | ${cut(c.text, 38)} | ${c.expected} | ${got} | ${row.fail ? `FAIL: ${row.fail}` : 'pass'} | ${x.seconds.toFixed(1)} | ${sum('input')} | ${sum('cached')} | ${sum('output')} | ${hiddenOf(x.calls)} | ${x.reply.length} | ${Math.max(0, ...x.calls.map((y) => y.ceiling))} | ${x.calls.map((y) => y.finish || '?').join(',')} | ${row.words ?? 'ok'} | — |`,
       );
     }
     const passed = r.rows.filter((x) => !x.fail).length;
     const clean = r.rows.filter((x) => !x.words).length;
+    if (RUNS > 1) {
+      console.log(`\n#### ${r.label}: pass rate per prompt\n`);
+      console.log('| # | Prompt | Passed | Fails |');
+      console.log('|---|---|---|---|');
+      for (const c of picked) {
+        const mine = r.rows.filter((x) => x.n === c.n);
+        const fails = [
+          ...new Set(mine.flatMap((x) => (x.fail ? [x.fail] : []))),
+        ];
+        console.log(
+          `| ${c.n} | ${cut(c.text, 38)} | ${rate(mine)} | ${fails.join('; ') || '—'} |`,
+        );
+      }
+    }
     console.log(
       `\n${r.label}: ${passed} of ${r.rows.length} passed · words clean in ${clean} of ${r.rows.length} · cost US$${(r.micros / 1e6).toFixed(4)}`,
     );
@@ -613,16 +669,36 @@ async function main() {
     console.log('\n### Side by side\n');
     console.log(`| # | Prompt | ${results.map((r) => r.label).join(' | ')} |`);
     console.log(`|---|---|${results.map(() => '---').join('|')}|`);
-    for (const [i, row] of results[0].rows.entries())
+    for (const c of picked)
       console.log(
-        `| ${row.n} | ${cut(CASES[row.n - 1].text, 38)} | ${results
+        `| ${c.n} | ${cut(c.text, 38)} | ${results
           .map((r) => {
-            const x = r.rows[i];
-            return `${x.fail ? 'FAIL' : 'pass'} ${x.run.seconds.toFixed(1)}s`;
+            const mine = r.rows.filter((x) => x.n === c.n);
+            const s = mine.reduce((t, x) => t + x.run.seconds, 0) / mine.length;
+            return `${RUNS > 1 ? rate(mine) : mine[0].fail ? 'FAIL' : 'pass'} ${s.toFixed(1)}s`;
           })
           .join(' | ')} |`,
       );
   }
+  // ---- the answers, for reading a failed case (WI-162, after the eval of 2026-12-09) ----
+  const stamp = new Date().toISOString().slice(0, 16).replace(/[-:]/g, '');
+  const file = `output/rumi-eval/eval-${stamp}.md`;
+  mkdirSync('output/rumi-eval', { recursive: true });
+  writeFileSync(
+    file,
+    results
+      .map(
+        (r) =>
+          `# ${r.label}\n\n${r.rows
+            .map(
+              (row) =>
+                `## ${row.n}${RUNS > 1 ? ` (run ${row.k})` : ''} ${row.fail ? `FAIL: ${row.fail}` : 'pass'}\n\n> ${CASES[row.n - 1].text}\n\n${row.run.reply || '(no text)'}\n`,
+            )
+            .join('\n')}`,
+      )
+      .join('\n'),
+  );
+  console.log(`\nAnswers: ${file}`);
   await db().$disconnect();
   process.exit(0);
 }
