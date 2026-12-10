@@ -142,6 +142,8 @@ function pickTool(question: string, system: string) {
         ),
       },
     ] as const;
+  // WI-162 (Part 6): the week is read as Home and Progress show it.
+  if (/this week|is hafte|my goals/.test(q)) return ['get_goals', {}] as const;
   if (/today|aaj|now|start/.test(q)) return ['get_today', {}] as const;
   if (/roadmap|revision|revise/.test(q)) return ['get_roadmaps', {}] as const;
   if (/job|interview|prep|company/.test(q)) return ['get_jobs', {}] as const;

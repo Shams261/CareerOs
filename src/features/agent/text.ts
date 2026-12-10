@@ -140,6 +140,7 @@ export function renderText(text: string): TextBlock[] {
 /** What each read tool is called under an answer (WI-055); cards are not reads. */
 export const READ_WORDS: Record<string, string> = {
   get_today: 'today',
+  get_goals: 'your goals',
   get_schedule: 'your schedule',
   get_activity: 'recorded activity',
   get_roadmaps: 'roadmaps',

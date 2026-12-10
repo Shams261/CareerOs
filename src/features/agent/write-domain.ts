@@ -45,6 +45,9 @@ const ID_KEYS = new Set([
   'roundId',
   // WI-118: roadmap items from find_items.
   'itemId',
+  // WI-162 (Part 6): a goal and its timed occurrence from get_goals.
+  'goalId',
+  'blockId',
 ]);
 /** Every id a read returned, wherever it sits in the result. */
 export function collectIds(value: unknown, into = new Set<string>()) {

@@ -83,7 +83,16 @@ export const TOOL_DEFS = [
     args: noArgs,
     idArgs: [],
     describe:
-      'Today: the local time, each goal with its time, kind, title (study and job goals and the goals the owner added; the rest of the routine only as busy) and state, recorded minutes, a running session, and whether today is a rest day or closed.',
+      'Today: the local time, each timed goal with its time, kind, title (study and job goals and the goals the owner added; the rest of the routine only as busy) and state, recorded minutes, a running session, and whether today is a rest day or closed. For the week’s goals, goals without a time and goal ids, read get_goals.',
+  }),
+  tool({
+    name: 'get_goals',
+    cls: 'read',
+    area: null,
+    args: noArgs,
+    idArgs: [],
+    describe:
+      'The owner’s week as Home and Goal show it, Monday to Sunday: each goal with its goalId, kind, day, times (with blockId), done or not, progress for a counted goal, and why it cannot change when it cannot; today’s goals in Home’s order, with or without a time; what is on now or next; the week’s line exactly as Progress says it; and, while Jobs is on, the application steps due this week. Read it before naming, starting, finishing or moving a goal, and for “how am I doing this week?”.',
   }),
   tool({
     name: 'get_schedule',
@@ -99,10 +108,17 @@ export const TOOL_DEFS = [
     cls: 'read',
     area: null,
     args: z
-      .object({ days: z.number().int().min(1).max(ACTIVITY_DAYS) })
+      .object({
+        days: z.number().int().min(1).max(ACTIVITY_DAYS).optional(),
+        thisWeek: z.boolean().optional(),
+      })
       .strict(),
     idArgs: [],
-    describe: `Recorded study per kind and day for the last N days (1–${ACTIVITY_DAYS}): the owner's study kinds, total minutes per kind (0 when none), the last day each kind was recorded, minutes per day, study goal titles with their state, and roadmap items marked done per roadmap.`,
+    describe: `Recorded study per kind and day for the last N days (1–${ACTIVITY_DAYS}), or with thisWeek true for the owner's week from Monday to today (use that for "this week"): the owner's study kinds, total minutes per kind (0 when none), the last day each kind was recorded, minutes per day, study goal titles with their state, and roadmap items marked done per roadmap.`,
+    hints: {
+      days: 'How many days back, today included',
+      thisWeek: 'True for Monday to today instead of days',
+    },
   }),
   tool({
     name: 'get_roadmaps',

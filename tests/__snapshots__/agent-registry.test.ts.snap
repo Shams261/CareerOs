@@ -6,7 +6,20 @@ exports[`the tool registry (WI-162) > sends the model the same tools array, in i
     "type": "function",
     "function": {
       "name": "get_today",
-      "description": "Today: the local time, each goal with its time, kind, title (study and job goals and the goals the owner added; the rest of the routine only as busy) and state, recorded minutes, a running session, and whether today is a rest day or closed.",
+      "description": "Today: the local time, each timed goal with its time, kind, title (study and job goals and the goals the owner added; the rest of the routine only as busy) and state, recorded minutes, a running session, and whether today is a rest day or closed. For the week’s goals, goals without a time and goal ids, read get_goals.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {}
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_goals",
+      "description": "The owner’s week as Home and Goal show it, Monday to Sunday: each goal with its goalId, kind, day, times (with blockId), done or not, progress for a counted goal, and why it cannot change when it cannot; today’s goals in Home’s order, with or without a time; what is on now or next; the week’s line exactly as Progress says it; and, while Jobs is on, the application steps due this week. Read it before naming, starting, finishing or moving a goal, and for “how am I doing this week?”.",
       "parameters": {
         "type": "object",
         "additionalProperties": false,
@@ -44,18 +57,21 @@ exports[`the tool registry (WI-162) > sends the model the same tools array, in i
     "type": "function",
     "function": {
       "name": "get_activity",
-      "description": "Recorded study per kind and day for the last N days (1–28): the owner's study kinds, total minutes per kind (0 when none), the last day each kind was recorded, minutes per day, study goal titles with their state, and roadmap items marked done per roadmap.",
+      "description": "Recorded study per kind and day for the last N days (1–28), or with thisWeek true for the owner's week from Monday to today (use that for \\"this week\\"): the owner's study kinds, total minutes per kind (0 when none), the last day each kind was recorded, minutes per day, study goal titles with their state, and roadmap items marked done per roadmap.",
       "parameters": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "days"
-        ],
+        "required": [],
         "properties": {
           "days": {
             "type": "integer",
+            "description": "How many days back, today included",
             "minimum": 1,
             "maximum": 28
+          },
+          "thisWeek": {
+            "type": "boolean",
+            "description": "True for Monday to today instead of days"
           }
         }
       }

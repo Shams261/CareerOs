@@ -41,6 +41,11 @@ export {
   type BlockLike,
   type SessionLike,
 };
+// The launcher rule lives in schedule/launcher.ts since WI-162 (Rumi reads it too).
+export {
+  launcherState,
+  type LauncherState,
+} from '@/features/schedule/launcher';
 export type RoundLike = {
   id: string;
   title: string;
@@ -52,17 +57,7 @@ export type RoundLike = {
   openPrep: number;
   meetingUrl: string | null;
 };
-export type RunningLike = {
-  id: string;
-  startedAt: Date;
-  category: string;
-  taskId: string | null;
-  title: string | null;
-  /** The session's notes, for the intention line on the launcher (WI-060). */
-  notes?: string | null;
-};
 
-const ELIGIBLE = ['PLANNED', 'IN_PROGRESS'];
 /** Minutes of [start, end) that fall inside [from, to). */
 const clip = (start: Date, end: Date, from: Date, to: Date) =>
   minutes(new Date(Math.max(+start, +from)), new Date(Math.min(+end, +to)));
@@ -106,50 +101,6 @@ export function summaryLine(s: ReturnType<typeof daySummary>) {
     `${formatDuration(s.recordedMinutes)} recorded`,
     `${formatDuration(s.plannedMinutes)} planned`,
   ].join(' · ');
-}
-
-export type LauncherState =
-  | { kind: 'running'; session: RunningLike; block: BlockLike | null }
-  | { kind: 'current'; block: BlockLike; next: BlockLike | null }
-  | { kind: 'next'; block: BlockLike }
-  | { kind: 'reconcile'; blocks: BlockLike[] }
-  | { kind: 'done' };
-
-const byStart = (a: BlockLike, b: BlockLike) =>
-  +a.plannedStart - +b.plannedStart || a.id.localeCompare(b.id);
-/** Past blocks still waiting for a decision: not completed, skipped or cancelled. */
-const unresolved = (blocks: BlockLike[], now: Date) =>
-  blocks
-    .filter((b) => ELIGIBLE.includes(b.status) && b.plannedEnd <= now)
-    .sort(byStart);
-
-/**
- * What the launcher shows, in priority order: a running session (from the session record),
- * the eligible block covering now (earliest start, then id), the next eligible block,
- * earlier blocks that need an update, else nothing left.
- */
-export function launcherState(
-  blocks: BlockLike[],
-  running: RunningLike | null,
-  now: Date,
-): LauncherState {
-  if (running)
-    return {
-      kind: 'running',
-      session: running,
-      block: blocks.find((b) => b.id === running.taskId) ?? null,
-    };
-  const eligible = blocks.filter((b) => ELIGIBLE.includes(b.status));
-  const current = eligible
-    .filter((b) => b.plannedStart <= now && b.plannedEnd > now)
-    .sort(byStart)[0];
-  const upcoming = eligible.filter((b) => b.plannedStart > now).sort(byStart);
-  if (current)
-    return { kind: 'current', block: current, next: upcoming[0] ?? null };
-  if (upcoming[0]) return { kind: 'next', block: upcoming[0] };
-  const pending = unresolved(blocks, now);
-  if (pending.length) return { kind: 'reconcile', blocks: pending };
-  return { kind: 'done' };
 }
 
 export type AgendaEntry =

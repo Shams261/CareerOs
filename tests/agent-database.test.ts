@@ -57,6 +57,7 @@ const endpointList = {
 };
 const ARGS: Record<ToolName, Record<string, unknown>> = {
   get_today: {},
+  get_goals: {},
   get_schedule: { from: '2026-10-20', to: '2026-10-30' },
   get_activity: { days: 28 },
   get_roadmaps: {},
@@ -294,7 +295,9 @@ describe.skipIf(!url)('Ask Rumi (PostgreSQL)', () => {
         notes: 'PRIVATE-JOB-NOTE',
         compensationNotes: 'PRIVATE-COMPENSATION',
         jobDescription: 'PRIVATE-JOB-DESCRIPTION',
-        nextAction: 'PRIVATE-NEXT-ACTION',
+        // WI-162 (D9): the next step's words are sent while Jobs is on, so they are no longer
+        // a never-read marker (they were 'PRIVATE-NEXT-ACTION'); the test below checks them.
+        nextAction: `Send the follow-up${label}`,
         nextActionDate: new Date('2026-10-29'),
         actionOwner: 'ME',
         jobUrl: 'https://example.com/PRIVATE-JOB-URL',

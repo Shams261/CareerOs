@@ -30,6 +30,19 @@ import {
 } from './registry';
 import { FIND_LIMIT } from './write-domain';
 import { revisionIsDue } from '@/features/dsa/domain';
+import { weekOf } from '@/lib/day';
+import { weekGoals, type WeekGoalView } from '@/features/week/page-data';
+import { untimedGoals } from '@/features/week/day-goals';
+import {
+  goalChangeRefused,
+  progressWords,
+  weekOver,
+} from '@/features/week/domain';
+import { launcherState } from '@/features/schedule/launcher';
+import { streakFor } from '@/features/streak/service';
+import { weekNumber } from '@/features/progress/domain';
+import { jobSteps } from '@/features/jobs/reads';
+import { dayJobSteps } from '@/features/jobs/domain';
 import { revisionState } from '@/features/roadmap/domain';
 
 const label = (d: Date) => d.toISOString().slice(0, 10);
@@ -198,10 +211,11 @@ async function getSchedule(
 async function getActivity(
   user: ScheduleUser,
   now: Date,
-  { days }: { days: number },
+  { days, thisWeek }: { days?: number; thisWeek?: boolean },
 ) {
   const today = dayKey(now, user.timezone);
-  const first = shiftDay(today, -(days - 1));
+  // WI-162 (Part 6): "this week" is the owner's Monday to today, as Progress counts it.
+  const first = thisWeek ? weekOf(today) : shiftDay(today, -((days ?? 7) - 1));
   const start = dayBounds(first, user.timezone).start;
   const [sessions, blocks, done, study] = await Promise.all([
     db().actualSession.findMany({
@@ -299,6 +313,155 @@ async function getActivity(
     days: [...out.values()].sort((a, b) => a.day.localeCompare(b.day)),
   };
 }
+
+/**
+ * WI-162 (Part 6, audit O): the owner's week as Home and Goal show it, read through their own
+ * loaders (`weekGoals`, `untimedGoals`, `launcherState`, `weekNumber`, `jobSteps` with
+ * `dayJobSteps`): each goal of the week with its id, day, times, state and whether it can
+ * still change; today's goals in Home's order with the one that is on or next; the week's one
+ * line as Progress says it; and, while Jobs is on, the application steps due this week.
+ */
+async function getGoals(user: Reader, now: Date) {
+  const zone = user.timezone;
+  const today = dayKey(now, zone);
+  const monday = weekOf(today);
+  const sunday = shiftDay(monday, 6);
+  const areas = areasFor(user);
+  const [week, streak, plan, running, study, steps] = await Promise.all([
+    weekGoals(user, monday, now),
+    streakFor(user, now),
+    db().dailyPlan.findUnique({
+      where: { userId_date: { userId: user.id, date: new Date(today) } },
+      select: { blocks: { select: blockSelect } },
+    }),
+    db().actualSession.findFirst({
+      where: { userId: user.id, endedAt: null },
+      select: { id: true, startedAt: true, category: true, taskId: true },
+    }),
+    studyKinds(user.id),
+    areas.jobs ? jobSteps(user, sunday) : Promise.resolve([]),
+  ]);
+  // A goal of an area that is off, or a test record, is left out (WI-153, audit K).
+  const shown = (g: WeekGoalView) =>
+    !isTestNamed(g.title) &&
+    (areas.practice || !g.href?.startsWith('/dsa')) &&
+    (areas.jobs ||
+      !g.category ||
+      !['JOB_SEARCH', 'INTERVIEW'].includes(categoryKey(g.category)));
+  const goals = week.filter(shown);
+  const over = weekOver(monday, today);
+  const goalOut = (g: WeekGoalView) => {
+    const locked = goalChangeRefused(g, g.done ? 'undo' : 'done', {
+      over,
+      today,
+      zone,
+    });
+    return {
+      goalId: g.id,
+      title: g.title,
+      kind: g.kind,
+      ...(g.listed ? {} : { oneDayOnly: true }),
+      ...(g.day ? { day: g.day } : {}),
+      ...(g.durationMinutes ? { minutes: g.durationMinutes } : {}),
+      ...(g.occurrences.length
+        ? {
+            times: g.occurrences.map((o) => ({
+              blockId: o.blockId,
+              day: o.day,
+              time: span(o.start, o.end, zone),
+              state: o.status.toLowerCase().replace('_', ' '),
+            })),
+          }
+        : {}),
+      done: g.done,
+      ...(g.completedAt ? { doneOn: dayKey(g.completedAt, zone) } : {}),
+      ...(g.progress ? { progress: progressWords(g.progress, g.unit) } : {}),
+      ...(g.carried ? { carriedFromLastWeek: true } : {}),
+      ...(g.settledAt ? { carriedOrDropped: true } : {}),
+      ...(locked ? { cannotChange: locked } : {}),
+    };
+  };
+  const blocks = (plan?.blocks ?? []).filter(live).sort(byStart);
+  const out = (b: Block) => blockOut(b, now, zone, study, areas);
+  const seen = blocks.filter((b) => !('busy' in out(b)));
+  const state = launcherState(
+    seen,
+    running ? { ...running, title: null } : null,
+    now,
+  );
+  const lead =
+    state.kind === 'current' || state.kind === 'next' ? state.block : null;
+  const untimed = untimedGoals(goals, today, zone, true);
+  // Every goal of the week counts, as on Progress, so the line is the same one.
+  const number = weekNumber(week, streak.week);
+  return {
+    today,
+    week: {
+      from: monday,
+      to: sunday,
+      // The same line as Progress (WI-157).
+      line: number.goals.total
+        ? number.line
+        : `No goals chosen yet · ${number.line}`,
+      goals: goals.map(goalOut),
+    },
+    todayGoals: [
+      ...blocks.map((b) => {
+        const row = out(b);
+        return 'busy' in row || !b.weekGoalId
+          ? row
+          : { ...row, goalId: b.weekGoalId };
+      }),
+      ...untimed.map((g) => ({
+        goalId: g.id,
+        title: g.title,
+        noTime: true,
+        done: g.done,
+      })),
+    ],
+    // Home's launcher: what is on now, else next; a running session first.
+    now:
+      state.kind === 'running'
+        ? {
+            running: true,
+            since: hhmm(state.session.startedAt, zone),
+            ...(state.block && !('busy' in out(state.block as Block))
+              ? { blockId: state.block.id, title: state.block.title }
+              : {}),
+          }
+        : lead
+          ? {
+              [state.kind === 'current' ? 'on' : 'next']: {
+                blockId: lead.id,
+                title: lead.title,
+                time: span(lead.plannedStart, lead.plannedEnd, zone),
+              },
+            }
+          : null,
+    ...(areas.jobs
+      ? {
+          jobSteps: weekDaysFrom(today, sunday).flatMap((d) =>
+            dayJobSteps(steps, d, today)
+              .filter((j) => !isTestNamed(j.app.company))
+              .map((j) => ({
+                applicationId: j.app.id,
+                company: j.app.company,
+                step: j.title,
+                on: j.date,
+                ...(j.late ? { daysLate: j.late } : {}),
+                ...(j.offer ? { offer: true } : {}),
+              })),
+          ),
+        }
+      : {}),
+  };
+}
+/** The days from `from` to `to`, both included. */
+const weekDaysFrom = (from: string, to: string) => {
+  const days: string[] = [];
+  for (let d = from; d <= to; d = shiftDay(d, 1)) days.push(d);
+  return days;
+};
 
 async function getRoadmaps(user: Reader, now: Date) {
   const today = dayKey(now, user.timezone);
@@ -468,6 +631,7 @@ async function getJobs(user: ScheduleUser, now: Date) {
       stage: true,
       appliedAt: true,
       nextActionDate: true,
+      nextAction: true,
       actionOwner: true,
       formats: true,
       rounds: {
@@ -503,6 +667,10 @@ async function getJobs(user: ScheduleUser, now: Date) {
               nextActionBy: a.actionOwner.toLowerCase(),
             }
           : {}),
+        // WI-162 (D9): the next step in the owner's words and whose move it is.
+        ...(a.nextAction ? { nextStep: a.nextAction } : {}),
+        move:
+          a.actionOwner === 'ME' || a.stage === 'OFFER' ? 'yours' : 'theirs',
         // The loop's formats and each round's AI rule (WI-047), only when the owner set them.
         ...(a.formats.length
           ? { formats: a.formats.map((f) => typeText(f).toLowerCase()) }
@@ -667,10 +835,11 @@ const READERS: Record<
   (user: Reader, args: Record<string, unknown>, now: Date) => Promise<unknown>
 > = {
   get_today: (user, _args, now) => getToday(user, now),
+  get_goals: (user, _args, now) => getGoals(user, now),
   get_schedule: (user, args, now) =>
     getSchedule(user, now, args as { from: string; to: string }),
   get_activity: (user, args, now) =>
-    getActivity(user, now, args as { days: number }),
+    getActivity(user, now, args as { days?: number; thisWeek?: boolean }),
   get_roadmaps: (user, _args, now) => getRoadmaps(user, now),
   get_practice: (user, _args, now) => getPractice(user, now),
   get_jobs: (user, _args, now) => getJobs(user, now),
