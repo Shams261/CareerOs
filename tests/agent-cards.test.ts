@@ -28,6 +28,8 @@ import {
   REQUEST_UNDO,
 } from '../src/features/agent/request-domain';
 import { restore } from '../src/features/undo/service';
+import { undoWrite } from '../src/features/agent/writes';
+import { readActions } from '../src/features/agent/write-domain';
 import { ENDPOINT, MODEL } from '../src/features/ai/domain';
 import { localInstant } from '../src/lib/time';
 
@@ -581,7 +583,9 @@ describe.skipIf(!url)('Rumi’s cards (WI-103, PostgreSQL)', () => {
     });
   });
 
-  it('adds an application and a round with one press each, and Undo removes them', async () => {
+  // WI-162 (Part 7, decision D2), on purpose: an application is added at once with Undo; the
+  // card is kept for a likely duplicate (the same company, another role). The round is a card.
+  it('adds an application at once and a round with one press, and Undo removes them', async () => {
     const one = await ask([
       {
         tools: [
@@ -591,16 +595,22 @@ describe.skipIf(!url)('Rumi’s cards (WI-103, PostgreSQL)', () => {
           },
         ],
       },
-      { content: 'Here is a card.' },
+      { content: 'Added Northwind.' },
     ]);
-    expect(
-      await prisma.jobApplication.count({ where: { userId: user.id } }),
-    ).toBe(0);
-    await applyRequest(user, one.id, one.cards[0].id, now);
+    expect(one.cards).toEqual([]);
     const app = await prisma.jobApplication.findFirstOrThrow({
       where: { userId: user.id },
     });
     expect(app).toMatchObject({ company: 'Northwind', stage: 'APPLIED' });
+    const [added] = readActions(
+      (await prisma.agentMessage.findUniqueOrThrow({ where: { id: one.id } }))
+        .metadata,
+    );
+    expect(added).toMatchObject({
+      tool: 'add_application',
+      label: 'Application added',
+      undo: { kind: 'remove-application' },
+    });
     // The same company and role again is refused as a duplicate.
     const dup = await ask([
       {
@@ -614,6 +624,29 @@ describe.skipIf(!url)('Rumi’s cards (WI-103, PostgreSQL)', () => {
       { content: 'Already there.' },
     ]);
     expect(dup.cards).toEqual([]);
+    expect(dup.results[0].error).toMatch(/already in Jobs/);
+    // The same company with another role is a card that names the one already there.
+    const other = await ask([
+      {
+        tools: [
+          {
+            name: 'add_application',
+            args: { company: 'Northwind', role: 'Platform engineer' },
+          },
+        ],
+      },
+      { content: 'Here is a card.' },
+    ]);
+    expect(other.cards[0]).toMatchObject({
+      kind: 'add_application',
+      summary: [
+        'Northwind · Platform engineer',
+        'Already in Jobs: Northwind · Backend engineer',
+      ],
+    });
+    expect(
+      await prisma.jobApplication.count({ where: { userId: user.id } }),
+    ).toBe(1);
     const two = await ask([
       { tools: [{ name: 'get_jobs', args: {} }] },
       {
@@ -642,7 +675,7 @@ describe.skipIf(!url)('Rumi’s cards (WI-103, PostgreSQL)', () => {
     expect(
       await prisma.interviewRound.count({ where: { applicationId: app.id } }),
     ).toBe(0);
-    await undo(one.id, one.cards[0].id);
+    await undoWrite(user, one.id, added.id, (k, p) => restore(user, k, p));
     expect(
       await prisma.jobApplication.count({ where: { userId: user.id } }),
     ).toBe(0);

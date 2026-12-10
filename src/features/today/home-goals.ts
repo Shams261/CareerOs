@@ -1,4 +1,3 @@
-import { dayKey } from '@/lib/time';
 import { plural } from '@/lib/copy';
 import { progressWords, weekLine, type WeekFact } from '@/features/week/domain';
 import type { WeekGoalView } from '@/features/week/page-data';
@@ -9,59 +8,9 @@ import type { WeekGoalView } from '@/features/week/page-data';
  * finished goal gets.
  */
 
-/** An occurrence that is still to do: planned or begun, not finished, skipped or cancelled. */
-const stillOpen = (status: string) =>
-  status === 'PLANNED' || status === 'IN_PROGRESS';
-
-/**
- * Whether an open goal is for this day: set for it, or started on it without a day of its own
- * (Start from the week's list makes today's occurrence and leaves the goal's day unset).
- */
-export const forDay = (
-  g: {
-    day: string | null;
-    occurrences: { day: string }[];
-    /** Carried into a later week, or dropped: its rest is no longer for any day of this one. */
-    settledAt?: Date | null;
-  },
-  day: string,
-) =>
-  !g.settledAt &&
-  (g.day === day || (!g.day && g.occurrences.some((o) => o.day === day)));
-
-/**
- * The goals of a day that are not waiting at a time on it: those set for that day with no
- * occurrence still to do, and, today, the owner's own goals that work was logged on or that
- * were finished today (so what was done stays in view after the rest moved to another day).
- *
- * An open goal whose session for today has ended is still for today: five questions with one
- * session behind them and none logged yet keep their Start, their count and their Move here.
- * A goal that is done and has a row on the day's list is shown there only.
- */
-export function untimedGoals(
-  week: WeekGoalView[],
-  day: string,
-  zone: string,
-  isToday: boolean,
-) {
-  return week.filter((g) => {
-    const onDay = g.occurrences.filter((o) => o.day === day);
-    if (g.done)
-      return (
-        !onDay.length &&
-        (g.day === day ||
-          (isToday &&
-            g.kind === 'own' &&
-            !!g.completedAt &&
-            dayKey(g.completedAt, zone) === day))
-      );
-    if (onDay.some((o) => stillOpen(o.status))) return false;
-    return (
-      g.day === day ||
-      (isToday && g.kind === 'own' && (g.loggedToday > 0 || onDay.length > 0))
-    );
-  });
-}
+// Which goals belong on a day live in week/day-goals.ts since WI-162 (Rumi reads them too).
+import { forDay, untimedGoals } from '@/features/week/day-goals';
+export { forDay, untimedGoals };
 
 /** The four states of Today's top, and the two the launcher keeps for a session in hand. */
 export type HomeHero =

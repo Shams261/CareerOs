@@ -6,7 +6,20 @@ exports[`the tool registry (WI-162) > sends the model the same tools array, in i
     "type": "function",
     "function": {
       "name": "get_today",
-      "description": "Today: the local time, each goal with its time, kind, title (study and job goals and the goals the owner added; the rest of the routine only as busy) and state, recorded minutes, a running session, and whether today is a rest day or closed.",
+      "description": "Today: the local time, each timed goal with its time, kind, title (study and job goals and the goals the owner added; the rest of the routine only as busy) and state, recorded minutes, a running session, and whether today is a rest day or closed. For the week’s goals, goals without a time and goal ids, read get_goals.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {}
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_goals",
+      "description": "The owner’s week as Home and Goal show it, Monday to Sunday: each goal with its goalId, kind, day, times (with blockId), done or not, progress for a counted goal, and why it cannot change when it cannot; today’s goals in Home’s order, with or without a time; what is on now or next; the week’s line exactly as Progress says it; and, while Jobs is on, the application steps due this week. Read it before naming, starting, finishing or moving a goal, and for “how am I doing this week?”.",
       "parameters": {
         "type": "object",
         "additionalProperties": false,
@@ -44,18 +57,21 @@ exports[`the tool registry (WI-162) > sends the model the same tools array, in i
     "type": "function",
     "function": {
       "name": "get_activity",
-      "description": "Recorded study per kind and day for the last N days (1–28): the owner's study kinds, total minutes per kind (0 when none), the last day each kind was recorded, minutes per day, study goal titles with their state, and roadmap items marked done per roadmap.",
+      "description": "Recorded study per kind and day for the last N days (1–28), or with thisWeek true for the owner's week from Monday to today (use that for \\"this week\\"): the owner's study kinds, total minutes per kind (0 when none), the last day each kind was recorded, minutes per day, study goal titles with their state, and roadmap items marked done per roadmap.",
       "parameters": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "days"
-        ],
+        "required": [],
         "properties": {
           "days": {
             "type": "integer",
+            "description": "How many days back, today included",
             "minimum": 1,
             "maximum": 28
+          },
+          "thisWeek": {
+            "type": "boolean",
+            "description": "True for Monday to today instead of days"
           }
         }
       }
@@ -170,7 +186,7 @@ exports[`the tool registry (WI-162) > sends the model the same tools array, in i
     "type": "function",
     "function": {
       "name": "propose_blocks",
-      "description": "Propose up to 6 study goals for one day from today to six days ahead (a day in next week included). Nothing is added: the owner sees a card and only their press adds the goals; for next week not prepared yet, the press prepares it from the routines first. Read the day first (get_schedule). Each goal needs a reason from the records, such as \\"Technical: 0 min in 5 days\\". Never for this week's goals (the list on Goal): those you cannot set.",
+      "description": "Propose up to 6 study goals for one day from today to six days ahead (a day in next week included). Nothing is added: the owner sees a card and only their press adds the goals; for next week not prepared yet, the press prepares it from the routines first. Read the day first (get_schedule). Each goal needs a reason from the records, such as \\"Technical: 0 min in 5 days\\". Never for this week's goals: those are add_goals.",
       "parameters": {
         "type": "object",
         "additionalProperties": false,
@@ -248,38 +264,49 @@ exports[`the tool registry (WI-162) > sends the model the same tools array, in i
   {
     "type": "function",
     "function": {
-      "name": "add_block",
-      "description": "Add one goal to a day, in free time from today to this Sunday, 3 hours at most, starting later than now. Use only when the owner asks for that one goal; read the day first. A clash or a passed time is refused and nothing is added: then offer times with propose_blocks.",
+      "name": "rest_today",
+      "description": "Mark today as a rest day: evening check-ins stop for today. Use only when the owner says they are resting today.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {}
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "add_goal",
+      "description": "Add one goal the owner names, at once, for today or a later day, with a start time only when they said one (without one it waits on its day). Never make up its title or its kind: when the owner gave no title, ask for it first. A full week (seven goals), a clash or a passed day is refused in words: say so and offer a choice.",
       "parameters": {
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "day",
-          "title",
-          "kind",
-          "start",
-          "end"
+          "title"
         ],
         "properties": {
-          "day": {
-            "type": "string",
-            "description": "YYYY-MM-DD, today to this Sunday"
-          },
           "title": {
             "type": "string",
-            "description": "Short, such as \\"Graphs: BFS practice\\""
+            "description": "The owner’s words for the goal"
           },
-          "kind": {
+          "day": {
             "type": "string",
-            "description": "A kind the owner uses, such as DSA or Technical"
+            "description": "YYYY-MM-DD, today or later; leave out for today"
           },
           "start": {
             "type": "string",
-            "description": "HH:MM, 24-hour, local"
+            "description": "HH:MM, 24-hour, only if they said a time"
           },
-          "end": {
+          "minutes": {
+            "type": "integer",
+            "description": "Only if they said how long",
+            "minimum": 5,
+            "maximum": 600
+          },
+          "kind": {
             "type": "string",
-            "description": "HH:MM, 24-hour, same day"
+            "description": "Only if they named a kind, such as DSA"
           }
         }
       }
@@ -288,13 +315,184 @@ exports[`the tool registry (WI-162) > sends the model the same tools array, in i
   {
     "type": "function",
     "function": {
-      "name": "rest_today",
-      "description": "Mark today as a rest day: evening check-ins stop for today. Use only when the owner says they are resting today.",
+      "name": "start_goal",
+      "description": "Start a session now, at once: a goal (goalId from get_goals), a time on today’s list (blockId from get_goals, such as what is on or next), a problem or a lesson, or with only a title something new (\\"25 minutes of DSA\\"). The owner can cancel it for one minute. A running session is refused: say which and that Focus has it.",
       "parameters": {
         "type": "object",
         "additionalProperties": false,
         "required": [],
-        "properties": {}
+        "properties": {
+          "goalId": {
+            "type": "string",
+            "description": "The goalId from get_goals"
+          },
+          "blockId": {
+            "type": "string",
+            "description": "The blockId from get_goals"
+          },
+          "problemId": {
+            "type": "string",
+            "description": "The problemId from find_problems"
+          },
+          "itemId": {
+            "type": "string",
+            "description": "The itemId from find_items"
+          },
+          "title": {
+            "type": "string",
+            "description": "Only for something new with no goal"
+          },
+          "minutes": {
+            "type": "integer",
+            "description": "How long, if they said (25 otherwise)",
+            "minimum": 5,
+            "maximum": 180
+          },
+          "kind": {
+            "type": "string",
+            "description": "Only if they named a kind"
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "finish_goal",
+      "description": "Mark one of the owner’s own goals done, at once (goalId from get_goals), with the minutes only if they said them. A counted goal takes units on add_units; a problem’s or a roadmap item’s goal is recorded there (offer log_attempt or mark_item).",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "goalId"
+        ],
+        "properties": {
+          "goalId": {
+            "type": "string",
+            "description": "The goalId from get_goals"
+          },
+          "minutes": {
+            "type": "integer",
+            "description": "Only if they said how long it took",
+            "minimum": 5,
+            "maximum": 600
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "log_work",
+      "description": "Log work the owner already did, at once: what, how many minutes (5 to 600), the kind only if they named one, and when it ended if they said (now otherwise). Time that overlaps recorded time is refused: say which.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "minutes"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "What they worked on, in their words"
+          },
+          "minutes": {
+            "type": "integer",
+            "description": "How many minutes",
+            "minimum": 5,
+            "maximum": 600
+          },
+          "kind": {
+            "type": "string",
+            "description": "Only if they named a kind"
+          },
+          "endedAt": {
+            "type": "string",
+            "description": "HH:MM today, only if they said when it ended"
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "move_goal",
+      "description": "Move one goal (goalId from get_goals) to a later day of its week, at once; its time keeps its clock time and what was done today stays on today. Into next week, tell the owner to use Move on Goal. To change only the time within a day, use the move card.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "goalId",
+          "day"
+        ],
+        "properties": {
+          "goalId": {
+            "type": "string",
+            "description": "The goalId from get_goals"
+          },
+          "day": {
+            "type": "string",
+            "description": "YYYY-MM-DD, a later day of the same week"
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "add_application",
+      "description": "Add a job application the owner tells you about, at once: company and role, saved or applied, and the day applied if they said. The same company and role is refused (it is in Jobs); the same company with another role comes back as a card for the owner to press.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "company",
+          "role"
+        ],
+        "properties": {
+          "company": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "SAVED",
+              "APPLIED"
+            ]
+          },
+          "appliedOn": {
+            "type": "string",
+            "description": "YYYY-MM-DD, if they said"
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "remember",
+      "description": "Keep a line in \\"Rumi knows\\" at once, when the owner asks you to remember something about themselves (\\"remember that I study best before 9\\", \\"yaad rakhna ki…\\"). Their words, short. Refused while \\"Rumi knows\\" is off in Settings.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "What to remember, in their words (200 characters at most)"
+          }
+        }
       }
     }
   },
@@ -484,40 +682,6 @@ exports[`the tool registry (WI-162) > sends the model the same tools array, in i
   {
     "type": "function",
     "function": {
-      "name": "add_application",
-      "description": "Card: add a job application the owner tells you about: company and role, saved or applied, and the day applied if they said. The owner presses Add application.",
-      "parameters": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "company",
-          "role"
-        ],
-        "properties": {
-          "company": {
-            "type": "string"
-          },
-          "role": {
-            "type": "string"
-          },
-          "stage": {
-            "type": "string",
-            "enum": [
-              "SAVED",
-              "APPLIED"
-            ]
-          },
-          "appliedOn": {
-            "type": "string",
-            "description": "YYYY-MM-DD, if they said"
-          }
-        }
-      }
-    }
-  },
-  {
-    "type": "function",
-    "function": {
       "name": "add_round",
       "description": "Card: add an interview round to an application (applicationId from get_jobs or the page), with its type, day and local start time, and the end if they said. The owner presses Add interview.",
       "parameters": {
@@ -592,6 +756,115 @@ exports[`the tool registry (WI-162) > sends the model the same tools array, in i
           "targetRole": {
             "type": "string",
             "description": "The role, if they said"
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "add_goals",
+      "description": "Card: several goals for this week at once (\\"is hafte ke teen goal set karo: A, B, C\\"), each with a day only if they said one. The week lists seven at most. One press adds them all; one Undo removes them.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "goals"
+        ],
+        "properties": {
+          "goals": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 7,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "title"
+              ],
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "description": "The owner’s words for the goal"
+                },
+                "day": {
+                  "type": "string",
+                  "description": "YYYY-MM-DD this week, only if they said a day"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "add_units",
+      "description": "Card: units done on a counted goal (\\"+1 on my reading goal\\", \\"2 problems ho gaye\\"), goalId from get_goals. Units cannot be undone; the card says so.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "goalId",
+          "count"
+        ],
+        "properties": {
+          "goalId": {
+            "type": "string",
+            "description": "The goalId from get_goals"
+          },
+          "count": {
+            "type": "integer",
+            "description": "How many they did",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "offer_start",
+      "description": "Card with one button, Start, for \\"what should I do now?\\": the one thing that is on or next (from get_goals), else the first open goal of the week, else the current study’s next problem. Nothing starts until the owner presses it.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+          "goalId": {
+            "type": "string",
+            "description": "The goalId from get_goals"
+          },
+          "blockId": {
+            "type": "string",
+            "description": "The blockId from get_goals"
+          },
+          "problemId": {
+            "type": "string",
+            "description": "The problemId from a read"
+          },
+          "itemId": {
+            "type": "string",
+            "description": "The itemId from a read"
+          },
+          "title": {
+            "type": "string",
+            "description": "Only for something new"
+          },
+          "minutes": {
+            "type": "integer",
+            "description": "How long, if they said",
+            "minimum": 5,
+            "maximum": 180
+          },
+          "kind": {
+            "type": "string",
+            "description": "Only if they named a kind"
           }
         }
       }

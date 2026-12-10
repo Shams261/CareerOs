@@ -17,7 +17,12 @@ import { undoAction, undoWriteAction } from '@/features/undo/actions';
 import { Receipt } from './receipt';
 import { HOW_IT_WENT } from '@/features/dsa/answers';
 import type { CardView } from './request-domain';
-import { REQUEST_WORDS } from '@/features/agent/text';
+import {
+  REQUEST_WORDS,
+  WRITE_CARD_WORDS,
+  WRITE_LINKS,
+  type WriteTool,
+} from '@/features/agent/text';
 import {
   addGoalsLabel,
   addedGoals,
@@ -449,7 +454,18 @@ export function RequestCard({
       : null,
   );
   const [undone, setUndone] = useState(false);
-  const words = REQUEST_WORDS[card.kind];
+  // A held change (WI-162, 7.3) speaks with the change's own words.
+  const words: {
+    eyebrow: string;
+    apply: string;
+    done: string;
+    final?: string;
+  } =
+    card.kind === 'ask_first'
+      ? WRITE_CARD_WORDS[(card.args as { tool: WriteTool }).tool]
+      : card.kind === 'offer_start'
+        ? WRITE_CARD_WORDS.start_goal
+        : REQUEST_WORDS[card.kind];
   const review =
     card.kind === 'write_review'
       ? (card.args as {
@@ -633,13 +649,10 @@ function ActionRow({
           action.detail
         )
       }
-      link={
-        action.tool === 'add_block'
-          ? { href: '/calendar', label: 'Open Goal' }
-          : { href: '/today', label: 'Open Home' }
-      }
+      link={WRITE_LINKS[action.tool]}
       undone={action.status === 'undone'}
       undo={() => undoWriteAction(messageId, action.id)}
+      until={action.until}
     />
   );
 }

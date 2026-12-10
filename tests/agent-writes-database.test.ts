@@ -209,29 +209,33 @@ describe.skipIf(!url)('Rumi’s small writes (WI-102, PostgreSQL)', () => {
     ).rejects.toThrow();
   });
 
-  it('adds one block in free time, refusing a clash, a passed time, a day past Sunday and a fourth hour', async () => {
+  // WI-162 (Part 7), on purpose: add_block is retired; add_goal adds a goal with or without a
+  // time (Home's own add). Its clash is still named by time and "busy", a passed day or time
+  // is refused, and the kind is the owner's word or none. The three-hour limit of add_block is
+  // gone (a goal is as long as the owner says, as on Home).
+  it('adds a goal, refusing a clash and a passed time, never guessing a kind', async () => {
     await block('2026-11-04', '18:00', '19:00');
     const { actions, results } = await ask('add DSA tomorrow', [
       {
         tools: [
           {
-            name: 'add_block',
+            name: 'add_goal',
             args: {
               day: '2026-11-04',
               title: 'Graphs',
-              kind: 'dsa',
+              kind: 'DSA',
               start: '18:30',
-              end: '19:30',
+              minutes: 60,
             },
           },
           {
-            name: 'add_block',
+            name: 'add_goal',
             args: {
               day: '2026-11-04',
               title: 'Graphs',
-              kind: 'dsa',
+              kind: 'DSA',
               start: '19:00',
-              end: '20:00',
+              minutes: 60,
             },
           },
         ],
@@ -242,19 +246,13 @@ describe.skipIf(!url)('Rumi’s small writes (WI-102, PostgreSQL)', () => {
     expect(results[0].error).toMatch(
       /^Overlaps 18:00–19:00 busy\. Nothing was added/,
     );
-    expect(results[1]).toMatchObject({
-      done: true,
-      added: 'block',
-      time: '19:00–20:00',
-    });
+    expect(results[1]).toMatchObject({ done: true, added: 'goal' });
     expect(actions).toHaveLength(1);
     expect(actions[0]).toMatchObject({
-      tool: 'add_block',
+      tool: 'add_goal',
       label: 'Goal added',
-      detail: 'Wed 4 Nov · 19:00–20:00 · Graphs · DSA',
-      // WI-162 (audit J): changed on purpose. Undo removes the goal Rumi added (while nobody
-      // touched it) instead of leaving a cancelled row on Home.
-      undo: { kind: 'remove-added-block' },
+      detail: 'Wed 4 Nov · 19:00 · Graphs',
+      undo: { kind: 'remove-added-goals' },
     });
     const added = await prisma.timeBlock.findMany({
       where: { dailyPlan: { userId: user.id }, title: 'Graphs' },
@@ -266,54 +264,31 @@ describe.skipIf(!url)('Rumi’s small writes (WI-102, PostgreSQL)', () => {
       {
         tools: [
           {
-            name: 'add_block',
-            args: {
-              day,
-              title: 'Early',
-              kind: 'DSA',
-              start: '08:00',
-              end: '09:00',
-            },
+            name: 'add_goal',
+            args: { day, title: 'Early', start: '08:00' },
           },
           {
-            name: 'add_block',
-            args: {
-              day: '2026-11-09',
-              title: 'Next week',
-              kind: 'DSA',
-              start: '08:00',
-              end: '09:00',
-            },
+            name: 'add_goal',
+            args: { day: '2026-11-02', title: 'Yesterday' },
           },
         ],
       },
       {
-        tools: [
-          {
-            name: 'add_block',
-            args: {
-              day,
-              title: 'Long',
-              kind: 'DSA',
-              start: '12:00',
-              end: '15:30',
-            },
-          },
-        ],
+        tools: [{ name: 'add_goal', args: { title: 'Read 10 pages' } }],
       },
-      { content: 'None of those could be added.' },
+      { content: 'Two could not be added.' },
     ]);
     expect(later.results.map((r) => r.error)).toEqual([
       expect.stringMatching(/That time has passed/),
-      expect.stringMatching(/only from 2026-11-03 to 2026-11-08/),
-      expect.stringMatching(/3 hours at most/),
+      expect.stringMatching(/That day has passed/),
+      undefined,
     ]);
-    expect(later.actions).toEqual([]);
-    expect(
-      await prisma.timeBlock.count({
-        where: { dailyPlan: { userId: user.id } },
-      }),
-    ).toBe(2);
+    // A goal with no time and no kind: today's, waiting on its day, kind left empty.
+    const untimed = await prisma.weekGoal.findFirstOrThrow({
+      where: { userId: user.id, title: 'Read 10 pages' },
+    });
+    expect(untimed.day?.toISOString().slice(0, 10)).toBe(day);
+    expect(untimed.category).toBeNull();
   });
 
   it('marks a rest day with Undo, and never twice', async () => {
@@ -344,7 +319,8 @@ describe.skipIf(!url)('Rumi’s small writes (WI-102, PostgreSQL)', () => {
     expect(back?.restAt).toBeNull();
   });
 
-  it('keeps two changes an answer, none in the last rounds, and twenty a day', async () => {
+  // WI-162 (Part 7), on purpose: sixty a day (was twenty) now that the day's verbs are changes.
+  it('keeps two changes an answer, none in the last rounds, and sixty a day', async () => {
     const note = (body: string) => ({ name: 'add_note', args: { body } });
     const first = await ask('notes', [
       { tools: [note('one'), note('two'), note('three')] },
@@ -364,18 +340,18 @@ describe.skipIf(!url)('Rumi’s small writes (WI-102, PostgreSQL)', () => {
     expect(late.actions).toEqual([]);
     expect(late.results.at(-1)?.error).toMatch(/No more changes/);
     // The day's count reads every answer of the owner's day.
-    for (let i = 0; i < 9; i++)
+    for (let i = 0; i < 29; i++)
       await ask(`notes ${i}`, [
         { tools: [note(`a${i}`), note(`b${i}`)] },
         { content: 'Added.' },
       ]);
     const capped = await ask('one more', [
-      { tools: [note('twenty-one')] },
+      { tools: [note('sixty-one')] },
       { content: 'Could not add it.' },
     ]);
-    expect(capped.results[0].error).toMatch(/20 changes today/);
+    expect(capped.results[0].error).toMatch(/60 changes today/);
     expect(await prisma.quickNote.count({ where: { userId: user.id } })).toBe(
-      20,
+      60,
     );
   });
 

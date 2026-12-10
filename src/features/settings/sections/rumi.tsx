@@ -7,7 +7,10 @@ import {
   Mic,
   MessagesSquare,
   MousePointerClick,
+  ShieldCheck,
 } from 'lucide-react';
+import { MemoryToggle } from '@/features/agent/memory-controls';
+import { asksFirstAction } from '@/features/agent/actions';
 import { SidePanel } from '@/components/side-panel';
 import { SETTINGS_GROUP, SettingRow } from '../rows';
 import { dayKey } from '@/lib/time';
@@ -62,6 +65,21 @@ export function RumiGroup({ v }: { v: SettingsView }) {
             title={`${AGENT_NAME} knows`}
             context={memoryContext(memoryLines)}
             panel="rumi-memory"
+          />
+        )}
+        {ai.configured && (
+          <SettingRow
+            source="roadmap"
+            icon={<ShieldCheck size={22} />}
+            label="Changes"
+            title="Ask before changing anything"
+            context={`${AGENT_NAME} shows a card for every change and waits for your press.`}
+            control={
+              <MemoryToggle
+                enabled={user.rumiAsksFirst}
+                action={asksFirstAction}
+              />
+            }
           />
         )}
         {ai.configured && (

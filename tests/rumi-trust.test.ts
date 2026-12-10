@@ -125,6 +125,26 @@ describe('the text beside a card (the eval of 2026-12-09, pure)', () => {
     expect(seen.join('')).not.toMatch(/-/);
     expect(cardText(list)).toBe('On the card:');
   });
+  it('says goal, never block, beside a card, the same on the stream (the eval of merge B)', () => {
+    expect(
+      cardText('Two DSA blocks are on the card. Block time is kept.'),
+    ).toBe('Two DSA goals are on the card. Goal time is kept.');
+    // Only the whole word: a blockchain or a code block's word inside another stays.
+    expect(cardText('A blockchain goal is on the card.')).toBe(
+      'A blockchain goal is on the card.',
+    );
+    const text = 'Kal ke do DSA blocks card par hain. Add 2 goals dabao. Bas.';
+    for (const size of [1, 2, 3, 4, 5, 9, 60]) {
+      const seen: string[] = [];
+      const send = cardStream((e) => {
+        if ('text' in e) seen.push(e.text);
+      });
+      for (let i = 0; i < text.length; i += size)
+        send({ text: text.slice(i, i + size) });
+      expect(seen.join(''), `size ${size}`).toBe(cardText(text));
+      expect(seen.join('')).not.toMatch(/block/i);
+    }
+  });
 });
 
 describe('a card claimed in words (the eval of 2026-12-10, pure)', () => {
@@ -235,12 +255,12 @@ describe('what became of Rumi’s cards (3.3, pure)', () => {
     expect(prompt).toMatch(/make it only after the owner says yes/);
     expect(prompt).toMatch(/not a note for a reminder/);
     // The eval of 2026-12-09: both models answered "is hafte ke teen goal" with a plan card.
-    expect(prompt).toMatch(
-      /This week's goals \(the list on Goal\) are one such thing/,
-    );
+    // WI-162 (Part 7): the week's goals have their own card now (add_goals), replacing the
+    // merge-A line that said Rumi could not set them.
+    expect(prompt).toMatch(/Goals for the week are added with add_goals/);
     expect(
       TOOL_DEFS.find((t) => t.name === 'propose_blocks')?.describe,
-    ).toMatch(/Never for this week's goals/);
+    ).toMatch(/Never for this week's goals: those are add_goals/);
   });
   it('asks which goal when the words do not say, and offers a lighter day in words (eval)', () => {
     const prompt = systemPrompt({
@@ -350,8 +370,10 @@ describe.skipIf(!url)('Rumi’s trust (WI-162 Part 3, PostgreSQL)', () => {
       {
         tools: [
           {
-            name: 'add_application',
-            args: { company: 'Stripe', role: 'Backend engineer' },
+            // WI-162 (Part 7): an application is added at once now, so these card tests
+            // use the Target card (the application card was the card these tests used).
+            name: 'set_goal',
+            args: { title: 'An offer from Stripe' },
           },
         ],
       },
@@ -388,8 +410,10 @@ describe.skipIf(!url)('Rumi’s trust (WI-162 Part 3, PostgreSQL)', () => {
       {
         tools: [
           {
-            name: 'add_application',
-            args: { company: 'Stripe', role: 'Backend engineer' },
+            // WI-162 (Part 7): an application is added at once now, so these card tests
+            // use the Target card (the application card was the card these tests used).
+            name: 'set_goal',
+            args: { title: 'An offer from Stripe' },
           },
         ],
       },
@@ -402,7 +426,7 @@ describe.skipIf(!url)('Rumi’s trust (WI-162 Part 3, PostgreSQL)', () => {
       router.fetcher,
     );
     expect(readRequests(sent.message.metadata).map((r) => r.kind)).toEqual([
-      'add_application',
+      'set_goal',
     ]);
     expect(sent.message.content).toBe(
       'Stripe is on the card. Press Add application to add it.',
@@ -435,8 +459,10 @@ describe.skipIf(!url)('Rumi’s trust (WI-162 Part 3, PostgreSQL)', () => {
       {
         tools: [
           {
-            name: 'add_application',
-            args: { company: 'Stripe', role: 'Backend engineer' },
+            // WI-162 (Part 7): an application is added at once now, so these card tests
+            // use the Target card (the application card was the card these tests used).
+            name: 'set_goal',
+            args: { title: 'An offer from Stripe' },
           },
         ],
       },
@@ -484,8 +510,10 @@ describe.skipIf(!url)('Rumi’s trust (WI-162 Part 3, PostgreSQL)', () => {
       {
         tools: [
           {
-            name: 'add_application',
-            args: { company: 'Stripe', role: 'Backend engineer' },
+            // WI-162 (Part 7): an application is added at once now, so these card tests
+            // use the Target card (the application card was the card these tests used).
+            name: 'set_goal',
+            args: { title: 'An offer from Stripe' },
           },
         ],
       },
@@ -510,7 +538,7 @@ describe.skipIf(!url)('Rumi’s trust (WI-162 Part 3, PostgreSQL)', () => {
       .filter((m) => m.role === 'assistant')
       .map((m) => textOf(m.content));
     expect(told).toEqual([
-      'Here is a card.\n\n[what became of this: add application card "Stripe · Backend engineer": dismissed]',
+      'Here is a card.\n\n[what became of this: set goal card "An offer from Stripe": dismissed]',
     ]);
   });
 
@@ -640,13 +668,13 @@ describe.skipIf(!url)('Rumi’s trust (WI-162 Part 3, PostgreSQL)', () => {
       {
         tools: [
           {
-            name: 'add_block',
+            // WI-162 (Part 7): add_goal replaces the retired add_block.
+            name: 'add_goal',
             args: {
               day: '2026-11-04',
               title: 'Graphs',
-              kind: 'DSA',
               start: '19:00',
-              end: '20:00',
+              minutes: 60,
             },
           },
         ],
@@ -657,7 +685,7 @@ describe.skipIf(!url)('Rumi’s trust (WI-162 Part 3, PostgreSQL)', () => {
   it('removes a goal Rumi added, leaving no row on Home or Goal (3.6, probe C8)', async () => {
     const sent = await addGoal();
     const [action] = readActions(sent.message.metadata);
-    expect(action.undo.kind).toBe('remove-added-block');
+    expect(action.undo.kind).toBe('remove-added-goals');
     await undoWrite(user, sent.message.id, action.id, (k, p) =>
       restore(user, k, p),
     );
@@ -707,12 +735,20 @@ describe.skipIf(!url)('Rumi’s trust (WI-162 Part 3, PostgreSQL)', () => {
       data: {
         metadata: {
           ...meta,
+          // Stored by add_block, the tool before WI-162 Part 7, with its old undo.
           actions: [
             {
               ...action,
+              tool: 'add_block',
               undo: {
                 kind: 'cancel-block',
-                payload: { id: (action.undo.payload as { id: string }).id },
+                payload: {
+                  id: (
+                    action.undo.payload as {
+                      goals: { blockId: string }[];
+                    }
+                  ).goals[0].blockId,
+                },
               },
             },
           ],

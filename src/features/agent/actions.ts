@@ -15,6 +15,7 @@ import { MEMORY_KINDS } from './memory-domain';
 import {
   agentSetting,
   forgetRumiMemories,
+  setAsksFirst,
   setMemoryEnabled,
   setRumiStyle,
   setVoiceSettings,
@@ -174,6 +175,16 @@ export async function memoryEnabledAction(_s: ActionState, f: FormData) {
     return on
       ? `${AGENT_NAME} keeps notes from conversations.`
       : `${AGENT_NAME} keeps no new notes.`;
+  });
+}
+/** The switch "Ask before changing anything" (WI-162, 7.3). */
+export async function asksFirstAction(_s: ActionState, f: FormData) {
+  return perform(async () => {
+    const on = f.get('enabled') === 'on';
+    await setAsksFirst(await owner(), on);
+    return on
+      ? `${AGENT_NAME} shows a card for every change.`
+      : `${AGENT_NAME} makes small changes at once, with Undo.`;
   });
 }
 /** Settings → Voice (WI-104): consent, the language and spoken replies. */

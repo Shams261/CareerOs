@@ -93,7 +93,10 @@ export async function applyRequest(
       throw new Error('This card is already applied.');
     if (c.status === 'dismissed') throw new Error('This card was dismissed.');
     // WI-162 (audit K): a card of an area switched off since it was made never applies.
-    const area = toolDef(c.kind)?.area;
+    // A held change belongs to the area of the change it holds (WI-162, 7.3).
+    const area = toolDef(
+      c.kind === 'ask_first' ? String(c.args.tool) : c.kind,
+    )?.area;
     if (area) {
       const flags = await tx.user.findUniqueOrThrow({
         where: { id: user.id },

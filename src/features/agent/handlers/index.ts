@@ -15,6 +15,9 @@ import { markItem } from './mark-item';
 import { moveBlock } from './move-block';
 import { setGoal } from './set-goal';
 import { writeReview } from './write-review';
+import { addGoals } from './add-goals';
+import { addUnits } from './add-units';
+import { askFirst, offerStart } from './held';
 
 export const CARDS: Record<RequestKind, CardHandler> = {
   move_block: moveBlock,
@@ -26,17 +29,10 @@ export const CARDS: Record<RequestKind, CardHandler> = {
   add_application: addApplication,
   add_round: addRound,
   set_goal: setGoal,
+  add_goals: addGoals,
+  add_units: addUnits,
+  offer_start: offerStart,
+  ask_first: askFirst,
 };
 
-import type { WriteTool } from '@/features/agent/text';
-import type { WriteHandler } from './write';
-import { addBlock } from './add-block';
-import { addNote } from './add-note';
-import { restToday } from './rest-today';
-
-/** The handlers of Rumi's changes made at once, one per write tool (WI-162). */
-export const WRITES: Record<WriteTool, WriteHandler<unknown>> = {
-  add_note: addNote,
-  add_block: addBlock,
-  rest_today: restToday,
-};
+export { WRITES } from './write-map';

@@ -6,6 +6,7 @@ import { locked, type ScheduleUser } from '@/server/lock';
 import { interval, dateInput } from '@/features/schedule/domain';
 import { localTime } from '@/lib/validation';
 import { db } from '@/server/db';
+import { UserError } from '@/lib/action-error';
 import { hhmm, minutes } from '@/lib/time';
 import { completedLine } from '@/features/schedule/row';
 import { fulfilFromBlockIn, reopenFromBlockIn } from '@/features/week/service';
@@ -135,6 +136,60 @@ export async function executeIn(
   }
   await clearBlockReminders(tx, user.id, id);
 }
+/** How long after a Start its Cancel takes the start back (WI-162, D18). */
+export const CANCEL_START_MS = 60_000;
+/**
+ * Cancel within a minute of a Start (WI-162, decision D18): the session just started goes as if
+ * it never was, and its goal's time goes back to planned, or is removed when the Start made it
+ * (`made`). Only that session, still running, younger than a minute and with nothing linked to
+ * it. A session that short never counts for anything, so the owner loses nothing. After a
+ * minute stopping is Focus's job.
+ */
+export async function cancelStartIn(
+  tx: Prisma.TransactionClient,
+  user: ScheduleUser,
+  {
+    sessionId,
+    made,
+    status = 'PLANNED',
+  }: {
+    sessionId: string;
+    made: boolean;
+    /** What the time was before the Start (WI-162: a paused one stays In progress). */
+    status?: 'PLANNED' | 'IN_PROGRESS';
+  },
+  now: Date,
+) {
+  const session = await tx.actualSession.findFirst({
+    where: { id: sessionId, userId: user.id },
+    include: {
+      _count: { select: { dsaAttempts: true, learningActivities: true } },
+    },
+  });
+  if (!session || session.endedAt)
+    throw new UserError('This session is no longer running. Open Focus.');
+  if (+now - +session.startedAt > CANCEL_START_MS + 5_000)
+    throw new UserError(
+      'More than a minute has passed. Stop it in Focus instead.',
+    );
+  if (session._count.dsaAttempts || session._count.learningActivities)
+    throw new UserError('Something was recorded on it. Stop it in Focus.');
+  await tx.actualSession.delete({ where: { id: session.id } });
+  if (!session.taskId) return;
+  if (made) {
+    await tx.timeBlock.update({
+      where: { id: session.taskId },
+      data: { status: 'CANCELLED', skipReason: 'Deleted', completedAt: null },
+    });
+  } else {
+    await tx.timeBlock.update({
+      where: { id: session.taskId },
+      data: { status, completedAt: null },
+    });
+  }
+  await clearBlockReminders(tx, user.id, session.taskId);
+}
+
 const manualSessionInput = z.object({
   id: z.string().min(1),
   day: dateInput,

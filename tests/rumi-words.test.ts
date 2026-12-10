@@ -220,13 +220,18 @@ describe('Rumi speaks the app’s words (WI-162, audit I)', () => {
 describe('the prompt’s rules of tone (WI-162, audit M)', () => {
   const prompt = systemPrompt({ ...base, streak: 'Day 3.' });
   it('writes dates as the screen does and keeps tool arguments ISO', () => {
-    expect(prompt).toMatch(/"Tue 17 Nov", never "2026-11-17"/);
+    // WI-162 (merge B's eval: "Dec 8, Dec 9"), on purpose: day first in a list too.
+    expect(prompt).toMatch(/"Tue 17 Nov", day before month also in a list/);
+    expect(prompt).toMatch(/never "Dec 8"/);
+    expect(prompt).toMatch(/never "2026-11-17"/);
     expect(prompt).toMatch(/24 hours/);
     expect(prompt).toMatch(/Tool arguments stay YYYY-MM-DD/);
   });
   it('says tum in Hinglish, in the language of the last message, card or not', () => {
     expect(prompt).toMatch(/always say "tum"/);
     expect(prompt).toMatch(/never "aap"/);
+    // Merge B's eval ("dabaogi"): no gendered verb for the owner.
+    expect(prompt).toMatch(/Never a gendered verb for the owner/);
     expect(prompt).toMatch(
       /language of the owner’s last message.*also when your answer makes a card/,
     );

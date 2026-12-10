@@ -613,36 +613,118 @@ test('Rumi adds a note at once and Undo takes it back', async ({ page }) => {
   expect(await onToday()).toBe(false);
 });
 
-test('Rumi adds an application on a card, and Undo removes it', async ({
+test('Rumi adds an application at once, and Undo removes it', async ({
   page,
 }) => {
-  // WI-118: a card the owner presses, then Undo.
+  // WI-118; at once with Undo since WI-162 Part 7 (decision D2), on purpose (was a card).
   await page.goto('/rumi');
   await page
     .getByPlaceholder('Ask Rumi', { exact: true })
     .fill('I applied to Litware as a platform engineer, add application');
   await page.getByRole('button', { name: 'Send' }).click();
-  // Exact: a conversation's ⋯ is named after its title, which holds the words too (WI-162).
-  const apply = page.getByRole('button', {
-    name: 'Add application',
-    exact: true,
+  const changes = page.getByRole('list', { name: 'Changes Rumi made' });
+  await expect(changes).toContainText('Application added', {
+    timeout: 20_000,
   });
-  await expect(apply).toBeVisible({ timeout: 20_000 });
+  await expect(changes).toContainText('Litware · Platform engineer');
   // The chat names its conversation in the URL after the answer; wait for it, so Back returns
   // to this conversation and not a bare /rumi (a WebKit flake seen on 2026-12-07).
   await page.waitForURL(/\/rumi\?c=/);
+  // The answer is finished (Send is back) before leaving the page (WebKit, 2026-12-10).
+  await expect(page.getByRole('button', { name: 'Send' })).toBeVisible();
   await accessible(page);
-  await apply.click();
-  // WI-162: the receipt says what changed, with its Undo beside it.
-  await expect(page.getByText('Added to Jobs')).toBeVisible();
   await page.goto('/jobs');
   await expect(page.getByText('Litware').first()).toBeVisible();
   await page.goBack();
-  await page.getByRole('button', { name: 'Undo' }).last().click();
-  // Undo removes it and opens the card again.
-  await expect(apply).toBeVisible();
+  await changes.getByRole('button', { name: 'Undo' }).click();
+  await expect(changes).toContainText('Undone');
   await page.goto('/jobs');
   await expect(page.getByText('Litware')).toHaveCount(0);
+});
+
+test('the day’s verbs from the drawer on a phone, each with its receipt, and the switch', async ({
+  page,
+}) => {
+  // WI-162 (Part 7): each verb made at once leaves a receipt with Undo (Start: Cancel for a
+  // minute); a goal without a title is asked about; with "Ask before changing anything" on, a
+  // change waits on a card.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/today');
+  await page.getByRole('button', { name: /^Open Rumi/ }).click();
+  const drawer = page.getByRole('dialog', { name: 'Rumi' });
+  await drawer.getByRole('button', { name: 'New conversation' }).click();
+  const box = drawer.getByPlaceholder('Ask Rumi', { exact: true });
+  const say = async (text: string) => {
+    await box.fill(text);
+    await drawer.getByRole('button', { name: 'Send' }).click();
+    await expect(drawer.getByRole('button', { name: 'Send' })).toBeVisible({
+      timeout: 20_000,
+    });
+  };
+  // Each answer's receipts are one list, in order; the journey leaves nothing behind.
+  const receipts = (i: number) =>
+    drawer.getByRole('list', { name: 'Changes Rumi made' }).nth(i);
+  await say('add a goal for tomorrow at 9');
+  // In the log: the screen-reader status repeats the finished answer.
+  await expect(
+    drawer.getByRole('log').getByText('What is the goal?'),
+  ).toBeVisible();
+  await say('add a goal: read 10 pages');
+  await expect(receipts(0)).toContainText('Goal added');
+  await expect(receipts(0)).toContainText('read 10 pages');
+  await say('mark read done');
+  await expect(receipts(1)).toContainText('Done');
+  // Logging work is checked in tests/rumi-verbs.test.ts: here the journeys before this one
+  // leave sessions in the last minutes, and logged time must never overlap recorded time.
+  await say('remember that i study best before 9');
+  await expect(receipts(2)).toContainText('i study best before 9');
+  await say('start 25 minutes of dsa practice');
+  await expect(receipts(3)).toContainText('Started');
+  await receipts(3).getByRole('button', { name: 'Cancel' }).click();
+  await expect(receipts(3)).toContainText('Undone');
+  // Undo takes each back: Not done, then the goal, then the line.
+  await receipts(1).getByRole('button', { name: 'Undo' }).click();
+  await expect(receipts(1)).toContainText('Undone');
+  await receipts(0).getByRole('button', { name: 'Undo' }).click();
+  await expect(receipts(0)).toContainText('Undone');
+  await receipts(2).getByRole('button', { name: 'Undo' }).click();
+  await expect(receipts(2)).toContainText('Undone');
+  await accessible(page);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  // The owner's brake: every change waits on a card.
+  await page.goto('/settings');
+  const row = page
+    .getByRole('listitem')
+    .filter({ hasText: 'Ask before changing anything' });
+  const brake = row.getByRole('checkbox');
+  await brake.check();
+  await expect(row.getByRole('status')).toContainText(
+    'shows a card for every change',
+  );
+  await page.goto('/today');
+  await page.getByRole('button', { name: /^Open Rumi/ }).click();
+  await drawer.getByRole('button', { name: 'New conversation' }).click();
+  await say('add a goal: held goal');
+  const press = drawer.getByRole('button', { name: 'Add goal', exact: true });
+  await expect(press).toBeVisible();
+  await expect(
+    drawer.getByRole('list', { name: 'Changes Rumi made' }),
+  ).toHaveCount(0);
+  await press.click();
+  const held = drawer.getByRole('group', { name: 'Goal card' });
+  await expect(held).toContainText('Goal added');
+  await held.getByRole('button', { name: 'Undo' }).click();
+  await expect(held).toContainText('Undone');
+  // Off again, for the journeys after this one.
+  await page.goto('/settings');
+  await brake.uncheck();
+  await expect(row.getByRole('status')).toContainText(
+    'makes small changes at once',
+  );
 });
 
 test('an answer cut short says so with Continue, and an empty one offers Try again', async ({
