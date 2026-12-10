@@ -9,10 +9,11 @@ import { dayKey, hhmm, weekdayDate } from '@/lib/time';
 import { setupState } from '@/features/setup/service';
 import { curriculumSummary } from '@/features/curriculum/service';
 import { activeDevices } from '@/features/push/service';
-import { aiState } from '@/features/ai/service';
+import { aiState, rumiCacheUse } from '@/features/ai/service';
 import { memories } from '@/features/agent/service';
 import { agentSetting, rumiStyle } from '@/features/agent/memory-service';
 import { lastSentText } from './domain';
+import { cacheLine } from '@/features/ai/domain';
 import { ownReminders } from '@/features/notifications/own-reminder';
 import { ownReminderWords } from '@/features/notifications/own-reminder-domain';
 
@@ -53,6 +54,7 @@ export async function settingsPage(
     sentRows,
     curriculum,
     waiting,
+    cacheUse,
   ] = await Promise.all([
     // Revision's two rows and Jobs' two (WI-153); the retired kinds are not shown.
     db().notificationPreference.findMany({ where: { userId: user.id } }),
@@ -76,6 +78,8 @@ export async function settingsPage(
     curriculumSummary(),
     // WI-162 (Part 8): the owner's reminders still to ring, under their switch.
     ownReminders(user, now),
+    // WI-162 (Part 9.1): what share of Rumi's reading came from the cache this month.
+    rumiCacheUse(user, now),
   ]);
   const today = dayKey(now, user.timezone);
   const prefOf = (type: string) => prefs.find((p) => p.type === type) ?? null;
@@ -85,6 +89,7 @@ export async function settingsPage(
     now,
     flash,
     today,
+    rumiCache: cacheLine(cacheUse),
     ownReminders: waiting.map((r) => {
       const day = dayKey(r.scheduledFor, user.timezone);
       return {

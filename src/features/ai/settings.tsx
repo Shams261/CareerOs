@@ -29,7 +29,16 @@ export function aiContext(state: State) {
 }
 
 /** The Grill Me panel in Settings (WI-031, ADR-022): the switch, the check and the rules. */
-export function AiSettings({ state, zone }: { state: State; zone: string }) {
+export function AiSettings({
+  state,
+  zone,
+  cache = null,
+}: {
+  state: State;
+  zone: string;
+  /** WI-162 (Part 9.1): "62% of what Rumi read this month came from cache." */
+  cache?: string | null;
+}) {
   if (!state.configured)
     return (
       <p>
@@ -47,6 +56,7 @@ export function AiSettings({ state, zone }: { state: State; zone: string }) {
           {budgetLine(state.spent, state.limit)} · resets{' '}
           {shortDate(state.resetDay)}
         </span>
+        {cache && <span>{cache}</span>}
         <span>
           {state.checkedAt
             ? `Provider checked ${shortDate(dayKey(state.checkedAt, zone))}`

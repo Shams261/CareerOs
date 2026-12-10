@@ -108,7 +108,7 @@ export function RumiGroup({ v }: { v: SettingsView }) {
         )}
       </ul>
       <SidePanel id="ai" title="AI and Quiz me">
-        <AiSettings state={ai} zone={user.timezone} />
+        <AiSettings state={ai} zone={user.timezone} cache={v.rumiCache} />
       </SidePanel>
       <SidePanel id="rumi-voice" title="Voice">
         <VoiceSettings

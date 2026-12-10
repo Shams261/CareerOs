@@ -54,7 +54,41 @@ export const MAX_ROUNDS = 6;
 export const HISTORY = 12;
 /** The output ceiling of one chat call. */
 // WI-143: room for a full explanation when the owner asks to learn something.
-const CHAT_MAX_TOKENS = 3000;
+/**
+ * WI-162 (Part 9, D12): two answer ceilings. An ordinary answer stays to the point; a study
+ * answer (explain, teach, code, an interview question) has room. Money is charged for what is
+ * written, not for the ceiling. An answer that still runs out says "Cut short." with Continue.
+ */
+export const CEILING = { ordinary: 1200, study: 6000 } as const;
+/** Words that ask to be taught, in English and Hinglish (a study question). */
+const STUDY_WORDS =
+  /\b(explain|teach|how does|how do|why does|why do|what is|what are|difference between|example|code|write a function|implement|interview question|in depth|in detail|samjha(o|do|iye)?|kaise kaam|kya hota hai|fark|udaharan)\b/i;
+/**
+ * WI-162 (Part 9.2, D13): saved study answers. Words that point at the owner's own records;
+ * a question with one is never saved for reuse (its answer depends on the records).
+ */
+const RECORDS_WORDS =
+  /\b(today|tomorrow|yesterday|week|month|my|mine|me|goals?|plans?|streak|schedule|applications?|interviews?|rounds?|roadmaps?|aaj|kal|hafta|hafte|mera|meri|mere|mujhe|maine)\b/i;
+/**
+ * The ceiling for one question: a study one (Explain it, or words that ask to be taught) gets
+ * room; anything else stays short. `large` carries a conversation that already needed room.
+ */
+export function answerBudget(
+  text: string,
+  {
+    explain = false,
+    large = false,
+  }: { explain?: boolean; large?: boolean } = {},
+) {
+  // A question about the owner's records is never a study one ("What is on today?"), unless
+  // Explain it asked it.
+  const study =
+    explain || (STUDY_WORDS.test(text) && !RECORDS_WORDS.test(text));
+  return {
+    study,
+    maxTokens: study || large ? CEILING.study : CEILING.ordinary,
+  };
+}
 export const REPLY_MAX = 12_000;
 const TITLE_MAX = 60;
 /** "Rumi knows": the caps live in memory-domain.ts since WI-100; re-exported for the forms. */
@@ -298,6 +332,8 @@ export function systemPrompt({
     'For the owner’s goals (this week’s, today’s, those without a time, and their ids) read get_goals. "This week" is the owner’s Monday to Sunday, never the last seven days: say the week’s line as get_goals gives it, and read get_activity with thisWeek for the time recorded since Monday.',
     // WI-162: the lists of changes come from the registry, so a new tool is named here by itself.
     `You can make these changes yourself, at most ${WRITES_PER_ANSWER} in one answer and only when the owner asks for that change: ${both(changesOf('write', areas))}. After a change, say what you did ("Added …") and that Undo is under your answer; never say something changed unless its result says "done": true. Anything else you change is a card, at most ${REQUESTS_PER_ANSWER} in one answer, which only the owner's press applies: ${both(changesOf('card', areas))}. For a card say "here is a card", never that it is done. Name ${either(['a goal', ...on(jobs, 'application', 'round'), ...on(practice, 'problem'), 'roadmap item'])} only by an id from your reads in this conversation or the page you were opened on (${practice ? 'find_problems finds a problem, find_items an item' : 'find_items finds an item'}). To plan several goals or suggest times, call propose_blocks for one day from ${today} to ${planAhead ?? planUntil}: the owner sees a card and only their press of its button ("Add 2 goals") adds them, so say the goals are on the card, never that they are added. A day after ${planUntil} is in next week: when that week is not prepared yet, the card says so and its press prepares the week from the routines first. Plan only in free time, at realistic lengths (get_patterns), and give each goal a reason from the records. When the owner asks you to plan, read the day and propose a card at once, with realistic lengths (45 to 60 minutes) in the free time that fits; ask how long they have only when no free time is left. The move card stays in ${today} to ${planUntil}. For a change in Silsila you cannot make, say what to do and on which page.`,
+    // WI-162 (Part 9.1, D12): short about the records, room only for teaching.
+    'An answer about the owner’s records is at most about 80 words unless they ask for more; use a list only for three or more items. An explanation, a lesson or code may be as long as it needs.',
     // WI-162 (Part 8): the owner's reminder is one-off; a repeating one is a routine.
     'A reminder is one-off: set_reminder, in the owner’s words, at the minutes or the day and time they said; say when it will ring (and, when its result says so, that it rings in quiet hours or only in the bell). "Every day at 9 remind me…" or "roz subah 7 baje…" repeats, so it is a routine: say so and offer add_routine. Read get_goals to see or remove waiting reminders.',
     // WI-162 (Part 7, 7.2): the day's verbs, one named target each, nothing invented.
@@ -415,11 +451,13 @@ export function chatBody(
    * workspace's cached prefix (tools, then the system prompt) holds until a switch changes it.
    */
   areas: Areas = ALL_AREAS,
+  /** WI-162 (D12): the answer's ceiling (`answerBudget`). */
+  maxTokens: number = CEILING.ordinary,
 ) {
   return {
     model: MODEL,
     messages: withCacheMarks(messages),
-    max_tokens: CHAT_MAX_TOKENS,
+    max_tokens: maxTokens,
     tools: toolsFor(areas),
     tool_choice: final ? 'none' : 'auto',
     provider: PINNED_PROVIDER,
@@ -430,6 +468,7 @@ export function chatBody(
 export const chatReservation = (
   messages: ChatMessage[],
   areas: Areas = ALL_AREAS,
+  maxTokens: number = CEILING.ordinary,
 ) =>
   Math.ceil(
     (Math.ceil(
@@ -439,7 +478,7 @@ export const chatReservation = (
     ) +
       20) *
       PRICE.input +
-      CHAT_MAX_TOKENS * PRICE.output,
+      maxTokens * PRICE.output,
   );
 
 /**
@@ -450,15 +489,27 @@ export const chatReservation = (
 export function historyWindow(
   stored: { role: 'USER' | 'ASSISTANT'; content: string; metadata?: unknown }[],
 ): ChatMessage[] {
-  return stored.slice(-HISTORY).map((m) => {
+  const window = stored.slice(-HISTORY);
+  const latest = window.map((m) => m.role).lastIndexOf('ASSISTANT');
+  return window.map((m, i) => {
     if (m.role === 'USER') return { role: 'user' as const, content: m.content };
     const state = stateLine(m.metadata);
+    // WI-162 (Part 9.1): the latest answer goes whole (a follow-up needs it); an older long one
+    // is shortened, so a long study answer is not re-sent with every message after it.
+    const text =
+      i !== latest && m.content.length > LONG_ANSWER
+        ? `${m.content.slice(0, SHORT_ANSWER)}… ${NOT_SHOWN}`
+        : m.content;
     return {
       role: 'assistant' as const,
-      content: state ? `${m.content}\n\n${state}` : m.content,
+      content: state ? `${text}\n\n${state}` : text,
     };
   });
 }
+/** An older answer longer than this is sent as its start (WI-162, Part 9.1). */
+const LONG_ANSWER = 1500;
+const SHORT_ANSWER = 600;
+export const NOT_SHOWN = '[the rest of this long answer is not shown]';
 
 /** A new conversation is named by its first message's first line. */
 export function conversationTitle(text: string) {
@@ -565,3 +616,27 @@ export const claimsCard = (text: string) =>
 /** Sent back once when an answer claims a card it did not make. Never shown to the owner. */
 export const NO_CARD_MADE =
   '[Silsila: your answer says a card is ready, but you called no tool, so there is no card. Call the tool for it now, or answer again saying plainly that you made no card.]';
+
+/** A question as its key reads it: lower case, no punctuation, single spaces. */
+export const questionText = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+/** The language an answer is in, as its question asks: Hinglish or English. */
+export const answerLang = (text: string) =>
+  (
+    text.match(
+      /\b(hai|hain|kya|karo|kaise|mujhe|samjha\w*|ka|ki|ke|mein|aur|nahi|kaun|kyun)\b/gi,
+    ) ?? []
+  ).length >= 2
+    ? 'hinglish'
+    : 'english';
+/**
+ * Whether a question may have its answer saved: a study question (Explain it, or words that ask
+ * to be taught) that names nothing of the owner's records. Explain it is a study question by
+ * where it comes from, whatever its item's title says.
+ */
+export const savableQuestion = (text: string, explain = false) =>
+  answerBudget(text, { explain }).study;

@@ -1,4 +1,6 @@
 'use client';
+import { weekdayDate } from '@/lib/time';
+import { notFromRecords } from './grounding';
 import Link from 'next/link';
 import { StudyCard } from './study-card';
 import type { StudyRequest } from '@/lib/rumi';
@@ -120,6 +122,10 @@ type Message = {
   cut?: boolean;
   /** WI-162 (audit U): the owner pressed Stop. */
   stopped?: boolean;
+  /** WI-162 (Part 9.2): the day of the saved answer this one reuses. */
+  saved?: string | null;
+  /** WI-162 (Part 9.3): numbers not in the records (only while the check enforces). */
+  notGrounded?: string[] | null;
 };
 
 /**
@@ -147,6 +153,8 @@ function askStreaming(
   requestId: string | null = null,
   /** WI-162 (audit F): the roadmap item Explain it names. */
   item: string | null = null,
+  /** WI-162 (Part 9.2): Ask again, past a saved answer. */
+  fresh = false,
 ): Promise<Asked> {
   // The stream broke before its answer: the page reads back what the server finished.
   const failed: Asked = {
@@ -166,6 +174,7 @@ function askStreaming(
           page,
           requestId,
           item,
+          ...(fresh ? { fresh: true } : {}),
         }),
       }).catch(() => null);
       if (!response?.ok || !response.body) return resolve(failed);
@@ -514,7 +523,7 @@ export function RumiChat({
     if (!drawer && finePointer()) input.current?.focus({ preventScroll: true });
   }, [drawer]);
 
-  const send = (raw: string, item: string | null = null) => {
+  const send = (raw: string, item: string | null = null, fresh = false) => {
     const question = raw.trim();
     if (!question || asking) return;
     setRefusal(null);
@@ -569,6 +578,7 @@ export function RumiChat({
           (e) => setDraft((d) => (e.reset ? '' : d + (e.delta ?? ''))),
           requestId,
           item,
+          fresh,
         );
         // WI-162 (audit L): when the stream broke, what the server finished is shown, not
         // hidden; while the question is still being answered, the page waits for that answer.
@@ -948,6 +958,31 @@ export function RumiChat({
                           onClick={() => send(CONTINUE_TEXT)}
                         >
                           Continue
+                        </button>
+                      )}
+                    </p>
+                  )}
+                  {m.notGrounded && m.notGrounded.length > 0 && (
+                    <p className="m-0 text-[13px] text-ink-2">
+                      {notFromRecords(m.notGrounded)}
+                    </p>
+                  )}
+                  {m.saved && (
+                    <p className="m-0 flex flex-wrap items-center gap-2 text-[13px] text-ink-2">
+                      Saved · {weekdayDate(m.saved)}
+                      {messages[i - 1]?.role === 'USER' && (
+                        <button
+                          type="button"
+                          {...buttonProps(
+                            { variant: 'secondary', size: 'small' },
+                            'phone:min-h-11',
+                          )}
+                          disabled={asking}
+                          onClick={() =>
+                            send(messages[i - 1].content, null, true)
+                          }
+                        >
+                          Ask again
                         </button>
                       )}
                     </p>
