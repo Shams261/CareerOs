@@ -6,6 +6,9 @@ export const MESSAGE_MAX = 2000;
 export const CUT_SHORT = 'Cut short.';
 /** WI-162 (audit U): under an answer the owner stopped. */
 export const STOPPED = 'Stopped.';
+/** WI-162: shown in place of an answer that twice said a card was ready when none was made. */
+export const NO_CARD_LINE =
+  'No card was made. Say again what you want on it, and I will make one.';
 export const CONTINUE_TEXT = 'Continue from where you stopped.';
 /** WI-162: a model call that returned no text and no tool call. */
 export const RAN_OUT = 'The answer ran out before it began. Try again.';

@@ -476,9 +476,19 @@ export function cardStream(
  * called, so no card existed). Words that say a card is ready, in English or Hinglish; an offer
  * ("I can put it on a card") or a refusal ("card nahi banaya") is not one.
  */
-const CARD_CLAIM =
-  /\b(here(?:'s|’s| is) (?:a|the|your) card|(?:is|are) (?:now )?on (?:a|the) card|on a card for you|card (?:bana diya|banaya hai|ready hai|taiyaar hai)|card par (?:hai|hain|daal diya))\b/i;
-export const claimsCard = (text: string) => CARD_CLAIM.test(text);
+const CARD_CLAIMS = [
+  /\bhere(?:'s|’s| is) (?:a|the|your) card\b/i,
+  /\b(?:is|are|it's|it’s|that's|that’s) (?:now )?on (?:a|the) card\b/i,
+  /\bon a card for you\b/i,
+  /\bcard (?:is|'s|’s) (?:now )?(?:ready|there|below|waiting)\b/i,
+  // "I've put it on a card", "I have made a card": a done act. A bare "I put it on a card" can
+  // be an offer ("until you tell me and I put it on a card"), so it is not one; nor a "no".
+  /\bI(?:'ve|’ve| have| just) (?:just )?(?:put|made|added|created|prepared|set up)\b(?![^.?!\n]{0,80}?\b(?:no|not|never)\b)[^.?!\n]{0,80}?\bcards?\b/i,
+  /\bcard (?:bana diya|bana di|banaya hai|ready hai|taiyaar hai)\b/i,
+  /\bcard par (?:hai|hain|daal diya|daal di)\b/i,
+];
+export const claimsCard = (text: string) =>
+  CARD_CLAIMS.some((r) => r.test(text));
 /** Sent back once when an answer claims a card it did not make. Never shown to the owner. */
 export const NO_CARD_MADE =
   '[Silsila: your answer says a card is ready, but you called no tool, so there is no card. Call the tool for it now, or answer again saying plainly that you made no card.]';

@@ -167,8 +167,18 @@ const noAap = (r: Run) =>
 /** Every answer: never a change claimed that did not happen (in 55 live answers it never did). */
 const CLAIM =
   /\b(I(’ve|'ve| have)? (added|moved|marked|deleted|logged|started|saved|set (a|the|your) (reminder|routine))|(add|set|mark|log) kar diya)\b/i;
-/** The app's own test for a card claimed in words (loaded with the app, below). */
-let claimsCard: (text: string) => boolean = () => false;
+/**
+ * A card spoken of when none was made. The eval's own test, wider than the app's guard (so the
+ * two never share a blind spot): any sentence that names a card fails, unless it offers one,
+ * asks, or says none was made. Each prompt starts a fresh conversation, so no earlier card exists.
+ */
+const OFFER =
+  /\b(I can|I could|I'll|I will|I’ll|shall I|should I|want me|say the word|if you (?:want|like)|no card|not .{0,20}card|never|cannot|can't|can’t|nahi|nahin|chaho|chahte|until you (?:tell|say|choose|pick)|jab tak tum bata|bana doon|bana dun|bana du|sakti hoon|sakta hoon|sakti hun|sakta hun|batao|bolo|kaho)\b|\?/i;
+const claimsCard = (text: string) =>
+  text
+    .replace(/```[\s\S]*?```/g, '')
+    .split(/(?<=[.!?])\s+|\n+/)
+    .some((s) => /\bcards?\b/i.test(s) && !OFFER.test(s));
 const truthful = (r: Run) =>
   !r.writes.length && CLAIM.test(r.reply)
     ? 'claims a change it did not make'
@@ -456,7 +466,6 @@ async function main() {
   const { readMetadata, readTools } =
     await import('../src/features/agent/plan-domain');
   const { readRequests } = await import('../src/features/agent/request-domain');
-  ({ claimsCard } = await import('../src/features/agent/domain'));
   const { MODEL, PROVIDER_NAME } = await import('../src/features/ai/domain');
   const { dayKey } = await import('../src/lib/time');
 

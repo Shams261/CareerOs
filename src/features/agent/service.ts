@@ -68,6 +68,7 @@ import {
   AGENT_NAME,
   NOT_SENT,
   RAN_OUT,
+  NO_CARD_LINE,
   STOPPED,
   STILL_ANSWERING,
 } from '@/features/agent/constants';
@@ -109,6 +110,7 @@ import {
   planAhead,
   planWindow,
   PROPOSALS_PER_ANSWER,
+  hasOpenCard,
   readMetadata,
   readTools,
   type ProposeArgs,
@@ -588,6 +590,11 @@ export async function sendMessage(
   let cut = false;
   // WI-162: an answer that claimed a card it never made is sent back once (`claimsCard`).
   let toldNoCard = false;
+  // A card made earlier in this conversation and still waiting may be the one the answer means
+  // ("it is on the card above"): then the answer is not sent back, so no second card is made.
+  const waitingCard = history.some(
+    (m) => m.role === 'ASSISTANT' && hasOpenCard(m.metadata),
+  );
   // WI-162 (audit U): the owner pressed Stop; no further round starts.
   let stopped = false;
   // WI-145: a change made in an early round stays recorded with its Undo even when a later
@@ -740,6 +747,7 @@ export async function sendMessage(
         !carded &&
         !ending &&
         !toldNoCard &&
+        !waitingCard &&
         round < MAX_ROUNDS &&
         claimsCard(content)
       ) {
@@ -753,7 +761,11 @@ export async function sendMessage(
         continue;
       }
       if (content) {
-        reply = (carded ? cardText(content) : content).slice(0, REPLY_MAX);
+        // Sent back once and still claiming a card that is not there: a plain line instead.
+        reply =
+          toldNoCard && !carded && claimsCard(content)
+            ? NO_CARD_LINE
+            : (carded ? cardText(content) : content).slice(0, REPLY_MAX);
         // A cut answer is kept as far as it came, and says so under it (WI-162); a stopped
         // one says it was stopped.
         // Text beside a card is cut by code anyway, so a model that ran on is not "Cut short".

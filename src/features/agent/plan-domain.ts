@@ -244,6 +244,11 @@ export function stateLine(raw: unknown): string | null {
   return parts.length ? `[what became of this: ${parts.join('; ')}]` : null;
 }
 /** WI-162: whether an answer was cut before it finished (`metadata.cut`). */
+/** WI-162: an answer whose card still waits for the owner's press (neither applied nor dismissed). */
+export const hasOpenCard = (raw: unknown) => {
+  const m = readMetadata(raw);
+  return [...m.proposals, ...m.requests].some((c) => c.status === 'shown');
+};
 export const readCut = (raw: unknown) =>
   !!raw &&
   typeof raw === 'object' &&

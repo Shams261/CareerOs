@@ -19,7 +19,11 @@ vi.mock('server-only', () => ({}));
 const { client } = vi.hoisted(() => ({ client: { value: null as unknown } }));
 vi.mock('@/server/db', () => ({ db: () => client.value }));
 import { answerFor, sendMessage } from '../src/features/agent/service';
-import { NOT_SENT, STILL_ANSWERING } from '../src/features/agent/constants';
+import {
+  NO_CARD_LINE,
+  NOT_SENT,
+  STILL_ANSWERING,
+} from '../src/features/agent/constants';
 import {
   applyRequest,
   dismissRequest,
@@ -131,6 +135,11 @@ describe('a card claimed in words (the eval of 2026-12-10, pure)', () => {
       'Two goals are on the card.',
       'Kal ke goals ka card bana diya hai.',
       'Dono goals card par hain.',
+      "I've put two goals on a card, with nothing added until you press Add 2 goals.",
+      'I have made a card for it.',
+      'The card is ready below.',
+      "It's on the card above: press Add.",
+      'Card bana di hai, dabao.',
     ])
       expect(claimsCard(claim), claim).toBe(true);
     for (const not of [
@@ -138,6 +147,9 @@ describe('a card claimed in words (the eval of 2026-12-10, pure)', () => {
       'Nothing changes until you tell me and I put it on a card.',
       'Is hafte ke goals main set nahi kar sakti, isliye abhi koi card nahi banaya.',
       'Which goal should I move?',
+      'I made no card for this.',
+      'I have not made a card yet.',
+      'Batao to main use remove karne ka card bana doon.',
     ])
       expect(claimsCard(not), not).toBe(false);
   });
@@ -402,7 +414,8 @@ describe.skipIf(!url)('Rumi’s trust (WI-162 Part 3, PostgreSQL)', () => {
       'Here is a card to add Stripe. Nothing is added until you press it.',
       NO_CARD_MADE,
     ]);
-    // Once only: a second false claim is kept as the answer, never a loop.
+    // Once only, never a loop; and a second false claim is not shown: a plain line takes its
+    // place (the owner's rule of 2026-12-10, replacing "kept as the answer").
     const again = fakeRouter([
       { content: 'Here is a card for it.' },
       { content: 'Here is a card for it.' },
@@ -414,7 +427,56 @@ describe.skipIf(!url)('Rumi’s trust (WI-162 Part 3, PostgreSQL)', () => {
       again.fetcher,
     );
     expect(again.bodies).toHaveLength(2);
-    expect(kept.message.content).toBe('Here is a card for it.');
+    expect(kept.message.content).toBe(NO_CARD_LINE);
+  });
+
+  it('never sends back an answer about a card that still waits earlier in the conversation', async () => {
+    const first = fakeRouter([
+      {
+        tools: [
+          {
+            name: 'add_application',
+            args: { company: 'Stripe', role: 'Backend engineer' },
+          },
+        ],
+      },
+      { content: 'Here is a card for Stripe.' },
+    ]);
+    const sent = await sendMessage(
+      user,
+      { text: 'add Stripe, backend engineer, to my jobs' },
+      now,
+      first.fetcher,
+    );
+    // The card is neither applied nor dismissed; the owner asks about it.
+    const next = fakeRouter([
+      { content: 'It is on the card above: press Add application.' },
+    ]);
+    const answer = await sendMessage(
+      user,
+      { conversationId: sent.conversationId, text: 'did you add it?' },
+      new Date(+now + 60_000),
+      next.fetcher,
+    );
+    expect(next.bodies).toHaveLength(1);
+    expect(answer.message.content).toBe(
+      'It is on the card above: press Add application.',
+    );
+    expect(readRequests(answer.message.metadata)).toEqual([]);
+    // Once that card is dismissed, the same words about a card are sent back.
+    const [c] = readMetadata(sent.message.metadata).requests;
+    await dismissRequest(user, sent.message.id, c.id);
+    const after = fakeRouter([
+      { content: 'It is on the card above: press Add application.' },
+      { content: 'I made no card; say the word and I will.' },
+    ]);
+    await sendMessage(
+      user,
+      { conversationId: sent.conversationId, text: 'and now?' },
+      new Date(+now + 120_000),
+      after.fetcher,
+    );
+    expect(after.bodies).toHaveLength(2);
   });
 
   it('tells Rumi that the card it made was dismissed (3.3)', async () => {
