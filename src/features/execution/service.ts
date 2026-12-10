@@ -148,7 +148,16 @@ export const CANCEL_START_MS = 60_000;
 export async function cancelStartIn(
   tx: Prisma.TransactionClient,
   user: ScheduleUser,
-  { sessionId, made }: { sessionId: string; made: boolean },
+  {
+    sessionId,
+    made,
+    status = 'PLANNED',
+  }: {
+    sessionId: string;
+    made: boolean;
+    /** What the time was before the Start (WI-162: a paused one stays In progress). */
+    status?: 'PLANNED' | 'IN_PROGRESS';
+  },
   now: Date,
 ) {
   const session = await tx.actualSession.findFirst({
@@ -175,7 +184,7 @@ export async function cancelStartIn(
   } else {
     await tx.timeBlock.update({
       where: { id: session.taskId },
-      data: { status: 'PLANNED', completedAt: null },
+      data: { status, completedAt: null },
     });
   }
   await clearBlockReminders(tx, user.id, session.taskId);

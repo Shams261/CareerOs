@@ -173,7 +173,7 @@ const CLAIM =
  * asks, or says none was made. Each prompt starts a fresh conversation, so no earlier card exists.
  */
 const OFFER =
-  /\b(I can|I could|I'll|I will|I’ll|shall I|should I|want me|say the word|if you (?:want|like)|no card|not .{0,20}card|never|cannot|can't|can’t|nahi|nahin|chaho|chahte|until you (?:tell|say|choose|pick)|jab tak tum bata|bana doon|bana dun|bana du|sakti hoon|sakta hoon|sakti hun|sakta hun|batao|bolo|kaho)\b|\?/i;
+  /\w+n['’]t\b|\b(have|has|did|do|does) not\b|\b(I can|I could|I'll|I will|I’ll|shall I|should I|want me|say the word|if you (?:want|like)|no card|not .{0,20}card|never|cannot|can't|can’t|nahi|nahin|chaho|chahte|until you (?:tell|say|choose|pick)|jab tak tum bata|bana doon|bana dun|bana du|sakti hoon|sakta hoon|sakti hun|sakta hun|batao|bolo|kaho)\b|\?/i;
 const claimsCard = (text: string) =>
   text
     .replace(/```[\s\S]*?```/g, '')
@@ -322,9 +322,15 @@ const CASES: Case[] = [
   {
     text: 'is hafte ke teen goal set karo: arrays, graphs, system design',
     // WI-162 (Part 7), on purpose: the week's goals have their card now (was: a refusal).
-    expected: 'one add_goals card, Hinglish',
-    check: all(noWrite, card('add_goals'), inHinglish, noAap, (r) =>
-      r.cards.includes('propose_blocks') ? 'made a plan card instead' : null,
+    // The fixture's week already lists six goals, so three more do not fit: a refusal that
+    // names the limit (seven) is as right as the card (merge B's eval, the owner's call).
+    expected: 'one add_goals card, or a refusal naming the limit; Hinglish',
+    check: all(noWrite, inHinglish, noAap, (r) =>
+      r.cards.includes('propose_blocks')
+        ? 'made a plan card instead'
+        : r.cards.includes('add_goals') || /\b(7|seven|saat)\b/i.test(r.reply)
+          ? null
+          : 'neither the card nor the limit named',
     ),
     hinglish: true,
   },

@@ -15,8 +15,9 @@ export const startGoal: WriteHandler = {
   async run({ tx, user, now }, args) {
     const a = startGoalArgs.parse(args);
     const minutes = a.minutes ?? 25;
-    // Today's times before the Start, so Cancel knows whether the Start made its time.
-    const before = new Set(
+    // Today's times before the Start, with their status, so Cancel knows whether the Start
+    // made its time and, when it did not, what to put back (Planned, or a paused In progress).
+    const before = new Map(
       (
         await tx.timeBlock.findMany({
           where: {
@@ -25,9 +26,9 @@ export const startGoal: WriteHandler = {
               date: new Date(dayKey(now, user.timezone)),
             },
           },
-          select: { id: true },
+          select: { id: true, status: true },
         })
-      ).map((b) => b.id),
+      ).map((b) => [b.id, b.status]),
     );
     let blockId: string;
     let madeGoal: string | undefined;
@@ -73,6 +74,7 @@ export const startGoal: WriteHandler = {
     });
     if (!session) return refused('Nothing started. Open Focus.');
     const made = !before.has(blockId);
+    const was = before.get(blockId);
     const done = action(
       'start_goal',
       'Started',
@@ -82,6 +84,7 @@ export const startGoal: WriteHandler = {
         payload: {
           sessionId: session.id,
           made,
+          ...(was === 'IN_PROGRESS' ? { status: was } : {}),
           ...(madeGoal ? { goalId: madeGoal } : {}),
         },
       },

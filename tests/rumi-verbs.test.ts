@@ -314,6 +314,49 @@ describe.skipIf(!url)('the daily verbs (WI-162 Part 7, PostgreSQL)', () => {
     expect(await goals()).toHaveLength(1);
   });
 
+  it('puts a paused time back as it was on Cancel, and never starts a finished one', async () => {
+    const g = await addDayGoal(
+      user,
+      { title: 'Heaps', day, startLocal: '11:00', durationMinutes: 60 },
+      now,
+    );
+    // Worked on earlier, then paused: In progress with an ended session.
+    await prisma.actualSession.create({
+      data: {
+        userId: user.id,
+        taskId: g.blockId!,
+        category: 'OTHER',
+        startedAt: new Date(+now - 60 * 60_000),
+        endedAt: new Date(+now - 30 * 60_000),
+      },
+    });
+    await prisma.timeBlock.update({
+      where: { id: g.blockId! },
+      data: { status: 'IN_PROGRESS' },
+    });
+    const started = await ask(afterRead('start_goal', { blockId: g.blockId }));
+    expect(started.actions[0].undo.payload).toMatchObject({
+      made: false,
+      status: 'IN_PROGRESS',
+    });
+    await undo(started.id, started.actions[0].id);
+    const back = await prisma.timeBlock.findUniqueOrThrow({
+      where: { id: g.blockId! },
+      include: { sessions: true },
+    });
+    // The earlier session stays; only the one the Start began is gone.
+    expect(back.status).toBe('IN_PROGRESS');
+    expect(back.sessions).toHaveLength(1);
+    // A finished time is never started again from Rumi (Reset is Home's).
+    await prisma.timeBlock.update({
+      where: { id: g.blockId! },
+      data: { status: 'COMPLETED', completedAt: now },
+    });
+    const done = await ask(afterRead('start_goal', { blockId: g.blockId }));
+    expect(done.actions).toEqual([]);
+    expect(done.results.at(-1)?.error).toMatch(/Reset this goal/);
+  });
+
   it('keeps a line in "Rumi knows" with Undo, and refuses while it is off', async () => {
     const kept = await ask([
       {

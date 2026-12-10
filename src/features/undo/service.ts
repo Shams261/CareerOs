@@ -108,6 +108,8 @@ const kinds = {
     sessionId: z.string().min(1),
     made: z.boolean(),
     goalId: z.string().min(1).optional(),
+    /** The time's status before the Start, when it was not Planned (a paused session). */
+    status: z.enum(['PLANNED', 'IN_PROGRESS']).optional(),
   }),
   // WI-162 (audit J): a goal Rumi added goes again, while nobody started or changed it.
   'remove-added-block': z.object({

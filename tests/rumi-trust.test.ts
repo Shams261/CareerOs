@@ -125,6 +125,26 @@ describe('the text beside a card (the eval of 2026-12-09, pure)', () => {
     expect(seen.join('')).not.toMatch(/-/);
     expect(cardText(list)).toBe('On the card:');
   });
+  it('says goal, never block, beside a card, the same on the stream (the eval of merge B)', () => {
+    expect(
+      cardText('Two DSA blocks are on the card. Block time is kept.'),
+    ).toBe('Two DSA goals are on the card. Goal time is kept.');
+    // Only the whole word: a blockchain or a code block's word inside another stays.
+    expect(cardText('A blockchain goal is on the card.')).toBe(
+      'A blockchain goal is on the card.',
+    );
+    const text = 'Kal ke do DSA blocks card par hain. Add 2 goals dabao. Bas.';
+    for (const size of [1, 2, 3, 4, 5, 9, 60]) {
+      const seen: string[] = [];
+      const send = cardStream((e) => {
+        if ('text' in e) seen.push(e.text);
+      });
+      for (let i = 0; i < text.length; i += size)
+        send({ text: text.slice(i, i + size) });
+      expect(seen.join(''), `size ${size}`).toBe(cardText(text));
+      expect(seen.join('')).not.toMatch(/block/i);
+    }
+  });
 });
 
 describe('a card claimed in words (the eval of 2026-12-10, pure)', () => {
