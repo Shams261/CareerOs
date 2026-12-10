@@ -1,4 +1,4 @@
-# WI-162 handoff: Rumi acts (merge A: Rumi you can trust; merge B: Rumi does the day's work)
+# WI-162 handoff: Rumi acts (merge A: Rumi you can trust; merge B: Rumi does the day's work; merge C: the owner's two sentences, cost and truth)
 
 Date: 2026-12-10. Branch `feat/wi-162a-rumi-trust`, cut from `main` at `5e7fdae` on 2026-12-08. Migration `20261209000000_rumi_agent` (one for all three merges). ADR-042. The plan: `output/rumi-plan/WI-162-RUMI-PLAN.md`; the part-by-part notes: `output/rumi-plan/PROGRESS.md` (neither is committed). This file grows at merges B and C.
 
@@ -85,7 +85,47 @@ Branch `feat/wi-162b-rumi-verbs`, cut from `main` at `14d1aa8` (merge A live). N
 
 **Decisions I took:** there is no "discard a session" path in Focus, so the one-minute Cancel is new and lives once, in `execution/`; Rumi moves a goal only within its week (a carry into next week could not be undone cleanly; the Goal page's Move does it); Not done after Rumi's Done keeps minutes logged with it (the existing path); Home's date picker is now named by the date it shows (WCAG 2.5.3, found by the phone journey).
 
-## 10. For merge C
+## 10. Merge C, as built (2026-12-10)
 
-- Two ceilings (D12) and the reasoning setting (section 5); the card guard's rate and cause; the number check's rate (D14); the eval's checks for "aap", gendered verbs and month-first dates; the acceptance table of the plan's 10.2 with screenshots.
-- WI-163 is the delete of what WI-152 and WI-153 hid (it was called WI-162 before this plan).
+Branch `feat/wi-162c-rumi-reminder`, cut from `main` at `e4f4c1c` (merge B merged). No migration.
+
+| Part | Built                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Commit    |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| 8    | The owner's reminder: `notifications/own-reminder-domain.ts`, `own-reminder.ts`, `own-reminders.tsx`, `actions.ts` (in `notifications/`, since `reminders/` imports Today and Today reads them); Rumi's `set_reminder` and `cancel_reminder`; `get_goals` carries the waiting ones; Home's rows; Settings' fifth row "Yours" (`remindOwn`) with the waiting list; `rumiPushText` reads `owner-reminder`. The routine card `add_routine` with `saveRoutineIn` in a rolled-back transaction as its preview; undo `remove-routine`. | `b9e58f3` |
+| 9    | `CEILING` and `answerBudget` (a records question is never a study one), `metadata.large` for a cut tool-free answer, `historyWindow` shortening, `cachedTokens` and Settings' cache line; saved study answers (`savableQuestion`, the key, `savedFor`, `metadata.saved`, "Saved · day" and Ask again through `fresh`); `grounding.ts` measuring, `enforce` built; `metadata.sentBack` for the card guard; the eval's Number check and Guard columns and `--reasoning`.                                                           | `1632967` |
+| 10   | The memory gate (20 characters, more Hinglish, "remember / yaad rakh / note that" always); the acceptance run, its fixes (a held card's day, "plan my whole week" first sentence) and the fake model's eighteen sentences.                                                                                                                                                                                                                                                                                                       | `150463b` |
+
+**Tests:** `tests/rumi-reminder.test.ts` (9), `tests/rumi-cost.test.ts` (12), the memory gate's cases; changed on purpose with comments: `execution-database` (the routine result names its days), the prompt's card list, the tools snapshot, the tool table, the held card's day. e2e: the reminder on Home and in Settings and the routine card (34 journeys).
+
+**The acceptance run** (the plan's 10.2; built app, fake model, fresh `silsila_e2e`, 390 wide; screenshots in `output/rumi-plan/acceptance/`, not committed):
+
+| #   | Command                                                       | Result                                                                                                                   |
+| --- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| 1   | what should I do right now?                                   | partial: read get_goals; the fake made no Start card (nothing on, next or open at that hour). Real model: eval #21       |
+| 2   | set a routine every morning at 7 for DSA                      | pass: card "Every day · 07:00–08:00", "Adds 3 goals to the days already planned (Fri 11 Dec to Sun 13 Dec)."             |
+| 3   | remind me in 20 minutes to call the recruiter                 | pass: "Reminder set · 16:13 · call the recruiter · Undo"                                                                 |
+| 4   | kal subah 9 baje ka goal add karo: system design padhna       | pass: "Goal added · Fri 11 Dec · 09:00 · system design padhna"                                                           |
+| 5   | move my next goal to Saturday                                 | pass: "Moved · Sat 12 Dec · system design padhna · Undo"                                                                 |
+| 6   | mark my first goal done                                       | pass: "Done · system design padhna · Undo"                                                                               |
+| 7   | log 30 minutes of arrays                                      | pass: "Logged · 30 min · arrays · Undo" (no kind)                                                                        |
+| 8   | start a 25 minute session                                     | partial: nothing on or next at that hour; the fake neither started nor asked. Real model: eval #31                       |
+| 9   | add Stripe, backend engineer, to my jobs                      | pass: "Application added · Stripe · backend engineer · Undo"                                                             |
+| 10  | plan my whole week                                            | partial: a plan card for one day; the first-sentence rule (two days per answer) is new in the prompt, for the real model |
+| 11  | I'm tired today, lighten the day                              | pass: read today, changed nothing                                                                                        |
+| 12  | how am I doing this week?                                     | pass: read get_goals (the week's line); real model: eval #3                                                              |
+| 13  | roz subah 7 baje DSA ka routine laga do                       | pass: the routine card                                                                                                   |
+| 14  | 20 minute baad yaad dilana ki recruiter ko call karna hai     | pass: "Reminder set · 16:14 · recruiter ko call karna hai"                                                               |
+| 15  | system design wala goal kal ke liye add karo, time baad mein  | pass (after the fake's clock fix): "Goal added · Fri 11 Dec · system design" (no time)                                   |
+| 16  | is hafte ke teen goal set karo: arrays, graphs, system design | pass: "3 goals for this week" card, Add to this week                                                                     |
+| 17  | what do you know about me?                                    | partial: the fake read today; the prompt's "Rumi knows" list (or "Nothing yet") is for the real model: eval #20          |
+| 18  | plan tomorrow morning … and add a note: check the plan        | partial: the fake makes one tool call, so the plan card only; the real model calls both                                  |
+
+More checks: the same study question twice shows "Saved · Thu 10 Dec" with Ask again and calls no model; "how am I doing this week?" twice reads twice; with "Ask before changing anything" on, command 4 is a card and nothing is written; Start then Cancel leaves no session. The five partial rows are the fake model's limits (one tool a question, no asking); the real model is measured by the eval.
+
+**Decisions I took:** the owner's reminder lives in `notifications/` (the boundaries test forbids a new `reminders ↔ today` pair); the provider's `reasoning` setting is not sent by the app (with `require_parameters` an unsupported one would stop every chat), the eval measures it with `--reasoning`; a records question is never a study one, so "What is on today?" keeps the small ceiling and its number check; Silsila's own notes to the model ("[Silsila: …]") never count as facts for the check (the enforce test found that the note grounded the very number it questioned).
+
+**Still open for the owner:** the eval with its number check rate (the rule of thumb: enforce when the check fires on fewer than one good answer in twenty) and a `--reasoning low` run beside the plain one; the card guard's rate (3 of 32 in merge B's eval) to read in the same run; on the Android phone, a reminder on the lock screen with your words.
+
+## 11. After WI-162
+
+WI-162 ends with merge C. Stage 2 and 3 (the plan's section 14) start only on the owner's word. WI-163 is the delete of what WI-152 and WI-153 hid (it was called WI-162 before this plan).
