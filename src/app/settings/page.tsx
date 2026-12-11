@@ -1,6 +1,7 @@
 import { owner } from '@/server/db';
 import { GoogleCalendarPanel } from '@/features/calendar/panel';
 import { SettingsIndex } from '@/features/settings/index-nav';
+import { HashScroll } from '@/features/settings/hash-scroll';
 import { SETTINGS_GROUP } from '@/features/settings/rows';
 import { settingsPage } from '@/features/settings/page-data';
 import { SettingsHead } from '@/features/settings/sections/head';
@@ -37,6 +38,7 @@ export default async function Settings({
   const v = await settingsPage(user, await searchParams, new Date());
   return (
     <>
+      <HashScroll />
       <SettingsHead v={v} />
       {/* The index beside the groups; below 1101px it is a pill row above them. */}
       <div className="mt-[var(--space-6)] grid grid-cols-[168px_minmax(0,1fr)] items-start gap-x-10 gap-y-2 max-[1101px]:grid-cols-[minmax(0,1fr)] max-[1101px]:gap-4">

@@ -43,7 +43,11 @@ const TYPE = {
  */
 export async function processRumiReminders(
   tx: Prisma.TransactionClient,
-  user: { id: string; timezone: string } & ReminderSwitches,
+  user: {
+    id: string;
+    timezone: string;
+    practiceOn?: boolean;
+  } & ReminderSwitches,
   streak: ReminderStreak & {
     todayMinutes: number;
     week: { dot: Dot }[];
@@ -94,7 +98,14 @@ export async function processRumiReminders(
     dayPart(Number(formatInTimeZone(now, zone, 'H'))),
   );
   for (const d of due) {
-    const text = reminderText(d, { zone, now, streak, quote, week });
+    const text = reminderText(d, {
+      zone,
+      now,
+      streak,
+      quote,
+      week,
+      practice: user.practiceOn !== false,
+    });
     const type = TYPE[d.kind];
     const dedupeKey =
       d.kind === 'plan'
@@ -167,6 +178,7 @@ export async function processRumiReminders(
         tomorrowFirst: first ? hhmm(first, zone) : null,
         week: isSunday(day) ? { counted: daysCounted(streak.week) } : null,
         goals: week,
+        practice: user.practiceOn !== false,
       });
       await tx.notificationLog.create({
         data: {

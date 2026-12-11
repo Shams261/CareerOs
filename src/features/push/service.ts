@@ -136,7 +136,32 @@ export async function deliverPending(
     orderBy: { scheduledFor: 'asc' },
     take: 100,
   });
+  // WI-164 (the owner's rule of 2026-12-11): with "Your reminders" off nothing of the owner's
+  // own rings. The row stays in the bell at its minute, marked in-app only, so turning the
+  // switch on later never pushes one whose time has passed; those still ahead ring as usual.
+  const ownOwners = [
+    ...new Set(
+      pending.filter((n) => n.type === 'REMINDER').map((n) => n.userId),
+    ),
+  ];
+  const silenced = new Set(
+    ownOwners.length
+      ? (
+          await db().user.findMany({
+            where: { id: { in: ownOwners }, remindOwn: false },
+            select: { id: true },
+          })
+        ).map((u) => u.id)
+      : [],
+  );
   for (const n of pending) {
+    if (n.type === 'REMINDER' && silenced.has(n.userId)) {
+      await db().notificationLog.update({
+        where: { id: n.id },
+        data: { inAppOnly: true },
+      });
+      continue;
+    }
     // A line Rumi is still writing waits a little (WI-101), never longer than PENDING_MAX_MS.
     if (
       rumiStateOf(n.metadata) === 'pending' &&

@@ -2,9 +2,19 @@
 import { owner } from '@/server/db';
 import { runAction } from '@/server/action';
 import type { ActionState } from '@/lib/action-state';
-import { setTimezone } from './service';
+import { zoneLabel } from '@/lib/zones';
+import {
+  ZonePreview,
+  checkZone,
+  setTimezone,
+  zoneChangeLines,
+} from './service';
 
-/** Settings → Account → Timezone (WI-153). */
+/**
+ * Settings → Account → Timezone (WI-153). WI-164: a different zone is first shown with what it
+ * moves (the day, the streak's days, the clock times of planned goals); the same form sent
+ * again with that zone as its token saves it.
+ */
 export async function timezoneAction(
   _s: ActionState,
   f: FormData,
@@ -12,11 +22,25 @@ export async function timezoneAction(
   return runAction(
     async () => {
       const user = await owner();
-      const zone = await setTimezone(user, f.get('timezone'));
+      const zone = checkZone(f.get('timezone'));
+      if (zone === user.timezone)
+        return `Your days already follow ${zoneLabel(zone)}.`;
+      if (f.get('token') !== zone)
+        throw new ZonePreview(
+          zone,
+          await zoneChangeLines(user, zone, new Date()),
+        );
+      await setTimezone(user, zone);
       // The owner row is cached with the session (WI-061); runAction drops the snapshots.
-      return `Saved. Your days now follow ${zone}.`;
+      return `Saved. Your days now follow ${zoneLabel(zone)}.`;
     },
-    { area: 'settings' },
+    {
+      area: 'settings',
+      known: (error) =>
+        error instanceof ZonePreview
+          ? { message: error.message, token: error.token, preview: error.lines }
+          : undefined,
+    },
   );
 }
 

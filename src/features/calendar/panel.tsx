@@ -67,8 +67,21 @@ export async function GoogleCalendarPanel({
   }
   const { conn, conflicts } = await calendarOverview(user);
   const now = new Date();
-  const notice =
-    flash?.google === 'connected'
+  // WI-164: a notice in the address is believed only when the connection agrees with it, so a
+  // typed or bookmarked `?google=connected` never says so while nothing is connected.
+  const linked = !!conn && conn.status !== 'DISCONNECTED';
+  const said = flash?.google;
+  const agrees =
+    said === 'connected' ||
+    said === 'resolved_local' ||
+    said === 'resolved_remote'
+      ? linked
+      : said === 'disconnected' || said === 'removed'
+        ? !linked
+        : true;
+  const notice = !agrees
+    ? null
+    : flash?.google === 'connected'
       ? 'Google Calendar connected. The first sync is running in the background.'
       : flash?.google === 'disconnected'
         ? 'Disconnected. Existing events stay in the Silsila Google calendar; your Silsila schedule is unchanged.'

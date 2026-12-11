@@ -125,7 +125,7 @@ export function RemindersGroup({ v }: { v: SettingsView }) {
           context={`${revisionTime} · ${revisionOn ? 'On' : 'Off'}${sent(['TECHNICAL_REVIEW', 'DSA_REVISION'])}`}
           control={
             <>
-              <RevisionToggle on={revisionOn} time={revisionTime} />
+              <RevisionToggle on={revisionOn} />
               <PanelButton
                 panel="reminder-revision"
                 aria-label="Revision time"
@@ -142,7 +142,8 @@ export function RemindersGroup({ v }: { v: SettingsView }) {
           icon={<Bell size={22} />}
           label="Yours"
           title="Your reminders: the ones you ask Rumi for, even in quiet hours"
-          context={`${user.remindOwn ? 'On' : 'Off'}${ownReminders.length ? ` · ${ownReminders.length} waiting` : ''}${sent(['REMINDER'])}`}
+          // WI-164: off, the waiting ones stay listed and none of them rings.
+          context={`${user.remindOwn ? 'On' : 'Off'}${ownReminders.length ? ` · ${ownReminders.length} waiting${user.remindOwn ? '' : ', none will ring'}` : ''}${sent(['REMINDER'])}`}
           control={
             <ReminderToggle
               which="own"
@@ -176,8 +177,10 @@ export function RemindersGroup({ v }: { v: SettingsView }) {
       </ul>
       <OwnReminders rows={ownReminders} className="mt-2" />
       <FeedbackOutlet channel="own-reminders" className="mt-2" />
+      {/* WI-164: a panel that closes on Save says what it saved here. */}
+      <FeedbackOutlet channel="settings-reminders" className="mt-2" />
       <SidePanel id="reminder-revision" title="Revision time">
-        <RevisionTimeForm on={revisionOn} time={revisionTime} />
+        <RevisionTimeForm time={revisionTime} />
       </SidePanel>
       {user.jobsOn && (
         <SidePanel id="reminder-jobs" title="Job reminders">

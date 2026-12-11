@@ -144,11 +144,10 @@ function LimitForm({ limit }: { limit: number | null }) {
           <span>US$</span>
           <input
             className="h-[34px] min-h-0 w-24 px-2.5 py-1"
-            type="number"
+            // WI-164: no min or max here. The browser checked this box even with "No limit"
+            // chosen, so a stray number refused every other choice; the server names the range.
+            type="text"
             name="amount"
-            min="0.1"
-            max="1000"
-            step="0.1"
             inputMode="decimal"
             aria-label="Other monthly limit in US dollars"
             defaultValue={!isChoice && limit !== null ? limit / 1e6 : undefined}

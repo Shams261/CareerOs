@@ -34,28 +34,27 @@ export function ReminderToggle({
   );
 }
 
-/** The Revision reminder on or off (WI-153); its saved time travels with it. */
-export function RevisionToggle({ on, time }: { on: boolean; time: string }) {
+/** The Revision reminder on or off (WI-153). It sends the switch only (WI-164). */
+export function RevisionToggle({ on }: { on: boolean }) {
   return (
     <ActionForm action={revisionReminderAction} label="Revision" toast>
       <input type="hidden" name="toggle" value="1" />
       <input type="hidden" name="on" value={on ? '0' : '1'} />
-      <input type="hidden" name="preferredTime" value={time} />
       {TOGGLE(on, 'Revision')}
     </ActionForm>
   );
 }
 
-/** Revision's time, behind its row (WI-153). Saving keeps the switch as it is. */
-export function RevisionTimeForm({ on, time }: { on: boolean; time: string }) {
+/** Revision's time, behind its row (WI-153). It sends the time only (WI-164). */
+export function RevisionTimeForm({ time }: { time: string }) {
   return (
     <ActionForm
       action={revisionReminderAction}
       label="Revision time"
       className={DSA_FORM}
       closeOnSuccess
+      broadcast="settings-reminders"
     >
-      <input type="hidden" name="on" value={on ? '1' : '0'} />
       <label>
         Time
         <input name="preferredTime" type="time" required defaultValue={time} />
