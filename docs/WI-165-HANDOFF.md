@@ -1,6 +1,6 @@
 # WI-165 handoff: the Settings redraw
 
-Date: 2026-12-11. No migration. ADR-043. Branch `feat/wi-165-settings`, cut from `main` at `9a76b54` (WI-164 merged and deployed). Not committed.
+Date: 2026-12-11. No migration. ADR-043. Branch `feat/wi-165-settings`, cut from `main` at `9a76b54` (WI-164 merged and deployed). Merged on 2026-12-11 as `a65ebd1`; Render's deploy `success`.
 
 ## 1. Why
 
