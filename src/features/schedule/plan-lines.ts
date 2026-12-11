@@ -3,7 +3,7 @@
  * It lives with the schedule since WI-139, so the schedule's action never reaches into Today;
  * Today's copy check still reads it through `HOME_COPY`.
  */
-export const PLAN_LINES = [
+const PLAN_LINES = [
   'Planned for {time}. See you there.',
   'On the plan at {time}. One clear step.',
   'Set for {time}. That is enough for now.',

@@ -19,11 +19,7 @@ import {
   learnPart,
   type LineFact,
 } from '../src/features/nudges/learn';
-import {
-  learnNudgeTimes,
-  resumePart,
-} from '../src/features/nudges/learn-service';
-import { saveNudgeSetting } from '../src/features/nudges/service';
+import { learnNudgeTimes } from '../src/features/nudges/learn-service';
 import { localInstant } from '../src/lib/time';
 
 const zone = 'America/Toronto';
@@ -177,8 +173,14 @@ describe.skipIf(!url)('reminders that learn (WI-109, PostgreSQL)', () => {
       },
     });
 
-  it('moves the morning toward the starts, pauses the evening, once a week, and Resume brings it back', async () => {
-    await saveNudgeSetting(user, settings);
+  /** The stored setting, as the retired Settings form saved it (learning on unless said). */
+  const saveSetting = (data: typeof settings & { learnTimes?: boolean }) =>
+    prisma.studyNudgeSetting.create({
+      data: { userId: user.id, learnTimes: true, ...data },
+    });
+
+  it('moves the morning toward the starts, pauses the evening, once a week, and a part turned on again starts afresh', async () => {
+    await saveSetting(settings);
     for (const d of days) {
       await log('STUDY_MORNING', d, '08:00');
       await prisma.actualSession.create({
@@ -210,7 +212,15 @@ describe.skipIf(!url)('reminders that learn (WI-109, PostgreSQL)', () => {
       where: { userId: user.id },
     });
     expect(row.morningTime).toBe('08:15');
-    await resumePart(user, 'evening', at('2026-10-30', '10:00'));
+    // The part is turned on again (the retired Resume): on, no longer paused, the week afresh.
+    await prisma.studyNudgeSetting.update({
+      where: { userId: user.id },
+      data: {
+        eveningEnabled: true,
+        pausedByFeedback: [],
+        learnedAt: at('2026-10-30', '10:00'),
+      },
+    });
     row = await prisma.studyNudgeSetting.findUniqueOrThrow({
       where: { userId: user.id },
     });
@@ -224,7 +234,7 @@ describe.skipIf(!url)('reminders that learn (WI-109, PostgreSQL)', () => {
   });
 
   it('leaves the times alone when the owner turned learning off', async () => {
-    await saveNudgeSetting(user, { ...settings, learnTimes: false });
+    await saveSetting({ ...settings, learnTimes: false });
     for (const d of days) {
       await log('STUDY_MORNING', d, '08:00');
       await prisma.actualSession.create({

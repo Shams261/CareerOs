@@ -269,7 +269,7 @@ export function sectionSummary(items: SummaryItem[]) {
  * A roadmap's own guide ("How to use this roadmap"): reading about the roadmap, not study.
  * Next and Continue pass over it while there is anything else to do (WI-058).
  */
-export const isGuideSection = (section: string) =>
+const isGuideSection = (section: string) =>
   /^how to use\b/i.test(section.trim());
 /**
  * "Continue": the first item in progress, else the first not started, walking sections in
@@ -350,31 +350,6 @@ export function revisionQueue<T extends RevisionItem & { id: string }>(
     );
 }
 
-/**
- * One record line per goal for the Roadmap overview (WI-023): the target, the items done
- * and the week's recorded time. Counts, never a pace or a score.
- */
-export function goalLine(
-  g: {
-    title: string;
-    targetDate: Date | null;
-    /** WI-060: "Backend engineer, product company", read with the goal. */
-    targetRole?: string | null;
-    roadmap: { total: number; done: number };
-    week: { actual: number };
-  },
-  today: string,
-  duration: (minutes: number) => string,
-) {
-  const parts = [
-    g.targetRole ? `${g.title} (${g.targetRole})` : g.title,
-    targetLabel(g.targetDate?.toISOString().slice(0, 10) ?? null, today),
-  ];
-  if (g.roadmap.total)
-    parts.push(`${g.roadmap.done} of ${g.roadmap.total} items done`);
-  if (g.week.actual > 0) parts.push(`${duration(g.week.actual)} this week`);
-  return parts.join(' · ');
-}
 /** When an item was last marked by the owner: done or revised. */
 const markedAt = (i: {
   completedAt?: Date | null;

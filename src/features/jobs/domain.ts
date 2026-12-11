@@ -10,7 +10,7 @@ import {
 } from '../../lib/time';
 import { resourceUrl, localTime, timezone } from '../../lib/validation';
 import { dateInput } from '../schedule/domain';
-import { shiftDay, weekDays } from '@/lib/day';
+import { shiftDay } from '@/lib/day';
 
 export const stages = [
   'SAVED',
@@ -28,16 +28,6 @@ export const stages = [
 export type Stage = (typeof stages)[number];
 /** Closed applications stay stored and filterable but never need attention. */
 export const closedStages: readonly Stage[] = ['REJECTED', 'WITHDRAWN'];
-/** In-process stages: applied but not yet at offer or closed. */
-export const inProcessStages: readonly Stage[] = [
-  'APPLIED',
-  'RECRUITER_SCREEN',
-  'ASSESSMENT',
-  'TECHNICAL',
-  'SYSTEM_DESIGN',
-  'BEHAVIORAL',
-  'FINAL',
-];
 export const isOpen = (stage: string) => !closedStages.includes(stage as Stage);
 /** The six stages an interview loop used to be split into: all of them read "Interviewing" (WI-161). */
 const interviewingStages: readonly string[] = [
@@ -111,15 +101,6 @@ export const interviewTypes = [
 ] as const;
 /** Whether an AI assistant may be used in a round (WI-047). */
 export const aiPolicies = ['UNKNOWN', 'ALLOWED', 'NOT_ALLOWED'] as const;
-/** Rounds that test engineering skill; the weekly job-search summary counts them. */
-const technicalRounds: readonly string[] = [
-  'CODING',
-  'SYSTEM_DESIGN',
-  'AI_ASSISTED',
-  'CODE_REVIEW',
-  'DEBUGGING',
-  'PRACTICAL',
-];
 export const arrangements = ['UNKNOWN', 'REMOTE', 'HYBRID', 'ONSITE'] as const;
 export const owners = ['ME', 'COMPANY', 'NONE'] as const;
 export const label = (value: string) => {
@@ -537,51 +518,8 @@ export function attentionQueue<T extends AppLike>(
       );
     });
 }
-export const isWaiting = (app: { stage: string; actionOwner: string }) =>
-  isOpen(app.stage) && app.actionOwner === 'COMPANY';
 export const needsAction = (app: { stage: string; actionOwner: string }) =>
   isOpen(app.stage) && app.actionOwner === 'ME';
-
-const views = [
-  'active',
-  'offer',
-  'closed',
-  'rejected',
-  'withdrawn',
-  'all',
-] as const;
-export type JobFilter = {
-  view?: string;
-  q?: string;
-  stage?: string;
-  focus?: string;
-  source?: string;
-};
-/** Simple in-memory filters; the owner's dataset is small (see NFR notes). */
-export function filterApplications<
-  T extends AppLike & { company: string; role: string; source: string | null },
->(apps: T[], f: JobFilter, now: Date, zone: string) {
-  const view = views.includes(f.view as (typeof views)[number])
-    ? f.view
-    : 'active';
-  const q = f.q?.trim().toLowerCase();
-  return apps.filter(
-    (a) =>
-      (view === 'all' ||
-        (view === 'active' && isOpen(a.stage) && a.stage !== 'OFFER') ||
-        (view === 'closed' && !isOpen(a.stage)) ||
-        a.stage === view!.toUpperCase()) &&
-      (!q || `${a.company} ${a.role}`.toLowerCase().includes(q)) &&
-      (!f.stage || a.stage === f.stage) &&
-      (!f.source ||
-        (a.source ?? '').toLowerCase() === f.source.trim().toLowerCase()) &&
-      (!f.focus ||
-        (f.focus === 'attention' && attention(a, now, zone).length > 0) ||
-        (f.focus === 'waiting' && isWaiting(a)) ||
-        (f.focus === 'action' && needsAction(a)) ||
-        (f.focus === 'interview' && !!nextRound(a.rounds, now))),
-  );
-}
 
 /** Owner-zone display plus the interview's original zone when it differs. */
 export function interviewTime(
@@ -803,24 +741,6 @@ export function dayJobSteps<
 }
 export type DayJobStep = ReturnType<typeof dayJobSteps>[number];
 
-/**
- * The one filled primary on an application page: log the earliest result that is due,
- * else mark the next action done when it is yours and dated, else set one.
- */
-export function pagePrimary(
-  app: AppLike,
-  now: Date,
-  zone: string,
-): 'log-result' | 'mark-done' | 'set-next-action' | null {
-  if (!isOpen(app.stage)) return null;
-  if (resultNeeded(app.rounds, now).length) return 'log-result';
-  const follow = followUpState(app, dayKey(now, zone));
-  if (app.actionOwner === 'ME' && follow.state !== 'none') return 'mark-done';
-  if (!app.nextAction && !app.nextActionDate && app.actionOwner !== 'COMPANY')
-    return 'set-next-action';
-  return null;
-}
-
 /** Reminder windows: 'tomorrow' ≈ within 24h (only when not yet inside the short window), 'soon' = within offset. */
 export function interviewWindow(
   r: { status: string; scheduledStart: Date },
@@ -849,126 +769,6 @@ export function followUpReminderDue(
   )
     return follow.date;
   return null;
-}
-
-export type WeeklyInput = {
-  apps: {
-    stage: string;
-    appliedAt: Date | null;
-    createdAt: Date;
-    nextActionDate: Date | null;
-  }[];
-  rounds: {
-    type: string;
-    status: string;
-    scheduledStart: Date;
-    completedAt: Date | null;
-  }[];
-  activities: { type: string; toStage: string | null; occurredAt: Date }[];
-  sessions: { category: string; startedAt: Date; endedAt: Date | null }[];
-};
-/** Factual week-to-date counts (owner Monday start). No scores. */
-export function weeklyJobSummary(input: WeeklyInput, now: Date, zone: string) {
-  const today = dayKey(now, zone),
-    monday = weekDays(today)[0],
-    start = repeatedInstant(monday, '00:00', zone);
-  const inWeek = (d: Date | null) => !!d && d >= start && d <= now;
-  const dateInWeek = (d: Date | null) =>
-    !!d && calendarDate(d) >= monday && calendarDate(d) <= today;
-  const liveRounds = input.rounds.filter(
-    (r) => r.status !== 'CANCELLED' && inWeek(r.scheduledStart),
-  );
-  const jobSessions = input.sessions.filter(
-    (s) =>
-      s.category
-        .trim()
-        .toUpperCase()
-        .replace(/[\s-]+/g, '_') === 'JOB_SEARCH',
-  );
-  return {
-    submitted: input.apps.filter((a) => dateInWeek(a.appliedAt)).length,
-    recruiterScreens: liveRounds.filter((r) => r.type === 'RECRUITER').length,
-    technical: liveRounds.filter((r) => technicalRounds.includes(r.type))
-      .length,
-    interviewsCompleted: input.rounds.filter(
-      (r) => r.status === 'COMPLETED' && inWeek(r.completedAt),
-    ).length,
-    followUpsDue: input.apps.filter((a) =>
-      ['overdue', 'today'].includes(followUpState(a, today).state),
-    ).length,
-    followUpsDone: input.activities.filter(
-      (a) => a.type === 'FOLLOW_UP_DONE' && inWeek(a.occurredAt),
-    ).length,
-    stageMoves: input.activities.filter(
-      (a) => a.type === 'STAGE_CHANGED' && inWeek(a.occurredAt),
-    ).length,
-    rejections: input.activities.filter(
-      (a) =>
-        a.type === 'STAGE_CHANGED' &&
-        a.toStage === 'REJECTED' &&
-        inWeek(a.occurredAt),
-    ).length,
-    active: input.apps.filter((a) => inProcessStages.includes(a.stage as Stage))
-      .length,
-    offers: input.apps.filter((a) => a.stage === 'OFFER').length,
-    /** Applications logged (created) while a JOB_SEARCH session was running. */
-    loggedInSessions: input.apps.filter(
-      (a) =>
-        inWeek(a.createdAt) &&
-        jobSessions.some(
-          (s) =>
-            a.createdAt >= s.startedAt && a.createdAt <= (s.endedAt ?? now),
-        ),
-    ).length,
-  };
-}
-
-/**
- * The next interviews across applications for the Jobs rail (WI-096): scheduled rounds
- * still to come, soonest first, with the prep still open on each.
- */
-export function upcomingInterviews<
-  R extends {
-    id: string;
-    title: string;
-    status: string;
-    scheduledStart: Date;
-    aiPolicy?: string;
-    prepItems?: { completed: boolean }[];
-  },
->(apps: { id: string; company: string; rounds: R[] }[], now: Date, limit = 5) {
-  return apps
-    .flatMap((a) =>
-      a.rounds
-        .filter((r) => r.status === 'SCHEDULED' && r.scheduledStart >= now)
-        .map((r) => ({
-          id: r.id,
-          applicationId: a.id,
-          company: a.company,
-          title: r.title,
-          scheduledStart: r.scheduledStart,
-          aiPolicy: r.aiPolicy ?? 'UNKNOWN',
-          openPrep: (r.prepItems ?? []).filter((p) => !p.completed).length,
-        })),
-    )
-    .sort((x, y) => +x.scheduledStart - +y.scheduledStart)
-    .slice(0, limit);
-}
-/**
- * The funnel's rows (WI-096): weeks with nothing fold away unless `showAll`; the current
- * week always shows. Returns the rows to show and how many were folded.
- */
-export function funnelRows<T extends { monday: string; counts: number[] }>(
-  weeks: T[],
-  thisMonday: string,
-  showAll: boolean,
-) {
-  const kept = showAll
-    ? weeks
-    : weeks.filter(
-        (w) => w.monday === thisMonday || w.counts.some((n) => n > 0),
-      );
-  return { rows: kept, folded: weeks.length - kept.length };
 }
 
 /** What an application's timeline row says (WI-125: moved from the application page). */

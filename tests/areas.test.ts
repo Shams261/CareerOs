@@ -15,7 +15,6 @@ import {
   type Command,
 } from '../src/features/command/domain';
 import { attentionItems } from '../src/features/today/domain';
-import { setupSteps } from '../src/features/setup/domain';
 import {
   chatBody,
   chatReservation,
@@ -284,25 +283,6 @@ describe('the bell per area', () => {
     expect(reminders).not.toContain('n1');
     expect(reminders).not.toContain('n2');
     expect(items.filter((i) => i.label === 'Practice')).toHaveLength(2);
-  });
-});
-
-describe('setup steps per area', () => {
-  const facts = {
-    goalDate: false,
-    routines: 0,
-    calendar: null,
-    devices: 0,
-    applications: 0,
-  };
-  it('asks for a real application only while Jobs is on', () => {
-    expect(setupSteps(facts).some((s) => s.key === 'jobs')).toBe(true);
-    expect(
-      setupSteps({ ...facts, jobs: true }).some((s) => s.key === 'jobs'),
-    ).toBe(true);
-    const off = setupSteps({ ...facts, jobs: false });
-    expect(off.some((s) => s.key === 'jobs')).toBe(false);
-    expect(off.length).toBe(setupSteps(facts).length - 1);
   });
 });
 

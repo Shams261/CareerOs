@@ -49,15 +49,6 @@ type BlockLike = {
 export const eligible = (b: BlockLike, excluded: string[]) =>
   b.status !== 'CANCELLED' &&
   !excluded.map(categoryKey).includes(categoryKey(b.category));
-export function inWindow(
-  b: { plannedStart: Date; plannedEnd: Date },
-  now: Date,
-) {
-  return (
-    +b.plannedEnd >= +now - SYNC_WINDOW.pastDays * 86400000 &&
-    +b.plannedStart <= +now + SYNC_WINDOW.futureDays * 86400000
-  );
-}
 export function localSnapshot(b: BlockLike, isEligible: boolean): Snapshot {
   return isEligible
     ? {

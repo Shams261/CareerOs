@@ -8,7 +8,6 @@ vi.mock('@/server/db', () => ({ db: () => client.value }));
 import {
   addItems,
   applyItemOp,
-  chainDays,
   revisionDue,
   roadmapDetail,
   roadmapList,
@@ -301,36 +300,5 @@ describe.skipIf(!url)('roadmap and goals persistence', () => {
       revisionStartedOn: null,
       revisionOutcomes: [],
     });
-  });
-  it('marks the chain from recorded sessions and reviews only', async () => {
-    const day = (offset: number) =>
-      new Date(+now + offset * 86400000).toISOString().slice(0, 10);
-    await prisma.actualSession.create({
-      data: {
-        userId: user.id,
-        category: 'DSA',
-        startedAt: new Date(+now - 2 * 86400000),
-        endedAt: new Date(+now - 2 * 86400000 + 1800000),
-      },
-    });
-    await prisma.dailyPlan.create({
-      data: {
-        userId: user.id,
-        date: new Date(day(-1)),
-        reviewedAt: now,
-      },
-    });
-    const chain = await chainDays(user, now, 14);
-    expect(chain).toHaveLength(14);
-    expect(chain.at(-1)).toMatchObject({ day: day(0), today: true });
-    expect(chain.find((d) => d.day === day(-2))).toMatchObject({
-      worked: true,
-      reviewed: false,
-    });
-    expect(chain.find((d) => d.day === day(-1))).toMatchObject({
-      worked: false,
-      reviewed: true,
-    });
-    expect(chain.filter((d) => d.worked || d.reviewed)).toHaveLength(2);
   });
 });

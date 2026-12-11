@@ -1,23 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import {
   interval,
-  dayProgress,
-  executionLabel,
   isFocusCategory,
   overlaps,
   routineOccurrence,
   routineOverlaps,
 } from '../src/features/schedule/domain';
 import { weekDays, shiftDay } from '../src/lib/day';
-import { blockSummary, minutes } from '../src/lib/time';
-import { blockReminderDue } from '../src/features/notifications/domain';
+import { minutes } from '../src/lib/time';
 const zone = 'America/Toronto';
-const block = {
-  status: 'PLANNED',
-  category: 'DSA',
-  plannedStart: new Date('2026-09-23T11:30Z'),
-  plannedEnd: new Date('2026-09-23T13:00Z'),
-};
 describe('editable schedules', () => {
   it('uses Monday–Sunday across month/year boundaries', () =>
     expect(weekDays('2027-01-01')).toEqual([
@@ -113,114 +104,6 @@ describe('editable schedules', () => {
         },
       ),
     ).toBe(true));
-});
-describe('truthful execution', () => {
-  it('treats an elapsed planned block as unrecorded, not skipped', () => {
-    expect(executionLabel(block, new Date('2026-09-23T14:00Z'))).toBe(
-      'Overdue — not recorded',
-    );
-    expect(block.status).toBe('PLANNED');
-  });
-  it('prioritizes recorded statuses over scheduled position', () => {
-    expect(executionLabel({ ...block, status: 'COMPLETED' }, new Date(0))).toBe(
-      'Done',
-    );
-    expect(
-      executionLabel(
-        { ...block, status: 'IN_PROGRESS' },
-        new Date('2026-10-01'),
-      ),
-    ).toBe('In progress');
-  });
-  it('calculates current, next, and previous from unsorted blocks', () => {
-    const next = {
-      ...block,
-      plannedStart: new Date('2026-09-23T14:00Z'),
-      plannedEnd: new Date('2026-09-23T15:00Z'),
-    };
-    const previous = {
-      ...block,
-      plannedStart: new Date('2026-09-23T09:00Z'),
-      plannedEnd: new Date('2026-09-23T10:00Z'),
-    };
-    const summary = blockSummary(
-      [next, block, previous],
-      new Date('2026-09-23T12:00Z'),
-    );
-    expect(summary.current).toEqual(block);
-    expect(summary.next).toEqual(next);
-    expect(summary.previous).toEqual(previous);
-  });
-  it('separates actual focus minutes from planned minutes and block counts', () => {
-    const summary = dayProgress(
-      [
-        { ...block, status: 'COMPLETED' },
-        { ...block, category: 'WORK', status: 'SKIPPED' },
-        { ...block, status: 'CANCELLED' },
-      ],
-      [
-        {
-          category: 'DSA',
-          startedAt: new Date('2026-09-23T11:42Z'),
-          endedAt: new Date('2026-09-23T12:51Z'),
-        },
-      ],
-      new Date('2026-09-23T04:00Z'),
-      new Date('2026-09-24T04:00Z'),
-      new Date('2026-09-23T18:00Z'),
-    );
-    expect(summary).toMatchObject({
-      planned: 2,
-      completed: 1,
-      skipped: 1,
-      remaining: 0,
-      plannedFocus: 90,
-      actualFocus: 69,
-      percent: 50,
-    });
-  });
-  it('clips ongoing actual time at the day boundary', () => {
-    expect(
-      dayProgress(
-        [],
-        [
-          {
-            category: 'CUSTOM_STUDY',
-            startedAt: new Date('2026-09-23T03:00Z'),
-            endedAt: null,
-          },
-        ],
-        new Date('2026-09-23T04:00Z'),
-        new Date('2026-09-24T04:00Z'),
-        new Date('2026-09-23T05:00Z'),
-      ).actualFocus,
-    ).toBe(60);
-  });
-  it('only reminds about upcoming or unrecorded planned blocks', () => {
-    expect(
-      blockReminderDue(block, new Date('2026-09-23T11:15Z'), 15, 'upcoming'),
-    ).toBe(true);
-    expect(blockReminderDue(block, block.plannedStart, 15, 'upcoming')).toBe(
-      false,
-    );
-    expect(blockReminderDue(block, block.plannedEnd, 15, 'overdue')).toBe(true);
-    expect(
-      blockReminderDue(
-        { ...block, sessions: [{}] },
-        block.plannedEnd,
-        15,
-        'overdue',
-      ),
-    ).toBe(false);
-    expect(
-      blockReminderDue(
-        { ...block, status: 'SKIPPED' },
-        block.plannedEnd,
-        15,
-        'overdue',
-      ),
-    ).toBe(false);
-  });
 });
 
 describe('focus time by kind (WI-153)', () => {

@@ -15,8 +15,8 @@ const CARD_COLUMN = 'mb-4 max-w-[480px] gap-2.5 [&_h2]:text-[19px]';
 // In Today's rail it is the size of the other rail cards (WI-082).
 const CARD_RAIL = 'mb-6 max-w-none gap-2';
 /** A rail card's heading with its count at the end of the line. */
-export const CARD_HEAD = 'flex items-baseline justify-between gap-2';
-export const CARD_HEADING = 'text-[18px]';
+const CARD_HEAD = 'flex items-baseline justify-between gap-2';
+const CARD_HEADING = 'text-[18px]';
 const LEGEND = 'm-0 flex list-none flex-wrap gap-x-3.5 gap-y-1 p-0 text-ink-2';
 // Keep or Remove: asked once, in a tinted strip under the card.
 const ASK =

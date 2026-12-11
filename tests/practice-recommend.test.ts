@@ -5,12 +5,7 @@ import {
   type DayBlock,
   type PracticeTarget,
 } from '@/features/dsa/recommend';
-import {
-  chooseView,
-  practiceWorkspace,
-  recalls,
-  viewOfTarget,
-} from '@/features/dsa/workspace';
+import { practiceWorkspace, recalls } from '@/features/dsa/workspace';
 
 /**
  * WI-152: Practice makes one recommendation, in a fixed order. WI-155 renamed the rung from
@@ -187,27 +182,5 @@ describe('guides and the open phase (WI-152)', () => {
       expect(recalls(role)).toBe(true);
     expect(ws.due.lessons.map((l) => l.id)).toEqual(['explain']);
     expect(ws.groups[0].due).toBe(1);
-  });
-
-  it('opens the phase the recommended work is in, unless the address names one', () => {
-    const bank = {
-      problems: [
-        { id: 'adv', phase: 'ADVANCED' as const },
-        { id: 'own', phase: null },
-      ],
-      lessons: [{ id: 'explain', topicId: 't-arrays' }],
-      topics,
-    };
-    expect(viewOfTarget({ kind: 'problem', id: 'adv' }, bank)).toBe('advanced');
-    // A problem with no phase is listed under All problems only.
-    expect(viewOfTarget({ kind: 'problem', id: 'own' }, bank)).toBe('all');
-    expect(viewOfTarget({ kind: 'lesson', id: 'explain' }, bank)).toBe(
-      'essentials',
-    );
-    expect(viewOfTarget({ kind: 'problem', id: 'gone' }, bank)).toBeNull();
-    expect(viewOfTarget(null, bank)).toBeNull();
-    expect(chooseView(undefined, 'advanced', true)).toBe('advanced');
-    expect(chooseView('variations', 'advanced', true)).toBe('variations');
-    expect(chooseView(undefined, null, true)).toBe('essentials');
   });
 });

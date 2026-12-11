@@ -14,7 +14,6 @@ import {
   keepDoneTimes,
   weekOver,
 } from '../src/features/week/domain';
-import { kindName } from '../src/features/review/labels';
 import { shiftDay } from '../src/lib/day';
 
 /**
@@ -211,12 +210,5 @@ describe('the streak’s words (WI-156)', () => {
     expect(openDayLine({ ...base, todayCounts: true }, true, now)).toBe(
       'Today counts.',
     );
-  });
-});
-
-describe('the review’s words (WI-156, UX-11)', () => {
-  it('names DSA as Practice and leaves the other kinds as they are', () => {
-    expect(kindName('DSA')).toBe('Practice');
-    expect(kindName('Technical')).toBe('Technical');
   });
 });

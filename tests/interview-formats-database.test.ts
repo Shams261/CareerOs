@@ -6,9 +6,7 @@ vi.mock('server-only', () => ({}));
 const { client } = vi.hoisted(() => ({ client: { value: null as unknown } }));
 vi.mock('@/server/db', () => ({ db: () => client.value }));
 import {
-  applicationDetail,
   createApplication,
-  loopPractice,
   saveFormats,
   scheduleRound,
   updateRoundDetails,
@@ -155,57 +153,6 @@ describe.skipIf(!url)('interview formats (WI-047)', () => {
       (await prisma.jobApplication.findUniqueOrThrow({ where: { id: a.id } }))
         .formats,
     ).toEqual([]);
-  });
-
-  it('points each format of the loop at the owner’s own material', async () => {
-    const a = await app();
-    await saveFormats(user, { id: a.id, formats: ['BEHAVIORAL'] });
-    await round(a.id, { type: 'DEBUGGING', aiPolicy: 'NOT_ALLOWED' });
-    await round(a.id, { type: 'CODE_REVIEW', date: '2026-11-06' });
-    const detail = (await applicationDetail(user, a.id))!;
-    const loop = await loopPractice(user, detail, now);
-    expect(
-      loop.map((f) => ({
-        format: f.format,
-        ai: f.aiPolicy,
-        guide: f.guide?.title ?? null,
-        next: f.next?.title ?? null,
-        counts: `${f.done}/${f.total}`,
-      })),
-    ).toEqual([
-      {
-        format: 'CODE_REVIEW',
-        ai: null,
-        guide: 'Code review round',
-        next: 'Code review drill: a PR with 3–5 planted issues',
-        counts: '0/1',
-      },
-      {
-        format: 'DEBUGGING',
-        ai: 'NOT_ALLOWED',
-        guide: 'Bug squash',
-        next: 'Bug families: off-by-one',
-        counts: '1/2',
-      },
-      {
-        format: 'BEHAVIORAL',
-        ai: null,
-        guide: null,
-        next: 'Stripe operating principles',
-        counts: '0/2',
-      },
-    ]);
-    // Another owner's application has no material of this owner's.
-    const theirs = await app(other, 'Stripe');
-    await saveFormats(other, { id: theirs.id, formats: ['CODE_REVIEW'] });
-    const otherLoop = await loopPractice(
-      other,
-      (await applicationDetail(other, theirs.id))!,
-      now,
-    );
-    expect(otherLoop).toMatchObject([
-      { format: 'CODE_REVIEW', guide: null, next: null, total: 0 },
-    ]);
   });
 
   it('tells Rumi the loop’s formats and each round’s AI rule', async () => {

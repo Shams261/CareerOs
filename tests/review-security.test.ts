@@ -7,14 +7,12 @@ const { client } = vi.hoisted(() => ({ client: { value: null as unknown } }));
 vi.mock('@/server/db', () => ({ db: () => client.value }));
 import {
   addPriority,
-  completeReview,
-  movePriority,
   prepareNextWeek,
   removePriority,
+  reviewOf,
   saveReview,
-  setPriorityDone,
-  weekReview,
 } from '../src/features/review/service';
+import { setWeekGoalDone } from '../src/features/week/service';
 import { restore } from '../src/features/undo/service';
 const url = process.env.TEST_DATABASE_URL;
 
@@ -59,9 +57,7 @@ describe.skipIf(!url)('weekly review owner scoping', () => {
 
   it('refuses another owner’s priority on every change', async () => {
     for (const run of [
-      () => movePriority(a, priorityB, 'up'),
-      () => movePriority(a, priorityB, 'down'),
-      () => setPriorityDone(a, priorityB, true, now),
+      () => setWeekGoalDone(a, priorityB, true, now),
       () => removePriority(a, priorityB),
     ])
       await expect(run()).rejects.toThrow(/not found in your workspace/);
@@ -77,19 +73,15 @@ describe.skipIf(!url)('weekly review owner scoping', () => {
     ).rejects.toThrow(/target from your workspace/);
   });
 
-  it('never shows another owner’s review or priorities', async () => {
-    const mine = await weekReview(a, WEEK, now);
-    expect(mine.review).toBeNull();
-    expect(mine.commitments).toEqual([]);
+  it('never shows another owner’s review', async () => {
+    expect(await reviewOf(a.id, WEEK)).toBeNull();
+    expect(await reviewOf(b.id, WEEK)).not.toBeNull();
   });
 
   it('keeps a week to Monday and seven priorities', async () => {
     await expect(
       saveReview(a, { weekStart: '2026-09-22', biggestWin: 'x' }, now),
     ).rejects.toThrow(/Monday/);
-    await expect(completeReview(a, '2026-09-22', now)).rejects.toThrow(
-      /Monday/,
-    );
     await expect(prepareNextWeek(a, '2026-09-22')).rejects.toThrow(/Monday/);
     await expect(
       addPriority(a, { weekStart: '2026-09-22', title: 'x' }),

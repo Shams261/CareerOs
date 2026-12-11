@@ -27,7 +27,6 @@ import {
   lineMessages,
   readLine,
   readText,
-  rumiStateOf,
 } from './line-domain';
 import type { LinePart } from '@/features/agent/text';
 import { isActive, memoryLines } from './memory-domain';
@@ -205,35 +204,4 @@ export async function linesToday(user: ScheduleUser, day: string) {
     select: { type: true, body: true },
   });
   return rows.map((r) => `${partOf(r.type) ?? r.type}: ${r.body}`);
-}
-
-/** Written against fallback over the last days, for Settings (the owner's rating aid). */
-export async function lineStats(user: ScheduleUser, now: Date, days = 14) {
-  const rows = await db().notificationLog.findMany({
-    where: {
-      userId: user.id,
-      type: { in: ['STUDY_MORNING', 'STUDY_MIDDAY', 'STUDY_EVENING'] },
-      scheduledFor: { gte: new Date(+now - days * 86_400_000) },
-    },
-    select: { metadata: true },
-  });
-  const states = rows.map((r) => rumiStateOf(r.metadata));
-  // WI-150: the most common reason a line's call failed, as its short code.
-  const failed = await db().aiUsage.groupBy({
-    by: ['failure'],
-    where: {
-      userId: user.id,
-      feature: 'AGENT_LINE',
-      outcome: 'FAILED',
-      failure: { not: null },
-      createdAt: { gte: new Date(+now - days * 86_400_000) },
-    },
-    _count: { _all: true },
-  });
-  const top = failed.sort((a, b) => b._count._all - a._count._all)[0];
-  return {
-    written: states.filter((s) => s === 'written').length,
-    total: states.filter((s) => s === 'written' || s === 'fallback').length,
-    failure: top?.failure ?? null,
-  };
 }

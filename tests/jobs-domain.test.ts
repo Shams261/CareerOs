@@ -1,14 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   applicationMove,
-  funnelRows,
-  upcomingInterviews,
   attention,
   attentionQueue,
-  pagePrimary,
   scheduleBlockTitle,
   duplicateKey,
-  filterApplications,
   followUpReminderDue,
   followUpState,
   interviewInterval,
@@ -19,7 +15,6 @@ import {
   prepInput,
   quickAddInput,
   resultNeeded,
-  weeklyJobSummary,
 } from '../src/features/jobs/domain';
 
 const zone = 'America/Toronto';
@@ -160,46 +155,6 @@ describe('attention and waiting', () => {
   });
 });
 
-describe('filters', () => {
-  const apps = [
-    app('amazon', {
-      stage: 'TECHNICAL',
-      source: 'LinkedIn',
-      actionOwner: 'ME',
-    }),
-    app('shopify', {
-      stage: 'RECRUITER_SCREEN',
-      actionOwner: 'COMPANY',
-      source: 'linkedin',
-    }),
-    app('offer', { stage: 'OFFER' }),
-    app('rejected', { stage: 'REJECTED' }),
-    app('withdrawn', { stage: 'WITHDRAWN' }),
-    app('next', {
-      rounds: [round('n', '2026-10-01T15:00:00Z')],
-      company: 'Company X',
-    }),
-  ];
-  const ids = (f: Parameters<typeof filterApplications>[1]) =>
-    filterApplications(apps, f, now, zone).map((a) => a.id);
-  it('defaults to active and keeps terminal applications filterable', () => {
-    expect(ids({})).toEqual(['amazon', 'shopify', 'next']);
-    expect(ids({ view: 'offer' })).toEqual(['offer']);
-    expect(ids({ view: 'rejected' })).toEqual(['rejected']);
-    expect(ids({ view: 'withdrawn' })).toEqual(['withdrawn']);
-    expect(ids({ view: 'closed' })).toEqual(['rejected', 'withdrawn']);
-    expect(ids({ view: 'all' })).toHaveLength(6);
-  });
-  it('filters by search, stage, source, waiting, action and interview', () => {
-    expect(ids({ q: 'company x' })).toEqual(['next']);
-    expect(ids({ stage: 'TECHNICAL' })).toEqual(['amazon']);
-    expect(ids({ source: 'LinkedIn' })).toEqual(['amazon', 'shopify']);
-    expect(ids({ focus: 'waiting' })).toEqual(['shopify']);
-    expect(ids({ focus: 'action' })).toEqual(['amazon']);
-    expect(ids({ focus: 'interview' })).toEqual(['next']);
-  });
-});
-
 describe('validation and time', () => {
   const base = {
     requestId: crypto.randomUUID(),
@@ -307,94 +262,6 @@ describe('reminder eligibility', () => {
   });
 });
 
-describe('weekly summary', () => {
-  it('counts factual week-to-date events from Monday in the owner zone', () => {
-    const monday = new Date('2026-09-21T13:00:00Z');
-    const summary = weeklyJobSummary(
-      {
-        apps: [
-          {
-            stage: 'APPLIED',
-            appliedAt: new Date('2026-09-21'),
-            createdAt: new Date('2026-09-21T15:00:00Z'),
-            nextActionDate: new Date('2026-09-23'),
-          },
-          {
-            stage: 'OFFER',
-            appliedAt: new Date('2026-09-20'),
-            createdAt: new Date('2026-09-20T15:00:00Z'),
-            nextActionDate: null,
-          },
-          {
-            stage: 'TECHNICAL',
-            appliedAt: new Date('2026-09-24'),
-            createdAt: new Date('2026-09-24T13:30:00Z'),
-            nextActionDate: new Date('2026-09-30'),
-          },
-        ],
-        rounds: [
-          {
-            type: 'RECRUITER',
-            status: 'COMPLETED',
-            scheduledStart: monday,
-            completedAt: monday,
-          },
-          {
-            type: 'CODING',
-            status: 'SCHEDULED',
-            scheduledStart: new Date('2026-09-23T15:00:00Z'),
-            completedAt: null,
-          },
-          {
-            type: 'SYSTEM_DESIGN',
-            status: 'CANCELLED',
-            scheduledStart: monday,
-            completedAt: null,
-          },
-          {
-            type: 'CODING',
-            status: 'COMPLETED',
-            scheduledStart: new Date('2026-09-18T15:00:00Z'),
-            completedAt: new Date('2026-09-18T16:00:00Z'),
-          },
-        ],
-        activities: [
-          { type: 'FOLLOW_UP_DONE', toStage: null, occurredAt: monday },
-          { type: 'STAGE_CHANGED', toStage: 'REJECTED', occurredAt: monday },
-          { type: 'STAGE_CHANGED', toStage: 'TECHNICAL', occurredAt: monday },
-          {
-            type: 'STAGE_CHANGED',
-            toStage: 'REJECTED',
-            occurredAt: new Date('2026-09-19T12:00:00Z'),
-          },
-        ],
-        sessions: [
-          {
-            category: 'JOB_SEARCH',
-            startedAt: new Date('2026-09-24T13:00:00Z'),
-            endedAt: null,
-          },
-        ],
-      },
-      now,
-      zone,
-    );
-    expect(summary).toEqual({
-      submitted: 2,
-      recruiterScreens: 1,
-      technical: 1,
-      interviewsCompleted: 1,
-      followUpsDue: 1,
-      followUpsDone: 1,
-      stageMoves: 2,
-      rejections: 1,
-      active: 2,
-      offers: 1,
-      loggedInSessions: 1,
-    });
-  });
-});
-
 describe('the next move and the page primary (WI-022)', () => {
   const base = {
     id: 'a1',
@@ -466,31 +333,6 @@ describe('the next move and the page primary (WI-022)', () => {
       title: 'Closed · Rejected',
     });
   });
-  it('picks one primary per page state', () => {
-    expect(
-      pagePrimary(
-        { ...base, rounds: [round('Coding', '2026-09-24T12:00:00Z')] },
-        now,
-        zone,
-      ),
-    ).toBe('log-result');
-    expect(
-      pagePrimary(
-        {
-          ...base,
-          nextAction: 'Reply',
-          nextActionDate: new Date('2026-09-24T00:00:00Z'),
-        },
-        now,
-        zone,
-      ),
-    ).toBe('mark-done');
-    expect(pagePrimary(base, now, zone)).toBe('set-next-action');
-    expect(pagePrimary({ ...base, actionOwner: 'COMPANY' }, now, zone)).toBe(
-      null,
-    );
-    expect(pagePrimary({ ...base, stage: 'WITHDRAWN' }, now, zone)).toBe(null);
-  });
   it('names the schedule block "Company — Round"', () => {
     expect(scheduleBlockTitle('Example Labs', 'Coding')).toBe(
       'Example Labs — Coding',
@@ -506,74 +348,6 @@ describe('label', () => {
 });
 
 describe('the Jobs rail and funnel (WI-096)', () => {
-  it('lists the next interviews across applications, soonest first, with open prep', () => {
-    const now = new Date('2026-10-31T12:00:00Z');
-    const r = (
-      id: string,
-      start: string,
-      status = 'SCHEDULED',
-      prep: boolean[] = [],
-    ) => ({
-      id,
-      title: id,
-      status,
-      scheduledStart: new Date(start),
-      prepItems: prep.map((completed) => ({ completed })),
-    });
-    const rows = upcomingInterviews(
-      [
-        {
-          id: 'a',
-          company: 'Acme',
-          rounds: [
-            r('late', '2026-11-05T13:00:00Z'),
-            r('past', '2026-10-30T13:00:00Z'),
-          ],
-        },
-        {
-          id: 'b',
-          company: 'Bolt',
-          rounds: [
-            r('soon', '2026-11-01T15:00:00Z', 'SCHEDULED', [false, true]),
-            r('done', '2026-11-02T15:00:00Z', 'COMPLETED'),
-          ],
-        },
-      ],
-      now,
-    );
-    expect(rows.map((x) => `${x.company} ${x.title} ${x.openPrep}`)).toEqual([
-      'Bolt soon 1',
-      'Acme late 0',
-    ]);
-    expect(
-      upcomingInterviews(
-        [
-          {
-            id: 'a',
-            company: 'A',
-            rounds: [
-              r('1', '2026-11-01T00:00:00Z'),
-              r('2', '2026-11-02T00:00:00Z'),
-            ],
-          },
-        ],
-        now,
-        1,
-      ),
-    ).toHaveLength(1);
-  });
-  it('folds the funnel weeks with nothing, keeping this week', () => {
-    const weeks = [
-      { monday: '2026-10-26', counts: [0, 0, 0] },
-      { monday: '2026-10-19', counts: [0, 0, 0] },
-      { monday: '2026-10-12', counts: [1, 0, 0] },
-    ];
-    expect(funnelRows(weeks, '2026-10-26', false)).toEqual({
-      rows: [weeks[0], weeks[2]],
-      folded: 1,
-    });
-    expect(funnelRows(weeks, '2026-10-26', true).folded).toBe(0);
-  });
   it('the move carries its detail without the role', () => {
     expect(
       applicationMove(

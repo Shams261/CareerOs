@@ -102,7 +102,7 @@ export type ReviewTopic = {
   nextReviewDate: Date | null;
   subject: { status: string };
 };
-export const eligible = (t: ReviewTopic) =>
+const eligible = (t: ReviewTopic) =>
   t.subject.status === 'ACTIVE' &&
   !['PAUSED', 'COMPLETED', 'NOT_STARTED'].includes(t.status);
 export function dueState(t: ReviewTopic, day: string) {

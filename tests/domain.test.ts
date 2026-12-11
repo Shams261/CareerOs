@@ -3,16 +3,12 @@ import {
   dayBounds,
   dayKey,
   localInstant,
-  blockSummary,
   minutes,
   repeatedInstant,
 } from '../src/lib/time';
 import { resourceUrl } from '../src/lib/validation';
 import { routineOccurrence } from '../src/features/schedule/domain';
-import {
-  reminderKey,
-  reviewReminderDue,
-} from '../src/features/notifications/domain';
+import { reminderKey } from '../src/features/notifications/domain';
 const zone = 'America/Toronto';
 describe('timezone-safe time', () => {
   it('resolves local dates across UTC midnight', () =>
@@ -79,18 +75,6 @@ describe('a repeated time on the spring-forward day (WI-145)', () => {
       plannedEnd: new Date('2026-03-15T08:00:00Z'),
     });
   });
-  it('checks a reminder set inside the gap without throwing', () => {
-    const due = (now: string) =>
-      reviewReminderDue({
-        now: new Date(now),
-        timezone: zone,
-        preferredTime: '02:30',
-        enabled: true,
-        reviewedAt: null,
-      });
-    expect(due('2026-03-08T06:59:00Z')).toBe(false);
-    expect(due('2026-03-08T07:30:00Z')).toBe(true);
-  });
 });
 it('chooses the earlier Toronto occurrence during fall-back', () => {
   expect(localInstant('2026-11-01', '01:30', zone).toISOString()).toBe(
@@ -115,18 +99,6 @@ describe('schedule', () => {
     ).toBeNull();
     expect(routineOccurrence(routine, '2026-09-21', zone)).toBeNull();
   });
-  it('uses end-exclusive boundaries and excludes skipped blocks', () => {
-    const b = {
-      plannedStart: new Date('2026-01-01T10:00Z'),
-      plannedEnd: new Date('2026-01-01T11:00Z'),
-      status: 'PLANNED',
-    };
-    expect(blockSummary([b], b.plannedStart).current).toEqual(b);
-    expect(blockSummary([b], b.plannedEnd).current).toBeUndefined();
-    expect(
-      blockSummary([{ ...b, status: 'SKIPPED' }], b.plannedStart).current,
-    ).toBeUndefined();
-  });
 });
 describe('resources', () => {
   it.each([
@@ -144,23 +116,6 @@ describe('resources', () => {
     ).toBe(true));
 });
 describe('reminders', () => {
-  const input = {
-    now: new Date('2026-09-24T01:30Z'),
-    timezone: zone,
-    preferredTime: '21:30',
-    enabled: true,
-    reviewedAt: null,
-  };
-  it('becomes eligible at the configured local time', () => {
-    expect(reviewReminderDue(input)).toBe(true);
-    expect(
-      reviewReminderDue({ ...input, now: new Date('2026-09-24T01:29Z') }),
-    ).toBe(false);
-  });
-  it('suppresses reviewed or disabled reminders', () => {
-    expect(reviewReminderDue({ ...input, reviewedAt: new Date() })).toBe(false);
-    expect(reviewReminderDue({ ...input, enabled: false })).toBe(false);
-  });
   it('dedupes an occurrence but permits the following day', () => {
     expect(reminderKey('u', 'DAILY_PROGRESS', 'day', '2026-09-23')).toBe(
       reminderKey('u', 'DAILY_PROGRESS', 'day', '2026-09-23'),

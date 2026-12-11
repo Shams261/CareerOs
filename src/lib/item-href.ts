@@ -39,7 +39,7 @@ export const weekHref = (roadmapId: string, section: string) =>
 export const problemHref = (i: { id: string; dsaProblemId: string }) =>
   `/dsa/${i.dsaProblemId}?from=${i.id}`;
 /** A Practice lesson's own page, while Practice presents the curriculum. */
-export const lessonHref = (id: string) => `/dsa/learn/${id}`;
+const lessonHref = (id: string) => `/dsa/learn/${id}`;
 /** What to select so `itemHref` can decide. */
 export const HREF_SELECT = {
   practiceRole: true,

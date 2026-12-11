@@ -14,7 +14,7 @@ import {
   settleWeek,
 } from '../src/features/week/service';
 import { weekGoals } from '../src/features/week/page-data';
-import { completeReview, saveReview } from '../src/features/review/service';
+import { saveReview } from '../src/features/review/service';
 import {
   progressHistory,
   progressPage,
@@ -168,7 +168,7 @@ describe.skipIf(!url)('Close the week on Progress (WI-157)', () => {
       lessons: 'Mornings work',
       biggestBlocker: null,
     });
-    // A second press, by either path, keeps the first completion.
+    // A second press keeps the first completion.
     const again = await saveReview(
       a,
       { weekStart: '2026-11-30', intent: 'complete' },
@@ -176,9 +176,6 @@ describe.skipIf(!url)('Close the week on Progress (WI-157)', () => {
     );
     expect(again.completedAt).toEqual(first);
     expect(again.biggestWin).toBe('Four mornings');
-    expect(
-      (await completeReview(a, '2026-11-30', at('2026-12-08'))).completedAt,
-    ).toEqual(first);
     expect(await prisma.weeklyReview.count({ where: { userId: a.id } })).toBe(
       1,
     );
