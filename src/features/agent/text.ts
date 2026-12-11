@@ -329,11 +329,3 @@ export const REQUEST_WORDS: Record<
 };
 
 export type LinePart = 'morning' | 'midday' | 'evening';
-export const PART_WORDS: Record<LinePart, string> = {
-  morning: 'Morning',
-  midday: 'Afternoon',
-  evening: 'Evening',
-};
-/** The card's heading when Rumi wrote the line. */
-export const lineHeading = (part: LinePart, agent: string) =>
-  `${agent} · ${PART_WORDS[part]}`;

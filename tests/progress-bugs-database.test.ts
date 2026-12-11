@@ -36,12 +36,7 @@ import {
 } from '../src/features/streak/service';
 import { restart } from '../src/features/streak/restart';
 import { lookBack, seasonFor } from '../src/features/look-back/service';
-import {
-  plannedDays,
-  prepareNextWeek,
-  reviewHistory,
-  weekReview,
-} from '../src/features/review/service';
+import { prepareNextWeek } from '../src/features/review/service';
 import {
   progressHistory,
   progressPage,
@@ -560,7 +555,7 @@ describe.skipIf(!url)('Progress and the Weekly review (WI-156)', () => {
     );
   });
 
-  it('C: a review’s week and its goals agree, and "already planned" needs planned days', async () => {
+  it('C: an earlier week counts its own goals', async () => {
     const u = await owner();
     // 23 – 29 Nov: five goals, three done; 30 Nov – 6 Dec: six goals, four done.
     for (const [week, total, done] of [
@@ -585,59 +580,11 @@ describe.skipIf(!url)('Progress and the Weekly review (WI-156)', () => {
           completedAt: at(week),
         },
       });
-    const history = await reviewHistory(u.id);
-    expect(
-      history.map((h) => [h.weekStart.toISOString().slice(0, 10), h.goals]),
-    ).toEqual([
-      ['2026-11-30', { total: 6, done: 4 }],
-      ['2026-11-23', { total: 5, done: 3 }],
-    ]);
-    // Monday 7 December, reviewing 30 Nov – 6 Dec: the card of the review before names
-    // 23 – 29 Nov and counts that week's goals, as Progress does.
-    const w = await weekReview(u, '2026-11-30', at('2026-12-07'), {
-      step: 'plan',
-      practice: true,
-      jobs: true,
-    });
-    expect(w.lastReview).toMatchObject({ week: '2026-11-23' });
-    expect(w.lastReview!.goals.filter((g) => g.completedAt)).toHaveLength(3);
-    expect(w.lastReview!.goals).toHaveLength(5);
     expect(
       (await weekHistory(u, '2026-12-07')).find(
         (h) => h.weekStart === '2026-11-23',
       ),
     ).toMatchObject({ total: 5, done: 3 });
-    // Nothing is planned for 7 – 13 Dec yet.
-    expect(await plannedDays(u.id, '2026-12-07')).toBe(0);
-  });
-
-  it('J: the review reads only its step’s and its areas’ records', async () => {
-    const u = await owner({ practiceOn: false, jobsOn: false });
-    reached.clear();
-    await weekReview(u, '2026-11-30', at('2026-12-06'), {
-      step: 'week',
-      practice: false,
-      jobs: false,
-    });
-    expect([...reached].filter((m) => !m.startsWith('$')).sort()).toEqual([
-      'actualSession',
-      'dailyPlan',
-      'weeklyReview',
-    ]);
-    reached.clear();
-    await weekReview(u, '2026-11-30', at('2026-12-06'), {
-      step: 'details',
-      practice: false,
-      jobs: false,
-    });
-    for (const model of [
-      'dsaAttempt',
-      'dsaProblem',
-      'jobApplication',
-      'interviewRound',
-      'jobActivity',
-    ])
-      expect(reached.has(model), model).toBe(false);
   });
 
   it('M: Prepare next week takes next Monday only', async () => {
@@ -651,7 +598,15 @@ describe.skipIf(!url)('Progress and the Weekly review (WI-156)', () => {
       generated: 7,
       blocks: 0,
     });
-    expect(await plannedDays(u.id, '2026-12-07')).toBe(7);
+    expect(
+      await prisma.dailyPlan.count({
+        where: {
+          userId: u.id,
+          generatedAt: { not: null },
+          date: { gte: new Date('2026-12-07'), lte: new Date('2026-12-13') },
+        },
+      }),
+    ).toBe(7);
   });
 
   it('keeps this week’s goals readable for Progress', async () => {

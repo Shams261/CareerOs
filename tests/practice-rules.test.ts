@@ -10,10 +10,8 @@ import {
 } from '@/features/dsa/workspace';
 import { nextAction } from '@/features/dsa/recommend';
 import { revisionQueue, revisionState } from '@/features/roadmap/domain';
-import { noticed, type NoticedInput } from '@/features/noticed/domain';
 import { weekSuggestions } from '@/features/week/domain';
 import { isPracticeLesson } from '@/features/streak/domain';
-import { localInstant } from '@/lib/time';
 import { DSA_ROADMAP_KEY } from '@/lib/item-href';
 
 /**
@@ -309,39 +307,6 @@ describe('one rule for next and due everywhere (ARCH-8, PM-10)', () => {
       'yesterday',
     ]);
     expect(revisionIsDue(list[4], day)).toBe(true);
-  });
-  it('Rumi’s coach links Next outside a pattern, a lesson or a problem', () => {
-    const zone = 'America/Toronto';
-    const today = '2026-10-27';
-    const input = (n: NonNullable<NoticedInput['nextOutside']>[string]) => ({
-      now: localInstant(today, '09:00', zone),
-      zone,
-      studyKinds: ['DSA'],
-      sessions: [],
-      blocks: [],
-      routines: [],
-      rounds: [],
-      hidden: [],
-      attempts: ['2026-10-21', '2026-10-23', '2026-10-25', '2026-10-26'].map(
-        (d) => ({
-          problemId: 'p1',
-          topicId: 't1',
-          topic: 'Sliding Window',
-          day: d,
-          confidence: 'RED' as const,
-        }),
-      ),
-      nextOutside: { t1: n },
-    });
-    expect(
-      noticed(input({ kind: 'lesson', id: 'l9', title: 'Stacks explained' }))[0]
-        .action,
-    ).toEqual({ label: 'Next topic', href: '/dsa/learn/l9' });
-    expect(
-      noticed(
-        input({ kind: 'problem', id: 'p9', title: 'Valid Parentheses' }),
-      )[0].action,
-    ).toEqual({ label: 'Next topic', href: '/dsa/p9' });
   });
   it('the Goal page offers Practice’s next action for the DSA curriculum, never the roadmap’s next item', () => {
     const roadmaps = [

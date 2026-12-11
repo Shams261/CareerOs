@@ -5,7 +5,6 @@ import {
   eligible,
   eventBody,
   fingerprint,
-  inWindow,
   syncGenerationDays,
   localSnapshot,
   managedBlockId,
@@ -135,17 +134,6 @@ describe('eligibility and state', () => {
     expect(
       eligible({ ...block, category: 'system-design' }, ['SYSTEM_DESIGN']),
     ).toBe(false);
-  });
-  it('limits outbound sync to 30 days back and 90 days ahead', () => {
-    const now = new Date('2026-09-24T12:00:00Z');
-    const at = (days: number) => ({
-      plannedStart: new Date(+now + days * 86400000),
-      plannedEnd: new Date(+now + days * 86400000 + 3600000),
-    });
-    expect(inWindow(at(-31), now)).toBe(false);
-    expect(inWindow(at(-29), now)).toBe(true);
-    expect(inWindow(at(89), now)).toBe(true);
-    expect(inWindow(at(91), now)).toBe(false);
   });
   it('generates only the rest of the current week; next week is prepared in the weekly review', () => {
     expect(syncGenerationDays('2026-09-24')).toEqual([

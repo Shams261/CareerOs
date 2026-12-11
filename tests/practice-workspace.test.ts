@@ -17,7 +17,6 @@ import {
   type ProblemIn,
 } from '../src/features/dsa/reconcile';
 import {
-  chooseView,
   currentStudy,
   practiceWorkspace,
   type WorkLesson,
@@ -403,13 +402,6 @@ describe('the Practice view model', () => {
       ...over,
     });
 
-  it('an explicit phase in the address wins, then the remembered one, then Essentials', () => {
-    expect(chooseView('advanced', 'variations', true)).toBe('advanced');
-    expect(chooseView(undefined, 'variations', true)).toBe('variations');
-    expect(chooseView('toString', 'nope', true)).toBe('essentials');
-    // A workspace with nothing classified has one list.
-    expect(chooseView('advanced', 'variations', false)).toBe('all');
-  });
   // WI-155 (ADR-038): solved is any attempt, so the count is the attempted problems.
   it('counts X of Y solved (any attempt) over the whole phase, whatever the filters', () => {
     const plain = view();

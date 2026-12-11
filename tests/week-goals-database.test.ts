@@ -28,7 +28,6 @@ import { execute } from '../src/features/execution/service';
 import { saveBlock } from '../src/features/schedule/editing';
 import { saveProblem, saveTopic } from '../src/features/dsa/service';
 import { applyItemOp } from '../src/features/roadmap/service';
-import { weekReview } from '../src/features/review/service';
 import {
   activeTarget,
   setActiveTarget,
@@ -839,21 +838,13 @@ describe.skipIf(!url)('this week’s goals (WI-152)', () => {
     expect((await targets(u, at(5))).lead?.id).toBe(offer.id);
   });
 
-  it('is the same list the Weekly Review shows: one source for goals and priorities', async () => {
+  it('is one list: a goal written through a review before WI-152 is in the week after it', async () => {
     const u = await owner();
     await addOwnGoal(
       u,
       { title: 'From the Goal page', weekStart: WEEK },
       at(0),
     );
-    // The review of the week before chose its priorities for this week: the same rows.
-    const review = await weekReview(u, '2026-11-23', at(1));
-    expect(review.priorities.map((p) => p.title)).toEqual([
-      'From the Goal page',
-    ]);
-    expect(
-      (await weekReview(u, WEEK, at(1))).commitments.map((p) => p.title),
-    ).toEqual(['From the Goal page']);
     // A row an earlier release wrote through a review (no week of its own) is in the week
     // after that review's.
     const old = await prisma.weeklyReview.create({

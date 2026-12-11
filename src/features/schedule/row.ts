@@ -137,35 +137,6 @@ export function rowMeta(
   }
 }
 
-/** The facts of a set of blocks (a day or a week): counts as a record, never a score. */
-export function blockFacts(blocks: BlockLike[], now: Date) {
-  const live = blocks.filter((b) => b.status !== 'CANCELLED');
-  const by = (r: Resolution) =>
-    live.filter((b) => blockResolution(b, now) === r).length;
-  return {
-    planned: live.length,
-    done: by('done'),
-    skipped: by('skipped'),
-    notRecorded: by('not-recorded'),
-    needsUpdate: by('needs-update'),
-    plannedMinutes: live.reduce(
-      (n, b) => n + minutes(b.plannedStart, b.plannedEnd),
-      0,
-    ),
-  };
-}
-/** "12 blocks planned · 4 done · 2 not recorded · 1 recorded, needs update · 14h 30m planned"; zeros stay out. */
-export function factsLine(f: ReturnType<typeof blockFacts>) {
-  if (!f.planned) return 'Nothing planned';
-  const parts = [`${f.planned} goal${f.planned === 1 ? '' : 's'} planned`];
-  if (f.done) parts.push(`${f.done} done`);
-  if (f.skipped) parts.push(`${f.skipped} skipped`);
-  if (f.notRecorded) parts.push(`${f.notRecorded} not recorded`);
-  if (f.needsUpdate) parts.push(`${f.needsUpdate} recorded, needs update`);
-  parts.push(`${formatDuration(f.plannedMinutes)} planned`);
-  return parts.join(' · ');
-}
-
 /**
  * What Complete says (WI-059): the time recorded on the block and the next planned block today,
  * "Done · 45 min recorded. Next: System design at 20:00". Facts only.

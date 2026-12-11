@@ -1,8 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  blockFacts,
   blockResolution,
-  factsLine,
   recordedMinutes,
   rowMeta,
   type RowBlock,
@@ -126,42 +124,5 @@ describe('rowMeta', () => {
     });
     expect(blockResolution(b, now)).toBe('upcoming');
     expect(rowMeta(b, null, now, zone)).toBe('Personal · 2h');
-  });
-});
-
-describe('blockFacts and factsLine', () => {
-  it('counts each resolution once, leaves cancelled blocks out and omits zeros', () => {
-    const facts = blockFacts(
-      [
-        block({ id: '1', status: 'COMPLETED' }),
-        block({ id: '2' }),
-        block({ id: '3', sessions: [session('07:00', '07:10')] }),
-        block({ id: '4', status: 'CANCELLED' }),
-        block({ id: '5', plannedStart: at('17:00'), plannedEnd: at('18:00') }),
-      ],
-      now,
-    );
-    expect(facts).toEqual({
-      planned: 4,
-      done: 1,
-      skipped: 0,
-      notRecorded: 1,
-      needsUpdate: 1,
-      plannedMinutes: 45 * 3 + 60,
-    });
-    expect(factsLine(facts)).toBe(
-      '4 goals planned · 1 done · 1 not recorded · 1 recorded, needs update · 3h 15m planned',
-    );
-  });
-  it('reads "Nothing planned" for an empty day and the singular for one block', () => {
-    expect(factsLine(blockFacts([], now))).toBe('Nothing planned');
-    expect(
-      factsLine(
-        blockFacts(
-          [block({ plannedStart: at('17:00'), plannedEnd: at('17:30') })],
-          now,
-        ),
-      ),
-    ).toBe('1 goal planned · 30 min planned');
   });
 });

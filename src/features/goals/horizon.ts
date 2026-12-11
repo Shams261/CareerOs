@@ -28,14 +28,3 @@ export const QUICK_PICKS = [
   { key: 'week', text: 'This week' },
   { key: 'month', text: 'This month' },
 ] as const;
-
-/** "This week", "This month"… for Today's goal line; null when the date is further out or gone. */
-export function horizonLabel(target: string | null, today: string) {
-  if (!target || target < today) return null;
-  if (target === today) return 'Today';
-  const q = quickTargets(today);
-  if (target <= q.twoDays) return 'Next 2 days';
-  if (target <= q.week) return 'This week';
-  if (target <= q.month) return 'This month';
-  return null;
-}

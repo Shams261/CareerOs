@@ -221,29 +221,6 @@ async function renumber(tx: Tx, userId: string, week: string) {
   return items;
 }
 
-/** Swaps a goal with its neighbour; ordering stays a dense 0..n-1 sequence. */
-export async function moveWeekGoal(
-  user: ScheduleUser,
-  id: string,
-  direction: 'up' | 'down',
-) {
-  return locked(user.id, async (tx) => {
-    const g = await owned(tx, user.id, id);
-    const items = await renumber(tx, user.id, mustWeek(g));
-    const i = items.findIndex((x) => x.id === id);
-    const j = direction === 'up' ? i - 1 : i + 1;
-    if (j < 0 || j >= items.length) return;
-    await tx.weekGoal.update({
-      where: { id: items[i].id },
-      data: { ordering: j },
-    });
-    await tx.weekGoal.update({
-      where: { id: items[j].id },
-      data: { ordering: i },
-    });
-  });
-}
-
 /**
  * The owner's own goal, ticked or unticked by hand. A goal for a problem or a roadmap item
  * follows what is recorded there and is not ticked. Neither on a week that ended or a goal

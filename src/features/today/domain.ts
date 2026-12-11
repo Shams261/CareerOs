@@ -400,20 +400,6 @@ export function attentionItems(given: AttentionInput): AttentionItem[] {
     });
   return sortAttention(items);
 }
-const ATTENTION_PAGE = 20;
-export function attentionPage<T>(
-  items: T[],
-  page: number,
-  size = ATTENTION_PAGE,
-) {
-  const pages = Math.max(1, Math.ceil(items.length / size));
-  const current = Math.min(Math.max(1, page), pages);
-  return {
-    page: current,
-    pages,
-    items: items.slice((current - 1) * size, current * size),
-  };
-}
 
 /**
  * The week so far as facts (WI-059): yesterday's blocks recorded against planned, and the
@@ -482,25 +468,7 @@ export type RecentFacts = ReturnType<typeof recentFacts>;
  */
 export const quietYesterday = (f: RecentFacts) =>
   !!f.yesterday && f.yesterday.recorded === 0 && f.canLetGo > 0;
-/** "Yesterday: 0 of 3 blocks recorded · This week: 2h 15m recorded of 11h 45m planned". */
-export function factsLine(f: RecentFacts) {
-  return [
-    f.yesterday
-      ? `Yesterday: ${f.yesterday.recorded} of ${f.yesterday.planned} goal${f.yesterday.planned === 1 ? '' : 's'} recorded`
-      : null,
-    f.week.plannedMinutes || f.week.recordedMinutes
-      ? `This week: ${formatDuration(f.week.recordedMinutes)} recorded of ${formatDuration(f.week.plannedMinutes)} planned`
-      : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-}
 
-/**
- * A new block's times (WI-066): on today the first quarter hour from now where 30 minutes fit
- * beside the day's live blocks, so the form never offers a time already gone or taken; on
- * another day 09:00–10:00. Late at night it stops at 23:59.
- */
 /**
  * Earlier, folded (WI-077): the rows already settled (done or skipped) fold into one line,
  * "Earlier · 2 done · 1h 10m recorded", so the day's open rows stay in view; a row that
@@ -530,63 +498,6 @@ export function earlierFold(entries: AgendaEntry[], now: Date) {
   return { open, folded, label };
 }
 
-export function nextSlot(
-  now: Date,
-  zone: string,
-  day: string,
-  busy: { start: Date; end: Date }[] = [],
-) {
-  if (day !== dayKey(now, zone)) return { start: '09:00', end: '10:00' };
-  const local = (d: Date) => {
-    const [h, m] = hhmm(d, zone).split(':').map(Number);
-    return h * 60 + m;
-  };
-  // Busy ranges in the day's local minutes; one ending after midnight runs to the day's end.
-  const taken = busy.map((b) => ({
-    from: dayKey(b.start, zone) < day ? 0 : local(b.start),
-    to: dayKey(b.end, zone) > day ? 24 * 60 : local(b.end),
-  }));
-  const late = 23 * 60 + 30;
-  let start = Math.min(Math.ceil((local(now) + 1) / 15) * 15, late);
-  const clash = (at: number) =>
-    taken.find((t) => at < t.to && at + 30 > t.from);
-  // A busy late evening may still leave the last quarter hour, or the minutes after the last
-  // block (WI-068), so the form never suggests a time Save turns down when one is free.
-  while (start < late + 15 && clash(start)) start += 15;
-  const last = clash(start);
-  if (last && last.to < 23 * 60 + 59 && !clash(last.to)) start = last.to;
-  const end = Math.min(start + 30, 23 * 60 + 59);
-  const clock = (n: number) =>
-    `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
-  return { start: clock(start), end: clock(end) };
-}
-
-/**
- * "3 goals · 2 still ahead" on today or a coming day; on a past day what is left is a
- * decision, so "2 goals · 1 to decide" or "2 goals · all decided" (WI-098; the word is goal
- * since WI-152).
- */
-export function planCountLine(
-  blocks: { status: string; plannedEnd: Date }[],
-  now: Date,
-  past: boolean,
-) {
-  const live = blocks.filter((b) => b.status !== 'CANCELLED');
-  // Only cancelled ones: say so instead of "0 goals · none left ahead" (WI-066).
-  if (!live.length) return `Nothing planned · ${blocks.length} cancelled`;
-  const count = `${live.length} goal${live.length === 1 ? '' : 's'}`;
-  if (past) {
-    const undecided = live.filter(
-      (b) => b.status === 'PLANNED' || b.status === 'IN_PROGRESS',
-    ).length;
-    return `${count} · ${undecided ? `${undecided} to decide` : 'all decided'}`;
-  }
-  const ahead = live.filter(
-    (b) =>
-      b.status !== 'COMPLETED' && b.status !== 'SKIPPED' && b.plannedEnd > now,
-  ).length;
-  return `${count} · ${ahead ? `${ahead} still ahead` : 'none left ahead'}`;
-}
 /** "5 min", "1h", "5h 12m": the launcher's wait in the app's own duration words (WI-098). */
 export function startsInLabel(start: Date, now: Date) {
   const m = Math.max(1, Math.round((+start - +now) / 60000));

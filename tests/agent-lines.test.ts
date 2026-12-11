@@ -10,20 +10,11 @@ import {
   rumiStateOf,
   SHAMING_WORDS,
 } from '../src/features/agent/line-domain';
-import { lineHeading } from '../src/features/agent/text';
 import { PERSONA, TOOLS } from '../src/features/agent/domain';
-import {
-  MIDDAY_LINES,
-  middayBody,
-  recapBody,
-} from '../src/features/nudges/domain';
 import { BANNED_WORDS } from '../src/lib/copy';
 import { LOCK_SCREEN_TEXT } from '../src/features/push/domain';
-import { localInstant } from '../src/lib/time';
 
-const zone = 'America/Toronto';
 const day = '2026-11-03';
-const at = (time: string) => localInstant(day, time, zone);
 const reads = JSON.stringify({
   day,
   blocks: [{ start: '18:00', end: '19:30', title: 'Two pointers practice' }],
@@ -148,34 +139,9 @@ describe('the prompt', () => {
 });
 
 describe('fallbacks and the lock screen', () => {
-  const block = {
-    title: 'Two pointers practice',
-    plannedStart: at('18:00'),
-    plannedEnd: at('19:30'),
-  };
-  it('writes the afternoon and evening templates from facts, free of banned words', () => {
-    const midday = middayBody(block, at('13:05'), day, zone);
-    expect(midday).toMatch(
-      /Next: 18:00–19:30 Two pointers practice, in 4 h 55 min\.$/,
-    );
-    expect(middayBody(block, at('17:40'), day, zone)).toMatch(/in 20 min\.$/);
-    expect(recapBody(45, null, block, day, zone)).toBe(
-      '45 min of study recorded today. Tomorrow starts with 18:00–19:30 Two pointers practice.',
-    );
-    expect(recapBody(0, null, null, day, zone)).toBe(
-      'No study block was planned today.',
-    );
-    expect(recapBody(0, block, null, day, zone)).toMatch(
-      /Left today: 18:00–19:30 Two pointers practice\.$/,
-    );
-    for (const text of [
-      midday,
-      ...MIDDAY_LINES,
-      LOCK_SCREEN_TEXT.STUDY_MIDDAY,
-      recapBody(0, block, block, day, zone),
-    ])
-      for (const w of [...BANNED_WORDS, ...SHAMING_WORDS])
-        expect(text.toLowerCase()).not.toContain(w);
+  it('keeps the afternoon lock-screen line free of banned words', () => {
+    for (const w of [...BANNED_WORDS, ...SHAMING_WORDS])
+      expect(LOCK_SCREEN_TEXT.STUDY_MIDDAY.toLowerCase()).not.toContain(w);
   });
   it('keeps the lock screen general and reads the row state', () => {
     expect(LOCK_SCREEN_TEXT.STUDY_MIDDAY).toBe(
@@ -184,6 +150,5 @@ describe('fallbacks and the lock screen', () => {
     expect(rumiStateOf({ rumi: 'written', blockId: 'b' })).toBe('written');
     expect(rumiStateOf({ blockId: 'b' })).toBeNull();
     expect(rumiStateOf(null)).toBeNull();
-    expect(lineHeading('midday', 'Rumi')).toBe('Rumi · Afternoon');
   });
 });

@@ -12,7 +12,6 @@ import { CategoryOptions } from '@/features/schedule/forms';
 import { ExecutionRefresh } from '@/features/execution/refresh';
 import { Launcher } from '@/features/today/launcher';
 import { Agenda } from '@/features/today/agenda';
-import { NudgeCard } from '@/features/nudges/card';
 import { DayPrintCard } from '@/features/day-print/print';
 import { todayPage } from '@/features/today/page-data';
 import { quietYesterday } from '@/features/today/domain';
@@ -175,12 +174,6 @@ export default async function Today({
           )}
           {/* Greeting, quotation and the one streak: no card, nothing repeated. */}
           {isToday && <HomeHello v={v} />}
-          {/* The morning brief stays on Today (WI-152). Outside the card: the answer stays
-              visible after the card closes. */}
-          {isToday && <FeedbackOutlet channel="nudge" className="mb-4" />}
-          {v.nudge && (
-            <NudgeCard nudge={v.nudge} day={day} block={v.nudgeBlock} />
-          )}
           {/* The Day Print (WI-033): a closed past day's records as a picture, unless removed. */}
           <FeedbackOutlet channel="day-print" className="mb-4" />
           {v.closedPrint && !isToday && (

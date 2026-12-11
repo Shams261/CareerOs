@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { localInstant, minutes, wallTimeExists } from '../../lib/time';
+import { localInstant, wallTimeExists } from '../../lib/time';
 import { localTime } from '../../lib/validation';
 import { shiftDay } from '../../lib/day';
 import { categoryKey } from '../../lib/categories';
@@ -106,76 +106,12 @@ export function overlaps(
 ) {
   return a.start < b.end && b.start < a.end;
 }
-export function executionLabel(
-  block: { status: string; plannedStart: Date; plannedEnd: Date },
-  now: Date,
-) {
-  if (block.status === 'COMPLETED') return 'Done';
-  if (block.status === 'SKIPPED') return 'Skipped';
-  if (block.status === 'CANCELLED') return 'Cancelled';
-  if (block.status === 'IN_PROGRESS') return 'In progress';
-  if (block.plannedEnd <= now) return 'Overdue — not recorded';
-  if (block.plannedStart <= now) return 'Current';
-  return 'Upcoming';
-}
 /**
  * Focus time excludes Work, Gym and Personal; every other (custom) category counts. "Work",
  * "work" and WORK are one kind (WI-153: the suggestions now offer the word forms).
  */
 export const isFocusCategory = (category: string) =>
   !['WORK', 'GYM', 'PERSONAL'].includes(categoryKey(category));
-export function dayProgress(
-  blocks: {
-    status: string;
-    category: string;
-    plannedStart: Date;
-    plannedEnd: Date;
-  }[],
-  sessions: { category: string; startedAt: Date; endedAt: Date | null }[],
-  start: Date,
-  end: Date,
-  now: Date,
-) {
-  const active = blocks.filter((b) => b.status !== 'CANCELLED');
-  const focus = isFocusCategory;
-  return {
-    planned: active.length,
-    completed: active.filter((b) => b.status === 'COMPLETED').length,
-    skipped: active.filter((b) => b.status === 'SKIPPED').length,
-    remaining: active.filter((b) =>
-      ['PLANNED', 'IN_PROGRESS'].includes(b.status),
-    ).length,
-    plannedFocus: active
-      .filter((b) => focus(b.category))
-      .reduce(
-        (n, b) =>
-          n +
-          minutes(
-            new Date(Math.max(+start, +b.plannedStart)),
-            new Date(Math.min(+end, +b.plannedEnd)),
-          ),
-        0,
-      ),
-    actualFocus: sessions
-      .filter((s) => focus(s.category))
-      .reduce(
-        (n, s) =>
-          n +
-          minutes(
-            new Date(Math.max(+start, +s.startedAt)),
-            new Date(Math.min(+end, +(s.endedAt ?? now))),
-          ),
-        0,
-      ),
-    percent: active.length
-      ? Math.round(
-          (active.filter((b) => b.status === 'COMPLETED').length /
-            active.length) *
-            100,
-        )
-      : 0,
-  };
-}
 export function routineOverlaps(
   a: {
     weekdays: number[];

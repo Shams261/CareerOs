@@ -6,7 +6,6 @@ import {
 } from '../src/features/execution/focus-domain';
 import { logDefaults } from '../src/features/schedule/log-time';
 import { lengthLabel } from '../src/features/schedule/quick-fields';
-import { nextSlot } from '../src/features/today/domain';
 
 const at = (iso: string) => new Date(iso);
 const MIN = 60_000;
@@ -95,25 +94,6 @@ describe('Log time never starts in the future (WI-068)', () => {
     const r = logDefaults(slot, at('2026-10-29T03:00:00Z'));
     expect(r.end.toISOString()).toBe('2026-10-29T03:00:00.000Z');
     expect(r.start.toISOString()).toBe('2026-10-29T02:30:00.000Z');
-  });
-});
-
-describe('The suggested slot is one Save accepts (WI-068)', () => {
-  const zone = 'America/Toronto';
-  it('treats a done block as busy, like the overlap check', () => {
-    // 22:44 with a done block at 22:45–23:15: the next free half hour is 23:15.
-    expect(
-      nextSlot(at('2026-10-29T02:44:00Z'), zone, '2026-10-28', [
-        { start: at('2026-10-29T02:45:00Z'), end: at('2026-10-29T03:15:00Z') },
-      ]),
-    ).toEqual({ start: '23:15', end: '23:45' });
-  });
-  it('late at night it takes the minutes after the last block', () => {
-    expect(
-      nextSlot(at('2026-10-29T03:20:00Z'), zone, '2026-10-28', [
-        { start: at('2026-10-29T03:16:00Z'), end: at('2026-10-29T03:46:00Z') },
-      ]),
-    ).toEqual({ start: '23:46', end: '23:59' });
   });
 });
 

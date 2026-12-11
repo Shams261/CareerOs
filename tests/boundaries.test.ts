@@ -112,7 +112,6 @@ describe('module boundaries (WI-123)', () => {
     // to an endpoint, not a dependency of code, so it does not count.
     const LEFT = [
       'agent ↔ jobs',
-      'agent ↔ nudges',
       'agent ↔ prep',
       'agent ↔ review',
       'calendar ↔ schedule',
@@ -120,7 +119,6 @@ describe('module boundaries (WI-123)', () => {
       'dsa ↔ roadmap',
       'execution ↔ schedule',
       'jobs ↔ prep',
-      'jobs ↔ roadmap',
       'notifications ↔ nudges',
     ];
     const feature = (f: string) => {

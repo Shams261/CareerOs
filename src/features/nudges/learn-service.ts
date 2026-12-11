@@ -136,25 +136,3 @@ async function learnFor(
   });
   return notes.length;
 }
-
-/** Resume a part turned off by feedback: it is on again and the week starts afresh. */
-export async function resumePart(
-  user: ScheduleUser,
-  part: Part,
-  now = new Date(),
-) {
-  const row = await db().studyNudgeSetting.findUnique({
-    where: { userId: user.id },
-    select: { pausedByFeedback: true },
-  });
-  if (!row?.pausedByFeedback.includes(part))
-    throw new Error('That part is not paused.');
-  await db().studyNudgeSetting.update({
-    where: { userId: user.id },
-    data: {
-      [ON_FIELD[part]]: true,
-      pausedByFeedback: row.pausedByFeedback.filter((p) => p !== part),
-      learnedAt: now,
-    },
-  });
-}

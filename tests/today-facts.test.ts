@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  factsLine,
-  quietYesterday,
-  recentFacts,
-} from '../src/features/today/domain';
+import { quietYesterday, recentFacts } from '../src/features/today/domain';
 import { completedLine } from '../src/features/schedule/row';
 import {
   openTemplates,
@@ -49,9 +45,10 @@ describe('Facts on Today (WI-059)', () => {
     });
     expect(facts.yesterday).toEqual({ planned: 2, recorded: 0 });
     expect(quietYesterday(facts)).toBe(true);
-    expect(factsLine(facts)).toBe(
-      'Yesterday: 0 of 2 goals recorded · This week: 1h 15m recorded of 5h 30m planned',
-    );
+    expect(facts.week).toMatchObject({
+      recordedMinutes: 75,
+      plannedMinutes: 330,
+    });
     // Yesterday's goals were let go already: nothing is left to take, so no offer.
     const letGo = recentFacts({
       past: [block('2026-10-27', 'SKIPPED'), block('2026-10-27', 'SKIPPED')],
@@ -73,7 +70,8 @@ describe('Facts on Today (WI-059)', () => {
       now: at(today, '09:00'),
     });
     expect(quietYesterday(none)).toBe(false);
-    expect(factsLine(none)).toBe('');
+    expect(none.yesterday).toBeFalsy();
+    expect(none.week.plannedMinutes || none.week.recordedMinutes).toBeFalsy();
   });
 
   it('names the recorded time and the next block after Complete', () => {

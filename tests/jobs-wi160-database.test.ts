@@ -10,7 +10,6 @@ import {
   changeStage,
   completeFollowUp,
   createApplication,
-  formatItems,
   funnelSnapshot,
   recordRoundResult,
   rescheduleRound,
@@ -406,61 +405,6 @@ describe.skipIf(!url)(
       ]);
       expect(f.weeks.find((w) => w.monday === '2026-11-23')?.counts).toEqual([
         1, 0, 0, 0, 0,
-      ]);
-    });
-
-    it('P7: interview formats read the curriculum, never a roadmap the owner made', async () => {
-      const own = await prisma.roadmap.create({
-        data: { userId: user.id, title: 'System design', curriculum: false },
-      });
-      const cur = await prisma.roadmap.create({
-        data: {
-          userId: user.id,
-          title: 'System design (curriculum)',
-          curriculum: true,
-        },
-      });
-      const dsa = await prisma.roadmap.create({
-        data: {
-          userId: user.id,
-          title: 'My DSA',
-          key: 'dsa-patterns',
-          curriculum: true,
-        },
-      });
-      await prisma.roadmapItem.createMany({
-        data: [
-          {
-            userId: user.id,
-            roadmapId: own.id,
-            section: 'Mine',
-            title: 'My grocery list design',
-            ordering: 0,
-          },
-          {
-            userId: user.id,
-            roadmapId: cur.id,
-            section: 'Core',
-            slug: 'sd-1',
-            title: 'Rate limiter',
-            ordering: 0,
-          },
-          {
-            userId: user.id,
-            roadmapId: dsa.id,
-            section: 'Practical coding for product companies',
-            slug: 'pc-1',
-            title: 'Build an LRU',
-            ordering: 0,
-          },
-        ],
-      });
-      expect(
-        (await formatItems(user, ['SYSTEM_DESIGN'])).map((i) => i.title),
-      ).toEqual(['Rate limiter']);
-      // The DSA curriculum is found by its key, renamed or not.
-      expect(await formatItems(user, ['PRACTICAL'])).toMatchObject([
-        { title: 'Build an LRU', roadmapTitle: 'DSA patterns' },
       ]);
     });
 

@@ -77,23 +77,3 @@ export const hhmm = (date: Date, zone: string) =>
 export function minutes(start: Date, end: Date) {
   return Math.max(0, differenceInMinutes(end, start));
 }
-export function blockSummary<
-  T extends { plannedStart: Date; plannedEnd: Date; status: string },
->(blocks: T[], now: Date) {
-  const active = blocks.filter(
-    (b) => !['COMPLETED', 'SKIPPED', 'CANCELLED'].includes(b.status),
-  );
-  return {
-    current: active
-      .sort((a, b) => +a.plannedStart - +b.plannedStart)
-      .find((b) => b.plannedStart <= now && b.plannedEnd > now),
-    previous: [...blocks]
-      .filter((b) => b.plannedEnd <= now)
-      .sort((a, b) => +b.plannedEnd - +a.plannedEnd)[0],
-    next: active
-      .filter((b) => b.plannedStart > now)
-      .sort((a, b) => +a.plannedStart - +b.plannedStart)[0],
-    completed: blocks.filter((b) => b.status === 'COMPLETED').length,
-    total: blocks.filter((b) => b.status !== 'CANCELLED').length,
-  };
-}

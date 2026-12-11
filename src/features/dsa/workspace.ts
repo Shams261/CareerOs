@@ -10,8 +10,7 @@ import { revisable } from '@/features/roadmap/domain';
  * lists and never a count: progress is always counted over every active, classified problem of
  * a phase. A problem is solved once it has any attempt (ADR-038, WI-155).
  */
-const VIEWS = ['essentials', 'variations', 'advanced', 'all'] as const;
-export type View = (typeof VIEWS)[number];
+export type View = 'essentials' | 'variations' | 'advanced' | 'all';
 const VIEW_PHASE: Record<Exclude<View, 'all'>, Phase> = {
   essentials: 'ESSENTIALS',
   variations: 'VARIATIONS',
@@ -19,24 +18,6 @@ const VIEW_PHASE: Record<Exclude<View, 'all'>, Phase> = {
 };
 const viewOf = (phase: Phase): View =>
   phase.toLowerCase() as Exclude<View, 'all'>;
-const isView = (v: string | undefined): v is View =>
-  !!v && (VIEWS as readonly string[]).includes(v);
-
-/**
- * The view to show: the URL's phase when it names one, else the phase the work is in (WI-152:
- * the recommendation's own phase, so Practice opens where the next thing is and never on the
- * tab that happened to be open last), else Essentials. A workspace with nothing classified has
- * no phases and shows every problem.
- */
-export function chooseView(
-  asked: string | undefined,
-  working: string | null | undefined,
-  phased: boolean,
-): View {
-  if (!phased) return 'all';
-  if (isView(asked)) return asked;
-  return isView(working ?? undefined) ? (working as View) : 'essentials';
-}
 
 /**
  * Reference readings and the orientation guide are read once (WI-152, ADR-038): marking one
@@ -44,26 +25,6 @@ export function chooseView(
  * exercises and drills do come back. The roadmap reads the same rule.
  */
 export const recalls = revisable;
-
-/** The view a problem or a lesson is listed in: its phase, or every problem when it has none. */
-export function viewOfTarget(
-  target: { kind: 'problem' | 'lesson'; id: string } | null,
-  input: {
-    problems: { id: string; phase: Phase | null }[];
-    lessons: { id: string; topicId: string | null }[];
-    topics: WorkTopic[];
-  },
-): View | null {
-  if (!target) return null;
-  if (target.kind === 'problem') {
-    const p = input.problems.find((x) => x.id === target.id);
-    return p ? (p.phase ? viewOf(p.phase) : 'all') : null;
-  }
-  const l = input.lessons.find((x) => x.id === target.id);
-  if (!l) return null;
-  const t = input.topics.find((x) => x.id === l.topicId);
-  return viewOf(t ? lessonPhase(t.name) : 'ESSENTIALS');
-}
 
 export const LEVELS = ['EASY', 'MEDIUM', 'HARD'] as const;
 export type Level = (typeof LEVELS)[number];

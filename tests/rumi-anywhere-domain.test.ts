@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { nearLimit } from '../src/features/ai/domain';
 import { lastSentText } from '../src/features/settings/domain';
-import { goalLine } from '../src/features/roadmap/domain';
 import { systemPrompt } from '../src/features/agent/domain';
 import { isDeleted } from '../src/features/deletes/domain';
 
@@ -27,20 +26,7 @@ describe('WI-060 rules', () => {
     expect(lastSentText([null], 'America/Toronto')).toBe('');
   });
 
-  it('reads the goal with its target role, and tells Rumi both', () => {
-    expect(
-      goalLine(
-        {
-          title: 'Offer from a product company',
-          targetDate: null,
-          targetRole: 'Backend engineer',
-          roadmap: { total: 0, done: 0 },
-          week: { actual: 0 },
-        },
-        '2026-10-28',
-        (m) => `${m} min`,
-      ),
-    ).toMatch(/^Offer from a product company \(Backend engineer\)/);
+  it('tells Rumi the goal with its target role', () => {
     const base = {
       today: '2026-10-28',
       weekday: 'Wednesday',

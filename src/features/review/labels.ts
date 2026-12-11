@@ -11,6 +11,3 @@ export const shortWeekLabel = (monday: string) => {
     ? `${label(monday, 'd')} – ${label(sunday, 'd MMM')}`
     : `${label(monday, 'd MMM')} – ${label(sunday, 'd MMM')}`;
 };
-/** A kind's name on the review (WI-156, UX-11): DSA reads as Practice, the rest as they are. */
-export const kindName = (group: string) =>
-  group === 'DSA' ? 'Practice' : group;

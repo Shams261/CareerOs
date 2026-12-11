@@ -2,7 +2,7 @@ import 'server-only';
 import { db, type owner } from '@/server/db';
 import { everUsed } from './reads';
 import { ownerWords } from '@/lib/action-error';
-import { dayBounds, dayKey, hhmm, weekdayDate } from '@/lib/time';
+import { dayBounds, dayKey, hhmm } from '@/lib/time';
 import { shiftDay, weekOf } from '@/lib/day';
 import { generateThroughSunday } from '@/features/schedule/service';
 import { dateInput } from '@/features/schedule/domain';
@@ -18,16 +18,12 @@ import { openNotes } from '@/features/notes/service';
 import { revisionDue } from '@/features/roadmap/service';
 import { dsaSnapshot } from '@/features/dsa/service';
 import { areasOf } from '@/features/areas/domain';
-import { noticedFor } from '@/features/noticed/service';
-import { setupState } from '@/features/setup/service';
 import { isDeleted } from '@/features/deletes/domain';
-import { todaysNudge } from '@/features/nudges/service';
 import { targets as ownerTargets } from '@/features/goals/service';
 import { weekGoals } from '@/features/week/page-data';
 import { keepDoneTimes, weekFact, weekOver } from '@/features/week/domain';
 import { blockResolution, recordedMinutes } from '@/features/schedule/row';
 import { doneBanner, forDay, homeHero, untimedGoals } from './home-goals';
-import { blockBody, blockNudgeOver } from '@/features/nudges/domain';
 import { dayPrint } from '@/features/day-print/domain';
 import { closeDayOpen } from '@/features/close-day/domain';
 import { ownReminders } from '@/features/notifications/own-reminder';
@@ -77,8 +73,6 @@ export async function todayPage(
       areas.jobs ? jobTodaySummary(user, now) : null,
       revisionDue(user, now),
       areas.practice ? dsaSnapshot(user) : null,
-      noticedFor(user, now),
-      setupState(user),
     ])
       preload?.catch(() => undefined);
   const [
@@ -89,7 +83,6 @@ export async function todayPage(
     routines,
     interviews,
     notes,
-    nudge,
     stop,
     pastBlocks,
     weekSessions,
@@ -129,7 +122,6 @@ export async function todayPage(
     db().routineBlock.count({ where: { userId: user.id } }),
     areas.jobs ? todaysInterviews(user, day) : [],
     isToday ? openNotes(user.id) : Promise.resolve([]),
-    isToday ? todaysNudge(user, day) : Promise.resolve(null),
     day <= today ? stopTime(user.id) : Promise.resolve(null),
     isToday
       ? db().timeBlock.findMany({
@@ -234,20 +226,6 @@ export async function todayPage(
       reviewed,
     });
   const preview = closing ? await previewSlots(user, blocks, today, now) : null;
-  // The nudge's block, with its window today and the same window tomorrow.
-  const nudgeBlock = nudge?.blockId
-    ? blocks.find((x) => x.id === nudge.blockId)
-    : null;
-  // A block-start nudge is about this moment (WI-151): once its block has ended, was decided
-  // or has a session it is not shown, and while it is on its minutes are counted from now.
-  const shownNudge =
-    !nudge || (nudge.kind === 'block' && blockNudgeOver(nudgeBlock, now))
-      ? null
-      : nudge.kind === 'block' && nudgeBlock
-        ? { ...nudge, body: blockBody(nudgeBlock, now, user.timezone) }
-        : nudge;
-  const window = (b: (typeof blocks)[number]) =>
-    `${hhmm(b.plannedStart, user.timezone)}–${hhmm(b.plannedEnd, user.timezone)}`;
   // The Day Print (WI-033): the closed day's picture; while it is open, today's live rings.
   const print = (letGo: boolean) =>
     dayPrint({
@@ -363,16 +341,6 @@ export async function todayPage(
     goals,
     routines,
     notes,
-    nudge: shownNudge,
-    nudgeBlock: nudgeBlock
-      ? {
-          id: nudgeBlock.id,
-          title: nudgeBlock.title,
-          status: nudgeBlock.status,
-          window: window(nudgeBlock),
-          tomorrow: `${weekdayDate(shiftDay(day, 1))} · ${window(nudgeBlock)}`,
-        }
-      : null,
     blocks,
     targets,
     nearestGoal,
