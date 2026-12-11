@@ -129,13 +129,16 @@ export function wrapText(input: {
   week: { counted: number } | null;
   /** This week's goals; while the week has any, their count is the week's one line. */
   goals?: ReminderWeek | null;
+  /** WI-164: with Practice off the words never name a problem; a goal counts the day too. */
+  practice?: boolean;
 }) {
   const { streak: s, todayMinutes: m } = input;
+  const one = oneThing(input.practice);
   const day = s.todayCounts
     ? `Aaj ka din gin liya gaya: ${m} minute record hue. Streak: Day ${s.current}.`
     : s.current
-      ? `Aaj abhi khula hai: ${Math.min(m, 25)} of 25 minute. Raat 12 baje se pehle 25 minute ya ek problem kar lo, warna Day ${s.current} yahin rukega.`
-      : `Aaj kuch record nahi hua: ${Math.min(m, 25)} of 25 minute. Raat 12 baje se pehle 25 minute ya ek problem se streak shuru ho sakta hai.`;
+      ? `Aaj abhi khula hai: ${Math.min(m, 25)} of 25 minute. Raat 12 baje se pehle 25 minute ya ${one} kar lo, warna Day ${s.current} yahin rukega.`
+      : `Aaj kuch record nahi hua: ${Math.min(m, 25)} of 25 minute. Raat 12 baje se pehle 25 minute ya ${one} se streak shuru ho sakta hai.`;
   const tomorrow = input.tomorrowFirst
     ? ` Kal pehla goal ${input.tomorrowFirst} par hai.`
     : ' Kal ke liye koi goal nahi hai; ek rakh lo.';
@@ -151,14 +154,16 @@ export function wrapText(input: {
     text: `${day}${tomorrow}${week}`,
   };
 }
-const streakWords = (s: ReminderStreak) =>
+/** What counts a day besides 25 minutes, in the reminders' words (WI-164). */
+const oneThing = (practice = true) => (practice ? 'ek problem' : 'ek goal');
+const streakWords = (s: ReminderStreak, practice = true) =>
   s.current
     ? s.todayCounts
       ? `Streak: Day ${s.current}, aaj ka din gin liya gaya.`
       : `Streak: Day ${s.current}. Aaj ka din abhi khula hai.`
     : s.todayCounts
       ? 'Streak: Day 1. Shuruaat ho gayi.'
-      : 'Streak abhi shuru nahi hua. 25 minute ya ek problem se aaj shuru hoga.';
+      : `Streak abhi shuru nahi hua. 25 minute ya ${oneThing(practice)} se aaj shuru hoga.`;
 const quoted = (q: { text: string; by: string }) => `“${q.text}” — ${q.by}`;
 
 /**
@@ -174,10 +179,12 @@ export function reminderText(
     quote: { text: string; by: string };
     /** This week's goals, for the day's plan. */
     week?: ReminderWeek | null;
+    /** WI-164: off, the streak's words never name a problem. */
+    practice?: boolean;
   },
 ) {
   const { zone, streak, quote } = ctx;
-  const tail = `${streakWords(streak)} ${quoted(quote)}`;
+  const tail = `${streakWords(streak, ctx.practice)} ${quoted(quote)}`;
   if (due.kind === 'plan') {
     const list = due.blocks
       .map((b) => `${hhmm(b.plannedStart, zone)} ${b.title}`)

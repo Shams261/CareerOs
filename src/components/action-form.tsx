@@ -67,6 +67,7 @@ export function ActionForm({
   onSettled,
   draft,
   toast = false,
+  previewTitle = 'Review affected goals',
   id,
 }: {
   action: (state: ActionState, form: FormData) => Promise<ActionState>;
@@ -96,6 +97,8 @@ export function ActionForm({
   draft?: string;
   /** A refusal shows as a toast at the foot of the screen, not beside the button (WI-080). */
   toast?: boolean;
+  /** The heading over a previewed change's lines (WI-164: a timezone moves days, not goals). */
+  previewTitle?: string;
   /**
    * The form's id, so fields placed elsewhere on the page can belong to it through their
    * `form` attribute (WI-157: Close the week's two questions sit above its button).
@@ -231,7 +234,7 @@ export function ActionForm({
         <FormResult.Provider value={state}>{children}</FormResult.Provider>
         {state.preview && (
           <div className={PREVIEW}>
-            <strong>Review affected goals</strong>
+            <strong>{previewTitle}</strong>
             <ul>
               {state.preview.map((line, i) => (
                 <li key={i}>{line}</li>

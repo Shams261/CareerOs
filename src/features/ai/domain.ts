@@ -353,7 +353,8 @@ export const limitInput = z
   .trim()
   .transform((v, ctx) => {
     if (v === 'none') return null;
-    const n = Math.round(Number(v) * 1e6);
+    // WI-164: plain decimals only ("5", "2.50"); "0x10" and "1e2" read as numbers before.
+    const n = /^\d+(\.\d+)?$/.test(v) ? Math.round(Number(v) * 1e6) : NaN;
     if (!Number.isFinite(n) || n < LIMIT_RANGE.min || n > LIMIT_RANGE.max) {
       ctx.addIssue({
         code: 'custom',

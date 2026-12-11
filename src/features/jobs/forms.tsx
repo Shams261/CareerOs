@@ -633,6 +633,8 @@ export function JobReminderForm({
       label="Job reminders"
       className={DSA_FORM}
       closeOnSuccess
+      // WI-164: the panel closes on Save, so Settings says what was saved beside the rows.
+      broadcast="settings-reminders"
     >
       <label className={CHECK} data-ui="check">
         <input

@@ -69,11 +69,13 @@ export async function settingsPage(
     rumiStyle(user),
     // Signed-in devices (WI-057); this request's session is marked.
     currentSession().then((c) => activeSessions(user.id, c?.id ?? null, now)),
-    // When each kind of reminder last came out, so the owner can see it really goes (WI-060).
+    // When each kind of reminder last reached a device, so the owner can see it really goes
+    // (WI-060). WI-164: by `sentAt`, the push that was delivered; a reminder that was only
+    // queued (no device, quiet hours, in-app only) is not "sent".
     db().notificationLog.groupBy({
       by: ['type'],
-      where: { userId: user.id, scheduledFor: { lte: new Date() } },
-      _max: { scheduledFor: true },
+      where: { userId: user.id, sentAt: { not: null } },
+      _max: { sentAt: true },
     }),
     curriculumSummary(),
     // WI-162 (Part 8): the owner's reminders still to ring, under their switch.
@@ -134,7 +136,7 @@ export async function settingsPage(
       lastSentText(
         sentRows
           .filter((r) => types.includes(r.type))
-          .map((r) => r._max.scheduledFor),
+          .map((r) => r._max.sentAt),
         user.timezone,
       ),
   };

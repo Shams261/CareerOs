@@ -50,6 +50,7 @@ export async function exportOwnerData(userId: string, now = new Date()) {
     agentSetting,
     prepDocs,
     noticedAnswers,
+    streakBridges,
   ] = await Promise.all([
     db().user.findUniqueOrThrow({
       where: { id: userId },
@@ -60,6 +61,18 @@ export async function exportOwnerData(userId: string, now = new Date()) {
         timezone: true,
         createdAt: true,
         dayPrint: true,
+        // WI-164: what Settings holds for the owner, so a copy of the data says how the app
+        // was set: the two areas, the five reminder switches, Rumi's "ask first", and the
+        // active Target and the pattern in study.
+        practiceOn: true,
+        jobsOn: true,
+        remindPlan: true,
+        remindGoal: true,
+        remindWrap: true,
+        remindOwn: true,
+        rumiAsksFirst: true,
+        activeGoalId: true,
+        currentDsaTopicId: true,
       },
     }),
     db().goal.findMany(own),
@@ -99,6 +112,8 @@ export async function exportOwnerData(userId: string, now = new Date()) {
       select: {
         type: true,
         title: true,
+        // WI-164: a reminder's words are the owner's own; without them it was a bare "Reminder".
+        body: true,
         scheduledFor: true,
         sentAt: true,
         readAt: true,
@@ -137,6 +152,8 @@ export async function exportOwnerData(userId: string, now = new Date()) {
     db().interviewPrepDoc.findMany({ ...own, orderBy: { createdAt: 'asc' } }),
     // WI-043: answers to "Rumi noticed" cards (kind, acted or dismissed).
     db().noticedAnswer.findMany(own),
+    // WI-164: the streak's bridges (the only stored part of the streak, ADR-035).
+    db().streakRepair.findMany({ ...own, orderBy: { day: 'asc' } }),
   ]);
   return {
     format: 'careeros-export',
@@ -171,6 +188,7 @@ export async function exportOwnerData(userId: string, now = new Date()) {
     ),
     weeklyReviews: reviews,
     weekGoals,
+    streakBridges,
     notificationPreferences: preferences,
     studyNudges,
     revisionCards,

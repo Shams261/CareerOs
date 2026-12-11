@@ -265,16 +265,37 @@ export async function addLearningResource(user: ScheduleUser, raw: unknown) {
  * items and topics (`TECHNICAL_REVIEW`) and Practice problems (`DSA_REVISION`).
  */
 export async function saveLearningReminder(user: ScheduleUser, raw: unknown) {
+  // WI-164: the switch and the time are saved apart. A form sends only what it changes, and
+  // the other value is read inside the lock, so a tab that is out of date can no longer put an
+  // old time back with its switch, or an old switch back with its time.
   const input = z
-    .object({ enabled: z.boolean(), preferredTime: localTime })
+    .object({
+      enabled: z.boolean().optional(),
+      preferredTime: localTime.optional(),
+    })
+    .refine((v) => v.enabled !== undefined || v.preferredTime !== undefined)
     .parse(raw);
   return locked(user.id, async (tx) => {
+    const kept = await tx.notificationPreference.findMany({
+      where: {
+        userId: user.id,
+        type: { in: ['TECHNICAL_REVIEW', 'DSA_REVISION'] },
+      },
+      select: { type: true, enabled: true, preferredTime: true },
+    });
+    const now = (type: string) => kept.find((k) => k.type === type);
+    const first = now('TECHNICAL_REVIEW') ?? now('DSA_REVISION');
+    const value = {
+      enabled: input.enabled ?? first?.enabled ?? false,
+      preferredTime: input.preferredTime ?? first?.preferredTime ?? '18:00',
+    };
     for (const type of ['TECHNICAL_REVIEW', 'DSA_REVISION'] as const)
       await tx.notificationPreference.upsert({
         where: { userId_type: { userId: user.id, type } },
-        create: { ...input, userId: user.id, type, timezone: user.timezone },
-        update: { ...input, timezone: user.timezone },
+        create: { ...value, userId: user.id, type, timezone: user.timezone },
+        update: { ...value, timezone: user.timezone },
       });
+    return value;
   });
 }
 async function loadLearningSnapshot(user: ScheduleUser, now = new Date()) {

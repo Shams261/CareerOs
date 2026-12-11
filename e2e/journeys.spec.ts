@@ -1532,6 +1532,73 @@ test('Settings saves the dark theme and stays accessible', async ({ page }) => {
   expect(await robots.text()).toContain('Disallow: /');
 });
 
+test('Settings tells the truth: a timezone is shown before it is saved, a closed panel says what it saved, the calendar reads connected, a link lands on its group', async ({
+  page,
+}) => {
+  // WI-164, the Settings review of 2026-12-11.
+  await page.goto('/settings');
+  const account = page.locator('#account');
+  // Review D: another zone is found by typing a city and shown with what it moves; nothing
+  // is saved until it is confirmed.
+  await account.getByRole('button', { name: /America\/Toronto/ }).click();
+  const zone = page.getByRole('dialog', { name: 'Your timezone' });
+  await zone.getByLabel('Find a city').fill('kolk');
+  await expect(zone.getByRole('status')).toContainText('1 zone found');
+  // The select's label holds its options' text too, so it is found by its role.
+  await zone.getByRole('combobox').selectOption('Asia/Kolkata');
+  await zone.getByRole('button', { name: 'Save' }).click();
+  await expect(zone.getByText('What this changes')).toBeVisible();
+  await expect(zone).toContainText('there now');
+  await expect(zone).toContainText('keep their clock time in the new zone');
+  await expect(
+    zone.getByRole('button', { name: 'Confirm these changes' }),
+  ).toBeVisible();
+  await zone.getByRole('button', { name: /^Close/ }).click();
+  await page.reload();
+  await expect(account).toContainText('America/Toronto');
+  // Review I: a panel that closes on Save says what it saved under its group.
+  await account.getByRole('button', { name: /What Silsila calls you/ }).click();
+  await page
+    .getByRole('dialog', { name: 'Your name' })
+    .getByRole('button', { name: 'Save' })
+    .click();
+  await expect(account).toContainText(/Saved\. Home greets you as /);
+  // Review A: back from Google the page says connected once, with no Connect button, and it
+  // lands on the Calendar group.
+  const calendar = page.locator('#calendar');
+  await calendar
+    .getByRole('button', { name: 'Connect Google Calendar' })
+    .click();
+  await page.waitForURL(/google=connected/);
+  await expect(calendar).toContainText('Google Calendar connected.');
+  await expect(calendar).toContainText('Silsila calendar');
+  await expect(
+    calendar.getByRole('button', { name: 'Connect Google Calendar' }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('heading', { name: 'Google Calendar' }),
+  ).toBeInViewport();
+  // A notice typed into the address is not believed while nothing agrees with it.
+  await calendar.getByRole('button', { name: /Disconnect/ }).click();
+  await page
+    .getByRole('dialog', { name: 'Disconnect Google Calendar' })
+    .getByRole('button', { name: 'Disconnect', exact: true })
+    .click();
+  await expect(
+    calendar.getByRole('button', { name: 'Connect Google Calendar' }),
+  ).toBeVisible();
+  await page.goto('/settings?google=connected');
+  await expect(calendar).not.toContainText('Google Calendar connected.');
+  // Review H: a link to a group lands on that group after a full load.
+  await page.goto('/settings#rumi');
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY))
+    .toBeGreaterThan(200);
+  await expect(
+    page.getByRole('heading', { name: 'Rumi and AI' }),
+  ).toBeInViewport();
+});
+
 /** The owner's day as a label, `offset` days from today (America/Toronto, as appEnv sets). */
 const ownerDay = (offset: number) => {
   const day = new Intl.DateTimeFormat('en-CA', {

@@ -2,6 +2,7 @@ import { Globe, Laptop, UserRound } from 'lucide-react';
 import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
 import { SidePanel } from '@/components/side-panel';
+import { FeedbackOutlet } from '@/components/feedback-outlet';
 import { nameAction } from '../name-action';
 import { timezoneAction } from '@/features/account/actions';
 import { ZoneField } from '@/components/zone-field';
@@ -50,7 +51,7 @@ export function AccountGroup({ v }: { v: SettingsView }) {
           icon={<UserRound size={22} />}
           label="Name"
           title={user.name}
-          context="What Silsila calls you on Today"
+          context="What Silsila calls you on Home"
           panel="name"
         />
         <SettingRow
@@ -74,8 +75,15 @@ export function AccountGroup({ v }: { v: SettingsView }) {
           panel="sessions"
         />
       </ul>
+      {/* WI-164: a panel that closes on Save says what it saved here. */}
+      <FeedbackOutlet channel="settings-account" className="mt-2" />
       <SidePanel id="name" title="Your name" variant="modal">
-        <ActionForm action={nameAction} label="Your name" closeOnSuccess>
+        <ActionForm
+          action={nameAction}
+          label="Your name"
+          closeOnSuccess
+          broadcast="settings-account"
+        >
           <label>
             Name
             <input
@@ -94,6 +102,8 @@ export function AccountGroup({ v }: { v: SettingsView }) {
           action={timezoneAction}
           label="Your timezone"
           closeOnSuccess
+          broadcast="settings-account"
+          previewTitle="What this changes"
         >
           <ZoneField zones={zoneChoices(user.timezone)} value={user.timezone} />
           <Button className="mt-3">Save</Button>
@@ -126,6 +136,9 @@ export function AccountGroup({ v }: { v: SettingsView }) {
             action={signOutOthersAction}
             label="Sign out other devices"
             className="mt-4"
+            // WI-164: the button leaves once the others are out, so the answer shows outside.
+            broadcast="settings-account"
+            closePanelOnSuccess
           >
             <Button variant="secondary">Sign out other devices</Button>
           </ActionForm>

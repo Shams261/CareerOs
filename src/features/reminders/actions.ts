@@ -36,17 +36,20 @@ export async function reminderSwitchAction(_s: ActionState, form: FormData) {
 
 /**
  * The Revision reminder (WI-153): one switch and one time for its two rows, roadmap items and
- * topics, and Practice problems. The toggle sends the saved time; the panel sends the state.
+ * topics, and Practice problems. WI-164: the switch sends only the switch and the time form only
+ * the time; the other is kept as it is stored.
  */
 export async function revisionReminderAction(_s: ActionState, form: FormData) {
   return runAction(
     async () => {
-      const enabled = form.get('on') === '1';
+      if (form.has('toggle')) {
+        const enabled = form.get('on') === '1';
+        await saveLearningReminder(await owner(), { enabled });
+        return `Revision reminder is ${enabled ? 'on' : 'off'}.`;
+      }
       const preferredTime = localTime.parse(form.get('preferredTime'));
-      await saveLearningReminder(await owner(), { enabled, preferredTime });
-      return form.has('toggle')
-        ? `Revision reminder is ${enabled ? 'on' : 'off'}.`
-        : `Revision reminder at ${preferredTime}.`;
+      await saveLearningReminder(await owner(), { preferredTime });
+      return `Revision reminder at ${preferredTime}.`;
     },
     { area: 'reminders' },
   );

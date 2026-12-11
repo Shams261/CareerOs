@@ -2,9 +2,10 @@ import 'server-only';
 /**
  * The owner's own reminder (WI-162, Part 8): a `NotificationLog` row of type `REMINDER` with
  * the owner's words, set by Rumi or removed from Home, Settings or Rumi. The per-minute cron's
- * `deliverPending` pushes it at its minute (never held back by quiet hours: it is never
- * in-app only); until then every reader that lists notifications leaves it out (they read
- * `scheduledFor <= now`). Removing works only while it waits; a rung one stays as rung.
+ * `deliverPending` pushes it at its minute (never held back by quiet hours); until then every
+ * reader that lists notifications leaves it out (they read `scheduledFor <= now`). With the
+ * owner's switch off (`User.remindOwn`, WI-164) it does not ring: at its minute it becomes
+ * in-app only and waits in the bell. Removing works only while it waits; a rung one stays as rung.
  */
 import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@/generated/prisma/client';

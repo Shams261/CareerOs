@@ -21,7 +21,7 @@ export async function nameAction(
       const user = await owner();
       await db().user.update({ where: { id: user.id }, data: { name: value } });
       // The owner row is cached with the session (WI-061); runAction drops the snapshots.
-      return `Saved. Today greets you as ${value.split(/\s+/)[0]}.`;
+      return `Saved. Home greets you as ${value.split(/\s+/)[0]}.`;
     },
     { area: 'settings' },
   );

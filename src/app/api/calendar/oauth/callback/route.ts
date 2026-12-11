@@ -8,6 +8,7 @@ import {
 import { syncSoon } from '@/features/calendar/background';
 import { OAUTH_COOKIE } from '@/features/calendar/domain';
 import { authConfig } from '@/lib/env';
+import { forgetAll } from '@/server/memo';
 export const runtime = 'nodejs';
 
 /** Google redirects here with ?code&state (or ?error). Tokens never reach the browser. */
@@ -43,6 +44,9 @@ export async function GET(request: Request) {
     console.warn('[calendar] oauth callback rejected', reason);
     return back(`google=error&reason=${reason}`);
   }
+  // WI-164: the page this returns to reads the connection and the setup steps through
+  // snapshots; without this it said "connected" above a Connect button until a reload.
+  forgetAll();
   syncSoon(user, { full: true });
   return back('google=connected');
 }
