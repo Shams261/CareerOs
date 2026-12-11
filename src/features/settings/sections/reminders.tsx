@@ -1,26 +1,23 @@
-import { Bell } from 'lucide-react';
 import { SidePanel, PanelButton } from '@/components/side-panel';
-import { buttonProps } from '@/components/ui/button-class';
+import { ActionForm } from '@/components/action-form';
+import { Button } from '@/components/ui/button';
+import { SwitchButton } from '@/components/ui/switch';
 import { PushControls } from '@/features/push/controls';
 import { JobReminderForm } from '@/features/jobs/forms';
-import { SETTINGS_GROUP, SettingRow } from '../rows';
+import { jobReminderSwitchAction } from '@/features/jobs/actions';
+import { Row, ROW_BTN, SettingsGroup } from '@/components/settings-rows';
 import {
   ReminderToggle,
   RevisionTimeForm,
   RevisionToggle,
 } from '@/features/reminders/toggle';
-import { reminderContext } from '../domain';
+import { quietHoursAction } from '@/features/reminders/actions';
+import { leadWords } from '../domain';
 import { OwnReminders } from '@/features/notifications/own-reminders';
 import { FeedbackOutlet } from '@/components/feedback-outlet';
 import type { SettingsView } from '../page-data';
-import {
-  AGENDA_HEAD,
-  AGENDA_HEADING,
-  MUTED,
-  PLAIN_LIST,
-  STATUS_LINE,
-  ui,
-} from '@/components/ui/classes';
+import { DSA_FORM } from '@/components/ui/classes';
+import { plural } from '@/lib/copy';
 
 /** The three of Rumi's moments, in the order Settings lists them (WI-153). */
 const MOMENTS = [
@@ -28,29 +25,26 @@ const MOMENTS = [
     which: 'plan',
     field: 'remindPlan',
     label: 'Plan',
-    title: 'The day’s plan, an hour before the first goal',
-    types: ['STUDY_MORNING'],
+    fact: 'An hour before the first goal',
   },
   {
     which: 'goal',
     field: 'remindGoal',
     label: 'Goal',
-    title:
-      '30 minutes before a goal, and 10 minutes after a start with nothing begun',
-    types: ['UPCOMING_BLOCK', 'STUDY_BLOCK'],
+    fact: '30 minutes before a goal, and 10 minutes after a start with nothing begun',
   },
   {
     which: 'wrap',
     field: 'remindWrap',
     label: 'Wrap',
-    title: 'From 21:00, when something planned today has nothing recorded',
-    types: ['STUDY_EVENING'],
+    fact: 'From 21:00, when something planned today has nothing recorded',
   },
 ] as const;
 
 /**
- * Reminders (WI-153): this device, then four reminders, each with its own switch: Plan, Goal,
- * Wrap and Revision (its time behind its row). Jobs' two follow, only while Jobs is on.
+ * Reminders (WI-153; redrawn in WI-165): what still rings today as one line, this device,
+ * then each reminder as a row with its rule and one switch. A time that can be set is a link
+ * in the rule. Quiet hours have their row; Jobs' two show only while Jobs is on.
  */
 export function RemindersGroup({ v }: { v: SettingsView }) {
   const {
@@ -63,130 +57,208 @@ export function RemindersGroup({ v }: { v: SettingsView }) {
     interviewPref,
     sent,
     ownReminders,
+    quiet,
+    rings,
   } = v;
   const revisionOn =
     !!revisionPref?.enabled || (user.practiceOn && !!dsaRevisionPref?.enabled);
   const revisionTime =
     revisionPref?.preferredTime ?? dsaRevisionPref?.preferredTime ?? '18:00';
+  const last = sent([
+    'STUDY_MORNING',
+    'UPCOMING_BLOCK',
+    'STUDY_BLOCK',
+    'STUDY_EVENING',
+    'TECHNICAL_REVIEW',
+    'DSA_REVISION',
+    'REMINDER',
+    'JOB_FOLLOW_UP',
+    'INTERVIEW',
+  ]);
   return (
-    <section
+    <SettingsGroup
       id="reminders"
-      className={SETTINGS_GROUP}
-      aria-labelledby="notifications-heading"
-    >
-      <div className={AGENDA_HEAD} data-ui="agenda-head">
-        <h2 id="notifications-heading" className={AGENDA_HEADING}>
-          Reminders
-        </h2>
-        <span className={MUTED}>
-          {devices
-            ? `${devices} device${devices === 1 ? '' : 's'} enabled`
-            : 'No device enabled yet'}
-        </span>
-      </div>
-      <div className="mx-0 mt-1 mb-3 text-[14px] [&_[data-ui~=actions]]:mt-2">
-        {push ? (
-          <PushControls publicKey={push.publicKey} devices={devices} />
-        ) : (
-          <p className={STATUS_LINE}>
-            <span>
-              Push is not configured on this server; reminders stay on Today.
-            </span>
-          </p>
-        )}
-      </div>
-      <ul className={ui(PLAIN_LIST, 'look:m-0')}>
-        {MOMENTS.map((m) => (
-          <SettingRow
-            key={m.which}
-            source="notification"
-            icon={<Bell size={22} />}
-            label={m.label}
-            title={m.title}
-            context={`${user[m.field] ? 'On' : 'Off'}${sent([...m.types])}`}
-            control={
-              <ReminderToggle
-                which={m.which}
-                label={m.label}
-                on={user[m.field]}
+      title="Reminders"
+      fact={`${devices ? plural(devices, 'device') : 'No device yet'}${last}`}
+      after={
+        <>
+          <OwnReminders rows={ownReminders} className="mt-2" />
+          <FeedbackOutlet channel="own-reminders" className="mt-2" />
+          <FeedbackOutlet channel="settings-reminders" className="mt-2" />
+          <SidePanel id="reminder-revision" title="Revision time">
+            <RevisionTimeForm time={revisionTime} />
+          </SidePanel>
+          <SidePanel id="quiet-hours" title="Quiet hours">
+            <ActionForm
+              action={quietHoursAction}
+              label="Quiet hours"
+              className={DSA_FORM}
+              closeOnSuccess
+              broadcast="settings-reminders"
+            >
+              <label>
+                From
+                <input
+                  name="quietStart"
+                  type="time"
+                  required
+                  defaultValue={quiet.start}
+                />
+              </label>
+              <label>
+                To
+                <input
+                  name="quietEnd"
+                  type="time"
+                  required
+                  defaultValue={quiet.end}
+                />
+              </label>
+              <Button>Save</Button>
+            </ActionForm>
+          </SidePanel>
+          {user.jobsOn && (
+            <SidePanel id="reminder-jobs" title="Job reminder times">
+              <JobReminderForm
+                followUp={followUpPref}
+                interview={interviewPref}
               />
-            }
-          />
-        ))}
-        <SettingRow
-          source="notification"
-          icon={<Bell size={22} />}
-          label="Revision"
-          title={
-            user.practiceOn
-              ? 'Once a day, when roadmap items or Practice problems are due'
-              : 'Once a day, when roadmap items are due'
-          }
-          context={`${revisionTime} · ${revisionOn ? 'On' : 'Off'}${sent(['TECHNICAL_REVIEW', 'DSA_REVISION'])}`}
-          control={
-            <>
-              <RevisionToggle on={revisionOn} />
-              <PanelButton
-                panel="reminder-revision"
-                aria-label="Revision time"
-                {...buttonProps({ variant: 'secondary', size: 'small' })}
-              >
-                Time
-              </PanelButton>
-            </>
-          }
+            </SidePanel>
+          )}
+        </>
+      }
+    >
+      <Row name="Today" fact={rings} />
+      {push ? (
+        <PushControls publicKey={push.publicKey} />
+      ) : (
+        <Row
+          name="This device"
+          fact="Notifications are not set up on this server; reminders wait in the bell."
         />
-        {/* WI-162 (Part 8, D3, D10): the fifth, the reminders the owner asks Rumi for. */}
-        <SettingRow
-          source="notification"
-          icon={<Bell size={22} />}
-          label="Yours"
-          title="Your reminders: the ones you ask Rumi for, even in quiet hours"
-          // WI-164: off, the waiting ones stay listed and none of them rings.
-          context={`${user.remindOwn ? 'On' : 'Off'}${ownReminders.length ? ` · ${ownReminders.length} waiting${user.remindOwn ? '' : ', none will ring'}` : ''}${sent(['REMINDER'])}`}
-          control={
-            <ReminderToggle
-              which="own"
-              label="Your reminders"
-              on={user.remindOwn}
-            />
-          }
-        />
-        {user.jobsOn && (
-          <>
-            <SettingRow
-              source="notification"
-              icon={<Bell size={22} />}
-              label="Job follow-up"
-              title="Follow-ups on their planned date"
-              context={`${reminderContext(followUpPref, { time: '09:00' })}${sent(['JOB_FOLLOW_UP'])}`}
-              panel="reminder-jobs"
-              focus="follow-up"
-            />
-            <SettingRow
-              source="notification"
-              icon={<Bell size={22} />}
-              label="Interview"
-              title="About 24 hours before, and shortly before"
-              context={`${reminderContext(interviewPref, { offset: 60 })}${sent(['INTERVIEW'])}`}
-              panel="reminder-jobs"
-              focus="interview"
-            />
-          </>
-        )}
-      </ul>
-      <OwnReminders rows={ownReminders} className="mt-2" />
-      <FeedbackOutlet channel="own-reminders" className="mt-2" />
-      {/* WI-164: a panel that closes on Save says what it saved here. */}
-      <FeedbackOutlet channel="settings-reminders" className="mt-2" />
-      <SidePanel id="reminder-revision" title="Revision time">
-        <RevisionTimeForm time={revisionTime} />
-      </SidePanel>
-      {user.jobsOn && (
-        <SidePanel id="reminder-jobs" title="Job reminders">
-          <JobReminderForm followUp={followUpPref} interview={interviewPref} />
-        </SidePanel>
       )}
-    </section>
+      {MOMENTS.map((m) => (
+        <Row key={m.which} name={m.label} fact={m.fact}>
+          <ReminderToggle which={m.which} label={m.label} on={user[m.field]} />
+        </Row>
+      ))}
+      <Row
+        name="Revision"
+        fact={
+          <>
+            Once a day, when something is due, at{' '}
+            <PanelButton
+              panel="reminder-revision"
+              data-fact-link
+              aria-label={`Revision time: ${revisionTime}. Change`}
+            >
+              {revisionTime}
+            </PanelButton>
+          </>
+        }
+      >
+        <RevisionToggle on={revisionOn} />
+      </Row>
+      <Row
+        name="Yours"
+        fact={
+          user.remindOwn
+            ? `The ones you ask Rumi for, even in quiet hours${ownReminders.length ? ` · ${ownReminders.length} waiting` : ''}`
+            : `Off: none of yours rings${ownReminders.length ? ` · ${ownReminders.length} waiting in the list below` : ''}`
+        }
+      >
+        <ReminderToggle
+          which="own"
+          label="Your reminders"
+          on={user.remindOwn}
+        />
+      </Row>
+      <Row
+        name="Quiet hours"
+        fact={`${quiet.start} to ${quiet.end} · only your own reminders ring; the rest wait in the bell`}
+      >
+        <PanelButton
+          panel="quiet-hours"
+          aria-label="Change quiet hours"
+          data-ui="button"
+          className={ROW_BTN}
+        >
+          Change
+        </PanelButton>
+      </Row>
+      {user.jobsOn && (
+        <>
+          <Row
+            name="Job follow-up"
+            fact={
+              <>
+                On a next step&apos;s date, at{' '}
+                <PanelButton
+                  panel="reminder-jobs"
+                  focus="follow-up"
+                  data-fact-link
+                  aria-label={`Job follow-up time: ${followUpPref?.preferredTime ?? '09:00'}. Change`}
+                >
+                  {followUpPref?.preferredTime ?? '09:00'}
+                </PanelButton>
+              </>
+            }
+          >
+            <ActionForm
+              action={jobReminderSwitchAction}
+              label="Job follow-up"
+              toast
+              quiet
+            >
+              <input type="hidden" name="which" value="follow-up" />
+              <input
+                type="hidden"
+                name="on"
+                value={followUpPref?.enabled ? '0' : '1'}
+              />
+              <SwitchButton
+                on={!!followUpPref?.enabled}
+                label="Job follow-up reminder"
+              />
+            </ActionForm>
+          </Row>
+          <Row
+            name="Interview"
+            fact={
+              <>
+                About 24 hours before, and{' '}
+                <PanelButton
+                  panel="reminder-jobs"
+                  focus="interview"
+                  data-fact-link
+                  aria-label={`Interview reminder: ${leadWords(interviewPref?.offsetMinutes ?? 60)} before. Change`}
+                >
+                  {leadWords(interviewPref?.offsetMinutes ?? 60)}
+                </PanelButton>{' '}
+                before
+              </>
+            }
+          >
+            <ActionForm
+              action={jobReminderSwitchAction}
+              label="Interview"
+              toast
+              quiet
+            >
+              <input type="hidden" name="which" value="interview" />
+              <input
+                type="hidden"
+                name="on"
+                value={interviewPref?.enabled ? '0' : '1'}
+              />
+              <SwitchButton
+                on={!!interviewPref?.enabled}
+                label="Interview reminder"
+              />
+            </ActionForm>
+          </Row>
+        </>
+      )}
+    </SettingsGroup>
   );
 }

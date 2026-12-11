@@ -18,7 +18,7 @@ export async function GET(request: Request) {
   // request URL names the internal listener (for example localhost:10000).
   const back = (query: string) =>
     Response.redirect(
-      new URL(`/settings?${query}#google-heading`, authConfig().baseUrl),
+      new URL(`/settings?${query}#calendar`, authConfig().baseUrl),
       303,
     );
   const deps = defaultDeps();

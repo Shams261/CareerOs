@@ -1,9 +1,11 @@
 import { formatDistance } from 'date-fns';
 import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
-import { SidePanel } from '@/components/side-panel';
-import { SettingRow } from '@/features/settings/rows';
-import { Calendar, Unplug } from 'lucide-react';
+import { SidePanel, PanelButton } from '@/components/side-panel';
+import { Row, SettingsGroup } from '@/components/settings-rows';
+import { MoreMenu } from '@/components/more-menu';
+import { FeedbackOutlet } from '@/components/feedback-outlet';
+import { plural } from '@/lib/copy';
 import { DisconnectForm } from './disconnect-form';
 import type { ScheduleUser } from '@/server/lock';
 import { calendarConfig } from '@/lib/env';
@@ -18,12 +20,7 @@ import {
   errorMessages,
   type CalendarErrorCode,
 } from './service';
-import {
-  blockSyncView,
-  snapshotLabel,
-  SYNC_WINDOW,
-  type Snapshot,
-} from './domain';
+import { blockSyncView, snapshotLabel, type Snapshot } from './domain';
 import { categoryKey } from '@/lib/categories';
 import { categoryGroup } from '@/lib/categories';
 import { ArrowRight } from 'lucide-react';
@@ -31,15 +28,13 @@ import { blockCategories, syncWindowBlocks } from './reads';
 import { linkProps } from '@/components/ui/button-class';
 import {
   ACTIONS,
-  AGENDA_HEAD,
-  AGENDA_HEADING,
   CHECK,
   DSA_FORM,
   FORM_MESSAGE,
   FORM_SUCCESS,
   LEARNING_HISTORY,
-  PLAIN_LIST,
-  STATUS_LINE,
+  MENU_ITEM,
+  MENU_ITEM_DANGER,
   ui,
 } from '@/components/ui/classes';
 import { cn } from '@/lib/utils';
@@ -97,16 +92,9 @@ export async function GoogleCalendarPanel({
                 : null;
   if (!configured)
     return (
-      <>
-        <div className={AGENDA_HEAD} data-ui="agenda-head">
-          <h2 id="google-heading" className={AGENDA_HEADING}>
-            Google Calendar
-          </h2>
-        </div>
-        <p className={STATUS_LINE}>
-          <span>Not configured on this server.</span>
-        </p>
-      </>
+      <SettingsGroup id="calendar" title="Google Calendar">
+        <Row name="Silsila calendar" fact="Not set up on this server" />
+      </SettingsGroup>
     );
   const connected = conn && conn.status !== 'DISCONNECTED';
   const blocks = connected ? await syncWindowBlocks(user.id, now) : [];
@@ -144,85 +132,48 @@ export async function GoogleCalendarPanel({
   );
   if (!connected)
     return (
-      <>
-        <div className={AGENDA_HEAD} data-ui="agenda-head">
-          <h2 id="google-heading" className={AGENDA_HEADING}>
-            Google Calendar
-          </h2>
+      <SettingsGroup id="calendar" title="Google Calendar" after={noticeNode}>
+        <Row
+          name={`${conn?.calendarName ?? 'Silsila'} calendar`}
+          fact="Not connected · your goals with a time would show in their own calendar, and only that calendar is touched"
+        >
           <form action={connectCalendarAction}>
-            <Button variant="secondary">Connect Google Calendar</Button>
+            <Button
+              variant="secondary"
+              size="small"
+              aria-label="Connect Google Calendar"
+            >
+              Connect
+            </Button>
           </form>
-        </div>
-        {noticeNode}
-        <p className={STATUS_LINE}>
-          <span>
-            Shows your planned goals in a separate{' '}
-            <strong>{conn?.calendarName ?? 'Silsila'}</strong> calendar in your
-            Google account. Only that calendar is ever touched.
-          </span>
-        </p>
-      </>
+        </Row>
+      </SettingsGroup>
     );
   const lastSync = conn.lastSuccessfulSyncAt
     ? `synced ${formatDistance(conn.lastSuccessfulSyncAt, now, { addSuffix: true })}`
     : 'not synced yet';
-  const updates = calendarConfig()?.webhookBaseUrl
-    ? 'instant updates with a scheduled fallback'
-    : 'scheduled updates';
-  return (
+  // WI-165: one row in the owner's words. What is waiting or wrong is said plainly; how the
+  // updates travel ("instant updates with a scheduled fallback") is not the owner's concern.
+  const state =
+    conn.status !== 'CONNECTED'
+      ? `${statusText[conn.status]} · ${conn.accountEmail ?? 'unknown account'}`
+      : [
+          'Connected',
+          conn.accountEmail ?? 'unknown account',
+          lastSync,
+          health === 'Conflict'
+            ? plural(conflicts.length, 'conflict')
+            : health === 'Error'
+              ? 'the last sync failed'
+              : pending
+                ? `${pending} waiting to sync`
+                : '',
+        ]
+          .filter(Boolean)
+          .join(' · ');
+  const panels = (
     <>
-      <div className={AGENDA_HEAD} data-ui="agenda-head">
-        <h2 id="google-heading" className={AGENDA_HEADING}>
-          Google Calendar
-        </h2>
-        {conn.status === 'CONNECTED' ? (
-          <ActionForm action={syncNowAction}>
-            <Button>Sync now</Button>
-          </ActionForm>
-        ) : (
-          <form action={connectCalendarAction}>
-            <Button>Reconnect Google Calendar</Button>
-          </form>
-        )}
-      </div>
-      {noticeNode}
-      {conn.lastSyncError && (
-        <p role="alert" className={FORM_MESSAGE} data-ui="form-message">
-          Sync failed:{' '}
-          {errorMessages[conn.lastSyncError as CalendarErrorCode] ??
-            errorMessages.unexpected}
-        </p>
-      )}
-      <ul className={ui(PLAIN_LIST, 'look:m-0')}>
-        <SettingRow
-          source="roadmap"
-          icon={<Calendar size={22} />}
-          label={statusText[conn.status]}
-          title={`${conn.calendarName ?? 'Silsila'} calendar · ${conn.accountEmail ?? 'unknown account'}`}
-          context={`${lastSync} · ${health?.toLowerCase()} · ${updates} · ${pending} pending`}
-        />
-        <SettingRow
-          source="roadmap"
-          icon={<Calendar size={22} />}
-          label="Scope"
-          title="Categories to sync"
-          context={`Last ${SYNC_WINDOW.pastDays} and next ${SYNC_WINDOW.futureDays} days · ${
-            excluded.length
-              ? `${categories.length - excluded.length} of ${categories.length} categories`
-              : 'all categories'
-          }`}
-          panel="calendar-categories"
-        />
-        <SettingRow
-          source="roadmap"
-          icon={<Unplug size={22} />}
-          label="Connection"
-          title="Disconnect"
-          context="Keeps the calendar; stops syncing"
-          panel="calendar-disconnect"
-        />
-      </ul>
-      <SidePanel id="calendar-categories" title="Categories to sync">
+      <SidePanel id="calendar-categories" title="What to sync">
         <ActionForm
           action={categoriesAction}
           label="Sync categories"
@@ -288,6 +239,54 @@ export async function GoogleCalendarPanel({
       </>
     </>
   );
+  return (
+    <SettingsGroup
+      id="calendar"
+      title="Google Calendar"
+      after={
+        <>
+          {noticeNode}
+          <FeedbackOutlet channel="settings-calendar" className="mt-2" />
+          {conn.lastSyncError && (
+            <p role="alert" className={FORM_MESSAGE} data-ui="form-message">
+              Sync failed:{' '}
+              {errorMessages[conn.lastSyncError as CalendarErrorCode] ??
+                errorMessages.unexpected}
+            </p>
+          )}
+          {panels}
+        </>
+      }
+    >
+      <Row
+        name={`${conn.calendarName ?? 'Silsila'} calendar`}
+        fact={state}
+        wide
+      >
+        {conn.status === 'CONNECTED' ? (
+          <ActionForm action={syncNowAction} broadcast="settings-calendar">
+            <Button variant="secondary" size="small">
+              Sync now
+            </Button>
+          </ActionForm>
+        ) : (
+          <form action={connectCalendarAction}>
+            <Button variant="secondary" size="small">
+              Reconnect
+            </Button>
+          </form>
+        )}
+        <MoreMenu label="More for Google Calendar">
+          <PanelButton panel="calendar-categories" className={MENU_ITEM}>
+            What to sync
+          </PanelButton>
+          <PanelButton panel="calendar-disconnect" className={MENU_ITEM_DANGER}>
+            Disconnect
+          </PanelButton>
+        </MoreMenu>
+      </Row>
+    </SettingsGroup>
+  );
 }
 
 /** Small Today notice, shown only when calendar sync needs the owner. */
@@ -307,7 +306,7 @@ export async function CalendarAttention({ user }: { user: ScheduleUser }) {
         ? `: ${conflicts.length} sync conflict(s)`
         : `: ${statusText[conn.status].toLowerCase()}`}
       .{' '}
-      <a {...linkProps()} href="/settings#google-heading">
+      <a {...linkProps()} href="/settings#calendar">
         Open Settings <ArrowRight size={14} aria-hidden="true" />
       </a>
     </p>

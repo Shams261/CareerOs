@@ -6,13 +6,12 @@ import { activeSessions, currentSession } from '@/server/session';
 import { healthCheck } from '@/server/health';
 import { pushConfig } from '@/lib/env';
 import { dayKey, hhmm, weekdayDate } from '@/lib/time';
-import { setupState } from '@/features/setup/service';
-import { curriculumSummary } from '@/features/curriculum/service';
 import { activeDevices } from '@/features/push/service';
 import { aiState, rumiCacheUse } from '@/features/ai/service';
 import { memories } from '@/features/agent/service';
 import { agentSetting, rumiStyle } from '@/features/agent/memory-service';
-import { lastSentText } from './domain';
+import { lastSentText, ringsToday } from './domain';
+import { DEFAULT_NUDGES } from '@/features/nudges/domain';
 import { cacheLine } from '@/features/ai/domain';
 import { ownReminders } from '@/features/notifications/own-reminder';
 import { ownReminderWords } from '@/features/notifications/own-reminder-domain';
@@ -45,16 +44,16 @@ export async function settingsPage(
     health,
     calendar,
     jobs,
-    setup,
     ai,
     memoryLines,
     agent,
     style,
     sessions,
     sentRows,
-    curriculum,
     waiting,
     cacheUse,
+    quiet,
+    todays,
   ] = await Promise.all([
     // Revision's two rows and Jobs' two (WI-153); the retired kinds are not shown.
     db().notificationPreference.findMany({ where: { userId: user.id } }),
@@ -62,7 +61,6 @@ export async function settingsPage(
     healthCheck(),
     db().calendarConnection.findUnique({ where: { userId: user.id } }),
     db().jobRun.findMany(),
-    setupState(user),
     aiState(user, now),
     memories(user),
     agentSetting(user),
@@ -77,13 +75,30 @@ export async function settingsPage(
       where: { userId: user.id, sentAt: { not: null } },
       _max: { sentAt: true },
     }),
-    curriculumSummary(),
     // WI-162 (Part 8): the owner's reminders still to ring, under their switch.
     ownReminders(user, now),
     // WI-162 (Part 9.1): what share of Rumi's reading came from the cache this month.
     rumiCacheUse(user, now),
+    // WI-165: quiet hours have a row; the job reads the same two fields.
+    db().studyNudgeSetting.findUnique({
+      where: { userId: user.id },
+      select: { quietStart: true, quietEnd: true },
+    }),
+    // WI-165: today's goals that have a time, for the line of what still rings today.
+    db().timeBlock.findMany({
+      where: {
+        dailyPlan: {
+          userId: user.id,
+          date: new Date(dayKey(now, user.timezone)),
+        },
+        status: 'PLANNED',
+      },
+      select: { plannedStart: true },
+    }),
   ]);
   const today = dayKey(now, user.timezone);
+  const revision = prefs.find((p) => p.type === 'TECHNICAL_REVIEW');
+  const dsaRevision = prefs.find((p) => p.type === 'DSA_REVISION');
   const prefOf = (type: string) => prefs.find((p) => p.type === type) ?? null;
   const job = (name: string) => jobs.find((j) => j.name === name);
   return {
@@ -92,6 +107,27 @@ export async function settingsPage(
     flash,
     today,
     rumiCache: cacheLine(cacheUse),
+    quiet: {
+      start: quiet?.quietStart ?? DEFAULT_NUDGES.quietStart,
+      end: quiet?.quietEnd ?? DEFAULT_NUDGES.quietEnd,
+    },
+    rings: ringsToday({
+      now,
+      zone: user.timezone,
+      plan: user.remindPlan,
+      goal: user.remindGoal,
+      wrap: user.remindWrap,
+      starts: todays.map((b) => b.plannedStart),
+      revision: {
+        on: !!revision?.enabled || (user.practiceOn && !!dsaRevision?.enabled),
+        time: revision?.preferredTime ?? dsaRevision?.preferredTime ?? '18:00',
+      },
+      own: user.remindOwn
+        ? waiting
+            .filter((r) => dayKey(r.scheduledFor, user.timezone) === today)
+            .map((r) => r.scheduledFor)
+        : [],
+    }),
     ownReminders: waiting.map((r) => {
       const day = dayKey(r.scheduledFor, user.timezone);
       return {
@@ -111,14 +147,10 @@ export async function settingsPage(
     agent,
     style,
     sessions,
-    curriculum,
     revisionPref: prefOf('TECHNICAL_REVIEW'),
     dsaRevisionPref: prefOf('DSA_REVISION'),
     followUpPref: prefOf('JOB_FOLLOW_UP'),
     interviewPref: prefOf('INTERVIEW'),
-    steps: setup,
-    // Home no longer carries the setup steps (2026-12-04): Settings is their one place.
-    remaining: setup.filter((s) => !s.done),
     healthy:
       health.database === 'ok' &&
       health.sessionTimeZone === 'UTC' &&

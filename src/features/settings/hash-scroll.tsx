@@ -2,7 +2,7 @@
 import { useEffect } from 'react';
 
 /**
- * WI-164: a link to a group (`/settings#rumi`, the return from Google at `#google-heading`)
+ * WI-164: a link to a group (`/settings#rumi`, the return from Google at `#calendar`)
  * lands on that group after a full page load. The browser's own jump ran before the groups
  * had their height, so eleven loads in eighteen stayed at the top. A panel's id is left to the
  * panel, which opens on its hash by itself.

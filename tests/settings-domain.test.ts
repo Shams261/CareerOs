@@ -1,64 +1,89 @@
 import { describe, it, expect } from 'vitest';
-import {
-  reminderContext,
-  settingsSummary,
-} from '../src/features/settings/domain';
+import { leadWords, ringsToday } from '../src/features/settings/domain';
 
-describe('settings lines (WI-025)', () => {
-  it('reads a reminder as its time and state', () => {
-    expect(
-      reminderContext(
-        { enabled: true, preferredTime: '21:30', offsetMinutes: null },
-        { time: '21:30' },
-      ),
-    ).toBe('21:30 · On');
-    expect(reminderContext(null, { time: '18:00' })).toBe('18:00 · Off');
-    expect(
-      reminderContext(
-        { enabled: true, preferredTime: null, offsetMinutes: 45 },
-        { offset: 60 },
-      ),
-    ).toBe('45 min before · On');
-    expect(reminderContext(null, { offset: 60 })).toBe('60 min before · Off');
+/**
+ * Settings' own lines. Until WI-165 this file held the header's record line and a reminder
+ * row's "21:30 · On"; both left the page with the redraw (the summary line is gone, and a row
+ * shows its switch), so their tests left with them. What rings today took their place.
+ */
+describe('what still rings today (WI-165, the owner’s decision 7)', () => {
+  const zone = 'America/Toronto';
+  // 08:00 in Toronto on Fri 11 Dec 2026.
+  const now = new Date('2026-12-11T13:00:00Z');
+  const at = (hhmm: string) => new Date(`2026-12-11T${hhmm}:00-05:00`);
+  const all = {
+    now,
+    zone,
+    plan: true,
+    goal: true,
+    wrap: true,
+    starts: [at('10:00'), at('13:00')],
+    revision: { on: true, time: '18:00' },
+    own: [at('16:05')],
+  };
+
+  it('lists each reminder with the time it would come, by the job’s own leads', () => {
+    expect(ringsToday(all)).toBe(
+      'Plan 09:00 · Goal 09:30, 12:30 · Revision 18:00 if something is due · Wrap 21:00 if something is left · Yours 16:05',
+    );
   });
-  it('writes the header line from the account, the theme, the devices and the calendar', () => {
-    const now = new Date('2026-10-23T20:00:00Z');
-    expect(
-      settingsSummary({
-        email: 'owner@example.com',
-        timezone: 'America/Toronto',
-        theme: 'light',
-        devices: 2,
-        calendar: {
-          status: 'CONNECTED',
-          lastSync: new Date('2026-10-23T19:53:00Z'),
-        },
-        now,
-      }),
-    ).toBe(
-      'owner@example.com · America/Toronto · Light theme · Reminders on 2 devices · Google Calendar connected, synced 7 minutes ago',
+
+  it('leaves out what is switched off and what has already passed', () => {
+    // 12:45: the plan and the first goal's reminder are behind; the second goal's is not
+    // (12:30 has passed too, so only what is ahead stays).
+    const later = { ...all, now: new Date('2026-12-11T17:45:00Z') };
+    expect(ringsToday(later)).toBe(
+      'Revision 18:00 if something is due · Wrap 21:00 if something is left · Yours 16:05',
     );
     expect(
-      settingsSummary({
-        email: 'owner@example.com',
-        timezone: 'UTC',
-        theme: 'dark',
-        devices: 0,
-        calendar: null,
-        now,
-      }),
-    ).toBe(
-      'owner@example.com · UTC · Dark theme · Reminders on no device yet · Google Calendar not connected',
-    );
+      ringsToday({ ...all, plan: false, goal: false, wrap: false, own: [] }),
+    ).toBe('Revision 18:00 if something is due');
+  });
+
+  it('says so when nothing more will ring', () => {
     expect(
-      settingsSummary({
-        email: 'o@e.com',
-        timezone: 'UTC',
-        theme: 'light',
-        devices: 1,
-        calendar: { status: 'REAUTH_REQUIRED', lastSync: null },
-        now,
+      ringsToday({
+        ...all,
+        starts: [],
+        revision: { on: false, time: '18:00' },
+        own: [],
       }),
-    ).toContain('Google Calendar needs attention');
+    ).toBe('Nothing more rings today');
+    // A day with no goal has no plan, goal or wrap reminder to promise.
+    expect(
+      ringsToday({
+        ...all,
+        starts: [],
+        revision: { on: false, time: '18:00' },
+      }),
+    ).toBe('Yours 16:05');
+  });
+
+  it('counts the goals past three instead of listing them', () => {
+    expect(
+      ringsToday({
+        ...all,
+        plan: false,
+        wrap: false,
+        revision: { on: false, time: '18:00' },
+        own: [],
+        starts: [
+          at('10:00'),
+          at('11:00'),
+          at('12:00'),
+          at('14:00'),
+          at('15:00'),
+        ],
+      }),
+    ).toBe('Goal 09:30, 10:30, 11:30 and 2 more');
+  });
+});
+
+describe('an interview reminder’s lead (WI-165)', () => {
+  it('is said in hours where it is whole hours', () => {
+    expect(leadWords(60)).toBe('1 hour');
+    expect(leadWords(180)).toBe('3 hours');
+    expect(leadWords(45)).toBe('45 min');
+    expect(leadWords(90)).toBe('90 min');
   });
 });

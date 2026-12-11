@@ -228,6 +228,40 @@
     height: 18px;
     flex-shrink: 0;
   }
+  /* WI-165: the one switch. A tick box or a button with role="switch" is drawn the same way
+     everywhere: a track with its knob as a gradient, so no engine needs a pseudo-element on an
+     input. On is the teal; a switch acts as soon as it is pressed. */
+  input[type='checkbox'][role='switch'],
+  button[role='switch'] {
+    appearance: none;
+    -webkit-appearance: none;
+    position: relative;
+    width: 44px;
+    height: 26px;
+    min-height: 0;
+    flex: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    cursor: pointer;
+    background:
+      radial-gradient(circle at 13px 50%, #fff 0 10px, transparent 10.5px),
+      /* Off is a stone that still stands 3:1 off its card (WCAG 1.4.11), in both themes. */
+        color-mix(in srgb, var(--text-muted) 75%, var(--surface));
+    transition: background-color 0.15s ease;
+  }
+  input[type='checkbox'][role='switch']:checked,
+  button[role='switch'][aria-checked='true'] {
+    background:
+      radial-gradient(circle at 31px 50%, #fff 0 10px, transparent 10.5px),
+      var(--primary);
+  }
+  input[type='checkbox'][role='switch']:disabled,
+  button[role='switch']:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
   summary {
     min-height: 32px;
     padding: 4px 0;

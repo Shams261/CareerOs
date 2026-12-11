@@ -1,29 +1,21 @@
 'use client';
 import { ActionForm } from '@/components/action-form';
-import { SEGMENTS } from '@/components/ui/classes';
+import { SwitchButton } from '@/components/ui/switch';
 import { areaAction } from './actions';
 import { AREAS, type AreaKey } from './domain';
 
-/** On / Off for one area, saved as soon as one is chosen (WI-153). */
+/**
+ * One area on or off (WI-153), by the one switch since WI-165. It was a pair of radios that
+ * saved on an arrow key and dropped focus to the page; a switch is pressed, and the form puts
+ * focus back on it.
+ */
 export function AreaSwitch({ area, on }: { area: AreaKey; on: boolean }) {
   const label = AREAS[area].label;
   return (
-    <ActionForm action={areaAction} label={label} toast>
+    <ActionForm action={areaAction} label={label} toast quiet>
       <input type="hidden" name="area" value={area} />
-      <div className={SEGMENTS} role="radiogroup" aria-label={label}>
-        {([true, false] as const).map((value) => (
-          <label key={String(value)} data-on={on === value || undefined}>
-            <input
-              type="radio"
-              name="on"
-              value={value ? '1' : '0'}
-              defaultChecked={on === value}
-              onChange={(e) => e.currentTarget.form?.requestSubmit()}
-            />
-            {value ? 'On' : 'Off'}
-          </label>
-        ))}
-      </div>
+      <input type="hidden" name="on" value={on ? '0' : '1'} />
+      <SwitchButton on={on} label={label} />
     </ActionForm>
   );
 }

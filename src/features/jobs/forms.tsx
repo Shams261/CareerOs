@@ -636,14 +636,6 @@ export function JobReminderForm({
       // WI-164: the panel closes on Save, so Settings says what was saved beside the rows.
       broadcast="settings-reminders"
     >
-      <label className={CHECK} data-ui="check">
-        <input
-          type="checkbox"
-          name="followUpEnabled"
-          defaultChecked={followUp?.enabled ?? false}
-        />
-        Follow-up reminder (once per planned date)
-      </label>
       <label>
         Follow-up time
         <input
@@ -653,16 +645,8 @@ export function JobReminderForm({
           defaultValue={followUp?.preferredTime ?? '09:00'}
         />
       </label>
-      <label className={CHECK} data-ui="check">
-        <input
-          type="checkbox"
-          name="interviewEnabled"
-          defaultChecked={interview?.enabled ?? false}
-        />
-        Interview reminders (about 24 hours before, and shortly before)
-      </label>
       <label>
-        Short reminder (minutes before)
+        Interview: minutes before
         <input
           name="interviewOffset"
           type="number"

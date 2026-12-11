@@ -2,8 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { subscribeAction, testPushAction, unsubscribeAction } from './actions';
-import { ACTIONS, MUTED, ui } from '@/components/ui/classes';
-import { cn } from '@/lib/utils';
+import { Row } from '@/components/settings-rows';
 
 type State = 'checking' | 'unsupported' | 'install' | 'denied' | 'off' | 'on';
 const toKey = (base64: string) => {
@@ -41,14 +40,7 @@ const standalone = () =>
   (navigator as { standalone?: boolean }).standalone === true;
 
 /** Explicit, one-device-at-a-time Web Push controls. Permission is requested only on click. */
-export function PushControls({
-  publicKey,
-  devices,
-}: {
-  publicKey: string;
-  /** Devices with push enabled in total, from the server. */
-  devices: number;
-}) {
+export function PushControls({ publicKey }: { publicKey: string }) {
   const [state, setState] = useState<State>('checking');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -133,46 +125,54 @@ export function PushControls({
       remembered(false);
       setState('off');
     });
+  // WI-165: one row. The fact is this device's state, or the answer to the last press.
   const status = {
     checking: 'Checking this browser…',
     unsupported:
       'Not supported in this browser. Try Chrome, Edge, Firefox, or Safari 16.4 or later.',
     install:
-      'On iPhone/iPad, add Silsila to the Home Screen (Share, then Add to Home Screen), open it from there, then enable notifications.',
+      'On iPhone or iPad, add Silsila to the Home Screen, open it from there, then turn notifications on.',
     denied:
       'Blocked for this site. Allow notifications in the browser or system settings, then reload.',
-    off: 'Not enabled on this device.',
-    on: 'Enabled on this device.',
+    off: 'Notifications are off on this device',
+    on: 'Notifications are on',
   }[state];
   return (
-    <div>
-      <p>
-        <strong>This device:</strong> {status}{' '}
-        <span className={MUTED}>
-          · {devices} device{devices === 1 ? '' : 's'} enabled in total;
-          reminders always stay on Today.
-        </span>
-      </p>
-      <div className={ACTIONS} data-ui="actions">
-        {state === 'off' && (
-          <Button onClick={enable} disabled={busy}>
-            Enable notifications
+    <Row
+      name="This device"
+      fact={<span role="status">{message || status}</span>}
+      wide={state === 'on'}
+    >
+      {state === 'off' && (
+        <Button
+          variant="secondary"
+          size="small"
+          onClick={enable}
+          disabled={busy}
+        >
+          Turn on
+        </Button>
+      )}
+      {state === 'on' && (
+        <>
+          <Button
+            variant="secondary"
+            size="small"
+            onClick={test}
+            disabled={busy}
+          >
+            Send a test
           </Button>
-        )}
-        {state === 'on' && (
-          <>
-            <Button onClick={test} disabled={busy}>
-              Send test notification
-            </Button>
-            <Button variant="secondary" onClick={disable} disabled={busy}>
-              Disable this device
-            </Button>
-          </>
-        )}
-      </div>
-      <p className={ui(MUTED, 'mt-3')} role="status">
-        {message}
-      </p>
-    </div>
+          <Button
+            variant="secondary"
+            size="small"
+            onClick={disable}
+            disabled={busy}
+          >
+            Turn off
+          </Button>
+        </>
+      )}
+    </Row>
   );
 }

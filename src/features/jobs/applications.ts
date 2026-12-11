@@ -500,25 +500,43 @@ export async function addJobNote(
 }
 
 export async function saveJobReminders(user: ScheduleUser, raw: unknown) {
+  // WI-165: each value may come alone (a row's switch, the panel's times). What is not sent
+  // is read inside the lock and kept, so a switch never puts an old time back.
   const input = z
     .object({
-      followUpEnabled: z.boolean(),
-      followUpTime: localTime,
-      interviewEnabled: z.boolean(),
-      interviewOffset: z.coerce.number().int().min(10).max(240),
+      followUpEnabled: z.boolean().optional(),
+      followUpTime: localTime.optional(),
+      interviewEnabled: z.boolean().optional(),
+      interviewOffset: z.coerce.number().int().min(10).max(240).optional(),
     })
     .parse(raw);
   return locked(user.id, async (tx) => {
+    const kept = await tx.notificationPreference.findMany({
+      where: { userId: user.id, type: { in: ['JOB_FOLLOW_UP', 'INTERVIEW'] } },
+      select: {
+        type: true,
+        enabled: true,
+        preferredTime: true,
+        offsetMinutes: true,
+      },
+    });
+    const followUp = kept.find((k) => k.type === 'JOB_FOLLOW_UP');
+    const interview = kept.find((k) => k.type === 'INTERVIEW');
     for (const [type, data] of [
       [
         'JOB_FOLLOW_UP',
-        { enabled: input.followUpEnabled, preferredTime: input.followUpTime },
+        {
+          enabled: input.followUpEnabled ?? followUp?.enabled ?? false,
+          preferredTime:
+            input.followUpTime ?? followUp?.preferredTime ?? '09:00',
+        },
       ],
       [
         'INTERVIEW',
         {
-          enabled: input.interviewEnabled,
-          offsetMinutes: input.interviewOffset,
+          enabled: input.interviewEnabled ?? interview?.enabled ?? false,
+          offsetMinutes:
+            input.interviewOffset ?? interview?.offsetMinutes ?? 60,
         },
       ],
     ] as const)

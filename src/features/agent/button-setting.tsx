@@ -2,12 +2,11 @@
 import { useEffect, useState } from 'react';
 import {
   BUTTON_EVENT,
-  buttonContext,
   saveButtonPref,
   type ButtonPref,
   type Side,
 } from './button-pref';
-import { CHECK } from '@/components/ui/classes';
+import { SEGMENTS } from '@/components/ui/classes';
 
 /**
  * Settings → Rumi button (WI-115): shown or not, and which corner, for this browser. Saves on
@@ -23,35 +22,38 @@ function useButtonPref(initial: ButtonPref) {
   }, []);
   return pref;
 }
-/** The row's line, kept in step with the switch. */
-export function RumiButtonContext({ initial }: { initial: ButtonPref }) {
-  return <>{buttonContext(useButtonPref(initial))}</>;
-}
-
+/** WI-165: one choice of three (Off, Left, Right) in place of a tick box beside a list. */
 export function RumiButtonSetting({ initial }: { initial: ButtonPref }) {
   const pref = useButtonPref(initial);
+  const value = pref.shown ? pref.side : 'off';
+  const choose = (v: 'off' | Side) =>
+    saveButtonPref(
+      v === 'off' ? { ...pref, shown: false } : { shown: true, side: v },
+    );
   return (
-    <span className="inline-flex flex-wrap items-center gap-3">
-      <label className={CHECK} data-ui="check">
-        <input
-          type="checkbox"
-          checked={pref.shown}
-          onChange={(e) => saveButtonPref({ ...pref, shown: e.target.checked })}
-        />
-        On
-      </label>
-      <select
-        aria-label="Corner of the Rumi button"
-        className="h-[34px] min-h-0 px-2 py-1"
-        value={pref.side}
-        disabled={!pref.shown}
-        onChange={(e) =>
-          saveButtonPref({ ...pref, side: e.target.value as Side })
-        }
-      >
-        <option value="right">Right corner</option>
-        <option value="left">Left corner</option>
-      </select>
+    <span
+      className={SEGMENTS}
+      role="radiogroup"
+      aria-label="Rumi's round button"
+    >
+      {(
+        [
+          ['off', 'Off'],
+          ['left', 'Left'],
+          ['right', 'Right'],
+        ] as const
+      ).map(([v, word]) => (
+        <label key={v} data-on={value === v || undefined}>
+          <input
+            type="radio"
+            name="rumi-button"
+            value={v}
+            checked={value === v}
+            onChange={() => choose(v)}
+          />
+          {word}
+        </label>
+      ))}
     </span>
   );
 }

@@ -7,7 +7,8 @@
     "src/features/noticed/rows.tsx",
     "src/features/noticed/actions.ts",
     "src/features/day-print/live.tsx",
-    "src/features/nudges/forms.tsx"
+    "src/features/nudges/forms.tsx",
+    "src/features/curriculum/actions.ts"
   ],
   "project": [
     "src/**/*.{ts,tsx}",

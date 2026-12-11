@@ -73,7 +73,7 @@ export async function resolveConflictAction(_s: ActionState, form: FormData) {
     return 'Conflict resolved.';
   });
   // The resolved conflict leaves the list, so confirm at panel level instead of in its form.
-  if (result.ok) redirect(`/settings?google=resolved_${choice}#google-heading`);
+  if (result.ok) redirect(`/settings?google=resolved_${choice}#calendar`);
   return result;
 }
 
@@ -108,7 +108,7 @@ export async function disconnectAction(_s: ActionState, form: FormData) {
   // The connected panel (and this form) is replaced after disconnecting: confirm at panel level.
   if (result.ok)
     redirect(
-      `/settings?google=${removed ? 'removed' : 'disconnected'}#google-heading`,
+      `/settings?google=${removed ? 'removed' : 'disconnected'}#calendar`,
     );
   return result;
 }
