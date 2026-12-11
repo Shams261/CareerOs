@@ -55,11 +55,35 @@ const useDailyLineEnabled = (initial = true) => {
 export function DailyLineToggle({
   label = 'On',
   className = CHECK,
+  asSwitch = false,
 }: {
   label?: string;
   className?: string;
+  /** WI-165: only the switch, named by `label` for a screen reader (Settings' row). */
+  asSwitch?: boolean;
 }) {
   const enabled = useDailyLineEnabled();
+  if (asSwitch)
+    return (
+      <input
+        type="checkbox"
+        role="switch"
+        aria-label={label}
+        checked={enabled}
+        onChange={(e) => {
+          try {
+            localStorage.setItem(
+              DAILY_LINE_KEY,
+              e.target.checked ? 'on' : 'off',
+            );
+          } catch {
+            // Storage unavailable: the line simply stays on.
+          }
+          mirror(e.target.checked);
+          for (const fn of listeners) fn();
+        }}
+      />
+    );
   return (
     <label className={className} data-ui="check">
       <input

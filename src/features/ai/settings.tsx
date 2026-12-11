@@ -22,12 +22,6 @@ import {
 type State = Awaited<ReturnType<typeof aiState>>;
 
 /** The Settings row's line: "On · US$0.12 used this month", with the owner's limit if set. */
-export function aiContext(state: State) {
-  if (!state.configured) return 'Not configured on this server';
-  if (state.blocked) return `Unavailable · ${state.blocked}`;
-  return `${state.enabled ? 'On' : 'Off'} · ${budgetLine(state.spent, state.limit)}`;
-}
-
 /** The Grill Me panel in Settings (WI-031, ADR-022): the switch, the check and the rules. */
 export function AiSettings({
   state,

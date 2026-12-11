@@ -153,15 +153,28 @@ export async function jobNoteAction(_s: ActionState, f: FormData) {
     'Note added to timeline.',
   );
 }
+/** Settings → Reminders: the two times, saved without touching either switch (WI-165). */
 export async function jobReminderAction(_s: ActionState, f: FormData) {
   return perform(
     async () =>
       saveJobReminders(await owner(), {
-        ...fields(f),
-        followUpEnabled: f.get('followUpEnabled') === 'on',
-        interviewEnabled: f.get('interviewEnabled') === 'on',
+        followUpTime: String(f.get('followUpTime') ?? ''),
+        interviewOffset: String(f.get('interviewOffset') ?? ''),
       }),
-    'Job reminders saved.',
+    'Job reminder times saved.',
+  );
+}
+/** Settings → Reminders: one job reminder on or off, by its row's switch (WI-165). */
+export async function jobReminderSwitchAction(_s: ActionState, f: FormData) {
+  const on = f.get('on') === '1';
+  const interview = f.get('which') === 'interview';
+  return perform(
+    async () =>
+      saveJobReminders(
+        await owner(),
+        interview ? { interviewEnabled: on } : { followUpEnabled: on },
+      ),
+    `${interview ? 'Interview' : 'Job follow-up'} reminder is ${on ? 'on' : 'off'}.`,
   );
 }
 export async function scheduleInterviewAction(_s: ActionState, f: FormData) {

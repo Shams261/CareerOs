@@ -700,11 +700,10 @@ test('the day’s verbs from the drawer on a phone, each with its receipt, and t
   const row = page
     .getByRole('listitem')
     .filter({ hasText: 'Ask before changing anything' });
-  const brake = row.getByRole('checkbox');
+  // WI-165: the one switch; the row's fact says what it does now.
+  const brake = row.getByRole('switch');
   await brake.check();
-  await expect(row.getByRole('status')).toContainText(
-    'shows a card for every change',
-  );
+  await expect(row).toContainText('Every change waits on a card');
   await page.waitForLoadState('networkidle');
   await page.goto('/today');
   await page.getByRole('button', { name: /^Open Rumi/ }).click();
@@ -725,9 +724,7 @@ test('the day’s verbs from the drawer on a phone, each with its receipt, and t
   // Off again, for the journeys after this one.
   await page.goto('/settings');
   await brake.uncheck();
-  await expect(row.getByRole('status')).toContainText(
-    'makes small changes at once',
-  );
+  await expect(row).toContainText('Small changes are made at once');
 });
 
 test('a reminder in the owner’s words waits on Home and in Settings, and a routine card says what it adds', async ({
@@ -765,9 +762,9 @@ test('a reminder in the owner’s words waits on Home and in Settings, and a rou
   // Settings: the fifth switch, and the waiting one under it.
   await page.goto('/settings');
   await expect(
-    page
-      .getByRole('listitem')
-      .filter({ hasText: 'Your reminders: the ones you ask Rumi for' }),
+    page.locator('[data-setting-row]', {
+      hasText: 'The ones you ask Rumi for',
+    }),
   ).toContainText('1 waiting');
   await expect(
     page.getByRole('list', { name: 'Your reminders' }),
@@ -1189,7 +1186,7 @@ test('the microphone shows only after consent and fills the composer', async ({
   // Consent in Settings → Voice.
   await page.goto('/settings');
   await page.locator('button[data-panel="rumi-voice"]').click();
-  const panel = page.getByRole('dialog', { name: 'Voice' });
+  const panel = page.getByRole('dialog', { name: 'Talk to Rumi' });
   await expect(panel).toContainText('Chrome sends the audio to Google');
   await expect(panel).toContainText('Speech to text');
   await panel.getByLabel('I understand; show the microphone button').check();
@@ -1395,23 +1392,50 @@ test('four reminders in Settings, and no retired study line from the scheduler',
     .evaluateAll((rows) =>
       rows.map((r) => r.textContent ?? '').map((t) => t.trim()),
     );
+  // WI-165: "Today" and "This device" stand before them; the four keep their order.
   const order = ['Plan', 'Goal', 'Wrap', 'Revision'].map((l) =>
     labels.findIndex((t) => t.startsWith(l)),
   );
-  expect(order.every((i, n) => i === n)).toBe(true);
+  expect(order.every((i) => i >= 0)).toBe(true);
+  expect([...order].sort((a, b) => a - b)).toEqual(order);
   await expect(page.locator('button[data-panel="reminder-study"]')).toHaveCount(
     0,
   );
   // Revision's time is behind its row and keeps the switch as it was.
-  const revision = group.locator('[data-setting-row]', { hasText: 'Revision' });
-  await expect(revision).toContainText('Off');
-  await revision.getByRole('button', { name: 'Revision time' }).click();
+  const revision = group.locator('[data-setting-row]', {
+    hasText: 'Once a day, when something is due',
+  });
+  const revisionSwitch = revision.getByRole('switch');
+  await expect(revisionSwitch).toHaveAttribute('aria-checked', 'false');
+  await revision.getByRole('button', { name: /^Revision time/ }).click();
   const panel = page.getByRole('dialog', { name: 'Revision time' });
   await panel.getByLabel('Time', { exact: true }).fill('07:15');
   await panel.getByRole('button', { name: 'Save' }).click();
-  await expect(revision).toContainText('07:15 · Off');
-  await revision.getByRole('button', { name: /^Turn on/ }).click();
-  await expect(revision).toContainText('07:15 · On');
+  await expect(revision).toContainText('07:15');
+  await expect(revisionSwitch).toHaveAttribute('aria-checked', 'false');
+  await revisionSwitch.click();
+  await expect(revisionSwitch).toHaveAttribute('aria-checked', 'true');
+  await expect(revision).toContainText('07:15');
+  // WI-165: what still rings today is the group's first row, and quiet hours have their own.
+  await expect(group.locator('[data-setting-row]').first()).toContainText(
+    'Today',
+  );
+  // "Yours" names quiet hours too; the row is found by its own fact.
+  const quiet = group.locator('[data-setting-row]', {
+    hasText: 'only your own reminders ring',
+  });
+  await expect(quiet).toContainText('22:00 to 07:30');
+  await quiet.getByRole('button', { name: 'Change quiet hours' }).click();
+  const hours = page.getByRole('dialog', { name: 'Quiet hours' });
+  await hours.getByLabel('From', { exact: true }).fill('23:00');
+  await hours.getByRole('button', { name: 'Save' }).click();
+  await expect(quiet).toContainText('23:00 to 07:30');
+  await expect(group).toContainText('Quiet hours are 23:00 to 07:30.');
+  // Back, for the journeys after this one.
+  await quiet.getByRole('button', { name: 'Change quiet hours' }).click();
+  await hours.getByLabel('From', { exact: true }).fill('22:00');
+  await hours.getByRole('button', { name: 'Save' }).click();
+  await expect(quiet).toContainText('22:00 to 07:30');
   await accessible(page);
   const run = await page.request.post('/api/notifications/process', {
     headers: { Authorization: `Bearer ${appEnv.CRON_SECRET}` },
@@ -1522,7 +1546,7 @@ test('Settings saves the dark theme and stays accessible', async ({ page }) => {
 
   // Sessions (WI-057): this device is listed and marked.
   await page
-    .getByRole('button', { name: /Signed in on this device only/ })
+    .getByRole('button', { name: 'Devices you are signed in on' })
     .click();
   const panel = page.getByRole('dialog', { name: 'Sessions' });
   await expect(panel).toContainText('This device');
@@ -1540,7 +1564,8 @@ test('Settings tells the truth: a timezone is shown before it is saved, a closed
   const account = page.locator('#account');
   // Review D: another zone is found by typing a city and shown with what it moves; nothing
   // is saved until it is confirmed.
-  await account.getByRole('button', { name: /America\/Toronto/ }).click();
+  await expect(account).toContainText('America/Toronto');
+  await account.getByRole('button', { name: 'Change your timezone' }).click();
   const zone = page.getByRole('dialog', { name: 'Your timezone' });
   await zone.getByLabel('Find a city').fill('kolk');
   await expect(zone.getByRole('status')).toContainText('1 zone found');
@@ -1557,7 +1582,7 @@ test('Settings tells the truth: a timezone is shown before it is saved, a closed
   await page.reload();
   await expect(account).toContainText('America/Toronto');
   // Review I: a panel that closes on Save says what it saved under its group.
-  await account.getByRole('button', { name: /What Silsila calls you/ }).click();
+  await account.getByRole('button', { name: 'Change your name' }).click();
   await page
     .getByRole('dialog', { name: 'Your name' })
     .getByRole('button', { name: 'Save' })
@@ -1579,7 +1604,10 @@ test('Settings tells the truth: a timezone is shown before it is saved, a closed
     page.getByRole('heading', { name: 'Google Calendar' }),
   ).toBeInViewport();
   // A notice typed into the address is not believed while nothing agrees with it.
-  await calendar.getByRole('button', { name: /Disconnect/ }).click();
+  await calendar
+    .getByRole('button', { name: 'More for Google Calendar' })
+    .click();
+  await calendar.getByRole('button', { name: 'Disconnect' }).click();
   await page
     .getByRole('dialog', { name: 'Disconnect Google Calendar' })
     .getByRole('button', { name: 'Disconnect', exact: true })
@@ -1595,7 +1623,7 @@ test('Settings tells the truth: a timezone is shown before it is saved, a closed
     .poll(() => page.evaluate(() => window.scrollY))
     .toBeGreaterThan(200);
   await expect(
-    page.getByRole('heading', { name: 'Rumi and AI' }),
+    page.getByRole('heading', { name: 'Rumi', exact: true }),
   ).toBeInViewport();
 });
 
@@ -2271,14 +2299,14 @@ test('Version 2: one streak on Today, the bell, Progress, the reminders switch a
   // The Plan reminder (WI-153): its own switch, on in a new workspace.
   await page.goto('/settings');
   const row = page.locator('[data-setting-row]', {
-    hasText: 'The day’s plan, an hour before the first goal',
+    hasText: 'An hour before the first goal',
   });
-  await expect(row).toContainText('On');
-  await row.getByRole('button', { name: /^Turn off/ }).click();
-  await expect(row.getByRole('button', { name: /^Turn on/ })).toBeVisible();
-  await expect(row).toContainText('Off');
-  await row.getByRole('button', { name: /^Turn on/ }).click();
-  await expect(row.getByRole('button', { name: /^Turn off/ })).toBeVisible();
+  const plan = row.getByRole('switch');
+  await expect(plan).toHaveAttribute('aria-checked', 'true');
+  await plan.click();
+  await expect(plan).toHaveAttribute('aria-checked', 'false');
+  await plan.click();
+  await expect(plan).toHaveAttribute('aria-checked', 'true');
   await accessible(page);
 
   // Practice: the current study with its next item and Start, filters behind one link.

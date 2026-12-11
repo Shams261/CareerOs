@@ -1,34 +1,23 @@
 import { owner } from '@/server/db';
 import { GoogleCalendarPanel } from '@/features/calendar/panel';
-import { SettingsIndex } from '@/features/settings/index-nav';
 import { HashScroll } from '@/features/settings/hash-scroll';
-import { SETTINGS_GROUP } from '@/features/settings/rows';
 import { settingsPage } from '@/features/settings/page-data';
-import { SettingsHead } from '@/features/settings/sections/head';
-import { SetupSteps } from '@/features/settings/sections/setup';
 import { RemindersGroup } from '@/features/settings/sections/reminders';
 import { AreasGroup } from '@/features/settings/sections/areas';
 import { AppearanceGroup } from '@/features/settings/sections/appearance';
 import { AccountGroup } from '@/features/settings/sections/account';
 import { DataGroup } from '@/features/settings/sections/data';
 import { RumiGroup } from '@/features/settings/sections/rumi';
-import { AGENT_NAME } from '@/features/agent/constants';
+import { BAR_TITLE } from '@/components/bar-title';
 export const metadata = { title: 'Settings' };
 
-// WI-141: the owner first, then what reminds, Rumi and AI together, the calendar, the look and
-// the data.
-const groups = [
-  { id: 'account', label: 'Account' },
-  { id: 'reminders', label: 'Reminders' },
-  // WI-153: Practice and Jobs are optional.
-  { id: 'areas', label: 'Areas' },
-  { id: 'rumi', label: `${AGENT_NAME} and AI` },
-  { id: 'calendar', label: 'Calendar' },
-  { id: 'appearance', label: 'Appearance' },
-  { id: 'data', label: 'Data' },
-];
-
-/** Settings as rows (WI-025): one record line, then the groups, read from one loader (WI-127). */
+/**
+ * Settings (WI-025; redrawn in WI-165 on the owner's decisions of 2026-12-11). The title is in
+ * the header's band like every other page; the groups come in the order they are changed
+ * (what rings, Rumi, the areas, the look, the calendar, the owner, the data), each a small
+ * heading over one card of rows. The summary line, the More menu, the index and the setup card
+ * are gone: the page is short enough to read from the top. Read from one loader (WI-127).
+ */
 export default async function Settings({
   searchParams,
 }: {
@@ -37,29 +26,20 @@ export default async function Settings({
   const user = await owner();
   const v = await settingsPage(user, await searchParams, new Date());
   return (
-    <>
+    <div className="max-w-[888px] pb-6 phone:pb-24">
       <HashScroll />
-      <SettingsHead v={v} />
-      {/* The index beside the groups; below 1101px it is a pill row above them. */}
-      <div className="mt-[var(--space-6)] grid grid-cols-[168px_minmax(0,1fr)] items-start gap-x-10 gap-y-2 max-[1101px]:grid-cols-[minmax(0,1fr)] max-[1101px]:gap-4">
-        <SettingsIndex sections={groups} />
-        <div className="min-w-0">
-          {v.remaining.length > 0 && <SetupSteps v={v} />}
-          <AccountGroup v={v} />
-          <RemindersGroup v={v} />
-          <AreasGroup v={v} />
-          <RumiGroup v={v} />
-          <section
-            id="calendar"
-            className={SETTINGS_GROUP}
-            aria-labelledby="google-heading"
-          >
-            <GoogleCalendarPanel user={user} flash={v.flash} />
-          </section>
-          <AppearanceGroup v={v} />
-          <DataGroup v={v} />
-        </div>
-      </div>
-    </>
+      <header className={BAR_TITLE}>
+        <h1 className="m-0 font-display text-[32px] leading-none font-semibold tracking-[-0.01em] phone:text-[28px]">
+          Settings
+        </h1>
+      </header>
+      <RemindersGroup v={v} />
+      <RumiGroup v={v} />
+      <AreasGroup v={v} />
+      <AppearanceGroup v={v} />
+      <GoogleCalendarPanel user={user} flash={v.flash} />
+      <AccountGroup v={v} />
+      <DataGroup v={v} />
+    </div>
   );
 }

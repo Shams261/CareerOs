@@ -8,9 +8,8 @@ import {
   forgetRumiAction,
   memoryEnabledAction,
   removeMemoryAction,
-  rumiStyleAction,
 } from './actions';
-import { RUMI_STYLES, type RumiStyle } from './domain';
+import type { RumiStyle } from './domain';
 import { AGENT_NAME } from '@/features/agent/constants';
 import {
   KIND_LABELS,
@@ -19,7 +18,7 @@ import {
   STALE_DAYS,
   type MemoryRow,
 } from './memory-domain';
-import { MemoryToggle, StyleSwitch } from './memory-controls';
+import { MemoryToggle } from './memory-controls';
 import { MUTED, PANEL_DANGER, PLAIN_LIST, ui } from '@/components/ui/classes';
 import { cn } from '@/lib/utils';
 
@@ -29,7 +28,7 @@ export { memoryContext } from './memory-domain';
 const SETTING_ROW =
   'flex flex-wrap items-center justify-between gap-3 border-b border-b-divider py-2.5 text-[14px]';
 
-const STYLE_WORDS: Record<RumiStyle, string> = {
+export const STYLE_WORDS: Record<RumiStyle, string> = {
   firm: 'Firm',
   warm: 'Warm',
   brief: 'Brief',
@@ -44,12 +43,10 @@ export function MemorySettings({
   lines,
   today,
   memoryEnabled,
-  style,
 }: {
   lines: MemoryRow[];
   today: string;
   memoryEnabled: boolean;
-  style: RumiStyle;
 }) {
   const staleBefore = new Date(
     +new Date(`${today}T00:00:00Z`) - STALE_DAYS * 86400000,
@@ -57,17 +54,6 @@ export function MemorySettings({
   const rumi = lines.filter((l) => l.source === 'RUMI').length;
   return (
     <div className="grid gap-3.5 [:where(&_[data-ui~=button])]:justify-self-start">
-      <div className={SETTING_ROW}>
-        <span>
-          <strong>Style</strong>
-          <span className={MUTED}> · how {AGENT_NAME} speaks</span>
-        </span>
-        <StyleSwitch
-          style={style}
-          action={rumiStyleAction}
-          options={RUMI_STYLES.map((s) => [s, STYLE_WORDS[s]])}
-        />
-      </div>
       <div className={SETTING_ROW}>
         <span>
           <strong>Notes from conversations</strong>

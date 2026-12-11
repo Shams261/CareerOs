@@ -68,6 +68,7 @@ export function ActionForm({
   draft,
   toast = false,
   previewTitle = 'Review affected goals',
+  quiet = false,
   id,
 }: {
   action: (state: ActionState, form: FormData) => Promise<ActionState>;
@@ -99,6 +100,8 @@ export function ActionForm({
   toast?: boolean;
   /** The heading over a previewed change's lines (WI-164: a timezone moves days, not goals). */
   previewTitle?: string;
+  /** WI-165: a switch that worked says nothing (the switch itself shows it); a refusal still shows. */
+  quiet?: boolean;
   /**
    * The form's id, so fields placed elsewhere on the page can belong to it through their
    * `form` attribute (WI-157: Close the week's two questions sit above its button).
@@ -168,6 +171,7 @@ export function ActionForm({
     state.message &&
     faded !== state &&
     !(broadcast && state.ok) &&
+    !(quiet && state.ok && !state.preview) &&
     !(toast && !state.ok && !state.preview)
       ? state
       : null;

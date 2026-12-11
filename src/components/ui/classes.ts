@@ -206,23 +206,9 @@ export const PAGE_HEAD_POSE = merge(
   'look:items-center look:phone:items-center',
 );
 
-/** A head as Today's: the title row, then a summary. Hook: `today-head` (and `roadmap-head` on a roadmap). */
-export const TODAY_HEAD = 'look:mb-[18px]';
-/** The head's one row: the title, then its actions; it never wraps but on a roadmap's phone. */
-export const TODAY_HEAD_ROW =
-  'look:relative look:flex look:flex-nowrap look:items-center look:gap-x-5 look:gap-y-3 look:phone:gap-2';
-/** The title and what sits beside it (a date, the arrows); the h1 smaller and on one line on a phone. */
-export const TODAY_TITLE =
-  'look:mr-auto look:flex look:min-w-0 look:flex-[1_1_auto] look:flex-wrap look:items-baseline look:gap-x-3.5 look:gap-y-2 look:phone:flex-nowrap look:phone:items-center look:phone:gap-1.5 look:[&_h1]:m-0 look:[&_h1]:text-[36px] look:[&_h1]:tracking-[-0.02em] look:phone:[&_h1]:text-[24px] look:phone:[&_h1]:whitespace-nowrap';
 /** A head's facts under the title, a dot between them (one to a line on a phone). Hook: `today-summary`. */
 export const TODAY_SUMMARY =
   "look:mx-0 look:mt-2.5 look:mb-0 look:flex look:flex-wrap look:items-center look:gap-2.5 look:text-[16px] look:text-ink-2 look:[&>span+span]:before:content-['_·_'] look:phone:[&>span]:block look:phone:[&>span+span]:before:content-none";
-
-/** A section's heading and its count or action, on the baseline. Hook: `agenda-head`. */
-export const AGENDA_HEAD =
-  'look:mb-1.5 look:flex look:items-baseline look:justify-between look:gap-3';
-export const AGENDA_HEADING =
-  'look:m-0 look:text-[28px] look:tracking-[-0.01em]';
 
 /** Today's workspace: the day; Home's goal that is on is tinted by `--row-tint`. */
 export const TODAY_WORKSPACE =

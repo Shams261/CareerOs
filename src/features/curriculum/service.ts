@@ -25,17 +25,6 @@ async function publishedBundle() {
   return { ...row, bundle: read.bundle };
 }
 
-/** What Settings shows: roadmap and problem counts, read in SQL so the bundle is not loaded. */
-export async function curriculumSummary() {
-  const rows = await db().$queryRaw<
-    { roadmaps: number; problems: number; publishedAt: Date }[]
-  >`SELECT jsonb_array_length(payload->'roadmaps')::int AS roadmaps,
-           jsonb_array_length(payload->'dsa'->'problems')::int AS problems,
-           "publishedAt"
-    FROM "CurriculumBundle" WHERE id = 'default'`;
-  return rows[0] ?? null;
-}
-
 /** A ready roadmap the owner can add (WI-159): the bundle's own words and its size. */
 export type ReadyRoadmap = {
   title: string;

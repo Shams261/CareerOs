@@ -1,18 +1,13 @@
 'use client';
 import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
+import { SwitchButton } from '@/components/ui/switch';
 import { DSA_FORM } from '@/components/ui/classes';
 import { reminderSwitchAction, revisionReminderAction } from './actions';
 
+// WI-165: every on/off is the one switch; it acts at once and says nothing when it worked.
 const TOGGLE = (on: boolean, label: string) => (
-  <Button
-    variant="secondary"
-    size="small"
-    aria-pressed={on}
-    aria-label={`${on ? 'Turn off' : 'Turn on'}: ${label}`}
-  >
-    {on ? 'Turn off' : 'Turn on'}
-  </Button>
+  <SwitchButton on={on} label={`${label} reminder`} />
 );
 
 /** Plan, Goal or Wrap on or off (WI-153), one button each. */
@@ -26,7 +21,7 @@ export function ReminderToggle({
   on: boolean;
 }) {
   return (
-    <ActionForm action={reminderSwitchAction} label={label} toast>
+    <ActionForm action={reminderSwitchAction} label={label} toast quiet>
       <input type="hidden" name="which" value={which} />
       <input type="hidden" name="on" value={on ? '0' : '1'} />
       {TOGGLE(on, label)}
@@ -37,7 +32,7 @@ export function ReminderToggle({
 /** The Revision reminder on or off (WI-153). It sends the switch only (WI-164). */
 export function RevisionToggle({ on }: { on: boolean }) {
   return (
-    <ActionForm action={revisionReminderAction} label="Revision" toast>
+    <ActionForm action={revisionReminderAction} label="Revision" toast quiet>
       <input type="hidden" name="toggle" value="1" />
       <input type="hidden" name="on" value={on ? '0' : '1'} />
       {TOGGLE(on, 'Revision')}

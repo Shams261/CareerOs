@@ -992,3 +992,26 @@ Persona, banned words, the never-read fields, the write classes and the model ar
 **Consequences.** A new tool is one registry entry and one handler, and the contract test fails until its words, Undo and area are stated. Rumi's trust rules that matter most (a cut answer, Undo, one run per question, no card claimed that does not exist, short text beside a card) hold whatever the model writes; the rest live in the prompt and are measured per merge by the eval, whose known fails are written in the handoff (#7 until merge C, #17 until merge B). The eval needs the owner's key and about 5 US cents a run. Answers saved before WI-162 keep their receipts and Undo through the older undo kinds. Voice is unchanged: Hinglish under the phone's recognizer is misheard (owner step 0), typing works.
 
 ---
+
+## ADR-043 — Settings as rows: a name, one fact and one control; one switch; quiet hours the owner sets
+
+**Status:** Accepted (2026-12-11, the owner's eight decisions on the Settings review; WI-164 for the bugs, WI-165 for the redraw). Amends ADR-035 and ADR-037 (the reminders the owner sees and sets) and ADR-042 (the owner's own reminder and its switch).
+
+**Context.** Three reviewers walked Settings on 2026-12-10 and 11 (`output/review-9/`, the two pages in `output/Silsila-Settings-Audit.pdf`). It was the one screen not redrawn: 4,063px at 1280x800 with two rows above the fold, on/off drawn six ways, an index that hid under the sticky header, a summary line repeating five rows, rows that explained instead of stating a value. Reminders told their rules and never what would ring; quiet hours decided what reached a phone and had no row; the "AI" row said "Off" while Rumi answered.
+
+**Decision.**
+
+- **One recipe.** A group is a small heading over one card; a row is a name, one fact and one control (`SettingsGroup`, `Row` in `src/components/settings-rows.tsx`). The title is in the header's band. The summary line, the More menu, the index and the "Make Silsila yours" card are gone; the Day print and Default curriculum rows left the page.
+- **One switch.** Every on/off is `role="switch"`, drawn by one base rule in `globals.css` for a tick box and a button alike (`SwitchButton`). A switch or a choice acts when pressed and says nothing when it worked (`ActionForm`'s `quiet`); a refusal is a toast. What is typed opens in a panel with Save, and the group says what was saved.
+- **The order is how often a thing is changed:** Reminders, Rumi, Areas, Look, Google Calendar, You, Data.
+- **Reminders say what rings.** The group's first row is what will still ring today (`ringsToday`, by the reminder job's own leads; a reminder that depends on the day says so). Each reminder is a row with its rule and its switch; a time that can be set is a link in the rule. Jobs' two reminders have their own switches, and each value is saved alone (`saveJobReminders`).
+- **Quiet hours are the owner's.** One row shows the two times and a panel changes them (`quietHoursAction`); they are the fields the job has always read (`StudyNudgeSetting.quietStart`, `quietEnd`). In them only the owner's own reminders reach a device.
+- **"Yours" off means nothing of the owner's own rings** (WI-164): the reminder waits in the bell, in-app only.
+- **A timezone change is shown before it is saved** (WI-164). Past days are still counted by the zone as it is now; freezing them by the zone then in force is not done.
+- **Rumi's rows say what each does:** "Monthly AI limit" (what stops Rumi) and "Quiz me" (what the old "AI" switch always was) are two rows; how Rumi speaks is a row of its own.
+
+**Consequences.**
+
+- No migration. The page is 2.9 screens at 1280x800 where it was 5.1, with every reminder above the fold.
+- `settingsSummary`, `reminderContext`, the index, the head and the setup card's section are deleted with their tests' cases; `setup/` stays for its own tests until WI-163. "Restore default curriculum" has no button (`restoreCurriculumAction` is kept, listed in `knip.json`); Roadmap and Practice add the ready roadmaps since WI-159.
+- A device list with per-device removal, a reminder language, delete-my-data and a privacy link were asked for by the review and are not built.
