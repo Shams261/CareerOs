@@ -457,7 +457,14 @@ export async function prepDoc(user: ScheduleUser, id: string) {
   return {
     ...row,
     doc: storedPrepDoc(row.content),
-    cited: row.sources as unknown as Source[],
+    // WI-168 (SEC-6): a stored source is drawn only with an https address, as it was collected.
+    cited: (row.sources as unknown as Source[]).filter((s) => {
+      try {
+        return new URL(s.url).protocol === 'https:';
+      } catch {
+        return false;
+      }
+    }),
   };
 }
 

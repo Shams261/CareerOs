@@ -64,9 +64,9 @@ function remember(id: string | null) {
 
 /**
  * The open phase's patterns (WI-155): one row each with its name, its count, Start (it becomes
- * the current study) and Mark done, on the row of the phase the pattern is worked in (WI-167).
- * No pattern opens by itself: only the one the owner opened, kept in the address. Open, a
- * pattern shows its problems, and Foundations its lessons.
+ * the current study) and Mark done, each acting on the pattern in this phase (WI-168). No
+ * pattern opens by itself: only the one the owner opened, kept in the address. Open, a pattern
+ * shows its problems, and Foundations its lessons.
  */
 export function PatternGroups({
   patterns,
@@ -163,16 +163,16 @@ export function PatternGroups({
 
 /**
  * Start (the current study, no timer) and Mark done, or Not done on a pattern marked done.
- * A pattern is one topic across the phases (WI-167, T1-8): Start and Mark done are on the row
- * of the phase it is worked in, so Start lands on the row pressed; its other rows keep the
- * slots empty. Done ✓ and Not done are on every row, as the mark is the pattern's.
+ * A pattern is one topic across the phases; both act on it in this row's phase (WI-168), so
+ * Start lands on the row pressed and Done ✓ is this phase's alone.
  */
 function PatternControls({ g }: { g: PatternView }) {
   // Fixed slots, so every row's count and buttons line up whether Start is there or not.
   const slots =
     'grid grid-cols-[64px_136px] items-center justify-items-end whitespace-nowrap gap-2 phone:flex phone:justify-start phone:pb-2.5 phone:pl-[38px]';
-  if (!g.complete && !g.here)
-    return <div className={cn(slots, 'phone:hidden')} aria-hidden="true" />;
+  const phase = g.phase ? (
+    <input type="hidden" name="phase" value={g.phase} />
+  ) : null;
   return (
     <div className={slots}>
       {g.complete || g.current ? (
@@ -180,6 +180,7 @@ function PatternControls({ g }: { g: PatternView }) {
       ) : (
         <ActionForm action={makeCurrentAction} label={`Start ${g.name}`} toast>
           <input type="hidden" name="id" value={g.id} />
+          {phase}
           <Button
             variant="secondary"
             size="small"
@@ -195,6 +196,7 @@ function PatternControls({ g }: { g: PatternView }) {
         toast
       >
         <input type="hidden" name="id" value={g.id} />
+        {phase}
         <input
           type="hidden"
           name="complete"

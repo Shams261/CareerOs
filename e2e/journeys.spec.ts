@@ -2407,3 +2407,21 @@ test('every page loads without a page error, a console error or a CSP violation'
   }
   expect(problems).toEqual([]);
 });
+
+test('a missing record answers 404, not the not-found page with 200', async ({
+  page,
+}) => {
+  // WI-168 (the final audit's T2-18): no loading boundary sits above a page that can be
+  // missing, so its notFound() decides the status before anything streams.
+  for (const path of [
+    '/jobs/no-such-application',
+    '/dsa/no-such-problem',
+    '/dsa/learn/no-such-lesson',
+    '/roadmap/no-such-roadmap',
+  ]) {
+    const response = await page.goto(path);
+    expect(response?.status(), path).toBe(404);
+  }
+  // A page that exists still answers 200.
+  expect((await page.goto('/today'))?.status()).toBe(200);
+});

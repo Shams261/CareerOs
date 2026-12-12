@@ -49,6 +49,7 @@ import type { ApplicationView } from '../page-data';
 import { buttonProps, linkProps } from '@/components/ui/button-class';
 import {
   EMPTY,
+  LABEL,
   MENU_ITEM,
   MUTED,
   PANEL_DANGER,
@@ -382,9 +383,8 @@ export function Interviews({ v }: { v: ApplicationView }) {
       {pastRounds.length > 0 && (
         <>
           {upcomingRounds.length > 0 && (
-            <h3 className="mx-0 mt-4 mb-1 text-[14px] font-semibold text-ink-2">
-              Earlier
-            </h3>
+            // A group inside the section: the scale's label (WI-168, UX-8).
+            <h3 className={cn('mx-0 mt-4 mb-1', LABEL)}>Earlier</h3>
           )}
           <ul className={PLAIN_LIST} aria-label="Earlier interviews">
             {pastRounds.map((r) => {

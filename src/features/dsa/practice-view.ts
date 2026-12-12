@@ -1,5 +1,6 @@
 import { PHASES, PHASE_LABEL, type Phase } from './manifest';
 import { ladderState, revisionWord, type LadderProblem } from './domain';
+import { isMarked } from './workspace';
 
 /**
  * Practice's page as a view model (WI-155). Pure: the page gives it the workspace of the open
@@ -90,16 +91,15 @@ export type PatternView = {
   rows: ProblemRowView[];
   /** The current study's pattern in the phase the banner shows: its name is bold. */
   current: boolean;
-  /** Marked done by the owner: "Done ✓", quieter, Not done to undo. */
+  /** Marked done by the owner in this phase (WI-168): "Done ✓", quieter, Not done to undo. */
   complete: boolean;
   /** A real pattern (not the problems outside a phase): Start and Mark done can apply to it. */
   workable: boolean;
   /**
-   * This row is the phase the pattern is worked in (WI-167, T1-8): Start and Mark done are
-   * offered here only, so Start lands on the row pressed. A pattern is one topic across the
-   * phases and the owner's marks name the topic, so a second row of it has no buttons of its own.
+   * The phase of this row (WI-168): Start and Mark done act on the pattern in it, on every
+   * phase's row. Null in a workspace without phases.
    */
-  here: boolean;
+  phase: Phase | null;
 };
 
 export function practiceView<R>(input: {
@@ -114,12 +114,7 @@ export function practiceView<R>(input: {
    * Absent, every row of the pattern does.
    */
   currentPhase?: Phase | null;
-  /**
-   * The phase each pattern is worked in (`patternPhases`): Start and Mark done only on that
-   * row. Absent, every row offers them.
-   */
-  homes?: ReadonlyMap<string, Phase | null | undefined>;
-  /** The patterns the owner marked complete. */
+  /** The patterns the owner marked done, by `markKey` (WI-168). */
   completed: ReadonlySet<string>;
   /** A problem as the grid shows it. */
   rowOf: (p: R) => ProblemRowView;
@@ -158,9 +153,9 @@ export function practiceView<R>(input: {
       current:
         g.topic.id === input.currentTopicId &&
         (input.currentPhase === undefined || input.currentPhase === input.open),
-      complete: input.completed.has(g.topic.id),
+      complete: isMarked(input.completed, g.topic.id, input.open),
       workable: g.workable ?? true,
-      here: !input.homes || input.homes.get(g.topic.id) === input.open,
+      phase: input.open,
     };
   });
   // Only the pattern the owner opened is open; none opens by itself.

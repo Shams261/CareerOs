@@ -13,7 +13,8 @@ import {
   resolutionText,
 } from '@/features/schedule/row';
 import type { TodayView } from '../page-data';
-import { FORM_MESSAGE, MUTED } from '@/components/ui/classes';
+import { FORM_MESSAGE, LABEL, MUTED } from '@/components/ui/classes';
+import { cn } from '@/lib/utils';
 
 /**
  * Goals for the day that have no time and are not finished. Close the day decides the goals
@@ -27,9 +28,7 @@ function OpenGoals({ v }: { v: TodayView }) {
       className="mb-4 rounded-md border border-divider bg-surface-2 p-3"
       aria-label="Still open"
     >
-      <h3 className="m-0 mb-1 text-[0.72rem] font-bold tracking-[0.1em] text-meta uppercase">
-        Still open · {open.length}
-      </h3>
+      <h3 className={cn('m-0 mb-1', LABEL)}>Still open · {open.length}</h3>
       <ul className="m-0 flex list-none flex-col p-0">
         {open.map((g) => (
           <li
@@ -37,7 +36,7 @@ function OpenGoals({ v }: { v: TodayView }) {
             className="flex items-baseline justify-between gap-3 py-1"
           >
             <span className="min-w-0 [overflow-wrap:anywhere]">{g.title}</span>
-            <span className="flex-none text-[0.85rem] text-meta">
+            <span className="flex-none text-row-2 text-meta">
               {g.progress
                 ? `${g.progress.done} of ${g.progress.target}${g.unit ? ` ${g.unit}` : ''}`
                 : ''}
@@ -45,7 +44,7 @@ function OpenGoals({ v }: { v: TodayView }) {
           </li>
         ))}
       </ul>
-      <p className="m-0 mt-1 text-[0.85rem] text-meta">
+      <p className="m-0 mt-1 text-row-2 text-meta">
         They stay on this week’s list. Move one from its row if it is for
         another day.
       </p>
@@ -111,7 +110,7 @@ function DayLists({ v }: { v: TodayView }) {
     return <p className="m-0 mb-3 text-ink-2">Nothing was planned today.</p>;
   const list = (label: string, items: typeof rows) => (
     <section className="mb-3" aria-label={label}>
-      <h3 className="m-0 mb-1 text-[0.72rem] font-bold tracking-[0.1em] text-meta uppercase">
+      <h3 className={cn('m-0 mb-1', LABEL)}>
         {label} · {items.length}
       </h3>
       {items.length ? (
@@ -124,14 +123,12 @@ function DayLists({ v }: { v: TodayView }) {
               <span className="min-w-0 [overflow-wrap:anywhere]">
                 {r.title}
               </span>
-              <span className="flex-none text-[0.85rem] text-meta">
-                {r.note}
-              </span>
+              <span className="flex-none text-row-2 text-meta">{r.note}</span>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="m-0 text-[0.92rem] text-meta">Nothing yet.</p>
+        <p className="m-0 text-row-2 text-meta">Nothing yet.</p>
       )}
     </section>
   );

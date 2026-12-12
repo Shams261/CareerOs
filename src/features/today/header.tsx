@@ -72,7 +72,7 @@ export function TodayHeader({
           className={
             isToday
               ? 'sr-only'
-              : 'm-0 ml-2 text-[0.95rem] font-semibold leading-none text-meta phone:hidden'
+              : 'm-0 ml-2 text-row font-semibold leading-none text-meta phone:hidden'
           }
         >
           {isToday ? 'Today' : day < today ? 'Past day' : 'Upcoming day'}

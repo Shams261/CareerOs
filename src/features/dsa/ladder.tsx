@@ -38,7 +38,7 @@ export function RevisionTable({
         Revisions
       </h2>
       {!ladder.steps.length ? (
-        <p className="m-0 text-[0.95rem] text-ink-2">
+        <p className="m-0 text-row-2 text-ink-2">
           {attempted
             ? 'Revision dates start with your next answer.'
             : 'Revision dates start when you solve it.'}
@@ -51,7 +51,7 @@ export function RevisionTable({
                 <b className="font-semibold text-ink">Revision {s.n}</b>
                 <span
                   className={cn(
-                    'text-[0.95rem] whitespace-nowrap tabular-nums',
+                    'text-row-2 whitespace-nowrap tabular-nums',
                     s.due ? 'font-semibold text-warning-text' : 'text-ink-2',
                   )}
                 >
@@ -73,7 +73,7 @@ export function RevisionTable({
                     key={String(s.done)}
                     name="status"
                     defaultValue={s.done ? 'done' : 'open'}
-                    className="m-0 h-10 min-h-10 w-auto rounded-md px-2 py-0 text-[0.9rem]"
+                    className="m-0 h-10 min-h-10 w-auto rounded-md px-2 py-0 text-row-2"
                     onChange={(e) => e.currentTarget.form?.requestSubmit()}
                   >
                     {/* The app's word (WI-167, UX-11); ADR-038's states are Completed and

@@ -34,9 +34,9 @@ import { cn } from '@/lib/utils';
 const CARD =
   'relative grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-4 rounded-lg border border-border bg-surface px-4 py-3 [box-shadow:var(--shadow-sm)] hover:border-primary phone:grid-cols-[2.25rem_minmax(0,1fr)] phone:gap-x-3 phone:px-3';
 const TILE =
-  'grid size-10 place-items-center self-start rounded-md bg-surface-2 font-display text-[1.2rem] font-semibold text-ink-2 ring-1 ring-border phone:size-9';
+  'grid size-10 place-items-center self-start rounded-md bg-surface-2 font-display text-card-title font-semibold text-ink-2 ring-1 ring-border phone:size-9';
 const NAME =
-  "text-[16px] font-semibold text-ink no-underline [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-lg after:content-[''] focus-visible:outline-none focus-visible:after:[outline:2px_solid_var(--focus-ring)]";
+  "text-row font-semibold text-ink no-underline [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-lg after:content-[''] focus-visible:outline-none focus-visible:after:[outline:2px_solid_var(--focus-ring)]";
 const ACTION =
   'relative z-[1] min-w-[8.5rem] justify-center phone:col-start-2 phone:mt-2 phone:min-h-11 phone:justify-self-start';
 

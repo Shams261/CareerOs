@@ -66,13 +66,15 @@ const SIDEBAR_HEAD =
 /**
  * The page: centred, 1280px at most. Room under the last row for Rumi's round button (WI-062),
  * and on a wider screen a gutter on the button's side so it never sits on a row's chevron
- * (WI-141); Home's day takes the gutter's room (its right column ends far above the button).
+ * (WI-141). The gutter follows the owner's saved choice too (`data-gutter`), so it stays on the
+ * pages that draw no button (Rumi, Focus), and Home's day keeps inside it: the streak, the bell
+ * and every page's right edge are one line (WI-168, the final audit's UX-9).
  */
 const CONTENT =
-  'col-[2] row-[2] mx-auto my-0 w-full max-w-(--content-max) min-w-0 px-12 pt-5 pb-9 min-[701px]:max-[1101px]:p-[25px] phone:px-[18px] phone:pt-[22px] phone:pb-[88px] min-[701px]:[[data-ui~=shell]:has([data-rumi=button])_&]:pb-[104px] phone:[[data-ui~=shell]:has([data-rumi=button])_&]:pb-[calc(148px+env(safe-area-inset-bottom))] min-[701px]:[[data-ui~=shell]:has([data-rumi=button][data-side=right])_&]:pr-24 min-[701px]:[[data-ui~=shell]:has([data-rumi=button][data-side=right])_&:has([data-home-day])]:pr-12';
+  'col-[2] row-[2] mx-auto my-0 w-full max-w-(--content-max) min-w-0 px-12 pt-5 pb-9 min-[701px]:max-[1101px]:p-[25px] phone:px-[18px] phone:pt-[22px] phone:pb-[88px] min-[701px]:[[data-ui~=shell]:has([data-rumi=button])_&]:pb-[104px] phone:[[data-ui~=shell]:has([data-rumi=button])_&]:pb-[calc(148px+env(safe-area-inset-bottom))] min-[701px]:[[data-ui~=shell]:has([data-rumi=button][data-side=right])_&]:pr-24 min-[701px]:[[data-ui~=shell][data-gutter=right]_&]:pr-24';
 /** The header's side room follows the page's, with the same gutter, so the bell never moves (2026-12-05). */
 const APP_BAR_IN =
-  'mx-auto flex h-14 w-full max-w-(--content-max) items-center justify-end gap-2 px-12 phone:h-16 phone:px-0 min-[701px]:[[data-ui~=shell]:has([data-rumi=button][data-side=right])_&]:pr-24';
+  'mx-auto flex h-14 w-full max-w-(--content-max) items-center justify-end gap-2 px-12 phone:h-16 phone:px-0 min-[701px]:[[data-ui~=shell]:has([data-rumi=button][data-side=right])_&]:pr-24 min-[701px]:[[data-ui~=shell][data-gutter=right]_&]:pr-24';
 export default async function RootLayout({
   children,
 }: {
@@ -120,7 +122,16 @@ export default async function RootLayout({
         <Suspense fallback={null}>
           <NavigationProgress />
         </Suspense>
-        <div className={SHELL} data-ui="shell">
+        <div
+          className={SHELL}
+          data-ui="shell"
+          // Rumi's button is on the right on the pages that draw it: every page keeps its gutter.
+          data-gutter={
+            aiConfig() && rumiButton.shown && rumiButton.side === 'right'
+              ? 'right'
+              : undefined
+          }
+        >
           <aside className={SIDEBAR} aria-label="Workspace">
             <div className={SIDEBAR_HEAD}>
               <Link

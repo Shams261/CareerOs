@@ -339,7 +339,10 @@ describe.skipIf(!url)('DSA PostgreSQL integrity', () => {
     expect(
       await prisma.patternCompletion.count({ where: { userId: user.id } }),
     ).toBe(1);
-    expect((await dsaSnapshot(user)).completed).toEqual(new Set([topicId]));
+    // WI-168: a mark names the pattern in a phase; with none named, Essentials.
+    expect((await dsaSnapshot(user)).completed).toEqual(
+      new Set([`${topicId}:ESSENTIALS`]),
+    );
     expect(
       (await exportOwnerData(user.id)).dsa.patternCompletions.map(
         (c) => c.topicId,

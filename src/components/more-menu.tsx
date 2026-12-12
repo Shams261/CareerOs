@@ -26,12 +26,16 @@ const LIST_INSIDE =
  * The list lines up with the button's right edge, and with its left edge when that would push
  * it off the screen, as on a phone where the button wraps to the start of its row (WI-146).
  * It opens above the button when the card or the screen would cut it off below.
+ * With `room` (WI-168, the final audit's T2-19) it always opens below and the row it sits in
+ * (the nearest `[data-menu-room]`) makes room for it, so the open list covers no other row's
+ * buttons: a list over a neighbour's Start left it a target under 24px.
  */
 export function MoreMenu({
   label,
   children,
   className,
   icon,
+  room = false,
 }: {
   /** The button's accessible name, e.g. "More for Consistent hashing". */
   label: string;
@@ -40,6 +44,8 @@ export function MoreMenu({
   className?: string;
   /** The button's icon: "⋯" unless a caller gives its own (a split button's caret, WI-159). */
   icon?: ReactNode;
+  /** The row (`[data-menu-room]`) grows under the open list instead of the list covering the next. */
+  room?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const id = useId();
@@ -66,8 +72,23 @@ export function MoreMenu({
           ? 8 - left
           : 0,
     );
-    setUp(opensUp(button.current, list.current));
-  }, [open]);
+    if (!room) {
+      setUp(opensUp(button.current, list.current));
+      return;
+    }
+    setUp(false);
+    const row = box.current?.closest<HTMLElement>('[data-menu-room]');
+    if (!row) return;
+    // The row's own padding under its words, the list's 6px gap, the list.
+    const below = row.getBoundingClientRect().bottom;
+    const listBottom = button.current.getBoundingClientRect().bottom + 6;
+    const pad = parseFloat(getComputedStyle(row).paddingBottom) || 0;
+    const need = listBottom + list.current.offsetHeight + pad - below;
+    if (need > 0) row.style.paddingBottom = `${pad + need}px`;
+    return () => {
+      row.style.paddingBottom = '';
+    };
+  }, [open, room]);
   useEffect(() => {
     if (!open) return;
     // A row near the foot of the screen (a phone's bar sits there): bring the whole list in.

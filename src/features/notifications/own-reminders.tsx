@@ -32,10 +32,10 @@ export function OwnReminders({
           >
             <BellRing size={16} aria-hidden="true" className="text-meta" />
             <div className="min-w-0">
-              <p className="m-0 font-semibold [overflow-wrap:anywhere]">
+              <p className="m-0 text-row font-semibold [overflow-wrap:anywhere]">
                 {r.words}
               </p>
-              <p className="m-0 text-[0.85rem] text-meta">{r.when}</p>
+              <p className="m-0 text-row-2 text-meta">{r.when}</p>
             </div>
             <ActionForm
               action={removeReminderAction}

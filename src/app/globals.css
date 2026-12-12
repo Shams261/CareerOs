@@ -75,6 +75,45 @@
 }
 
 /*
+ * The type scale (WI-168, the final audit's UX-4): one size per role, each with its line height,
+ * as `text-<role>` (`text-row`, `text-card-title`). A `leading-*` class on the element still wins.
+ * The page title is `PAGE_TITLE` (bar-title.ts); the roles' weights and tracking are the shared
+ * constants in `src/components/ui/classes.ts` (`STATEMENT`, `CARD_TITLE`, `SECTION_HEADING`,
+ * `ROW_TITLE`, `ROW_META`, `LABEL`). Two roles step down on a phone (below, in the base layer).
+ * The names are listed for Tailwind Merge in `src/lib/utils.ts` (`TEXT_SIZES`), so a size never
+ * replaces a colour; `tests/type-scale.test.ts` keeps the two lists equal.
+ */
+@theme {
+  /* A card's one big sentence (Home's day line, Progress's streak). 20 on a phone. */
+  --text-statement: 24px;
+  --text-statement--line-height: 1.25;
+  /* A card's title. 17 on a phone. */
+  --text-card-title: 18px;
+  --text-card-title--line-height: 1.35;
+  /* A section's heading over its teal rule. */
+  --text-section: 17px;
+  --text-section--line-height: 1.3;
+  /* A row's title. */
+  --text-row: 15px;
+  --text-row--line-height: 1.4;
+  /* A row's second line. */
+  --text-row-2: 14px;
+  --text-row-2--line-height: 1.45;
+  /* A label over a heading: spaced capitals. */
+  --text-label: 11.5px;
+  --text-label--line-height: 1.4;
+  /* Running text. */
+  --text-body: 15px;
+  --text-body--line-height: 1.55;
+  /* Meta: a count, a date, a fact beside a heading. */
+  --text-small: 13px;
+  --text-small--line-height: 1.5;
+  /* A pill or a tag. */
+  --text-pill: 12px;
+  --text-pill--line-height: 1.4;
+}
+
+/*
  * The element defaults (WI-137 final step): what every page's html, body, headings, links and
  * form controls look like before a class says otherwise. Tailwind's base layer, after its
  * preflight, so a utility on an element still wins.
@@ -158,6 +197,11 @@
   @media (max-width: 700px) {
     h1 {
       font-size: 30px;
+    }
+    /* The type scale's two roles that step down on a phone (WI-168). */
+    :root {
+      --text-statement: 20px;
+      --text-card-title: 17px;
     }
   }
   fieldset {

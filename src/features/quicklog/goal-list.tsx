@@ -10,6 +10,7 @@ import type { WeekGoalView } from '@/features/week/page-data';
 import { weekGoalAction } from '@/features/week/actions';
 import { FinishGoal, MoveGoal, ScheduleGoal, StartGoal } from './goal-controls';
 import { buttonProps, linkProps } from '@/components/ui/button-class';
+import { ROW_META, ROW_TITLE } from '@/components/ui/classes';
 
 /** Where a goal stands on the days of its week, in a few words. */
 function goalWhen(g: WeekGoalView, today: string, zone: string) {
@@ -82,7 +83,8 @@ export function WeekGoalList({
             <div className="min-w-0">
               <p
                 className={cn(
-                  'm-0 font-semibold [overflow-wrap:anywhere]',
+                  'm-0 [overflow-wrap:anywhere]',
+                  ROW_TITLE,
                   g.done && 'font-medium text-meta',
                 )}
               >
@@ -95,13 +97,11 @@ export function WeekGoalList({
                 )}
                 {g.done && <span className="sr-only"> (done)</span>}
               </p>
-              <p className="m-0 text-[0.85rem] text-meta">
-                {facts.join(' · ')}
-              </p>
+              <p className={cn('m-0', ROW_META)}>{facts.join(' · ')}</p>
               {!g.done && mode !== 'past' && (
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   {mode === 'home' && scheduled ? (
-                    <span className="text-[0.85rem] font-medium text-primary">
+                    <span className="text-small font-medium text-primary">
                       Scheduled today
                     </span>
                   ) : (

@@ -60,6 +60,7 @@ import { DSA_ROADMAP_KEY } from '@/lib/item-href';
 import { LastWeek } from '@/features/week/carry';
 import { buttonProps } from '@/components/ui/button-class';
 import {
+  CARD_TITLE,
   CATEGORY_ICON,
   FORM_MESSAGE,
   MUTED,
@@ -272,7 +273,7 @@ export default async function Calendar({
             <ChevronLeft size={16} aria-hidden="true" />
           </Link>
           {/* The arrows sit around what they change, as on Home. */}
-          <span className="min-w-[8.6rem] px-1.5 text-center text-[1.02rem] whitespace-nowrap text-ink-2">
+          <span className="min-w-[8.6rem] px-1.5 text-center text-body whitespace-nowrap text-ink-2">
             {weekRange(days)}
           </span>
           <Link
@@ -311,11 +312,12 @@ export default async function Calendar({
       {/* One card is the week (2026-12-05): what is left, the one way to add, and every goal
           once under its day. */}
       <section
-        className="mb-4 rounded-xl border border-border bg-surface"
+        // The app's card (WI-168, UX-10): its radius and its shadow.
+        className="mb-4 rounded-lg border border-border bg-surface [box-shadow:var(--shadow-sm)]"
         aria-labelledby="week-goals-heading"
       >
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 pt-4 phone:px-4">
-          <h2 id="week-goals-heading" className="m-0 text-[1.35rem]">
+          <h2 id="week-goals-heading" className={cn('m-0', CARD_TITLE)}>
             <span className="sr-only">
               {thisWeekShown ? 'This week’s goals' : 'The week’s goals'}:{' '}
             </span>
@@ -328,7 +330,7 @@ export default async function Calendar({
                 : 'No goals chosen yet'}
           </h2>
           {shown.total > 0 && (
-            <p className="m-0 text-[0.9rem] text-meta">
+            <p className="m-0 text-row-2 text-meta tabular-nums">
               {shown.done} of {shown.total} done
               {fact.left > 0 && fact.daysLeft > 0
                 ? ` · ${plural(fact.daysLeft, 'day')} left`
@@ -393,7 +395,7 @@ export default async function Calendar({
           </div>
         )}
         {/* Routines, one quiet line: they repeat every week by themselves. */}
-        <p className="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-1 border-t border-divider px-5 py-3 text-[0.88rem] text-meta phone:px-4">
+        <p className="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-1 border-t border-divider px-5 py-3 text-small text-meta phone:px-4">
           <span className="font-semibold text-ink-2">Every week</span>
           {routines.length ? (
             <span className="min-w-0 [overflow-wrap:anywhere]">
@@ -415,10 +417,7 @@ export default async function Calendar({
           )}
           <PanelButton
             panel="routines"
-            {...buttonProps(
-              { variant: 'link' },
-              'text-[0.88rem] font-semibold',
-            )}
+            {...buttonProps({ variant: 'link' })}
             data-shortcut="routines"
           >
             {routines.length ? 'Edit routines' : 'Add a routine'}

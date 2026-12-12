@@ -45,14 +45,14 @@ export function TargetLine({
       className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-divider pb-3"
       aria-label="Your target"
     >
-      <span className="text-[0.72rem] font-bold tracking-[0.1em] text-meta uppercase">
+      <span className="text-label font-bold tracking-[0.1em] text-meta uppercase">
         Target
       </span>
-      <span className="min-w-0 font-display text-[1.35rem] leading-tight [overflow-wrap:anywhere]">
+      <span className="min-w-0 font-display text-card-title leading-tight [overflow-wrap:anywhere]">
         {lead ? lead.title : 'None yet'}
       </span>
       {lead && (
-        <span className="text-[0.9rem] text-ink-2">
+        <span className="text-row-2 text-ink-2">
           <b className="text-ink">{targetLabel(day(lead), today)}</b>
           {day(lead) && <span> · {longDate(day(lead)!)}</span>}
         </span>
@@ -62,7 +62,7 @@ export function TargetLine({
         focus={lead ? `goal-${lead.id}` : undefined}
         {...buttonProps(
           { variant: 'link' },
-          'ml-auto text-[0.9rem] font-semibold',
+          'ml-auto text-small font-semibold',
         )}
       >
         {lead ? 'Edit' : 'Set a target'}

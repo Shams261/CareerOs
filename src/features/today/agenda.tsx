@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import Link from 'next/link';
 import { FinishGoal } from '@/features/quicklog/goal-controls';
-import { ArrowRight, Briefcase, ChevronRight } from 'lucide-react';
+import { ArrowRight, Briefcase, Check, ChevronRight } from 'lucide-react';
 import { formatInTimeZone } from 'date-fns-tz';
 import { Disclosure } from '@/components/disclosure';
 import { ActionForm } from '@/components/action-form';
@@ -46,6 +46,7 @@ import { PanelButton, SidePanel } from './panels';
 import { DetailTabs } from './detail-tabs';
 import { buttonProps, linkProps } from '@/components/ui/button-class';
 import {
+  CARD_TITLE,
   CATEGORY_ICON,
   EMPTY,
   MUTED,
@@ -143,7 +144,8 @@ export function Agenda(props: Props) {
     ).length;
   return (
     <section
-      className="min-w-0 overflow-hidden rounded-xl border border-border bg-surface [grid-area:agenda]"
+      // The app's card (WI-168, UX-10): its radius and its shadow.
+      className="min-w-0 overflow-hidden rounded-lg border border-border bg-surface [box-shadow:var(--shadow-sm)] [grid-area:agenda]"
       aria-labelledby="agenda-heading"
     >
       {/* One card is the whole day (2026-12-04): the heading with its count, the goal that is
@@ -151,11 +153,11 @@ export function Agenda(props: Props) {
       <div className="flex items-baseline justify-between gap-3 px-5 pt-5 pb-4 phone:px-4 phone:pt-4 phone:pb-3">
         <h2
           id="agenda-heading"
-          className="m-0 text-[1.4rem] whitespace-nowrap phone:text-[1.05rem]"
+          className={cn('m-0 whitespace-nowrap', CARD_TITLE)}
         >
           {isToday ? "Today's goals" : "This day's goals"}
         </h2>
-        <span className="flex items-baseline gap-2 text-[0.95rem] whitespace-nowrap text-meta phone:gap-1.5 phone:text-[0.8rem]">
+        <span className="flex items-baseline gap-2 text-row-2 whitespace-nowrap text-meta tabular-nums phone:gap-1.5">
           {props.count}
           {props.count && props.review && <span aria-hidden="true">·</span>}
           {props.review}
@@ -441,7 +443,7 @@ function BlockRow({
                     value="complete"
                     aria-label={`Done: ${title}`}
                   >
-                    Done
+                    <Check size={14} aria-hidden="true" /> Done
                   </button>
                 </ActionForm>
                 <PanelButton

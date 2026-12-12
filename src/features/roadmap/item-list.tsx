@@ -1134,7 +1134,7 @@ function Ladder({
                   key={String(s.done)}
                   name="status"
                   defaultValue={s.done ? 'done' : 'open'}
-                  className="m-0 h-10 min-h-10 w-auto rounded-md px-2 py-0 text-[0.9rem] pointer-coarse:h-11 pointer-coarse:min-h-11"
+                  className="m-0 h-10 min-h-10 w-auto rounded-md px-2 py-0 text-row-2 pointer-coarse:h-11 pointer-coarse:min-h-11"
                   onChange={(e) => e.currentTarget.form?.requestSubmit()}
                 >
                   <option value="open">Not completed</option>

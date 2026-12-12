@@ -63,9 +63,10 @@ const SIDE = cn(
 // A settled row has little to offer: its status, menu and Details share one line.
 const SIDE_SETTLED =
   "min-[861px]:grid-cols-[auto_auto_auto] min-[861px]:[grid-template-areas:'status_actions_details']";
-// Compact: one wrapping line at the row's end; on a phone under the words, from their edge.
+// Compact: one wrapping line at the row's end. On a phone (WI-168, UX-14) the time and the
+// title are one line and the actions one line under both, from the row's start.
 const SIDE_COMPACT =
-  'flex flex-wrap justify-end gap-x-2 min-[701px]:max-[861px]:col-start-3 phone:col-start-2 phone:mt-1 phone:gap-x-2.5';
+  'flex flex-wrap justify-end gap-x-2 min-[701px]:max-[861px]:col-start-3 phone:col-span-2 phone:col-start-1 phone:mt-1 phone:items-center phone:justify-start phone:gap-x-2.5';
 
 const STATUS =
   'relative inline-flex items-center gap-2 text-right text-[16px] font-medium text-ink-2 [grid-area:status] min-[861px]:max-[1100px]:whitespace-normal [:where(&_svg)]:shrink-0';
@@ -94,7 +95,8 @@ export const ROW_ACTIONS = cn(
   '[:where(&_[data-ui~=actions])]:contents [:where(&_form)]:contents [:where(&_form>fieldset)]:contents',
   '[:where(&_[data-ui~=link-button])]:min-h-7 [:where(&_[data-ui~=link-button])]:text-[15px] [:where(&_[data-ui~=link-button])]:font-medium [:where(&_[data-ui~=link-button])]:text-ink-2 [:where(&_[data-ui~=link-button])]:no-underline',
   '[:where(&_[data-ui~=link-button]:hover)]:text-primary [:where(&_[data-ui~=link-button]:hover)]:underline',
-  '[:where(&_[data-ui~=button])]:min-h-[30px] [:where(&_[data-ui~=button])]:px-2.5 [:where(&_[data-ui~=button])]:py-[3px] [:where(&_[data-ui~=button])]:text-[13px]',
+  // A row's buttons keep the small look (WI-168, UX-7): one Done, 36px, the same on every row.
+  '[:where(&_[data-ui~=button])]:text-[13px]',
   '[:where(&_[data-ui~=form-message])]:mx-0 [:where(&_[data-ui~=form-message])]:mt-0.5 [:where(&_[data-ui~=form-message])]:mb-0 [:where(&_[data-ui~=form-message])]:basis-full [:where(&_[data-ui~=form-message])]:text-right',
   '[:where(&_[data-ui~=form-success])]:mx-0 [:where(&_[data-ui~=form-success])]:mt-0.5 [:where(&_[data-ui~=form-success])]:mb-0 [:where(&_[data-ui~=form-success])]:basis-full [:where(&_[data-ui~=form-success])]:text-right',
 );
@@ -108,8 +110,9 @@ export function groupLabel({
   compact = false,
 }: { now?: boolean; compact?: boolean } = {}) {
   return cn(
-    "mx-0 mt-4 mb-0.5 flex items-center gap-3 text-[13px] font-bold tracking-[0.1em] text-meta uppercase after:h-px after:flex-1 after:bg-border after:content-['']",
-    compact && 'mt-3 mb-0 text-[11px]',
+    // The scale's label (WI-168, UX-4): 11.5px spaced capitals, on Jobs as on Home.
+    "mx-0 mt-4 mb-0.5 flex items-center gap-3 text-label font-bold tracking-[0.1em] text-meta uppercase after:h-px after:flex-1 after:bg-border after:content-['']",
+    compact && 'mt-3 mb-0',
     now && 'text-primary after:h-0.5 after:bg-primary',
   );
 }
@@ -227,7 +230,8 @@ export function BlockRowShell({
           data-part="title"
           className={cn(
             TITLE,
-            compact ? 'text-[16px]' : 'text-[19px]',
+            // A compact row's title is the scale's row title (WI-168): 15px.
+            compact ? 'text-row' : 'text-[19px]',
             active
               ? '[:where(&_[data-ui~=category-icon])]:text-primary'
               : '[:where(&_[data-ui~=category-icon])]:text-ink-2',
@@ -263,6 +267,8 @@ export function BlockRowShell({
             className={cn(
               STATUS,
               STATUS_TONE[statusTone ?? resolution],
+              // A status with no words is a lone dot on a phone's line of actions (UX-14).
+              compact && !status && 'phone:hidden',
               justDone &&
                 'motion-safe:[:where(&_svg)]:animate-[silsila-pop_600ms_var(--motion-easing)_both]',
             )}

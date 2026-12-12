@@ -209,7 +209,7 @@ export default async function RoadmapPage({
                 panel="due"
                 {...buttonProps(
                   { variant: 'link' },
-                  'text-[0.92rem] font-semibold',
+                  'text-small font-semibold',
                 )}
                 data-ui="roadmap-due"
               >

@@ -10,7 +10,7 @@ import { KIND_LIST } from '@/features/schedule/kinds';
 const LENGTHS = [15, 25, 45, 60] as const;
 /** A chip that is a native radio: its look follows `:checked`, so a restored draft shows it. */
 const CHIP =
-  'm-0 flex min-h-10 cursor-pointer items-center rounded-pill border border-border bg-surface px-3.5 text-[0.92rem] font-medium text-ink-2 has-[:checked]:border-primary has-[:checked]:bg-primary-soft has-[:checked]:text-primary has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary';
+  'm-0 flex min-h-10 cursor-pointer items-center rounded-pill border border-border bg-surface px-3.5 text-small font-medium text-ink-2 has-[:checked]:border-primary has-[:checked]:bg-primary-soft has-[:checked]:text-primary has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary';
 
 /**
  * "Add a goal" (WI-152, ADR-036). A title is enough: no target, no roadmap, no kind, no
@@ -78,9 +78,7 @@ export function AddGoalForm({
           <TimeField name="startLocal" required={past} />
         </label>
         <fieldset className="m-0 flex flex-wrap gap-2 border-0 p-0">
-          <legend className="mb-1.5 p-0 text-[0.9rem] text-ink-2">
-            Length
-          </legend>
+          <legend className="mb-1.5 p-0 text-small text-ink-2">Length</legend>
           {LENGTHS.map((m) => (
             <label key={m} className={CHIP}>
               <input

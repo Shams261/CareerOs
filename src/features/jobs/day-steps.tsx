@@ -32,9 +32,10 @@ export function JobSteps({
           >
             <Briefcase size={16} aria-hidden="true" className="text-meta" />
             <div className="min-w-0">
-              <p className="m-0 font-semibold [overflow-wrap:anywhere]">
+              {/* The scale's row title (WI-168, UX-4): 15px, as every row's. */}
+              <p className="m-0 text-row font-semibold [overflow-wrap:anywhere]">
                 <Link
-                  {...linkProps('text-ink')}
+                  {...linkProps('text-row text-ink')}
                   href={`/jobs/${s.app.id}`}
                   prefetch={false}
                 >
@@ -42,13 +43,13 @@ export function JobSteps({
                 </Link>
               </p>
               {/* The company first, as on Jobs' cards; late and the offer as tags. */}
-              <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.85rem] text-meta">
+              <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-row-2 text-meta">
                 <span className="font-semibold text-ink-2">
                   {s.app.company}
                 </span>
                 {s.offer && <span>Offer · answer by {shortDate(s.date)}</span>}
                 {s.late > 0 && (
-                  <span className="rounded-pill bg-danger-soft px-2 py-px text-[12px] font-semibold text-danger">
+                  <span className="rounded-pill bg-danger-soft px-2 py-px text-pill font-semibold text-danger">
                     {plural(s.late, 'day')} late
                   </span>
                 )}

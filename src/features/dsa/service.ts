@@ -17,7 +17,11 @@ import { followPractice } from '@/features/roadmap/follow';
 import { fulfilFromAttemptIn } from '@/features/week/service';
 import type { Prisma } from '@/generated/prisma/client';
 import { UserError } from '@/lib/action-error';
-import { patternMeta } from './manifest';
+import { patternMeta, PHASES, type Phase } from './manifest';
+import { markKey } from './workspace';
+/** A phase from a form or a caller (WI-168): one of the three, else none. */
+const phaseOf = (raw: unknown): Phase | null =>
+  (PHASES as readonly unknown[]).includes(raw) ? (raw as Phase) : null;
 /** Whether a topic is one of the curriculum's patterns, which the manifest finds by name. */
 const curriculumPattern = (name: string) => !!patternMeta(name);
 async function ownedProblem(
@@ -66,21 +70,32 @@ export async function saveTopic(user: ScheduleUser, raw: unknown) {
     const topic = id
       ? await tx.dsaTopic.update({ where: { id }, data: fields })
       : await tx.dsaTopic.create({ data: fields });
+    // The form names no phase: the pattern's phase is where it is worked (WI-168).
     if (current)
       await tx.user.update({
         where: { id: user.id },
-        data: { currentDsaTopicId: topic.id },
+        data: { currentDsaTopicId: topic.id, currentDsaPhase: null },
       });
     else
       await tx.user.updateMany({
         where: { id: user.id, currentDsaTopicId: topic.id },
-        data: { currentDsaTopicId: null },
+        data: { currentDsaTopicId: null, currentDsaPhase: null },
       });
     return topic;
   });
 }
-/** One click from the Topics list; the same rule as the form's "Current topic" box. */
-export async function setCurrentTopic(user: ScheduleUser, topicId: string) {
+/**
+ * One click from the Topics list; the same rule as the form's "Current topic" box. Start on a
+ * pattern's row names its phase (WI-168): the current study is that pattern in that phase. No
+ * phase: the phase where the pattern is worked.
+ */
+export async function setCurrentTopic(
+  user: ScheduleUser,
+  topicId: string,
+  /** A phase's name, as a form sends it; anything else is none. */
+  phase: string | null = null,
+) {
+  const inPhase = phaseOf(phase);
   return locked(user.id, async (tx) => {
     const found = await tx.dsaTopic.findUnique({ where: { id: topicId } });
     if (!found) throw new Error('Topic not found.');
@@ -98,7 +113,7 @@ export async function setCurrentTopic(user: ScheduleUser, topicId: string) {
         : found;
     await tx.user.update({
       where: { id: user.id },
-      data: { currentDsaTopicId: topic.id },
+      data: { currentDsaTopicId: topic.id, currentDsaPhase: inPhase },
     });
     return topic;
   });
@@ -265,28 +280,30 @@ export async function saveProblemNotes(
   });
 }
 /**
- * A pattern marked complete, or Not done again (WI-155): the owner's mark on the pattern only.
+ * A pattern marked done, or Not done again (WI-155): the owner's mark on the pattern only.
  * It changes no problem, attempt or lesson; the topics are shared, so the mark is the owner's
- * own row.
+ * own row. Since WI-168 the mark names the phase of the row pressed (a workspace without
+ * phases keeps it under Essentials); the pattern's other phases keep theirs.
  */
 export async function setPatternComplete(
   user: ScheduleUser,
   topicId: string,
   complete: boolean,
+  /** A phase's name, as a form sends it; anything else is none. */
+  phase: string | null = null,
 ) {
+  const stored = phaseOf(phase) ?? 'ESSENTIALS';
   return locked(user.id, async (tx) => {
     const topic = await tx.dsaTopic.findUnique({ where: { id: topicId } });
     if (!topic) throw new Error('Topic not found.');
+    const key = { userId: user.id, topicId: topic.id, phase: stored };
     if (complete)
       await tx.patternCompletion.upsert({
-        where: { userId_topicId: { userId: user.id, topicId: topic.id } },
-        create: { userId: user.id, topicId: topic.id },
+        where: { userId_topicId_phase: key },
+        create: key,
         update: {},
       });
-    else
-      await tx.patternCompletion.deleteMany({
-        where: { userId: user.id, topicId: topic.id },
-      });
+    else await tx.patternCompletion.deleteMany({ where: key });
     return topic;
   });
 }
@@ -305,15 +322,17 @@ async function loadDsaSnapshot(user: ScheduleUser) {
     }),
     db().patternCompletion.findMany({
       where: { userId: user.id },
-      select: { topicId: true },
+      select: { topicId: true, phase: true },
     }),
   ]);
   return {
     problems,
     topics,
     currentTopic: current.currentDsaTopic,
-    /** The patterns the owner marked complete (WI-155). */
-    completed: new Set(completions.map((c) => c.topicId)),
+    /** The phase the owner pressed Start in (WI-168); null: where the pattern is worked. */
+    currentPhase: current.currentDsaTopic ? current.currentDsaPhase : null,
+    /** The patterns the owner marked done (WI-155), by pattern and phase (`markKey`, WI-168). */
+    completed: new Set(completions.map((c) => markKey(c.topicId, c.phase))),
   };
 }
 /** Cached for a few seconds per owner; every write drops it (see src/server/memo.ts). */

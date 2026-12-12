@@ -26,6 +26,7 @@ import {
   ATTENTION_MAIN,
   ATTENTION_ROW,
   ATTENTION_TITLE,
+  LABEL,
   PLAIN_LIST,
   ui,
 } from '@/components/ui/classes';
@@ -94,8 +95,8 @@ function AttentionRow({
   );
 }
 
-const HEAD =
-  'm-0 text-[0.72rem] font-bold tracking-[0.1em] text-meta uppercase';
+// The scale's label (WI-168, UX-4).
+const HEAD = cn('m-0', LABEL);
 
 /**
  * The bell's two lists (2026-12-04). Notifications first: unread ones are dark with a dot and
@@ -150,15 +151,15 @@ export function BellLists({
                         aria-hidden="true"
                         className="size-2 self-center rounded-full bg-primary"
                       />
-                      <span className="font-semibold text-ink [overflow-wrap:anywhere]">
+                      <span className="text-row font-semibold text-ink [overflow-wrap:anywhere]">
                         <span className="sr-only">Mark read: </span>
                         {n.title}
                       </span>
-                      <span className="text-[0.8rem] whitespace-nowrap text-meta">
+                      <span className="text-small whitespace-nowrap text-meta">
                         {n.when}
                       </span>
                       {n.body && (
-                        <span className="col-start-2 col-end-4 line-clamp-3 text-[0.88rem] text-ink-2 [overflow-wrap:anywhere]">
+                        <span className="col-start-2 col-end-4 line-clamp-3 text-row-2 text-ink-2 [overflow-wrap:anywhere]">
                           {n.body}
                         </span>
                       )}
@@ -169,7 +170,7 @@ export function BellLists({
             ))}
           </ul>
         ) : (
-          <p className="m-0 text-[0.92rem] text-meta">Nothing new.</p>
+          <p className="m-0 text-row-2 text-meta">Nothing new.</p>
         )}
       </section>
       <section aria-labelledby="bell-todo">
@@ -195,7 +196,7 @@ export function BellLists({
             ))}
           </ul>
         ) : (
-          <p className="m-0 text-[0.92rem] text-meta">Nothing waits for you.</p>
+          <p className="m-0 text-row-2 text-meta">Nothing waits for you.</p>
         )}
       </section>
     </>

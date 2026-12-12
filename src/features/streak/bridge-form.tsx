@@ -29,7 +29,7 @@ export function BridgeForm({
       className="flex flex-wrap items-end gap-2"
     >
       <div className="flex flex-col gap-1">
-        <label htmlFor={id} className="m-0 text-[0.9rem] text-ink-2">
+        <label htmlFor={id} className="m-0 text-row-2 text-ink-2">
           {question}
         </label>
         <select
@@ -38,7 +38,7 @@ export function BridgeForm({
           required
           value={reason}
           onChange={(e) => setReason(e.target.value)}
-          className="h-11 min-h-11 rounded-md px-2 text-[0.9rem]"
+          className="h-11 min-h-11 rounded-md px-2 text-body"
         >
           <option value="" disabled>
             Choose…
@@ -49,7 +49,7 @@ export function BridgeForm({
         </select>
       </div>
       {reason === 'Other' && (
-        <label className="m-0 flex flex-col gap-1 text-[0.9rem] text-ink-2">
+        <label className="m-0 flex flex-col gap-1 text-row-2 text-ink-2">
           In your words
           <input name="other" maxLength={200} required className="h-11" />
         </label>
@@ -64,7 +64,7 @@ export function BridgeForm({
           Bring it back · 1 point
         </Button>
         {waiting && (
-          <span id={why} className="text-[0.88rem] text-ink-2">
+          <span id={why} className="text-row-2 text-ink-2">
             {waiting}
           </span>
         )}

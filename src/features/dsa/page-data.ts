@@ -130,13 +130,16 @@ export const lessonRows = (
  * study's next lesson or problem. The Goal page's suggestion reads it.
  */
 export async function practiceNext(user: ScheduleUser, now = new Date()) {
-  const [{ problems, topics, currentTopic, completed }, curriculum] =
-    await Promise.all([dsaSnapshot(user), practiceLessons(user)]);
+  const [
+    { problems, topics, currentTopic, currentPhase, completed },
+    curriculum,
+  ] = await Promise.all([dsaSnapshot(user), practiceLessons(user)]);
   return nextAction({
     problems,
     topics,
     lessons: lessonRows(curriculum),
     currentTopicId: currentTopic?.id ?? null,
+    currentPhase,
     completed,
     day: dayKey(now, user.timezone),
   });

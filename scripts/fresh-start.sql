@@ -43,7 +43,7 @@ CREATE OR REPLACE FUNCTION pg_temp.is_test(name text) RETURNS boolean LANGUAGE s
   )
 $f$;
 
-UPDATE "User" SET "currentDsaTopicId" = NULL, "currentSubjectId" = NULL, "dayPrint" = NULL;
+UPDATE "User" SET "currentDsaTopicId" = NULL, "currentDsaPhase" = NULL, "currentSubjectId" = NULL, "dayPrint" = NULL;
 
 -- What the owner did.
 DELETE FROM "CalendarSyncConflict";

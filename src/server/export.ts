@@ -73,6 +73,8 @@ export async function exportOwnerData(userId: string, now = new Date()) {
         rumiAsksFirst: true,
         activeGoalId: true,
         currentDsaTopicId: true,
+        // WI-168: the phase of the pattern in study (null: where it is worked).
+        currentDsaPhase: true,
       },
     }),
     db().goal.findMany(own),

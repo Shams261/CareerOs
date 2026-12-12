@@ -7,10 +7,10 @@ import { WeekGoalList } from '@/features/quicklog/goal-list';
 import { PanelButton, SidePanel } from './panels';
 import type { TodayView } from './page-data';
 import { buttonProps, linkProps } from '@/components/ui/button-class';
-import { TODAY_RAIL } from '@/components/ui/classes';
+import { LABEL as SCALE_LABEL, TODAY_RAIL } from '@/components/ui/classes';
 
-const LABEL =
-  'm-0 text-[0.75rem] font-bold tracking-[0.1em] text-meta uppercase';
+// The scale's label (WI-168, UX-4): 11.5px spaced capitals.
+const LABEL = cn('m-0', SCALE_LABEL);
 const TILE_PHONE =
   'phone:rounded-lg phone:border phone:border-border phone:bg-surface-2 phone:p-3';
 const TILE_SIDE = `flex flex-col gap-1.5 border-b border-divider py-5 first:pt-0 last:border-b-0 phone:first:pt-3 phone:last:border-b ${TILE_PHONE}`;
@@ -57,7 +57,7 @@ export function WeekSide({ v }: { v: TodayView }) {
                 panel="week-goals"
                 {...buttonProps(
                   { variant: 'link' },
-                  'text-left text-[1.15rem] font-semibold text-ink no-underline',
+                  'text-left text-card-title font-semibold text-ink no-underline',
                 )}
               >
                 {all.done} of {plural(all.total, 'goal')}
@@ -72,7 +72,7 @@ export function WeekSide({ v }: { v: TodayView }) {
                     />
                   ))}
               </span>
-              <span className="text-[0.85rem] text-meta">
+              <span className="text-row-2 text-meta">
                 {all.total > all.done && weekNow.daysLeft > 0
                   ? `${plural(weekNow.daysLeft, 'day')} left`
                   : all.total > all.done
@@ -81,12 +81,10 @@ export function WeekSide({ v }: { v: TodayView }) {
               </span>
             </>
           ) : (
-            <span className="text-[0.92rem] text-ink-2">None chosen yet</span>
+            <span className="text-row-2 text-ink-2">None chosen yet</span>
           )}
           <Link
-            {...linkProps(
-              'inline-flex items-center gap-1 text-[0.9rem] font-semibold',
-            )}
+            {...linkProps('inline-flex items-center gap-1')}
             href="/calendar"
             prefetch={false}
           >
@@ -100,13 +98,13 @@ export function WeekSide({ v }: { v: TodayView }) {
             panel="goal"
             {...buttonProps(
               { variant: 'link' },
-              'text-left text-[1.15rem] font-semibold text-ink no-underline [overflow-wrap:anywhere]',
+              'text-left text-card-title font-semibold text-ink no-underline [overflow-wrap:anywhere]',
             )}
           >
             {nearestGoal ? nearestGoal.title : 'Set a target'}
           </PanelButton>
           {nearestGoal && target && (
-            <span className="text-[0.85rem] text-meta">
+            <span className="text-row-2 text-meta">
               {targetLabel(target, today)}
             </span>
           )}
@@ -117,7 +115,7 @@ export function WeekSide({ v }: { v: TodayView }) {
             panel="notes"
             {...buttonProps(
               { variant: 'link' },
-              'inline-flex items-center gap-1 text-left text-[0.95rem] font-semibold',
+              'inline-flex items-center gap-1 text-left text-row font-semibold',
             )}
           >
             {notes.length ? plural(notes.length, 'note') : 'Write a note'}

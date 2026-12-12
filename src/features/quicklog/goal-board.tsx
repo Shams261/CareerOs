@@ -15,10 +15,16 @@ import type { WeekGoalView } from '@/features/week/page-data';
 import { FinishGoal, StartGoal } from './goal-controls';
 import { moveGoalAction, scheduleGoalAction, startGoalAction } from './actions';
 import { buttonProps, linkProps } from '@/components/ui/button-class';
-import { MENU_ITEM, MENU_ITEM_DANGER } from '@/components/ui/classes';
+import {
+  LABEL,
+  MENU_ITEM,
+  MENU_ITEM_DANGER,
+  ROW_META,
+  ROW_TITLE,
+} from '@/components/ui/classes';
 
-const HEAD =
-  'm-0 px-5 pt-4 pb-1 text-[0.72rem] font-bold tracking-[0.1em] text-meta uppercase phone:px-4';
+// A day's group inside the week's card: the scale's label (WI-168, UX-8 keeps capitals here).
+const HEAD = cn('m-0 px-5 pt-4 pb-1 phone:px-4', LABEL);
 
 /**
  * The Goal page's one list (2026-12-05): the week's goals grouped by day, each once. A row has
@@ -70,7 +76,7 @@ export function GoalBoard<B>({
             {label(group)}
           </h3>
           {!group.rows.length && !(group.day && renderDay?.(group.day)) && (
-            <p className="m-0 px-5 pb-3 text-[0.92rem] text-meta phone:px-4">
+            <p className="m-0 px-5 pb-3 text-row-2 text-meta phone:px-4">
               Nothing for today yet.
             </p>
           )}
@@ -148,7 +154,12 @@ function GoalRow<B>({
     (d) => d.day !== group.day && (!timed || d.day > today),
   );
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-divider px-5 py-3 first:border-t-0 phone:px-4">
+    // One row shape in the list (WI-168, UX-14): the title wraps, its actions stay at the right,
+    // on a phone too, as the job steps' rows do.
+    <li
+      data-menu-room
+      className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-divider px-5 py-3 first:border-t-0 phone:flex-nowrap phone:px-4"
+    >
       {g.done && (
         <span
           aria-hidden="true"
@@ -157,10 +168,11 @@ function GoalRow<B>({
           <Check size={12} strokeWidth={3} />
         </span>
       )}
-      <div className="min-w-0 flex-1 basis-48">
+      <div className="min-w-0 flex-1 basis-48 phone:basis-0">
         <p
           className={cn(
-            'm-0 font-semibold [overflow-wrap:anywhere]',
+            'm-0 [overflow-wrap:anywhere]',
+            ROW_TITLE,
             g.done && 'font-medium text-meta',
           )}
         >
@@ -174,7 +186,7 @@ function GoalRow<B>({
           {g.done && <span className="sr-only"> (done)</span>}
         </p>
         {facts.length > 0 && (
-          <p className="m-0 text-[0.85rem] text-meta">{facts.join(' · ')}</p>
+          <p className={cn('m-0', ROW_META)}>{facts.join(' · ')}</p>
         )}
       </div>
       {act && (
@@ -211,11 +223,9 @@ function GoalRow<B>({
               </Link>
             )
           )}
-          <MoreMenu label={`More for ${g.title}`}>
+          <MoreMenu label={`More for ${g.title}`} room>
             {(moveDays.length > 0 || (!timed && group.day)) && (
-              <p className="m-0 px-3 pt-2 pb-1 text-[0.7rem] font-bold tracking-[0.1em] text-meta uppercase">
-                Move to
-              </p>
+              <p className={cn('m-0 px-3 pt-2 pb-1', LABEL)}>Move to</p>
             )}
             {moveDays.map((d) =>
               timed ? (
@@ -266,7 +276,7 @@ function GoalRow<B>({
                 {/* The menu lays its forms out as its own rows (display: contents), so the
                     field's box is this element, not the form. */}
                 <div className="mt-1 border-t border-divider px-3 pt-2 pb-2">
-                  <label className="m-0 block text-[0.7rem] font-bold tracking-[0.1em] text-meta uppercase">
+                  <label className={cn('m-0 block', LABEL)}>
                     {/* A goal for no day is put on the day the time is for, and says so. */}
                     {group.day
                       ? 'Set a time'
@@ -277,9 +287,9 @@ function GoalRow<B>({
                       <TimeField
                         name="startLocal"
                         required
-                        className="h-9 min-h-9 w-auto min-w-0 flex-1 rounded-md px-2 text-[0.9rem] font-medium tracking-normal text-ink"
+                        className="h-9 min-h-9 w-auto min-w-0 flex-1 rounded-md px-2 text-body font-medium tracking-normal text-ink"
                       />
-                      <button className="h-9 flex-none cursor-pointer rounded-md border border-border bg-surface px-3 text-[0.85rem] font-semibold tracking-normal text-ink normal-case hover:bg-subtle">
+                      <button className="h-9 flex-none cursor-pointer rounded-md border border-border bg-surface px-3 text-small font-semibold tracking-normal text-ink normal-case hover:bg-subtle">
                         Set
                       </button>
                     </span>
@@ -328,7 +338,7 @@ function GoalRow<B>({
         !g.progress &&
         !goalChangeRefused(g, 'undo', { over, today, zone }) && (
           <div className="flex flex-none items-center">
-            <MoreMenu label={`More for ${g.title}`}>
+            <MoreMenu label={`More for ${g.title}`} room>
               <ActionForm action={weekGoalAction} broadcast="week">
                 <input type="hidden" name="id" value={g.id} />
                 <button
