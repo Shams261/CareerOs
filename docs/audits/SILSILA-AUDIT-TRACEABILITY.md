@@ -1,5 +1,7 @@
 # Audit traceability
 
+> **Status (2026-12-12).** This is part of the dated audit of release 3.1.0 (WI-145, 2026-11-02), kept as it was written. Version 2 (release 4.0.0, WI-147 to WI-168) came after it, then a final four-agent audit on 2026-12-11 (`output/review-10/`, not in git), whose findings were fixed in WI-166 to WI-168. Paths, counts and findings below describe 2026-11-02; some modules named here were deleted in WI-163. The current truth is the repository and its maps: `CLAUDE.md`, [features](../architecture/features.md), [the architecture document](../architecture/SILSILA-ARCHITECTURE.md), the [decision records](../architecture/decisions.md) (ADR-001 to ADR-043), the [changelog](../../CHANGELOG.md) and the latest handoffs in `docs/`.
+
 How the previous audit (`output/Silsila-Full-Audit.pdf`, 2026-11-02, `main` at `2b60807`, WI-119) connects to the work since (WI-120 to WI-144) and to this audit (WI-145, [current-state audit](SILSILA-COMPLETE-CURRENT-STATE-AUDIT.md)). The old report is kept as it was, outside the repository, in `output/`, which is ignored by git.
 
 Status words: **Fixed** (done, and re-checked in this audit), **Partly** (some of it done), **Open** (still true), **Owner** (a step only the owner can take), **Changed** (the owner chose a different direction), **Regressed** (was fixed, broke again; none found).

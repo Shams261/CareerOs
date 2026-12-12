@@ -1,5 +1,16 @@
 # Silsila V2: product strategy and roadmap proposal
 
+> **Status (2026-12-12).** This proposal is a record; it is not the plan that was built. On 2026-12-02, after the usage audit, the owner set Version 2's order instead, and on 2026-12-04 approved one shape (a Target, this week's goals, today's goals). Version 2 shipped as WI-147 to WI-168 and is live since 2026-12-12; the [roadmap](ROADMAP.md) has what shipped and what is open, and [features](../architecture/features.md) has what each part does now. What became of this proposal's items:
+>
+> - R1, the usage panel: not built.
+> - R2, one "Daily rhythm" set-up: replaced by WI-153's three-step first screen and four reminders with their own switches (ADR-037).
+> - R3, retire Learn: not retired. Learn stays off the menu, opens by URL, and was kept whole when WI-163 deleted dead code.
+> - R4, fewer doors to Rumi: Rumi was reshaped in WI-162 (ADR-042): one chat at `/rumi`, the drawer and the round button.
+> - R5, offline Today: not built.
+> - E1 (claim push rows), E3 (indexes) and E7 (hosting): still open in the roadmap. E2 (Undo): every Undo runs once since WI-167; all-or-nothing is still open.
+>
+> The text below is unchanged from 2026-11-02.
+
 A product-planning document, written on 2026-11-02 after the WI-145 audit. It changes nothing; it proposes. Every claim about the product is checked against the current code (`main` at `a9455b8`), and each section marks what is **verified** and what is a **hypothesis** that needs the owner's use to confirm.
 
 **A note on the name.** The CHANGELOG has already used "Version 2" (2.0.0, WI-027 to WI-098) and released 3.0.0. To avoid confusion, this document calls the proposal "V2" as asked, but the release it describes would be **4.0.0** in the CHANGELOG.

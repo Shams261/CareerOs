@@ -13,15 +13,20 @@ See [security architecture](docs/engineering/security.md) for the controls and [
 Google refresh tokens are stored only as AES-256-GCM ciphertext. The key (`CALENDAR_TOKEN_ENCRYPTION_KEY`) lives only in the environment/secret store, never in PostgreSQL or the repository. If the key or a token is exposed:
 
 1. Revoke Silsila in the Google account's third-party access settings.
-2. Rotate the key and the OAuth client secret.
-3. Reconnect.
+2. Rotate the key and the OAuth client secret in Render's environment and redeploy.
+3. Reconnect (Settings → Google Calendar).
 
 Tokens are never sent to the browser or written to logs. The push webhook accepts only registered channel IDs with a matching hashed token, and returns no data.
 
 ## Sign-in, sessions and push keys (WI-008)
 
-- **Lost device or suspected session theft:** sign out on that device if possible. Otherwise revoke all sessions: `UPDATE "Session" SET "revokedAt" = now() WHERE "revokedAt" IS NULL;` then sign in again.
+- **Lost device or suspected session theft:** from a device you still hold, Settings → You → Signed in → Devices → **Sign out other devices**. Without one, revoke every session in the database: `psql '<Supabase session-pooler URL>' -c 'UPDATE "Session" SET "revokedAt" = now() WHERE "revokedAt" IS NULL'`, then sign in again. A revocation made in SQL takes effect within a minute (the server keeps a resolved session for 60 seconds), or at once after a redeploy.
 - **`AUTH_SECRET` exposed:** rotate it; only sign-ins in progress are affected.
-- **Google client secret exposed:** rotate it in Google Cloud, deploy, then reconnect Calendar.
-- **VAPID private key exposed:** generate a new pair, deploy, and re-enable notifications on each device (old subscriptions stop working).
-- **`CRON_SECRET` exposed:** rotate it in both the app and the scheduler.
+- **Google client secret exposed:** rotate it in Google Cloud, put it in Render's environment and redeploy, then reconnect Calendar.
+- **VAPID private key exposed:** generate a new pair, deploy, and turn notifications on again on each device (old subscriptions stop working).
+- **`CRON_SECRET` exposed:** rotate it in Render's environment, in both cron-job.org jobs, and in the repository secret `CRON_SECRET` (the backup scheduler workflow).
+- **Database password exposed:** reset it in Supabase, then update `DATABASE_URL` in Render's environment (redeploy, wait for `success`) and the repository secret `BACKUP_DATABASE_URL`.
+- **Backup key exposed:** the age private key opens every backup artifact kept (35 days). Make a new key pair, put the new public key in `BACKUP_AGE_RECIPIENT`, and delete the old artifacts from Actions.
+- **`OPENROUTER_API_KEY` exposed:** revoke it on OpenRouter, put a new one in Render's environment and redeploy.
+
+Every rotation through Render's environment is live only when Render's deployment shows `success`.

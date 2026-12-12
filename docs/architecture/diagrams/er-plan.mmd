@@ -3,6 +3,7 @@ erDiagram
     string id PK
     string title
     enum status
+    date targetDate
   }
   RoutineBlock {
     string id PK
@@ -24,6 +25,12 @@ erDiagram
     timestamptz plannedStart
     timestamptz plannedEnd
     enum status
+    string routineKey
+    date occurrenceDate
+    string interviewRoundId FK
+    string dsaProblemId FK
+    string roadmapItemId FK
+    string weekGoalId FK
   }
   ActualSession {
     string id PK
@@ -40,10 +47,22 @@ erDiagram
   InterviewRound {
     string id PK
   }
+  DsaProblem {
+    string id PK
+  }
+  RoadmapItem {
+    string id PK
+  }
+  WeekGoal {
+    string id PK
+  }
   Goal |o--o{ RoutineBlock : "goalId"
   DailyPlan ||--o{ TimeBlock : "dailyPlanId"
   Goal |o--o{ TimeBlock : "goalId"
-  InterviewRound |o--o{ TimeBlock : "interviewRoundId"
+  InterviewRound |o--o| TimeBlock : "interviewRoundId"
+  DsaProblem |o--o{ TimeBlock : "dsaProblemId"
+  RoadmapItem |o--o{ TimeBlock : "roadmapItemId"
+  WeekGoal |o--o{ TimeBlock : "weekGoalId"
   TimeBlock |o--o{ ActualSession : "taskId"
   Goal |o--o{ ActualSession : "goalId"
   DailyPlan ||--o{ DailyCheckIn : "dailyPlanId"

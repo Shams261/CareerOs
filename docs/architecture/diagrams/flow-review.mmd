@@ -1,6 +1,9 @@
 flowchart TB
-  W["Step 1 · The week<br/>planned vs done"] --> R["Step 2 · Reflect<br/>what went well, blockers"]
-  R --> P["Step 3 · Plan<br/>priorities, Prepare next week"]
-  P --> C["Close the week"]
-  P --> RU["Draft next week with Rumi (cards per day)"]
-  W --> LB["/review/look-back: months of records"]
+  P["Progress: the streak, this week's one number"] --> C{"Close the week<br/>(from Sunday 17:00, or Monday while last week is open)"}
+  C --> CD["Each open goal: Carry or Drop"]
+  CD --> Q["Two questions"]
+  Q --> N["Next week's goals"]
+  N --> X["Close the week"]
+  X --> R["/review: reads one closed week"]
+  P --> E["Earlier weeks, the bests, the season"]
+  E --> LB["/review/look-back: months of records (by address)"]

@@ -1,15 +1,34 @@
 erDiagram
+  WeekGoal {
+    string id PK
+    date weekStart
+    string title
+    boolean listed
+    date day
+    int target
+    string dsaProblemId FK
+    string roadmapItemId FK
+    string goalId FK
+    string carriedFromId FK
+    timestamptz completedAt
+    timestamptz settledAt
+  }
+  WeekGoalEntry {
+    string id PK
+    string weekGoalId FK
+    date day
+    int count
+    string requestId
+  }
   WeeklyReview {
     string id PK
     date weekStart
     timestamptz completedAt
   }
-  WeeklyPriority {
+  StreakRepair {
     string id PK
-    string reviewId FK
-    string title
-    string goalId FK
-    timestamptz completedAt
+    date day
+    string reason
   }
   QuickNote {
     string id PK
@@ -33,10 +52,20 @@ erDiagram
   Goal {
     string id PK
   }
+  DsaProblem {
+    string id PK
+  }
+  RoadmapItem {
+    string id PK
+  }
   TimeBlock {
     string id PK
   }
-  WeeklyReview ||--o{ WeeklyPriority : "reviewId"
-  Goal |o--o{ WeeklyPriority : "goalId"
+  WeekGoal ||--o{ WeekGoalEntry : "weekGoalId"
+  WeekGoal |o--o| WeekGoal : "carriedFromId"
+  WeeklyReview |o--o{ WeekGoal : "reviewId (before WI-152)"
+  Goal |o--o{ WeekGoal : "goalId"
+  DsaProblem |o--o{ WeekGoal : "dsaProblemId"
+  RoadmapItem |o--o{ WeekGoal : "roadmapItemId"
   CalendarConnection ||--o{ CalendarWatchChannel : "connectionId"
   TimeBlock ||--o{ CalendarSyncConflict : "timeBlockId"

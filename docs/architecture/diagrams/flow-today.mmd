@@ -1,11 +1,12 @@
 flowchart TB
-  T["Today: greeting, date, clock, one quotation"] --> F["Facts: yesterday's and the week's counts"]
-  F --> L{"Launcher state"}
-  L -->|block running| R["Focus: pause, resume, complete"]
-  L -->|block next| S["Start session"] --> R
-  L -->|earlier blocks undecided| U["Update earlier blocks: Done / Skip / Move"]
-  L -->|day over| C["Close the day: each block Done, Tomorrow or Let go; one line"]
-  L -->|quiet yesterday| G["Let go of yesterday's blocks (Undo)"]
-  T --> N["Needs attention: interviews, follow-ups, revisions, reminders, Rumi noticed"]
-  T --> W["Rumi's line card: Start, Move, Let go, Ask Rumi, Reply"]
-  T --> A["Add a block for this day"]
+  H["Home (/today): greeting, one quotation; the header's streak and bell"] --> L{"The top: one state"}
+  L -->|session running or goal on or next| R["Launcher: Start, Pause, Done → Focus"]
+  L -->|a timed goal passed, nothing recorded| P["Passed: Done, Start a shorter session, Move"]
+  L -->|today's goal with no time| G["Goal: Start, Move, Done"]
+  L -->|nothing planned| E["Empty: Add a goal, Choose from this week, Plan with Rumi; let go of a quiet yesterday"]
+  L -->|everything answered| D["Done: the day's acknowledgement"]
+  H --> U["Today's goals without a time, job steps due, your own reminders"]
+  H --> S["See my day: Done and Left"]
+  H --> O["Did something else: log time already done"]
+  H --> C["Close the day (from 21:00, never before 17:00): Done, Let go or moved"]
+  H --> B["Bell: notifications · To do"]

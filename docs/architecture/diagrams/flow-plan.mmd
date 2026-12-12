@@ -1,8 +1,10 @@
 flowchart TB
-  P["Plan (/calendar): the week as one list"] --> NW["‹ › weeks around it"]
-  P --> RT["Routines panel: add, edit (preview of future days), disable"]
+  P["Goal (/calendar): the Target as one line, the week as one list"] --> A["Add a goal: a title, a day, a time if any"]
+  P --> BD["Board: Today, later days, Any day, Done"]
+  BD --> R["A goal: Done or +1 done · ⋯ Move to, Set a time, Start now, Remove (Undo)"]
+  P --> LW["Last week: Carry or Drop"]
+  P --> SG["Suggestions: the next items of the roadmaps"]
+  P --> RT["Routines: add, edit (preview of future days), delete"]
   RT -->|edit| PV{"Apply to planned days?"}
   PV -->|preview accepted| AP["Future occurrences change; past and edited stay"]
-  P --> B["A block: edit for this day only, move, delete (Undo)"]
-  P --> PN["Prepare next week (generates next week's days)"]
-  P --> GC["Google Calendar: Sync now, connection state"]
+  P --> PN["Next week: Prepare next week · Draft with Rumi"]

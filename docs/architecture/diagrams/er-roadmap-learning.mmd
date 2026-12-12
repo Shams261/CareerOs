@@ -2,6 +2,10 @@ erDiagram
   Roadmap {
     string id PK
     string title
+    string key
+    enum surface
+    boolean curriculum
+    boolean revisionOn
     string goalId FK
   }
   RoadmapItem {
@@ -12,6 +16,9 @@ erDiagram
     string title
     string slug
     enum status
+    enum practiceRole
+    date revisionStartedOn
+    date nextRevisionAt
   }
   RevisionCard {
     string id PK
