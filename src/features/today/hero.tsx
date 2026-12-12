@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import Link from 'next/link';
-import { Plus } from 'lucide-react';
+import { Check, Plus } from 'lucide-react';
 import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
 import { hhmm } from '@/lib/time';
@@ -17,14 +17,15 @@ import {
 import { PanelButton } from './panels';
 import { PlanWithRumi } from './plan-with-rumi';
 import { buttonProps } from '@/components/ui/button-class';
-import { EYEBROW, ui } from '@/components/ui/classes';
+import { EYEBROW, STATEMENT, ui } from '@/components/ui/classes';
 import { cn } from '@/lib/utils';
 
 // The first, large row of the day's card (2026-12-04): tinted, edge to edge, no card of its own.
+// Its buttons are the app's own (WI-168, UX-7): 44px, 13px, as on every page.
 const CARD =
-  'flex flex-col gap-5 border-y border-divider bg-primary-soft px-5 py-8 phone:gap-3 phone:px-4 phone:py-5 [&_[data-ui~=button]]:min-h-12 [&_[data-ui~=button]]:gap-1.5 [&_[data-ui~=button]]:px-5 [&_[data-ui~=button]]:text-[0.98rem] phone:[&_[data-ui~=button]]:min-h-11';
-const TITLE =
-  'm-0 mt-1 text-[2rem] font-semibold leading-tight [overflow-wrap:anywhere] phone:text-[1.375rem]';
+  'flex flex-col gap-5 border-y border-divider bg-primary-soft px-5 py-8 phone:gap-3 phone:px-4 phone:py-5';
+// The day's one statement (WI-168, UX-4): 24px, 20 on a phone.
+const TITLE = cn('m-0 mt-1 [overflow-wrap:anywhere]', STATEMENT);
 const ROW = 'flex flex-wrap items-center gap-2';
 
 /**
@@ -74,7 +75,7 @@ export function PassedHero({
             href={`/dsa/${block.dsaProblemId}?block=${block.id}`}
             prefetch={false}
           >
-            Done
+            <Check size={16} aria-hidden="true" /> Done
           </Link>
         ) : goal?.kind === 'own' && goal.progress ? (
           <FinishGoal
@@ -94,7 +95,7 @@ export function PassedHero({
           >
             <input type="hidden" name="id" value={block.id} />
             <Button name="action" value="complete">
-              Done
+              <Check size={16} aria-hidden="true" /> Done
             </Button>
           </ActionForm>
         )}

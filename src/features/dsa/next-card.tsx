@@ -28,10 +28,10 @@ export function NextCard({
     >
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
         <div className="min-w-0 flex-1 basis-64">
-          <p className="m-0 text-[0.72rem] font-bold tracking-[0.1em] text-meta uppercase">
+          <p className="m-0 text-label font-bold tracking-[0.1em] text-meta uppercase">
             {eyebrow}
           </p>
-          <h2 className="m-0 mt-1 text-[1.3rem] leading-snug">
+          <h2 className="m-0 mt-1 text-card-title">
             <Link
               className="text-ink no-underline [overflow-wrap:anywhere] hover:underline hover:underline-offset-4"
               href={href}
@@ -40,14 +40,12 @@ export function NextCard({
               {title}
             </Link>
           </h2>
-          {reason && (
-            <p className="m-0 mt-1 text-[0.92rem] text-ink-2">{reason}</p>
-          )}
+          {reason && <p className="m-0 mt-1 text-row-2 text-ink-2">{reason}</p>}
         </div>
         {action}
       </div>
       {after && (
-        <div className="mt-3 border-t border-divider pt-3 text-[0.9rem]">
+        <div className="mt-3 border-t border-divider pt-3 text-row-2">
           {after}
         </div>
       )}

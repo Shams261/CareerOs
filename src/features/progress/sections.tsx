@@ -13,6 +13,7 @@ import { Disclosure } from '@/components/disclosure';
 import { linkProps } from '@/components/ui/button-class';
 import { shortDate } from '@/lib/time';
 import { cn } from '@/lib/utils';
+import { CARD_TITLE } from '@/components/ui/classes';
 import { progressHistory, progressSeason } from './page-data';
 import { seasonLine } from './domain';
 import { PANEL } from './close-card';
@@ -37,7 +38,7 @@ export function ProgressSection({
     <QuietBoundary
       name={name}
       fallback={
-        <p className="m-0 mb-5 text-[0.92rem] text-meta" role="status">
+        <p className="m-0 mb-5 text-row-2 text-meta" role="status">
           {name}: {SECTION_FAILED}
         </p>
       }
@@ -64,7 +65,7 @@ export async function EarlierWeeks({ user, now }: { user: Owner; now: Date }) {
   if (!history.rows.length && !history.bests.length) return null;
   return (
     <section className={PANEL} aria-labelledby="history-h">
-      <h2 id="history-h" className="m-0 text-[1.15rem]">
+      <h2 id="history-h" className={cn('m-0', CARD_TITLE)}>
         Earlier weeks
       </h2>
       {history.rows.length > 0 && (
@@ -85,7 +86,7 @@ export async function EarlierWeeks({ user, now }: { user: Owner; now: Date }) {
                       {w.goals.map((g) => (
                         <li
                           key={g.id}
-                          className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 py-1 text-[0.92rem]"
+                          className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 py-1 text-row-2"
                         >
                           <span className="min-w-0 text-ink [overflow-wrap:anywhere]">
                             {g.title}
@@ -97,7 +98,7 @@ export async function EarlierWeeks({ user, now }: { user: Owner; now: Date }) {
                       ))}
                     </ul>
                   ) : (
-                    <p className="m-0 text-[0.92rem] text-ink-2">
+                    <p className="m-0 text-row-2 text-ink-2">
                       No goals were set that week.
                     </p>
                   )}
@@ -118,7 +119,7 @@ export async function EarlierWeeks({ user, now }: { user: Owner; now: Date }) {
       {history.bests.length > 0 && history.since && (
         <div className="mt-3 border-t border-divider pt-3">
           {/* They cover the days the streak reads (ARCH-13). */}
-          <h3 className="m-0 text-[0.95rem] font-semibold text-ink">
+          <h3 className="m-0 text-row font-semibold text-ink">
             Your bests since {shortDate(history.since)}
           </h3>
           <ul className="m-0 mt-1 flex list-none flex-wrap gap-x-6 gap-y-1 p-0 text-ink-2">
@@ -168,7 +169,7 @@ export async function FunnelSection({ user, now }: { user: Owner; now: Date }) {
   if (funnel.sent < 3) return null;
   return (
     <section className={PANEL} aria-labelledby="funnel-h">
-      <h2 id="funnel-h" className="m-0 mb-1 text-[1.15rem]">
+      <h2 id="funnel-h" className={cn('m-0 mb-1', CARD_TITLE)}>
         Job search
       </h2>
       <FunnelTable

@@ -10,6 +10,7 @@ import { clearJobReminders } from './reminders';
 import { typeText } from './formats';
 import { z } from 'zod';
 import { locked, type ScheduleUser } from '@/server/lock';
+import { UserError } from '@/lib/action-error';
 import {
   interviewInterval,
   isOpen,
@@ -197,6 +198,19 @@ export async function recordRoundResult(
       });
     if (input.status === 'COMPLETED' && round.scheduledStart > now)
       throw new Error('An interview cannot be completed before it starts.');
+    // WI-167 follow-up (WI-168): "It was cancelled" and No-show get an Undo. What it puts back
+    // is read before the result settles anything: the round's state and its block's.
+    const block =
+      input.status === 'CANCELLED' || input.status === 'NO_SHOW'
+        ? await tx.timeBlock.findFirst({
+            where: {
+              interviewRoundId: round.id,
+              dailyPlan: { userId: user.id },
+              status: { in: ['PLANNED', 'IN_PROGRESS'] },
+            },
+            select: { id: true, status: true },
+          })
+        : null;
     const updated = await tx.interviewRound.update({
       where: { id: round.id },
       data: {
@@ -229,6 +243,85 @@ export async function recordRoundResult(
         null,
         round.id,
       );
+    if (
+      (input.status === 'CANCELLED' || input.status === 'NO_SHOW') &&
+      round.status === 'SCHEDULED' &&
+      !input.stage
+    ) {
+      const undo: RoundStatusUndo = {
+        roundId: round.id,
+        status: input.status,
+        block: block
+          ? {
+              id: block.id,
+              status: block.status as 'PLANNED' | 'IN_PROGRESS',
+            }
+          : null,
+      };
+      return {
+        ...updated,
+        undo: { kind: 'restore-round-status', payload: undo },
+      };
+    }
     return updated;
+  });
+}
+
+/** What "It was cancelled" or No-show undoes (WI-168): the round's result and its block. */
+export const roundStatusUndoInput = z.object({
+  roundId: z.string().min(1),
+  status: z.enum(['CANCELLED', 'NO_SHOW']),
+  block: z
+    .object({
+      id: z.string().min(1),
+      status: z.enum(['PLANNED', 'IN_PROGRESS']),
+    })
+    .nullable(),
+});
+type RoundStatusUndo = z.infer<typeof roundStatusUndoInput>;
+
+/**
+ * Undo of "It was cancelled" or No-show (WI-168): the round is scheduled again and its block
+ * planned again, once, under the owner lock, only while the result is still the one undone.
+ * The timeline keeps both entries.
+ */
+export async function restoreRoundStatus(
+  user: ScheduleUser,
+  raw: unknown,
+  now = new Date(),
+) {
+  const p = roundStatusUndoInput.parse(raw);
+  return locked(user.id, async (tx) => {
+    const round = await ownedRound(tx, user.id, p.roundId);
+    if (round.status !== p.status)
+      throw new UserError('This interview’s result already changed.');
+    if (!isOpen(round.application.stage))
+      throw new UserError(
+        'This application is closed, so its interview stays as it is.',
+      );
+    await tx.interviewRound.update({
+      where: { id: round.id },
+      data: { status: 'SCHEDULED', completedAt: null },
+    });
+    await tx.jobActivity.create({
+      data: {
+        userId: user.id,
+        applicationId: round.applicationId,
+        interviewRoundId: round.id,
+        type: 'INTERVIEW_RESULT',
+        occurredAt: now,
+        note: `${round.title}: result undone`,
+      },
+    });
+    if (p.block)
+      await tx.timeBlock.updateMany({
+        where: {
+          id: p.block.id,
+          interviewRoundId: round.id,
+          dailyPlan: { userId: user.id },
+          status: 'CANCELLED',
+        },
+        data: { status: p.block.status },
+      });
   });
 }

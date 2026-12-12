@@ -8,6 +8,7 @@ import { weekdayDate } from '@/lib/time';
 import { plural } from '@/lib/copy';
 import { weekDays } from '@/lib/day';
 import { cn } from '@/lib/utils';
+import { CARD_TITLE, LABEL } from '@/components/ui/classes';
 import { settleAction } from '@/features/week/actions';
 import { GoalAddBar } from '@/features/quicklog/goal-add-bar';
 import { closeWeekAction } from '@/features/review/actions';
@@ -15,13 +16,17 @@ import { shortWeekLabel } from '@/features/review/labels';
 import type { CloseWeekState } from '@/features/week/close';
 import type { ProgressView } from './page-data';
 
-/** Progress's cards (WI-157): white, a hairline and the one card shadow, as Practice's. */
+/**
+ * Progress's cards (WI-157): white, a hairline and the one card shadow; the app's one card
+ * radius and padding (WI-168, the final audit's UX-10: `CARD`'s 16px corner, 24px in, 18 on a
+ * phone).
+ */
 export const PANEL =
-  'mb-4 rounded-xl border border-border bg-surface p-5 [box-shadow:var(--shadow-sm)] phone:p-4';
+  'mb-4 rounded-lg border border-border bg-surface p-6 [box-shadow:var(--shadow-sm)] phone:p-[18px]';
 /** A figure in the display face reads as a number: "Day 1", never "Day I" (W). */
 export const FIGURES = '[font-variant-numeric:lining-nums_tabular-nums]';
-const EYEBROW =
-  'm-0 text-[0.72rem] font-bold tracking-[0.1em] text-meta uppercase';
+// A part of the card: the scale's label (WI-168; UX-8 keeps capitals inside a card).
+const EYEBROW = cn('m-0', LABEL);
 const ROW =
   'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-t border-divider py-2 first:border-t-0';
 const FORM_ID = 'close-week';
@@ -63,10 +68,8 @@ export function CloseWeekCard({
     <section className={PANEL} aria-labelledby="close-week-h">
       <h2
         id="close-week-h"
-        className={cn(
-          'm-0 font-display text-[1.6rem] leading-tight font-semibold phone:text-[1.35rem]',
-          FIGURES,
-        )}
+        // The card's title on the scale (WI-168, UX-4): Inter 18, 17 on a phone.
+        className={cn('m-0', CARD_TITLE, FIGURES)}
       >
         Close the week · {shortWeekLabel(close.week)}
       </h2>
@@ -123,7 +126,7 @@ export function CloseWeekCard({
                     <span className="min-w-0 text-ink-2 [overflow-wrap:anywhere]">
                       {g.title}
                     </span>
-                    <span className="text-[0.9rem] text-ink-2">
+                    <span className="text-row-2 text-ink-2">
                       {g.outcome === 'carried' ? 'Carried' : 'Dropped'}
                     </span>
                   </li>
@@ -131,7 +134,7 @@ export function CloseWeekCard({
               </ul>
             )}
             {done.length > 0 && (
-              <p className="m-0 mt-2 text-[0.92rem] text-ink-2 [overflow-wrap:anywhere]">
+              <p className="m-0 mt-2 text-row-2 text-ink-2 [overflow-wrap:anywhere]">
                 <span className="font-semibold">{done.length} done:</span>{' '}
                 {done.map((g) => g.title).join(' · ')}
               </p>
@@ -177,9 +180,7 @@ export function CloseWeekCard({
                 <span className="min-w-0 text-ink [overflow-wrap:anywhere]">
                   {g.title}
                 </span>
-                {g.done && (
-                  <span className="text-[0.9rem] text-ink-2">Done</span>
-                )}
+                {g.done && <span className="text-row-2 text-ink-2">Done</span>}
               </li>
             ))}
           </ul>

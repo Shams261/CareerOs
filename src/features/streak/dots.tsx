@@ -36,7 +36,7 @@ export function WeekDots({ week }: { week: { day: string; dot: Dot }[] }) {
           aria-label={`${NAME[i]}: ${WORD[d.dot]}`}
           title={`${NAME[i]}: ${WORD[d.dot]}`}
           className={cn(
-            'flex size-7 flex-none items-center justify-center rounded-pill border text-[0.72rem] font-semibold phone:size-6',
+            'flex size-7 flex-none items-center justify-center rounded-pill border text-label font-semibold phone:size-6',
             d.dot === 'counted' && 'border-primary bg-primary text-surface',
             d.dot === 'bridged' &&
               'border-primary bg-primary-soft text-primary',

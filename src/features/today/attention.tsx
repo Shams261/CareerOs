@@ -130,7 +130,7 @@ export async function AttentionBell() {
         {count > 0 && (
           <span
             aria-hidden="true"
-            className="absolute -right-1.5 -top-1.5 grid h-[1.15rem] min-w-[1.15rem] place-items-center rounded-pill bg-primary px-1 text-[0.68rem] font-bold leading-none text-surface"
+            className="absolute -right-1.5 -top-1.5 grid h-[1.15rem] min-w-[1.15rem] place-items-center rounded-pill bg-primary px-1 text-pill font-bold leading-none text-surface"
           >
             {count}
           </span>

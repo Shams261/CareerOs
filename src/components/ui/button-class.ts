@@ -21,9 +21,12 @@ export type ButtonLook = {
   hook?: string;
 };
 
-/** Every boxed button: one 44px line, centred, 13px semibold, a 12px corner. */
+/**
+ * Every boxed button: one 44px line, centred, 13px semibold, a 12px corner; an icon 6px from its
+ * word (WI-168, the final audit's UX-7: the primary Done had its tick against the word).
+ */
 const SHAPE =
-  'look:inline-flex look:min-h-11 look:items-center look:justify-center look:rounded-md look:border look:px-4 look:py-[10px] look:text-[13px] look:font-semibold';
+  'look:inline-flex look:min-h-11 look:items-center look:justify-center look:rounded-md look:border look:px-4 look:py-[10px] look:text-[13px] look:font-semibold look:has-[svg]:gap-1.5';
 /** Colour changes ease in; a press shrinks it a little (never while disabled). */
 const MOTION =
   'look:motion-safe:[transition:background-color_var(--motion-fast)_var(--motion-easing),border-color_var(--motion-fast)_var(--motion-easing)] look:motion-safe:not-disabled:active:[transform:scale(0.98)]';
@@ -41,7 +44,7 @@ const DESTRUCTIVE =
   'look:border-danger look:bg-danger-soft look:text-danger look:aria-busy:after:border-ink';
 /** The small size: 36px high (44px for a finger), an icon a little apart from its word. */
 const SMALL =
-  'look:min-h-9 look:px-3 look:py-1.5 look:pointer-coarse:min-h-11 look:[&_svg]:mr-1';
+  'look:min-h-9 look:px-3 look:py-1.5 look:pointer-coarse:min-h-11 look:has-[svg]:gap-0 look:[&_svg]:mr-1';
 /** An icon in a line of text sits on the line. */
 const INLINE_ICON = 'look:[&_svg]:inline-block look:[&_svg]:align-[-0.15em]';
 /** A text button: teal, underlined, no box; 32px high (44px for a finger). */

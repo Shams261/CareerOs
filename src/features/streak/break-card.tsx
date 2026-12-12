@@ -11,9 +11,12 @@ import { BROKE_SEEN_COOKIE } from './cookie';
 
 type Streak = Awaited<ReturnType<typeof readStreak>>;
 
-/** A neutral card with a warning rule on its left (WI-157, S): a fact to act on, not an alarm. */
+/**
+ * A neutral card with a warning rule on its left (WI-157, S): a fact to act on, not an alarm.
+ * The app's one card radius (WI-168, UX-10).
+ */
 const CARD =
-  'flex flex-col gap-3 rounded-xl border border-border border-l-4 border-l-warning bg-surface p-4 [box-shadow:var(--shadow-sm)]';
+  'flex flex-col gap-3 rounded-lg border border-border border-l-4 border-l-warning bg-surface p-4 [box-shadow:var(--shadow-sm)]';
 
 /**
  * The run that ended yesterday, and the one way to bring it back (ADR-035), the same on Home

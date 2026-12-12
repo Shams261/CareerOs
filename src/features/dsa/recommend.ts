@@ -1,4 +1,5 @@
 import { ladderState, revisionIsDue } from './domain';
+import type { Phase } from './manifest';
 import {
   currentStudy,
   curriculumNext,
@@ -173,6 +174,8 @@ export function nextAction<P extends WorkProblem, L extends WorkLesson>(input: {
   topics: WorkTopic[];
   lessons: L[];
   currentTopicId: string | null;
+  /** The phase the owner pressed Start in (WI-168). */
+  currentPhase?: Phase | null;
   completed?: ReadonlySet<string>;
   day: string;
   blocks?: DayBlock[];

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
+import { Check } from 'lucide-react';
 import { ActionForm } from '@/components/action-form';
 import { FormMore } from '@/components/form-more';
 import { TemplateChips } from './template-chips';
@@ -104,7 +105,7 @@ export function BlockForm({
       {/* Reschedule shows the day at once, beside the start and the length (WI-152), and
           says when only this one day of a routine changes. */}
       {block?.routineKey && (
-        <p className="m-0 mb-3 rounded-md border border-border bg-surface-2 px-3 py-2 text-[0.9rem] text-ink-2">
+        <p className="m-0 mb-3 rounded-md border border-border bg-surface-2 px-3 py-2 text-row-2 text-ink-2">
           This changes <b className="text-ink">this day only</b>. The routine
           and its other days stay as they are.
         </p>
@@ -434,6 +435,7 @@ export function ExecutionControls({
                       Pause<span className="sr-only">: {block.title}</span>
                     </button>
                     <button {...buttonProps({})} name="action" value="complete">
+                      <Check size={16} aria-hidden="true" />
                       Done<span className="sr-only">: {block.title}</span>
                     </button>
                   </>
@@ -469,6 +471,7 @@ export function ExecutionControls({
                       name="action"
                       value="complete"
                     >
+                      <Check size={16} aria-hidden="true" />
                       Done<span className="sr-only">: {block.title}</span>
                     </button>
                   )}

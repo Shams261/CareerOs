@@ -4,7 +4,6 @@ vi.mock('server-only', () => ({}));
 vi.mock('@/server/db', () => ({ db: () => null }));
 import {
   currentStudy,
-  patternPhases,
   type WorkLesson,
   type WorkProblem,
 } from '../src/features/dsa/workspace';
@@ -110,50 +109,51 @@ const rowOf = (p: WorkProblem) => ({
 });
 
 describe('T1-8: a pattern is one topic across the phases', () => {
-  it('works a pattern in its first phase with something left, the phase Start lands on', () => {
-    const homes = patternPhases(bank, ['tF', 'tA', 'tP', 'nothing']);
-    expect(homes.get('tP')).toBe('VARIATIONS');
-    expect(homes.get('tA')).toBe('ESSENTIALS');
-    expect(homes.get('tF')).toBe('ESSENTIALS');
-    expect(homes.get('nothing')).toBeUndefined();
+  // WI-168 replaced `patternPhases` and the one row with buttons: Start without a phase (the
+  // Topics form, a workspace from before WI-168) still lands where the pattern is worked.
+  it('works a pattern in its first phase with something left, where Start with no phase lands', () => {
+    const phaseOf = (id: string, over = {}) =>
+      currentStudy({ ...bank, currentTopicId: id, ...over })?.phase;
+    expect(phaseOf('tP')).toBe('VARIATIONS');
+    expect(phaseOf('tA')).toBe('ESSENTIALS');
+    expect(phaseOf('tF')).toBe('ESSENTIALS');
     // Every problem tried: the first phase with problems, as the banner shows it.
     const all = problems.map((p) => ({ ...p, ...tried }));
-    expect(patternPhases({ ...bank, problems: all }, ['tP']).get('tP')).toBe(
-      'ESSENTIALS',
-    );
-    // Start on Two Pointers lands on Variations, the row that offers it.
-    expect(currentStudy({ ...bank, currentTopicId: 'tP' })?.phase).toBe(
-      'VARIATIONS',
-    );
+    expect(phaseOf('tP', { problems: all })).toBe('ESSENTIALS');
   });
 
-  it('offers Start and Mark done on the one row Start lands on, and bolds only that row', () => {
-    const homes = patternPhases(bank, ['tP']);
-    const view = (open: 'ESSENTIALS' | 'VARIATIONS') =>
+  it('offers Start and Mark done on every phase row (WI-168), and bolds only the current one', () => {
+    const view = (
+      open: 'ESSENTIALS' | 'VARIATIONS',
+      completed: ReadonlySet<string> = new Set(),
+    ) =>
       practiceView({
         phases: phaseCounts,
         open,
         groups: [group(open)],
         currentTopicId: 'tP',
         currentPhase: 'VARIATIONS',
-        homes,
-        completed: new Set(),
+        completed,
         rowOf,
       }).patterns[0];
     expect(view('ESSENTIALS')).toMatchObject({
       done: 2,
       total: 2,
       current: false,
-      here: false,
+      phase: 'ESSENTIALS',
       complete: false,
     });
     expect(view('VARIATIONS')).toMatchObject({
       done: 0,
       total: 3,
       current: true,
-      here: true,
+      phase: 'VARIATIONS',
     });
-    // Without the homes (an older caller), every row still offers them.
+    // A mark is the phase's alone.
+    const marked = new Set(['tP:ESSENTIALS']);
+    expect(view('ESSENTIALS', marked).complete).toBe(true);
+    expect(view('VARIATIONS', marked).complete).toBe(false);
+    // Without a current phase (an older caller), every row of the pattern is current.
     expect(
       practiceView({
         phases: phaseCounts,
@@ -163,7 +163,7 @@ describe('T1-8: a pattern is one topic across the phases', () => {
         completed: new Set(),
         rowOf,
       }).patterns[0],
-    ).toMatchObject({ current: true, here: true });
+    ).toMatchObject({ current: true, phase: 'ESSENTIALS' });
   });
 
   it('never says "Nothing left" of a pattern marked done while a phase has problems', () => {

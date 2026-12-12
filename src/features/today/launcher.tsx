@@ -34,6 +34,7 @@ import { PanelButton } from './panels';
 import { buttonProps, linkProps } from '@/components/ui/button-class';
 import {
   EYEBROW,
+  STATEMENT,
   LIVE_COUNTDOWN_BAR,
   LIVE_COUNTDOWN_OF,
   LIVE_COUNTDOWN_PAUSED_FULL,
@@ -270,20 +271,21 @@ export function Launcher({
           />
           {eyebrow}
         </p>
-        <h2 className="mt-1 mb-0.5 text-[2rem] tracking-[-0.01em] [overflow-wrap:anywhere] phone:text-[1.375rem]">
+        <h2 className={cn('mt-1 mb-0.5 [overflow-wrap:anywhere]', STATEMENT)}>
           {title}
         </h2>
-        <p className="m-0 text-[17px] text-ink-2 [&_[data-ui~=link]]:text-[length:inherit] [&_[data-ui~=link]]:font-medium [&_[data-ui~=link]]:text-primary [&_[data-ui~=link]]:no-underline [&_[data-ui~=link]:hover]:underline">
+        <p className="m-0 text-body text-ink-2 [&_[data-ui~=link]]:text-[length:inherit] [&_[data-ui~=link]]:font-medium [&_[data-ui~=link]]:text-primary [&_[data-ui~=link]]:no-underline [&_[data-ui~=link]:hover]:underline">
           {context}
         </p>
-        <div className="mt-3.5 border-t border-divider pt-3 text-[16px] text-ink-2 empty:hidden">
+        <div className="mt-3.5 border-t border-divider pt-3 text-row-2 text-ink-2 empty:hidden">
           {next}
         </div>
       </div>
       <div className="flex max-w-[320px] flex-col items-start gap-2 justify-self-start phone:items-stretch [&_[data-ui~=live-countdown]]:justify-items-start">
         {timer}
         {/* A result wraps under its button instead of widening the side (WI-066). */}
-        <div className="flex items-center gap-2 [&_[data-ui~=actions]]:m-0 [&_[data-ui~=actions]]:justify-end phone:[&_[data-ui~=actions]]:justify-start [&_[data-ui~=actions]_[data-ui~=button]:not([data-ui~=secondary])]:min-h-12 [&_[data-ui~=actions]_[data-ui~=button]:not([data-ui~=secondary])]:px-6 [&_[data-ui~=actions]_[data-ui~=button]:not([data-ui~=secondary])]:py-0 [&_[data-ui~=actions]_[data-ui~=button]:not([data-ui~=secondary])]:text-[17px] phone:[&_[data-ui~=actions]_[data-ui~=button]:not([data-ui~=secondary])]:flex-auto [&_[data-ui~=form-success]]:max-w-[320px] [&_[data-ui~=form-success]]:text-right [&_[data-ui~=form-success]]:whitespace-normal">
+        {/* The primary is the app's own button (WI-168, UX-7): the same size as every Done. */}
+        <div className="flex items-center gap-2 [&_[data-ui~=actions]]:m-0 [&_[data-ui~=actions]]:justify-end phone:[&_[data-ui~=actions]]:justify-start phone:[&_[data-ui~=actions]_[data-ui~=button]:not([data-ui~=secondary])]:flex-auto [&_[data-ui~=form-success]]:max-w-[320px] [&_[data-ui~=form-success]]:text-right [&_[data-ui~=form-success]]:whitespace-normal">
           {action}
         </div>
       </div>

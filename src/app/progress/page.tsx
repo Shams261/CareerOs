@@ -5,6 +5,7 @@ import { plural } from '@/lib/copy';
 import { cn } from '@/lib/utils';
 import { BAR_TITLE, PAGE_TITLE } from '@/components/bar-title';
 import { linkProps } from '@/components/ui/button-class';
+import { STATEMENT } from '@/components/ui/classes';
 import { MAX_POINTS, POINT_EVERY } from '@/features/streak/domain';
 import { WeekDots } from '@/features/streak/dots';
 import { StreakBreak } from '@/features/streak/break-card';
@@ -53,10 +54,8 @@ export default async function Progress() {
       <section className={PANEL} aria-label="This week">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
           <h2
-            className={cn(
-              'm-0 flex items-center gap-2 font-display text-[1.9rem] leading-none font-semibold phone:text-[1.6rem]',
-              FIGURES,
-            )}
+            // The card's one statement on the scale (WI-168, UX-4): Inter 24, 20 on a phone.
+            className={cn('m-0 flex items-center gap-2', STATEMENT, FIGURES)}
           >
             <Flame
               size={24}
@@ -67,10 +66,8 @@ export default async function Progress() {
           </h2>
           <WeekDots week={s.week} />
         </div>
-        {v.dots && (
-          <p className="m-0 mt-2 text-[0.92rem] text-ink-2">{v.dots}</p>
-        )}
-        <p className="m-0 mt-3 text-[1.05rem] text-ink tabular-nums">
+        {v.dots && <p className="m-0 mt-2 text-row-2 text-ink-2">{v.dots}</p>}
+        <p className="m-0 mt-3 text-body text-ink tabular-nums">
           <b>This week</b> · {v.number.line}
         </p>
         <p className="m-0 mt-1 flex flex-wrap items-center gap-x-2 text-ink-2 tabular-nums">
@@ -87,14 +84,12 @@ export default async function Progress() {
             <ArrowRight size={14} aria-hidden="true" />
           </Link>
         </p>
-        <p className="m-0 mt-1 text-[0.92rem] text-ink-2">
+        <p className="m-0 mt-1 text-row-2 text-ink-2">
           {v.openLine} {plural(s.points, 'point')} of {MAX_POINTS} saved; one
           more for every {POINT_EVERY} days that count.
         </p>
         {v.runs && (
-          <p className="m-0 mt-2 text-[0.92rem] text-meta tabular-nums">
-            {v.runs}
-          </p>
+          <p className="m-0 mt-2 text-row-2 text-meta tabular-nums">{v.runs}</p>
         )}
       </section>
 

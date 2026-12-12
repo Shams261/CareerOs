@@ -89,6 +89,20 @@ const inPatternOrder = <T extends WorkTopic>(topics: T[]) => {
     .map(({ t }) => t);
 };
 
+/**
+ * The owner's Mark done names a pattern in a phase (WI-168): one key per pattern and phase. A
+ * workspace without phases keeps its marks under Essentials. A bare topic id in the set is a
+ * mark in every phase (how a caller says "the whole pattern").
+ */
+export const markKey = (topicId: string, phase: Phase | null) =>
+  `${topicId}:${phase ?? 'ESSENTIALS'}`;
+/** Whether the owner marked the pattern done in that phase (WI-168). */
+export const isMarked = (
+  completed: ReadonlySet<string>,
+  topicId: string,
+  phase: Phase | null,
+) => completed.has(topicId) || completed.has(markKey(topicId, phase));
+
 /** What the current study names next, with its pattern and one line of why. */
 export type NextStep = {
   kind: 'problem' | 'lesson';
@@ -110,15 +124,18 @@ export type CurrentStudy = {
   /** Problems solved of the pattern's problems in that phase, or lessons done of its lessons. */
   done: number;
   total: number;
-  /** The owner pressed Start on it (`User.currentDsaTopicId`). */
+  /** The owner pressed Start on it (`User.currentDsaTopicId`, `currentDsaPhase`). */
   chosen: boolean;
   /** The first problem with no attempt, or the first lesson not done that is not a reading. */
   next: NextStep | null;
-  /** When nothing is left in it (or it is marked complete): the pattern to offer next. */
-  then: { topic: WorkTopic; label: string } | null;
   /**
-   * The owner marked the pattern done (WI-167, T1-8): the banner says so instead of "Nothing
-   * left", which would be false while a phase still has problems.
+   * When nothing is left in it (or it is marked done): the pattern to offer next, in the phase
+   * the walk finds it in (WI-168).
+   */
+  then: { topic: WorkTopic; label: string; phase: Phase | null } | null;
+  /**
+   * The owner marked the pattern done in this phase (WI-167, WI-168): the banner says so
+   * instead of "Nothing left", which would be false while the phase still has problems.
    */
   marked: boolean;
 };
@@ -127,14 +144,17 @@ export type CurrentStudy = {
  * The current study (WI-155, ADR-038). Pure; the one rule for Practice's banner, Home's and
  * Rumi's next item and the Goal page's suggestion.
  *
- * - The current pattern is the one the owner pressed Start on (`currentTopicId`), else the first
- *   pattern in curriculum order that is not marked complete and has something left, walking
- *   the phases in order (every pattern's Essentials before Variations). A new person gets
- *   Foundations.
- * - Next in it is the first problem in curriculum order with no attempt; for a pattern of
- *   lessons alone, the first lesson not done that is not a reading.
- * - A chosen pattern with nothing left, or marked complete, offers the next pattern by the same
- *   walk (`then`).
+ * - The current pattern is the one the owner pressed Start on (`currentTopicId`), in the phase
+ *   they pressed it in (`currentPhase`, WI-168). Without a phase, or in a phase where the
+ *   pattern has nothing, it is the phase where the pattern is worked: its first phase not
+ *   marked done with something left.
+ * - Else the first pattern in curriculum order that is not marked done in a phase and has
+ *   something left there, walking the phases in order (every pattern's Essentials before
+ *   Variations). A new person gets Foundations.
+ * - Next in it is the first problem of the phase in curriculum order with no attempt; for a
+ *   pattern of lessons alone, the first lesson not done that is not a reading.
+ * - A chosen pattern with nothing left, or marked done, in its phase offers the next pattern
+ *   and phase by the same walk (`then`).
  * - `skip` leaves a pattern out, as if it were complete (Rumi's "a different pattern").
  */
 export function currentStudy<
@@ -145,7 +165,9 @@ export function currentStudy<
   topics: WorkTopic[];
   lessons: L[];
   currentTopicId: string | null;
-  /** The patterns the owner marked complete. */
+  /** The phase the owner pressed Start in (WI-168); null or absent: where it is worked. */
+  currentPhase?: Phase | null;
+  /** The patterns the owner marked done, by `markKey` (or a bare topic id: every phase). */
   completed?: ReadonlySet<string>;
   skip?: string | null;
 }): CurrentStudy | null {
@@ -168,6 +190,13 @@ export function currentStudy<
       .sort((a, b) => a.ordering - b.ordering);
   const inPhase = (t: WorkTopic, ph: Phase | null) =>
     problems.filter((p) => p.topicId === t.id && (p.phase ?? null) === ph);
+  const marked = (t: WorkTopic, ph: Phase | null) =>
+    isMarked(completed, t.id, ph);
+  /** The pattern is shown in that phase: its problems there, or its lessons' phase. */
+  const shownIn = (t: WorkTopic, ph: Phase | null) =>
+    lessonsOnly(t)
+      ? ph === (phased ? lessonPhase(t.name) : null)
+      : inPhase(t, ph).length > 0;
   const left = (t: WorkTopic, ph: Phase | null): NextStep | null => {
     const name = patternLabel(t.name);
     if (lessonsOnly(t)) {
@@ -205,10 +234,11 @@ export function currentStudy<
   ): CurrentStudy => {
     const only = lessonsOnly(t);
     const own = only ? lessonsOf(t) : inPhase(t, ph);
+    const phase = only ? (phased ? lessonPhase(t.name) : null) : ph;
     return {
       topic: t,
       label: patternLabel(t.name),
-      phase: only ? (phased ? lessonPhase(t.name) : null) : ph,
+      phase,
       kind: only ? 'lessons' : 'problems',
       done: only
         ? lessonsOf(t).filter((l) => l.status === 'DONE').length
@@ -217,63 +247,46 @@ export function currentStudy<
       chosen,
       next,
       then,
-      marked: completed.has(t.id),
+      marked: marked(t, phase),
     };
   };
-  // The default walk: phases in order, every pattern of a phase before the next phase.
+  // The default walk: phases in order, every pattern of a phase before the next phase; a
+  // pattern marked done in a phase is passed over in that phase only (WI-168).
   const walk = (except: string | null) => {
     for (const ph of phases)
       for (const t of order) {
-        if (t.id === except || completed.has(t.id)) continue;
+        if (t.id === except || marked(t, ph)) continue;
         const next = left(t, ph);
         if (next) return { t, ph, next };
       }
     return null;
   };
+  const offer = (except: string | null): CurrentStudy['then'] => {
+    const then = walk(except);
+    return then
+      ? { topic: then.t, label: patternLabel(then.t.name), phase: then.ph }
+      : null;
+  };
   const chosen = order.find((t) => t.id === input.currentTopicId);
   if (chosen) {
-    if (!completed.has(chosen.id))
-      for (const ph of phases) {
-        const next = left(chosen, ph);
-        if (next) return study(chosen, ph, next, true);
-      }
+    // The phase the owner pressed Start in (WI-168), while the pattern is shown there.
+    const asked = input.currentPhase ?? null;
+    if (asked && phased && shownIn(chosen, asked)) {
+      const next = marked(chosen, asked) ? null : left(chosen, asked);
+      return study(chosen, asked, next, true, next ? null : offer(null));
+    }
+    for (const ph of phases) {
+      if (marked(chosen, ph)) continue;
+      const next = left(chosen, ph);
+      if (next) return study(chosen, ph, next, true);
+    }
     // Nothing left in it: its first phase with problems, and the next pattern on offer.
     const ph =
       phases.find((x) => inPhase(chosen, x).length) ?? phases[0] ?? null;
-    const then = walk(chosen.id);
-    return study(
-      chosen,
-      ph,
-      null,
-      true,
-      then ? { topic: then.t, label: patternLabel(then.t.name) } : null,
-    );
+    return study(chosen, ph, null, true, offer(chosen.id));
   }
   const found = walk(null);
   return found ? study(found.t, found.ph, found.next, false) : null;
-}
-
-/**
- * The phase each pattern is worked in (WI-167, T1-8): the phase its Start lands on, the one the
- * current study would show if the owner chose it (its first phase with something left, else its
- * first phase with problems; a pattern of lessons alone, its lessons' phase). A pattern is one
- * `DsaTopic` across the phases and the owner's marks (`currentDsaTopicId`, `PatternCompletion`)
- * name the topic only, so Practice offers Start and Mark done on this one row of the pattern:
- * what is pressed is what the banner then shows. `undefined` for a pattern with nothing in it.
- */
-export function patternPhases<P extends WorkProblem, L extends WorkLesson>(
-  input: Omit<
-    Parameters<typeof currentStudy<P, L>>[0],
-    'currentTopicId' | 'skip' | 'completed'
-  >,
-  topicIds: readonly string[],
-): Map<string, Phase | null | undefined> {
-  return new Map(
-    topicIds.map((id) => {
-      const s = currentStudy({ ...input, currentTopicId: id });
-      return [id, s?.topic.id === id ? s.phase : undefined];
-    }),
-  );
 }
 
 /**
@@ -288,8 +301,11 @@ export function curriculumNext<P extends WorkProblem, L extends WorkLesson>(
   if (!study) return null;
   if (study.next || !study.then) return study.next;
   return (
-    currentStudy({ ...input, currentTopicId: study.then.topic.id })?.next ??
-    null
+    currentStudy({
+      ...input,
+      currentTopicId: study.then.topic.id,
+      currentPhase: study.then.phase,
+    })?.next ?? null
   );
 }
 

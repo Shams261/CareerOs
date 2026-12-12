@@ -5,13 +5,14 @@ import { plural } from '@/lib/copy';
 import { cn } from '@/lib/utils';
 import { shiftDay } from '@/lib/day';
 import { dayKey, weekdayDate } from '@/lib/time';
-import { BAR_TITLE } from '@/components/bar-title';
+import { BAR_TITLE, PAGE_TITLE } from '@/components/bar-title';
 import { PageShortcuts } from '@/components/shortcuts';
 import { buttonProps, linkProps } from '@/components/ui/button-class';
 import { reviewWeekPage } from '@/features/review/page-data';
 import { shortWeekLabel } from '@/features/review/labels';
 import { WeekSummary } from '@/features/agent/summary-card';
 import { formatDuration } from '@/features/schedule/row';
+import { CARD_TITLE } from '@/components/ui/classes';
 import { FIGURES, PANEL } from '@/features/progress/close-card';
 
 export const metadata = { title: 'Weekly review' };
@@ -47,10 +48,8 @@ export default async function Review({
       <PageShortcuts shortcuts={[]} prev={prev} next={next} />
       <header className={BAR_TITLE}>
         <h1
-          className={cn(
-            'm-0 font-display text-[32px] leading-none font-semibold tracking-[-0.01em] phone:text-[26px]',
-            FIGURES,
-          )}
+          // The one page title (WI-168, the scale: 28 on a phone), its figures lining.
+          className={cn(PAGE_TITLE, FIGURES)}
         >
           Weekly review
           <span className="sr-only"> · {shortWeekLabel(v.monday)}</span>
@@ -65,7 +64,7 @@ export default async function Review({
             <ChevronLeft size={16} aria-hidden="true" />
           </Link>
           <span
-            className="min-w-[8.6rem] px-1.5 text-center text-[1.02rem] whitespace-nowrap text-ink-2"
+            className="min-w-[8.6rem] px-1.5 text-center text-body whitespace-nowrap text-ink-2"
             aria-hidden="true"
           >
             {shortWeekLabel(v.monday)}
@@ -119,7 +118,7 @@ export default async function Review({
       </section>
 
       <section className={PANEL} aria-labelledby="review-goals-h">
-        <h2 id="review-goals-h" className="m-0 text-[1.15rem]">
+        <h2 id="review-goals-h" className={cn('m-0', CARD_TITLE)}>
           The week’s goals
         </h2>
         {v.goals.length ? (
@@ -132,7 +131,7 @@ export default async function Review({
                 <span className="min-w-0 text-ink [overflow-wrap:anywhere]">
                   {g.title}
                 </span>
-                <span className="text-[0.9rem] text-ink-2">
+                <span className="text-row-2 text-ink-2">
                   {g.outcome === 'open' && !v.over
                     ? 'Open'
                     : OUTCOME[g.outcome]}
@@ -146,7 +145,7 @@ export default async function Review({
       </section>
 
       <section className={PANEL} aria-labelledby="review-answers-h">
-        <h2 id="review-answers-h" className="m-0 text-[1.15rem]">
+        <h2 id="review-answers-h" className={cn('m-0', CARD_TITLE)}>
           Answers
         </h2>
         {v.answers.length ? (
@@ -156,7 +155,7 @@ export default async function Review({
                 key={a.key}
                 className="border-t border-divider py-2 first:border-t-0"
               >
-                <dt className="text-[0.9rem] font-semibold text-ink-2">
+                <dt className="text-row-2 font-semibold text-ink-2">
                   {a.question}
                 </dt>
                 <dd className="m-0 whitespace-pre-line text-ink [overflow-wrap:anywhere]">

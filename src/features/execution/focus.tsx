@@ -33,9 +33,9 @@ import { closeFocusPip, openFocusPip, pipSupported, usePipOpen } from './pip';
 import { buttonProps, linkProps } from '@/components/ui/button-class';
 import { CHECK, EYEBROW, ui } from '@/components/ui/classes';
 
-/** The session's card: the ring and its controls centred, white, rounded. */
+/** The session's card: the ring and its controls centred, white, the app's card radius (UX-10). */
 const CARD =
-  'look:grid look:justify-items-center look:gap-4 look:rounded-xl look:border look:border-border look:bg-surface look:px-[30px] look:py-7 look:text-center look:[box-shadow:var(--shadow-sm)] look:[&>*]:max-w-full look:phone:rounded-lg look:phone:px-4 look:phone:py-[22px]';
+  'look:grid look:justify-items-center look:gap-4 look:rounded-lg look:border look:border-border look:bg-surface look:px-[30px] look:py-7 look:text-center look:[box-shadow:var(--shadow-sm)] look:[&>*]:max-w-full look:phone:rounded-lg look:phone:px-4 look:phone:py-[22px]';
 /** Begin's and Finish's fields, left-aligned in the card. */
 const FORM =
   'look:grid look:w-full look:max-w-[460px] look:gap-3.5 look:text-left';

@@ -219,6 +219,9 @@ model User {
   dsaAttempts        DsaAttempt[]
   currentDsaTopicId  String?
   currentDsaTopic    DsaTopic?                @relation(fields: [currentDsaTopicId], references: [id], onDelete: SetNull)
+  /// WI-168: the phase of the pattern the owner pressed Start on. Null with a current pattern:
+  /// the phase where that pattern is worked (its first phase with something left).
+  currentDsaPhase    DsaPhase?
   routines           RoutineBlock[]
   studyNudges        StudyNudgeSetting?
   aiSetting          AiSetting?
@@ -237,15 +240,18 @@ model User {
 /// WI-150 (ADR-035): one day without counted work that the owner bridged with a saved point and
 /// a stated reason. Append-only; `day` is the owner's calendar label of the bridged day.
 /// WI-155 (ADR-038): a Practice pattern the owner marked complete. Their mark only: it changes no
-/// problem, attempt or lesson, and Not done deletes the row.
+/// problem, attempt or lesson, and Not done deletes the row. WI-168: one mark per phase, as a
+/// pattern is one shared topic across the phases. The default is for the release before WI-168,
+/// which inserts without a phase while the deploy rolls out; Silsila always names the phase.
 model PatternCompletion {
   userId      String
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   topicId     String
   topic       DsaTopic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  phase       DsaPhase @default(ESSENTIALS)
   completedAt DateTime @default(now()) @db.Timestamptz(3)
 
-  @@id([userId, topicId])
+  @@id([userId, topicId, phase])
 }
 
 model StreakRepair {

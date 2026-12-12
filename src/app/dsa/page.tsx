@@ -12,7 +12,6 @@ import {
 import {
   currentStudy,
   LEVELS,
-  patternPhases,
   practiceWorkspace,
   type Level,
   type View,
@@ -83,7 +82,8 @@ export default async function Dsa({
     query = await searchParams,
     now = new Date(),
     day = dayKey(now, user.timezone);
-  const { problems, topics, currentTopic, completed } = await dsaSnapshot(user);
+  const { problems, topics, currentTopic, currentPhase, completed } =
+    await dsaSnapshot(user);
   const [curriculum, running, dayWork, ready] = await Promise.all([
     practiceLessons(user),
     runningSession(user),
@@ -107,13 +107,15 @@ export default async function Dsa({
   const bank = { problems, topics, lessons, day };
   // The whole bank: the phases' counts and what is due never depend on the open phase.
   const whole = practiceWorkspace({ ...bank, view: 'all' });
-  // What the owner is studying now (WI-155, ADR-038): the pattern they pressed Start on, else
-  // the first pattern in curriculum order that is not complete.
+  // What the owner is studying now (WI-155, ADR-038): the pattern they pressed Start on, in
+  // the phase they pressed it in (WI-168), else the first pattern in curriculum order that is
+  // not marked done.
   const study = currentStudy({
     problems,
     topics,
     lessons,
     currentTopicId: currentTopic?.id ?? null,
+    currentPhase,
     completed,
   });
   // A session running or paused on Practice work still leads (WI-154).
@@ -122,6 +124,7 @@ export default async function Dsa({
     topics,
     lessons,
     currentTopicId: currentTopic?.id ?? null,
+    currentPhase,
     completed,
     day,
     blocks: dayWork.blocks,
@@ -144,13 +147,9 @@ export default async function Dsa({
     open,
     groups,
     currentTopicId: study?.topic.id ?? null,
-    // WI-167 (T1-8): a pattern's rows in the other phases are not "current", and Start and
-    // Mark done are on the row of the phase it is worked in, the one Start lands on.
+    // WI-167 (T1-8): a pattern's rows in the other phases are not "current". Start and Mark
+    // done are on every phase's row and act on the pattern in that phase (WI-168).
     currentPhase: study?.phase ?? null,
-    homes: patternPhases(
-      { problems, topics, lessons },
-      groups.map((g) => g.topic.id),
-    ),
     completed,
     rowOf,
     asked: query.p,
@@ -338,6 +337,10 @@ export default async function Dsa({
                       ? `You marked ${study.label} done.`
                       : `Nothing left in ${study.label}.`}{' '}
                     Next pattern: <b className="text-ink">{study.then.label}</b>
+                    {/* The walk may offer a pattern in another phase (WI-168). */}
+                    {study.then.phase && study.then.phase !== study.phase
+                      ? ` in ${PHASE_LABEL[study.then.phase]}`
+                      : ''}
                   </>
                 ) : (
                   'Every pattern is done.'
@@ -362,6 +365,13 @@ export default async function Dsa({
                       name="id"
                       value={study.then.topic.id}
                     />
+                    {study.then.phase && (
+                      <input
+                        type="hidden"
+                        name="phase"
+                        value={study.then.phase}
+                      />
+                    )}
                     <Button aria-label={`Start ${study.then.label}`}>
                       Start
                     </Button>
@@ -380,7 +390,7 @@ export default async function Dsa({
                 panel="revision-queue"
                 {...buttonProps(
                   { variant: 'link' },
-                  'text-[0.92rem] font-semibold',
+                  'text-small font-semibold',
                 )}
                 data-ui="practice-due"
               >

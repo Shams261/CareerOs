@@ -27,7 +27,7 @@ export function StudyBanner({
       aria-label={eyebrow}
       data-ui="study-banner"
     >
-      <p className="m-0 text-[0.72rem] font-bold tracking-[0.1em] text-meta uppercase">
+      <p className="m-0 text-label font-bold tracking-[0.1em] text-meta uppercase">
         {eyebrow}
       </p>
       <h2 className="m-0 mt-1.5 text-[20px] leading-snug font-semibold tracking-[-0.01em] [overflow-wrap:anywhere] phone:text-[18px]">

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { buttonClass } from '@/components/ui/button-class';
+import { SECTION_HEADING } from '@/components/ui/classes';
 
 /**
  * Settings as the owner asked for it on 2026-12-11 (WI-165): the rows of Practice. A group is a
@@ -10,8 +11,8 @@ import { buttonClass } from '@/components/ui/button-class';
  */
 const GROUP = 'mt-7 scroll-mt-20 first:mt-0';
 const GROUP_HEAD = 'mx-0.5 mb-2 flex items-baseline justify-between gap-3';
-const GROUP_TITLE =
-  'm-0 border-b-2 border-b-primary pb-1.5 font-ui text-[17px] leading-[1.3] font-semibold tracking-normal';
+// The app's one section heading (WI-168, the final audit's UX-8).
+const GROUP_TITLE = SECTION_HEADING;
 const GROUP_FACT = 'text-[13px] text-meta';
 const CARD =
   'm-0 list-none rounded-lg border border-border bg-surface p-0 [box-shadow:var(--shadow-sm)]';

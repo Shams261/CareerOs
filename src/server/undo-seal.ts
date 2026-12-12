@@ -35,6 +35,7 @@ const CREATING_UNDO = new Set([
   'restore-stage',
   'restore-follow-up',
   'restore-week-goal',
+  'restore-round-status',
 ]);
 
 const mac = (kind: string, payload: unknown, exp: number, nonce: string) =>

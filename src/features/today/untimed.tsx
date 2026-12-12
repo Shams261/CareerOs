@@ -12,6 +12,7 @@ import {
   StartGoal,
 } from '@/features/quicklog/goal-controls';
 import { buttonProps, linkProps } from '@/components/ui/button-class';
+import { ROW_META, ROW_TITLE } from '@/components/ui/classes';
 
 /**
  * Today's goals that have no time (WI-152): the same Start, Done and Move as a timed goal.
@@ -84,7 +85,8 @@ export function UntimedGoals({
             <div className="min-w-0">
               <p
                 className={cn(
-                  'm-0 font-semibold [overflow-wrap:anywhere]',
+                  'm-0 [overflow-wrap:anywhere]',
+                  ROW_TITLE,
                   g.done && 'font-medium text-meta',
                 )}
               >
@@ -96,9 +98,7 @@ export function UntimedGoals({
                   g.title
                 )}
               </p>
-              <p className="m-0 text-[0.85rem] text-meta">
-                {facts.join(' · ')}
-              </p>
+              <p className={cn('m-0', ROW_META)}>{facts.join(' · ')}</p>
               {/* The goal the top of the page offers has its Start, Done and Move there. */}
               {open && g.id !== heroGoalId && (
                 <div className="mt-2 flex flex-wrap items-center gap-2">

@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from 'clsx';
 import { extendTailwindMerge } from 'tailwind-merge';
+import { TEXT_SIZES } from '@/lib/utils';
 
 /*
  * Shared looks used across pages, as Tailwind classes (no React, no Zod), for server and client
@@ -11,6 +12,7 @@ import { extendTailwindMerge } from 'tailwind-merge';
 // `text-[13px]` sets the size alone.
 const twLook = extendTailwindMerge({
   override: { conflictingClassGroups: { 'font-size': [] } },
+  extend: { theme: { text: TEXT_SIZES } },
 });
 const merge = (...c: ClassValue[]) => twLook(clsx(c));
 
@@ -35,9 +37,30 @@ export const PAGE_HEAD_BUTTONS =
 
 /** Meta text: the meta grey, 13px, airy lines. */
 export const MUTED = 'look:text-[13px] look:leading-[1.7] look:text-meta';
-/** A small label over a heading: 11px, spaced capitals, bold meta grey. */
+/** A small label over a heading: the scale's label (11.5px, 0.1em capitals), bold meta grey. */
 export const EYEBROW =
-  'look:text-[11px] look:font-bold look:tracking-[2px] look:text-meta look:uppercase look:[&_svg]:inline-block look:[&_svg]:align-[-0.15em]';
+  'look:text-label look:font-bold look:tracking-[0.1em] look:text-meta look:uppercase look:[&_svg]:inline-block look:[&_svg]:align-[-0.15em]';
+
+/*
+ * The type scale's roles (WI-168, the final audit's UX-4), as one recipe each: the sizes are the
+ * `@theme` tokens in globals.css (`text-row` …), the weights and tracking are here. A page title
+ * is `PAGE_TITLE` (bar-title.ts). Plain utilities, as `PAGE_TITLE`: a caller's own class wins
+ * through `cn()`.
+ */
+/** A card's one big sentence (Home's day line): Inter 24/600, 20 on a phone. */
+export const STATEMENT = 'text-statement font-semibold tracking-[-0.015em]';
+/** A card's title: Inter 18/600, 17 on a phone. */
+export const CARD_TITLE = 'text-card-title font-semibold tracking-[-0.01em]';
+/** A section's heading: Inter 17/600 over a short teal rule (Jobs, Settings, Progress). */
+export const SECTION_HEADING =
+  'm-0 inline-block border-b-2 border-b-primary pb-1.5 font-ui text-section font-semibold tracking-normal';
+/** A row's title: Inter 15/600. */
+export const ROW_TITLE = 'text-row font-semibold';
+/** A row's second line: Inter 14, the meta grey (a caller may pass `text-ink-2`). */
+export const ROW_META = 'text-row-2 text-meta';
+/** A label over a group: 11.5px bold spaced capitals, the meta grey (`EYEBROW` as utilities). */
+export const LABEL =
+  'text-label font-bold tracking-[0.1em] text-meta uppercase';
 
 /** A disclosure that opens a card has no rule over its panel. */
 const CARD_DISCLOSURE =

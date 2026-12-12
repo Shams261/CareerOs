@@ -67,7 +67,7 @@ export function HowDidItGo({
           {session && (
             <>
               <input type="hidden" name="blockId" value={session.blockId} />
-              <p className="m-0 text-[0.95rem] text-ink-2">
+              <p className="m-0 text-row-2 text-ink-2">
                 <b className="text-ink">{session.minutes} min</b> recorded just
                 now.
               </p>
@@ -103,7 +103,7 @@ export function HowDidItGo({
                 hidden={!details}
                 className="mt-2"
               >
-                <label className="m-0 grid max-w-40 gap-1 text-[0.9rem]">
+                <label className="m-0 grid max-w-40 gap-1 text-row-2">
                   Minutes
                   <input
                     name="minutes"

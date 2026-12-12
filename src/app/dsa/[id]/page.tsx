@@ -163,7 +163,7 @@ export default async function Problem({
         </div>
       )}
       <p
-        className="m-0 text-[0.72rem] font-bold tracking-[0.1em] text-meta uppercase"
+        className="m-0 text-label font-bold tracking-[0.1em] text-meta uppercase"
         data-ui="eyebrow"
       >
         {[

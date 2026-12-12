@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { Play } from 'lucide-react';
+import { Check, Play } from 'lucide-react';
 import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
 import { TimeField } from '@/components/time-field';
@@ -97,7 +97,14 @@ export function FinishGoal({
         size={small ? 'small' : undefined}
         aria-label={`${left ? '+1 done' : label}: ${title}`}
       >
-        {left ? '+1 done' : label}
+        {/* One Done everywhere (WI-168, UX-7): the tick before the word. */}
+        {left ? (
+          '+1 done'
+        ) : (
+          <>
+            <Check size={small ? 14 : 16} aria-hidden="true" /> {label}
+          </>
+        )}
       </Button>
     </ActionForm>
   );

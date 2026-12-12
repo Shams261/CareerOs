@@ -188,7 +188,7 @@ export function QuoteLine({
   const quote = dailyQuote(day, part, offset);
   return (
     <p
-      className="m-0 text-[0.9rem] italic leading-snug text-ink-2"
+      className="m-0 text-body italic leading-snug text-ink-2"
       hidden={!enabled}
       key={quote.text}
     >

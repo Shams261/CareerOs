@@ -25,6 +25,8 @@ export {
   updateRoundDetails,
   rescheduleRound,
   recordRoundResult,
+  restoreRoundStatus,
+  roundStatusUndoInput,
 } from './rounds';
 export { answerRound, undoAnswer, answerUndoInput } from './answer';
 export { addInterviewToSchedule } from './round-blocks';

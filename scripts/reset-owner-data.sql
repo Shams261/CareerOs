@@ -22,7 +22,7 @@ BEGIN
 END $$;
 
 -- References from the kept row to rows that are about to go.
-UPDATE "User" SET "currentDsaTopicId" = NULL, "currentSubjectId" = NULL;
+UPDATE "User" SET "currentDsaTopicId" = NULL, "currentDsaPhase" = NULL, "currentSubjectId" = NULL;
 
 -- Leaf tables first; every one of these cascades from User, so the order only matters for the
 -- two RESTRICT relations (LearningTopic -> LearningSubject, DsaProblem -> DsaTopic).

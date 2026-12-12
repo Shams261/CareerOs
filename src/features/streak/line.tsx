@@ -38,7 +38,7 @@ export async function StreakNotes({
       {away && (
         <div
           role="status"
-          className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.9rem] text-ink-2"
+          className="flex flex-wrap items-center gap-x-3 gap-y-1 text-row-2 text-ink-2"
         >
           <span>
             <b className="text-ink">{s.idleDays} days away.</b> Restart lets go

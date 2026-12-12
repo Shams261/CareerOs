@@ -10,6 +10,8 @@ import {
   answerUndoInput,
   followUpUndoInput,
   restoreFollowUp,
+  restoreRoundStatus,
+  roundStatusUndoInput,
   restoreStage,
   undoAnswer,
 } from '@/features/jobs/service';
@@ -262,6 +264,8 @@ const kinds = {
   }),
   /** A job step's Done undone (WI-167): the step, its day and whose move it was, as they were. */
   'restore-follow-up': followUpUndoInput,
+  // WI-168: "It was cancelled" or No-show taken back.
+  'restore-round-status': roundStatusUndoInput,
   // WI-167 (T1-9): Goal's Remove brings the week goal back whole; the week checks the payload.
   'restore-week-goal': z.unknown(),
   /**
@@ -681,6 +685,10 @@ export async function restore(
     case 'restore-week-goal': {
       await restoreRemovedGoal(user, payload);
       return 'Goal restored.';
+    }
+    case 'restore-round-status': {
+      await restoreRoundStatus(user, kinds[k].parse(payload));
+      return 'Interview back on.';
     }
     case 'restore-follow-up': {
       await restoreFollowUp(user, kinds[k].parse(payload));

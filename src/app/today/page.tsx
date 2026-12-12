@@ -188,8 +188,6 @@ export default async function Today({
             <CalendarAttention user={user} />
           </Suspense>
           <div
-            // The shell's rule finds Home's own day by this, to give its card the gutter's room.
-            data-home-day={isToday || undefined}
             className={cn(
               isToday ? TODAY_WORKSPACE_RAIL : TODAY_WORKSPACE,
               // The day's card is the page: the side column is three short facts (2026-12-05).
@@ -250,10 +248,7 @@ export default async function Today({
                 day <= today ? (
                   <PanelButton
                     panel="review"
-                    {...buttonProps(
-                      { variant: 'link' },
-                      'text-[0.85rem] font-semibold',
-                    )}
+                    {...buttonProps({ variant: 'link' })}
                   >
                     {reviewName}
                   </PanelButton>
@@ -274,10 +269,7 @@ export default async function Today({
                   {isToday && (
                     <PanelButton
                       panel="log-work"
-                      {...buttonProps(
-                        { variant: 'link' },
-                        'text-[0.92rem] font-semibold',
-                      )}
+                      {...buttonProps({ variant: 'link' })}
                     >
                       Did something else
                     </PanelButton>
