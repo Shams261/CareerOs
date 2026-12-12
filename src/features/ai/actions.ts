@@ -4,6 +4,7 @@ import { runAction } from '@/server/action';
 import { z } from 'zod';
 import { db, owner } from '@/server/db';
 import type { ActionState } from '@/lib/action-state';
+import { UserError } from '@/lib/action-error';
 import {
   budgetLine,
   dollars,
@@ -58,13 +59,23 @@ export async function grillAction(
   }
 }
 
+/** A card's points as the form sent them (JSON); a field that is not JSON is refused in words (WI-166). */
+function cardPoints(raw: FormDataEntryValue | null): unknown {
+  try {
+    return JSON.parse(String(raw ?? '[]'));
+  } catch {
+    throw new UserError(
+      "This card's points could not be read. Reload the page and try again.",
+    );
+  }
+}
 export async function keepCardAction(_s: ActionState, f: FormData) {
   return perform(async () => {
     const { created } = await keepCard(await owner(), {
       itemId: f.get('itemId'),
       question: f.get('question'),
       change: f.get('change') ?? '',
-      points: JSON.parse(String(f.get('points') ?? '[]')),
+      points: cardPoints(f.get('points')),
     });
     return created ? 'Kept as a card.' : 'Already kept.';
   });

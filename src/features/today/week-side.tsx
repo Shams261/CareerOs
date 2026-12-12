@@ -30,8 +30,12 @@ export function WeekSide({ v }: { v: TodayView }) {
   const target = nearestGoal?.targetDate?.toISOString().slice(0, 10) ?? null;
   // With no goals for the week the day takes the whole width and these go under it
   // (the owner, 2026-12-05); once the week has goals they stand beside the day.
-  // Every goal of the week counts, as on Goal's heading (one count, 2026-12-05).
-  const all = { total: week.length, done: week.filter((g) => g.done).length };
+  // One number on every page (WI-166, the final audit's T2-5): the week's listed goals, as on
+  // Goal, Progress, Rumi and the reminders (`weekFact`); a goal for one day only is today's.
+  const all = {
+    total: listed.length,
+    done: listed.filter((g) => g.done).length,
+  };
   const under = !all.total;
   const TILE = under ? TILE_ROW : TILE_SIDE;
   return (
@@ -59,7 +63,7 @@ export function WeekSide({ v }: { v: TodayView }) {
                 {all.done} of {plural(all.total, 'goal')}
               </PanelButton>
               <span className="flex gap-1" aria-hidden="true">
-                {[...week]
+                {[...listed]
                   .sort((a, b) => Number(b.done) - Number(a.done))
                   .map((g) => (
                     <i

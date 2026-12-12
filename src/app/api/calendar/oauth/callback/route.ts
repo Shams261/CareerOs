@@ -6,7 +6,7 @@ import {
   defaultDeps,
 } from '@/features/calendar/service';
 import { syncSoon } from '@/features/calendar/background';
-import { OAUTH_COOKIE } from '@/features/calendar/domain';
+import { OAUTH_COOKIE, OAUTH_COOKIE_PATH } from '@/features/calendar/domain';
 import { authConfig } from '@/lib/env';
 import { forgetAll } from '@/server/memo';
 export const runtime = 'nodejs';
@@ -25,7 +25,8 @@ export async function GET(request: Request) {
   if (!deps) return back('google=error&reason=not_configured');
   const jar = await cookies();
   const cookie = jar.get(OAUTH_COOKIE)?.value;
-  jar.delete(OAUTH_COOKIE);
+  // WI-166: deleted with the path it was set with; the default path left it in the browser.
+  jar.delete({ name: OAUTH_COOKIE, path: OAUTH_COOKIE_PATH });
   const user = await owner();
   try {
     await completeOAuth(

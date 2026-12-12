@@ -7,6 +7,7 @@ import { NextMove } from '@/features/jobs/application/next-move';
 import { Interviews } from '@/features/jobs/application/interviews';
 import { Timeline } from '@/features/jobs/application/timeline';
 import { ApplicationRail } from '@/features/jobs/application/rail';
+import { addressId } from '@/lib/validation';
 /** The tab names the company; an id that is not the owner's answers 404 (WI-090). */
 export async function generateMetadata({
   params,
@@ -17,8 +18,9 @@ export async function generateMetadata({
   const gate = await areaGate('jobs');
   if (gate.off) return areaOffTitle('jobs');
   const user = gate.user,
-    { id } = await params;
-  const app = await applicationDetail(user, id);
+    // WI-166: an address that cannot be an id (a NUL byte, say) is not found, unread.
+    id = addressId((await params).id);
+  const app = id ? await applicationDetail(user, id) : null;
   if (!app) notFound();
   return { title: `${app.company} · Jobs` };
 }
@@ -35,8 +37,10 @@ export default async function Application({
   const gate = await areaGate('jobs');
   if (gate.off) return gate.off;
   const user = gate.user,
-    { id } = await params,
+    id = addressId((await params).id),
     { timeline } = await searchParams;
+  // WI-166: an address that cannot be an id is not found, before any read.
+  if (!id) notFound();
   // The whole timeline only when asked for (WI-160, ARCH-12).
   const v = await applicationPage(user, id, new Date(), timeline === 'all');
   if (!v) notFound();

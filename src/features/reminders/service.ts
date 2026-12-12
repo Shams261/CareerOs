@@ -126,6 +126,8 @@ export async function processRumiReminders(
         body: text.body,
         scheduledFor: now,
         dedupeKey,
+        // WI-166: in the owner's quiet hours the plan and a goal's reminder wait in the bell.
+        inAppOnly: quiet,
         metadata: {
           push: text.push,
           source: 'rumi-reminder',

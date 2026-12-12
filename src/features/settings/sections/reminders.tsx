@@ -1,6 +1,7 @@
 import { SidePanel, PanelButton } from '@/components/side-panel';
 import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
+import { TimeField } from '@/components/time-field';
 import { SwitchButton } from '@/components/ui/switch';
 import { PushControls } from '@/features/push/controls';
 import { JobReminderForm } from '@/features/jobs/forms';
@@ -98,21 +99,15 @@ export function RemindersGroup({ v }: { v: SettingsView }) {
             >
               <label>
                 From
-                <input
+                <TimeField
                   name="quietStart"
-                  type="time"
                   required
                   defaultValue={quiet.start}
                 />
               </label>
               <label>
                 To
-                <input
-                  name="quietEnd"
-                  type="time"
-                  required
-                  defaultValue={quiet.end}
-                />
+                <TimeField name="quietEnd" required defaultValue={quiet.end} />
               </label>
               <Button>Save</Button>
             </ActionForm>

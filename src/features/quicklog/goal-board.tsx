@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Check } from 'lucide-react';
 import { ActionForm } from '@/components/action-form';
 import { MoreMenu } from '@/components/more-menu';
+import { TimeField } from '@/components/time-field';
 import { BlockRows } from '@/features/schedule/block-row';
 import { cn } from '@/lib/utils';
 import { hhmm, weekdayDate } from '@/lib/time';
@@ -273,8 +274,7 @@ function GoalRow<B>({
                         ? 'Set a time today'
                         : `Set a time on ${openDays[0].label}`}
                     <span className="mt-1.5 flex items-center gap-2">
-                      <input
-                        type="time"
+                      <TimeField
                         name="startLocal"
                         required
                         className="h-9 min-h-9 w-auto min-w-0 flex-1 rounded-md px-2 text-[0.9rem] font-medium tracking-normal text-ink"

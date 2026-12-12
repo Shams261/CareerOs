@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Play } from 'lucide-react';
 import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { TimeField } from '@/components/time-field';
 import {
   finishGoalAction,
   moveGoalAction,
@@ -208,8 +208,7 @@ export function ScheduleGoal({
           </label>
           <label className="m-0">
             <span className="sr-only">Start time (optional)</span>
-            <input
-              type="time"
+            <TimeField
               name="startLocal"
               className="h-10 min-h-10 rounded-md px-2"
               aria-label="Start time (optional)"

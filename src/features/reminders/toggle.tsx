@@ -1,6 +1,7 @@
 'use client';
 import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
+import { TimeField } from '@/components/time-field';
 import { SwitchButton } from '@/components/ui/switch';
 import { DSA_FORM } from '@/components/ui/classes';
 import { reminderSwitchAction, revisionReminderAction } from './actions';
@@ -52,7 +53,7 @@ export function RevisionTimeForm({ time }: { time: string }) {
     >
       <label>
         Time
-        <input name="preferredTime" type="time" required defaultValue={time} />
+        <TimeField name="preferredTime" required defaultValue={time} />
       </label>
       <Button>Save</Button>
     </ActionForm>

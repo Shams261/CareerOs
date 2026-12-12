@@ -7,7 +7,9 @@ import {
   TEMPLATE_CHIP,
   TEMPLATE_CHIPS,
 } from '@/components/ui/classes';
+import { TimeField } from '@/components/time-field';
 import { categoryKey, categoryLabel } from '@/lib/categories';
+import { TIME_PATTERN } from '@/lib/time-input';
 import { GENERAL_KINDS } from './kinds';
 
 /** How many suggested kinds a goal offers as chips, before its own. */
@@ -16,8 +18,7 @@ const CHIPS = 8;
 const BLOCK_LENGTHS = [30, 45, 60, 90] as const;
 
 /** A 24-hour clock time, "09:30" (WI-158). */
-const HHMM_PATTERN = '([01][0-9]|2[0-3]):[0-5][0-9]';
-const HHMM = new RegExp(`^${HHMM_PATTERN}$`);
+const HHMM = new RegExp(`^${TIME_PATTERN}$`);
 const toMinutes = (hhmm: string) => {
   const [h, m] = hhmm.split(':').map(Number);
   return h * 60 + m;
@@ -48,7 +49,6 @@ export function QuickBlockFields({
   defaultEnd,
   defaultNote = '',
   kinds: offered = GENERAL_KINDS,
-  clock24 = false,
 }: {
   defaultTitle?: string;
   defaultKind?: string;
@@ -57,11 +57,6 @@ export function QuickBlockFields({
   defaultNote?: string;
   /** The kinds offered (WI-153): the owner's own first, then general ones. */
   kinds?: readonly string[];
-  /**
-   * Times typed as 24-hour "HH:MM" (WI-158, UX-16): a browser's time picker follows its locale
-   * and may show "09:00 AM", against the app's 24-hour clock.
-   */
-  clock24?: boolean;
 }) {
   const [kind, setKind] = useState<string>(defaultKind);
   // The goal's own kind is always a chip, in place of the suggestion that is the same kind.
@@ -84,17 +79,6 @@ export function QuickBlockFields({
     setEnd(toClock(toMinutes(from) + minutes));
     setLength(minutes);
   };
-  /** The time field: the browser's picker, or a 24-hour text field. */
-  const clock = clock24
-    ? {
-        type: 'text',
-        inputMode: 'numeric' as const,
-        pattern: HHMM_PATTERN,
-        placeholder: 'HH:MM',
-        maxLength: 5,
-        title: 'A 24-hour time, such as 09:30 or 18:00',
-      }
-    : { type: 'time' };
   return (
     <>
       <label>
@@ -128,14 +112,13 @@ export function QuickBlockFields({
       <div className={styles['quick-when']}>
         <label className="quick-start">
           Start time
-          <input
+          <TimeField
             required
-            {...clock}
             name="startLocal"
             value={start}
-            onChange={(e) => {
-              setStart(e.target.value);
-              if (length && e.target.value) fit(e.target.value, length);
+            onValue={(value) => {
+              setStart(value);
+              if (length && value) fit(value, length);
             }}
           />
         </label>
@@ -160,14 +143,13 @@ export function QuickBlockFields({
       </div>
       <label className="quick-end" hidden={!editingEnd}>
         End time
-        <input
+        <TimeField
           ref={endRef}
           required
-          {...clock}
           name="endLocal"
           value={end}
-          onChange={(e) => {
-            setEnd(e.target.value);
+          onValue={(value) => {
+            setEnd(value);
             setLength(null);
           }}
         />
@@ -244,6 +226,8 @@ export function LengthFields({
   );
   const fit = (minutes: number) => {
     if (!start.current || !end.current) return;
+    // A start still being typed ("9", "14:3") moves nothing until it reads as a time.
+    if (!HHMM.test(start.current.value)) return;
     end.current.value = toClock(toMinutes(start.current.value) + minutes);
     setLength(minutes);
   };
@@ -252,21 +236,19 @@ export function LengthFields({
       <div className={FORM_GRID} data-ui="form-grid">
         <label>
           {startLabel}
-          <input
+          <TimeField
             ref={start}
             required
-            type="time"
             name={startName}
             defaultValue={defaultStart}
-            onChange={() => length && fit(length)}
+            onValue={() => length && fit(length)}
           />
         </label>
         <label>
           {endLabel}
-          <input
+          <TimeField
             ref={end}
             required
-            type="time"
             name={endName}
             defaultValue={defaultEnd}
             onChange={() => setLength(null)}

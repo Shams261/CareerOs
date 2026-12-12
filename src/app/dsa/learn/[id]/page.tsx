@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { areaGate, areaOffTitle, type AreaOwner } from '@/features/areas/gate';
 import { PageShortcuts } from '@/components/shortcuts';
-import { BAR_TITLE } from '@/components/bar-title';
+import { BAR_TITLE, PAGE_TITLE_LONG } from '@/components/bar-title';
 import { runningSession } from '@/features/execution/page-data';
 import {
   patternLessons,
@@ -30,14 +30,17 @@ import {
   patternMeta,
 } from '@/features/dsa/manifest';
 import { dayKey } from '@/lib/time';
+import { addressId } from '@/lib/validation';
 import { linkProps } from '@/components/ui/button-class';
 
 /**
  * The lesson, its roadmap's own row and the pattern's lessons only (WI-158, ARCH-7: the page
  * read every item of the DSA roadmap, with its text, for one pattern).
  */
-async function load(user: AreaOwner, id: string) {
-  const lesson = await lessonPage(user, id);
+async function load(user: AreaOwner, asked: string) {
+  // WI-166: an address that cannot be an id (a NUL byte, say) is not found, unread.
+  const id = addressId(asked);
+  const lesson = id ? await lessonPage(user, id) : null;
   // Not the owner's, not a lesson of the DSA curriculum, or gone: a 404 (WI-090).
   if (!lesson) notFound();
   const [roadmap, items] = await Promise.all([
@@ -81,7 +84,7 @@ export default async function Lesson({
   const gate = await areaGate('practice');
   if (gate.off) return gate.off;
   const { id } = await params;
-  const { block } = await searchParams;
+  const block = addressId((await searchParams).block);
   const {
     user,
     lesson,
@@ -147,9 +150,7 @@ export default async function Lesson({
         </Link>
       </header>
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h1 className="m-0 text-[2rem] leading-tight phone:text-[1.6rem]">
-          {name}
-        </h1>
+        <h1 className={PAGE_TITLE_LONG}>{name}</h1>
         <p className="m-0 text-[0.95rem] text-meta" data-ui="lesson-facts">
           {done} of {items.length} done
         </p>

@@ -43,7 +43,7 @@ import { Button } from '@/components/ui/button';
 import { Disclosure } from '@/components/disclosure';
 import { MoreMenu } from '@/components/more-menu';
 import { PanelButton, SidePanel } from '@/components/side-panel';
-import { BAR_TITLE } from '@/components/bar-title';
+import { BAR_TITLE, PAGE_TITLE } from '@/components/bar-title';
 import { dayKey } from '@/lib/time';
 import { resourceUrl } from '@/lib/validation';
 import {
@@ -202,9 +202,7 @@ export default async function Dsa({
   return (
     <>
       <header className={BAR_TITLE}>
-        <h1 className="m-0 font-display text-[32px] leading-none font-semibold tracking-[-0.01em] phone:text-[28px]">
-          Practice
-        </h1>
+        <h1 className={PAGE_TITLE}>Practice</h1>
         {topics.length > 0 && (
           <div className="flex items-center gap-2">
             <PanelButton

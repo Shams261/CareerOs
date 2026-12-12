@@ -1568,9 +1568,10 @@ test('Settings tells the truth: a timezone is shown before it is saved, a closed
   await account.getByRole('button', { name: 'Change your timezone' }).click();
   const zone = page.getByRole('dialog', { name: 'Your timezone' });
   await zone.getByLabel('Find a city').fill('kolk');
-  await expect(zone.getByRole('status')).toContainText('1 zone found');
+  // WI-166 (T2-8): a city that names one zone chooses it; Save then saves what was found.
+  await expect(zone.getByRole('status')).toContainText('Chosen: Asia/Kolkata');
   // The select's label holds its options' text too, so it is found by its role.
-  await zone.getByRole('combobox').selectOption('Asia/Kolkata');
+  await expect(zone.getByRole('combobox')).toHaveValue('Asia/Kolkata');
   await zone.getByRole('button', { name: 'Save' }).click();
   await expect(zone.getByText('What this changes')).toBeVisible();
   await expect(zone).toContainText('there now');

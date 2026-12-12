@@ -15,6 +15,7 @@ import { HistoryList, NewConversation } from '@/features/agent/history-list';
 import { BAR_TITLE } from '@/components/bar-title';
 import { buttonProps } from '@/components/ui/button-class';
 import { CARD, FORM_MESSAGE } from '@/components/ui/classes';
+import { addressId } from '@/lib/validation';
 
 export const metadata = { title: AGENT_NAME };
 
@@ -38,7 +39,8 @@ export default async function Rumi({
   searchParams: Promise<{ c?: string }>;
 }) {
   const user = await owner();
-  const { c } = await searchParams;
+  // WI-166: an address value that cannot be an id (a NUL byte, say) is no conversation.
+  const c = addressId((await searchParams).c);
   const state = await aiState(user);
   if (!state.configured)
     return (

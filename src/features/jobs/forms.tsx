@@ -32,6 +32,7 @@ import {
   stages,
 } from './domain';
 import { Button } from '@/components/ui/button';
+import { TimeField } from '@/components/time-field';
 import { aiPolicyLabel, typeText } from './formats';
 import { hhmm } from '@/lib/time';
 import { CHECK, DSA_FORM, FORM_GRID } from '@/components/ui/classes';
@@ -363,18 +364,16 @@ function WhenFields({ zone, round }: { zone: string; round?: InterviewRound }) {
       </label>
       <label>
         Start
-        <input
+        <TimeField
           name="start"
-          type="time"
           required
           defaultValue={round ? hhmm(round.scheduledStart, z) : ''}
         />
       </label>
       <label>
         End (optional)
-        <input
+        <TimeField
           name="end"
-          type="time"
           defaultValue={round?.scheduledEnd ? hhmm(round.scheduledEnd, z) : ''}
         />
       </label>
@@ -638,9 +637,8 @@ export function JobReminderForm({
     >
       <label>
         Follow-up time
-        <input
+        <TimeField
           name="followUpTime"
-          type="time"
           required
           defaultValue={followUp?.preferredTime ?? '09:00'}
         />

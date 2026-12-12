@@ -3,6 +3,8 @@ import { PENDING_MAX_MS, rumiStateOf } from '@/features/agent/line-domain';
 import webpush from 'web-push';
 import { db } from '@/server/db';
 import { pushConfig, type PushConfig } from '@/lib/env';
+import { hhmm } from '@/lib/time';
+import { DEFAULT_NUDGES, inQuietHours } from '@/features/nudges/domain';
 import type { ScheduleUser } from '@/server/lock';
 import {
   classifyPushStatus,
@@ -154,8 +156,37 @@ export async function deliverPending(
         ).map((u) => u.id)
       : [],
   );
+  // WI-166 (the owner's rule of 2026-12-12): in the owner's quiet hours only their own
+  // reminders reach a device. A row made just before quiet hours began (or by an older path)
+  // is caught here and left in the bell, in-app only.
+  const owners = [...new Set(pending.map((n) => n.userId))];
+  const quietNow = new Set(
+    owners.length
+      ? (
+          await db().user.findMany({
+            where: { id: { in: owners } },
+            select: {
+              id: true,
+              timezone: true,
+              studyNudges: { select: { quietStart: true, quietEnd: true } },
+            },
+          })
+        )
+          .filter((u) =>
+            inQuietHours(
+              hhmm(now, u.timezone),
+              u.studyNudges?.quietStart ?? DEFAULT_NUDGES.quietStart,
+              u.studyNudges?.quietEnd ?? DEFAULT_NUDGES.quietEnd,
+            ),
+          )
+          .map((u) => u.id)
+      : [],
+  );
   for (const n of pending) {
-    if (n.type === 'REMINDER' && silenced.has(n.userId)) {
+    if (
+      (n.type === 'REMINDER' && silenced.has(n.userId)) ||
+      (n.type !== 'REMINDER' && quietNow.has(n.userId))
+    ) {
       await db().notificationLog.update({
         where: { id: n.id },
         data: { inAppOnly: true },

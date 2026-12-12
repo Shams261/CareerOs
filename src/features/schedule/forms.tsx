@@ -23,6 +23,7 @@ import type {
 import { formatInTimeZone } from 'date-fns-tz';
 import { hhmm } from '@/lib/time';
 import { Button } from '@/components/ui/button';
+import { TimeField } from '@/components/time-field';
 import {
   SecondaryActions,
   SkipStep,
@@ -255,18 +256,16 @@ export function RoutineForm({
       <div className={FORM_GRID} data-ui="form-grid">
         <label>
           Start time
-          <input
+          <TimeField
             required
-            type="time"
             name="startLocal"
             defaultValue={routine?.startLocal ?? '09:00'}
           />
         </label>
         <label>
           End time
-          <input
+          <TimeField
             required
-            type="time"
             name="endLocal"
             defaultValue={routine?.endLocal ?? '10:00'}
           />

@@ -186,7 +186,9 @@ export function CloseDayForm({
                     />
                     <span className="grid [input:disabled+&]:text-meta">
                       {c === 'tomorrow'
-                        ? 'Tomorrow'
+                        ? isToday
+                          ? 'Tomorrow'
+                          : 'Today'
                         : c === 'letgo'
                           ? 'Let go'
                           : 'Done'}

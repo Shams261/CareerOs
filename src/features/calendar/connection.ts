@@ -15,10 +15,12 @@ export async function saveExcludedCategories(
   const unique = [
     ...new Set(categories.map((c) => c.trim()).filter(Boolean)),
   ].slice(0, 50);
-  return db().calendarConnection.update({
+  // WI-166: with no connection there is nothing to save, and the owner reads why in words.
+  const { count } = await db().calendarConnection.updateMany({
     where: { userId: user.id },
     data: { excludedCategories: unique },
   });
+  if (!count) throw new CalendarError('not_connected');
 }
 
 /**

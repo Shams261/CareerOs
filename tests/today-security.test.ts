@@ -183,23 +183,22 @@ describe.skipIf(!url)('today owner scoping', () => {
     await expect(
       restore(a, 'restore-block', { id: blockB, sessions: [] }),
     ).rejects.toThrow(/no longer exists/);
-    // An undo payload comes from the browser: a session put back names a block, and a block
-    // that is not the owner's drops the link; the session is the owner's own and unlinked.
-    await restore(a, 'restore-session', {
-      taskId: doneB,
-      category: 'Technical',
-      startedAt: localInstant(DAY, '13:00', zone).toISOString(),
-      endedAt: localInstant(DAY, '13:30', zone).toISOString(),
-    });
-    const restored = await prisma.actualSession.findMany({
-      where: { userId: a.id },
-    });
-    expect(restored).toHaveLength(1);
-    expect(restored[0].taskId).toBeNull();
+    // An undo payload comes from the browser. Since WI-166 a lone session can no longer be put
+    // back at all (`restore-session` is not an undo kind): nothing is made for A or on B's block.
+    await expect(
+      restore(a, 'restore-session', {
+        taskId: doneB,
+        category: 'Technical',
+        startedAt: localInstant(DAY, '13:00', zone).toISOString(),
+        endedAt: localInstant(DAY, '13:30', zone).toISOString(),
+      }),
+    ).rejects.toThrow('Nothing to undo.');
+    expect(await prisma.actualSession.count({ where: { userId: a.id } })).toBe(
+      0,
+    );
     expect(await prisma.actualSession.count({ where: { taskId: doneB } })).toBe(
       1,
     );
-    await prisma.actualSession.deleteMany({ where: { userId: a.id } });
     await unchanged();
   });
 

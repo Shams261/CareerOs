@@ -3,7 +3,7 @@ import { ArrowRight, Flame } from 'lucide-react';
 import { owner } from '@/server/db';
 import { plural } from '@/lib/copy';
 import { cn } from '@/lib/utils';
-import { BAR_TITLE } from '@/components/bar-title';
+import { BAR_TITLE, PAGE_TITLE } from '@/components/bar-title';
 import { linkProps } from '@/components/ui/button-class';
 import { MAX_POINTS, POINT_EVERY } from '@/features/streak/domain';
 import { WeekDots } from '@/features/streak/dots';
@@ -41,9 +41,7 @@ export default async function Progress() {
     // Room under the last card for Rumi's round button on a phone (X).
     <div className="pb-6 phone:pb-24">
       <header className={BAR_TITLE}>
-        <h1 className="m-0 font-display text-[32px] leading-none font-semibold tracking-[-0.01em] phone:text-[28px]">
-          Progress
-        </h1>
+        <h1 className={PAGE_TITLE}>Progress</h1>
       </header>
       {v.close?.kind === 'close' && v.card && (
         <CloseWeekCard close={v.close} card={v.card} today={v.today} />

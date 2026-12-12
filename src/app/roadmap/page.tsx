@@ -3,7 +3,8 @@ import { ArrowRight, Search } from 'lucide-react';
 import { owner } from '@/server/db';
 import { dayKey, shortDate } from '@/lib/time';
 import { inPractice, itemHref, shownTitle, weekHref } from '@/lib/item-href';
-import { BAR_TITLE } from '@/components/bar-title';
+import { addressId, withoutNul } from '@/lib/validation';
+import { BAR_TITLE, PAGE_TITLE } from '@/components/bar-title';
 import { Disclosure } from '@/components/disclosure';
 import { PageShortcuts } from '@/components/shortcuts';
 import { ActionForm } from '@/components/action-form';
@@ -54,8 +55,13 @@ export default async function RoadmapPage({
   const user = await owner(),
     now = new Date(),
     today = dayKey(now, user.timezone),
-    { open, q: asked } = await searchParams;
-  const q = (asked ?? '').trim().slice(0, 80);
+    { open: openAsked, q: asked } = await searchParams;
+  // WI-166: a NUL byte in Find reached PostgreSQL (the error page); an `?open=` that cannot be an
+  // id opens the roadmap in use. A repeated parameter (an array) counts as not given.
+  const open = addressId(openAsked);
+  const q = withoutNul(typeof asked === 'string' ? asked : '')
+    .trim()
+    .slice(0, 80);
   const [{ goals }, every, allDue, activity, ready, running, grill, found] =
     await Promise.all([
       targets(user, now),
@@ -137,9 +143,7 @@ export default async function RoadmapPage({
         shortcuts={[{ key: 'n', label: 'Add a roadmap', press: 'new-roadmap' }]}
       />
       <header className={BAR_TITLE}>
-        <h1 className="m-0 font-display text-[32px] leading-none font-semibold tracking-[-0.01em] phone:text-[28px]">
-          Roadmap
-        </h1>
+        <h1 className={PAGE_TITLE}>Roadmap</h1>
         <PanelButton
           panel="new-roadmap"
           data-shortcut="new-roadmap"

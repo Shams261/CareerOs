@@ -18,7 +18,7 @@ import { runAction } from '@/server/action';
 import type { ActionState } from '@/lib/action-state';
 import { clientIp, rateLimit } from '@/server/rate-limit';
 import { authorizationUrl, safeNext } from './oidc';
-import { LOGIN_COOKIE } from './constants';
+import { LOGIN_COOKIE, LOGIN_COOKIE_PATH } from './constants';
 
 /** Starts Google sign-in (openid email only) with state, nonce and PKCE in an encrypted cookie. */
 export async function signInAction(form: FormData) {
@@ -42,7 +42,7 @@ export async function signInAction(form: FormData) {
     httpOnly: true,
     sameSite: 'lax',
     secure: cfg.secureCookies,
-    path: '/api/auth',
+    path: LOGIN_COOKIE_PATH,
     maxAge: 600,
   });
   redirect(

@@ -26,8 +26,10 @@ export async function processNotifications(now = new Date()) {
   let candidates = 0;
   for (const user of users) {
     const streak = anyMoment(user) ? await streakFor(user, now) : null;
-    // The stored quiet hours (or the default 22:00 to 07:30) keep the wrap and, since WI-160
-    // (ARCH-13), an interview reminder in the inbox: shown in the app, never pushed.
+    // The stored quiet hours (or the default 22:00 to 07:30): every reminder made in them
+    // waits in the bell, shown in the app and never pushed (WI-166, the owner's rule of
+    // 2026-12-12, which Settings states). Only the owner's own reminders ring then; they are
+    // not made here (`notifications/own-reminder.ts`).
     const nudges = nudgeSetting(user.studyNudges);
     const quiet = inQuietHours(
       hhmm(now, user.timezone),
@@ -44,7 +46,7 @@ export async function processNotifications(now = new Date()) {
           occurrence: string,
           title: string,
           scheduledFor: Date,
-          inAppOnly = false,
+          inAppOnly = quiet,
         ) => {
           await tx.notificationLog.upsert({
             where: {

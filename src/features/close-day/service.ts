@@ -59,8 +59,9 @@ export async function previewSlots(
   blocks: BlockLike[],
   today: string,
   now: Date,
+  day: string = today,
 ) {
-  const target = closeTarget(today);
+  const target = closeTarget(today, day);
   const moving = blocks
     .filter((b) => leftKind(b, now) === 'unrecorded' && !b.interviewRoundId)
     .sort((a, b) => +a.plannedStart - +b.plannedStart);
@@ -74,7 +75,13 @@ export async function previewSlots(
   );
   const slots = new Map<string, ReturnType<typeof tomorrowSlot>>();
   for (const b of moving) {
-    const slot = tomorrowSlot(b, target, user.timezone, taken);
+    const slot = tomorrowSlot(
+      b,
+      target,
+      user.timezone,
+      taken,
+      target === today ? now : undefined,
+    );
     slots.set(b.id, slot);
     if (slot) taken.push(slot);
   }
@@ -95,7 +102,7 @@ export async function closeDay(
   const input = readCloseForm(entries);
   const today = dayKey(now, user.timezone);
   if (input.day > today) throw new Error('A day can be closed once it starts.');
-  const target = closeTarget(today);
+  const target = closeTarget(today, input.day);
   const counts: Record<Choice, number> = { tomorrow: 0, letgo: 0, done: 0 };
   await locked(user.id, async (tx) => {
     const running = await tx.actualSession.findFirst({
@@ -138,10 +145,11 @@ export async function closeDay(
         if (
           Number.isNaN(+start) ||
           dayKey(start, user.timezone) !== target ||
+          (target === today && +start < +now - 15 * 60_000) ||
           taken.some((t) => +start < +t.end && +end > +t.start)
         )
           throw new Error(
-            `Tomorrow ${Number.isNaN(+start) ? '' : `${hhmm(start, user.timezone)} `}is no longer free for ${b.title}. Nothing was changed.`,
+            `${target === today ? 'Today' : 'Tomorrow'} ${Number.isNaN(+start) ? '' : `${hhmm(start, user.timezone)} `}is no longer free for ${b.title}. Nothing was changed.`,
           );
         await saveBlockIn(
           tx,

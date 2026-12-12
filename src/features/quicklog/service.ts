@@ -9,6 +9,7 @@ import {
   minutes as minutesBetween,
 } from '@/lib/time';
 import { localTime } from '@/lib/validation';
+import { shiftDay } from '@/lib/day';
 import { UserError } from '@/lib/action-error';
 import { DSA_ROADMAP_KEY, shownTitle } from '@/lib/item-href';
 import { saveBlockIn } from '@/features/schedule/editing';
@@ -255,8 +256,9 @@ export async function recordPast(
 }
 
 /**
- * When logged work ended: now, or the time the owner gives for today ("Ended at"). A time
- * later than now is refused; so is one the clocks skip.
+ * When logged work ended: now, or the time the owner gives ("Ended at"). A time later than now
+ * today is read as last night when that is within the last six hours (WI-166: work that
+ * ended at 23:30, logged at 00:10); otherwise it is refused, and so is one the clocks skip.
  */
 export function endedAt(
   endLocal: string | undefined,
@@ -264,13 +266,17 @@ export function endedAt(
   now: Date,
 ) {
   if (!endLocal) return now;
-  const end = localInstant(dayKey(now, user.timezone), endLocal, user.timezone);
-  if (end > now)
-    throw new UserError(
-      'That end time is later than now. Choose an earlier one.',
-    );
-  return end;
+  const today = dayKey(now, user.timezone);
+  const end = localInstant(today, endLocal, user.timezone);
+  if (end <= now) return end;
+  const lastNight = localInstant(shiftDay(today, -1), endLocal, user.timezone);
+  if (+now - +lastNight <= LAST_NIGHT_MS) return lastNight;
+  throw new UserError(
+    'That end time is later than now. Choose an earlier one.',
+  );
 }
+/** How far back a time later than now may be read as yesterday's (WI-166). */
+const LAST_NIGHT_MS = 6 * 60 * 60_000;
 const endLocalInput = z.preprocess(
   (v) => (v === '' || v == null ? undefined : v),
   localTime.optional(),

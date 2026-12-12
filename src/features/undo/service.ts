@@ -144,16 +144,9 @@ const kinds = {
     dsaProblemId: z.string().nullable().optional(),
     dsaTopicId: z.string().nullable().optional(),
   }),
-  'restore-session': z.object({
-    taskId: z.string().nullable().optional(),
-    goalId: z.string().nullable().optional(),
-    category: z.string().min(1).max(80),
-    startedAt: z.iso.datetime(),
-    endedAt: z.iso.datetime(),
-    notes: z.string().max(1000).nullable().optional(),
-    attemptIds: z.array(z.string().min(1)).max(200).optional(),
-    activityIds: z.array(z.string().min(1)).max(200).optional(),
-  }),
+  // WI-166: `restore-session` is gone. No screen issued it any more, and a payload from the
+  // browser could put back any session, overlapping ones included; a deleted block's sessions
+  // still come back with `restore-block`.
   // A deleted block comes back with its recorded time (WI-070).
   'restore-block': z.object({
     id: z.string().min(1),
@@ -546,20 +539,6 @@ export async function restore(
         },
       });
       return 'Prep item restored.';
-    }
-    case 'restore-session': {
-      const p = kinds[k].parse(payload);
-      // Under the owner lock like every session write (WI-062), and the attempts and
-      // activities recorded from it are linked again, if still the owner's and unlinked.
-      await locked(user.id, async (tx) => {
-        const task = p.taskId
-          ? await tx.timeBlock.findFirst({
-              where: { id: p.taskId, dailyPlan: { userId: user.id } },
-            })
-          : null;
-        await restoreSessionIn(tx, user.id, task?.id ?? null, p);
-      });
-      return 'Session restored.';
     }
     case 'restore-block': {
       const p = kinds[k].parse(payload);

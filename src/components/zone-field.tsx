@@ -35,6 +35,13 @@ export function ZoneField({
     : options;
   const matches =
     shown.length - (typed && !zoneMatches(current, typed) ? 1 : 0);
+  // WI-166 (T2-8): typing a city chooses it when it names exactly one zone, so Save saves
+  // what was found; with several, the owner picks one below.
+  const find = (text: string) => {
+    setTyped(text);
+    const hits = text ? options.filter((z) => zoneMatches(z, text)) : [];
+    if (hits.length === 1) setPicked(hits[0]);
+  };
   return (
     <>
       <label>
@@ -42,7 +49,7 @@ export function ZoneField({
         <input
           type="search"
           value={typed}
-          onChange={(e) => setTyped(e.target.value)}
+          onChange={(e) => find(e.target.value)}
           placeholder="Kolkata, Toronto, London"
           autoComplete="off"
           enterKeyHint="search"
@@ -52,16 +59,17 @@ export function ZoneField({
         <p className="m-0 text-[13px] text-meta" role="status">
           {matches === 0
             ? 'No city by that name.'
-            : `${matches} ${matches === 1 ? 'zone' : 'zones'} found; choose one below.`}
+            : matches === 1
+              ? `Chosen: ${zoneLabel(current)}.`
+              : `${matches} zones found; choose one below.`}
         </p>
       )}
       <label>
         Timezone
-        {/* Keyed by the chosen zone: the detected one replaces the server's default once. */}
+        {/* Controlled (WI-166): a city found by typing becomes the chosen zone. */}
         <select
-          key={chosen}
           name="timezone"
-          defaultValue={chosen}
+          value={current}
           onChange={(e) => setPicked(e.target.value)}
           required
         >

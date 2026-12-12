@@ -7,6 +7,7 @@ import { owner } from '@/server/db';
 import { issueMessages } from '@/lib/validation';
 import { syncSoon } from '@/features/calendar/background';
 import type { ActionState } from '@/lib/action-state';
+import { dayKey } from '@/lib/time';
 import { closedMessage } from './domain';
 import { closeDay } from './service';
 
@@ -18,11 +19,15 @@ export async function closeDayAction(
   try {
     const user = await owner();
     const counts = await closeDay(user, form.entries());
+    // An earlier day's leftovers go to today (WI-166).
+    const day = form.get('day');
+    const toToday =
+      typeof day === 'string' && day < dayKey(new Date(), user.timezone);
     forgetAll();
     for (const route of ['/today', '/calendar', '/review'])
       revalidatePath(route);
     if (counts.tomorrow || counts.letgo || counts.done) syncSoon(user);
-    return { message: closedMessage(counts), ok: true };
+    return { message: closedMessage(counts, toToday), ok: true };
   } catch (error) {
     if (error instanceof z.ZodError)
       return { message: issueMessages(error.issues) };

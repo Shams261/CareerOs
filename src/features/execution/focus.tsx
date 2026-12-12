@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { PAGE_TITLE_LONG } from '@/components/bar-title';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowUpRight } from 'lucide-react';
@@ -270,12 +271,7 @@ export function FocusView({
             ? ` · ${block.window}`
             : ''}
       </p>
-      <h1
-        className={ui(
-          'look:mx-0 look:mt-0.5 look:mb-[18px] look:[overflow-wrap:anywhere]',
-          target && 'mb-2',
-        )}
-      >
+      <h1 className={ui(PAGE_TITLE_LONG, 'mt-0.5 mb-[18px]', target && 'mb-2')}>
         {title}
       </h1>
       {target && (

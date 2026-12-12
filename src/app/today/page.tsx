@@ -96,7 +96,7 @@ export default async function Today({
     <div className="border-y border-divider bg-primary-soft">
       <Launcher
         state={live}
-        blocks={v.blocks}
+        blocks={v.launcherBlocks}
         rounds={v.rounds}
         zone={user.timezone}
         now={now}
@@ -261,8 +261,8 @@ export default async function Today({
               }
               footer={
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-divider px-5 py-3">
-                  {/* The empty day already offers Add a goal as its one primary. */}
-                  {hero?.kind !== 'empty' && (
+                  {/* The empty and the finished day already offer Add a goal (WI-166). */}
+                  {hero?.kind !== 'empty' && hero?.kind !== 'done' && (
                     <PanelButton
                       panel="add-block"
                       {...buttonProps({ variant: 'secondary', size: 'small' })}

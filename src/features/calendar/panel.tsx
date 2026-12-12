@@ -15,11 +15,8 @@ import {
   resolveConflictAction,
   syncNowAction,
 } from './actions';
-import {
-  calendarOverview,
-  errorMessages,
-  type CalendarErrorCode,
-} from './service';
+import { calendarOverview } from './service';
+import { calendarErrorMessage } from './errors';
 import { blockSyncView, snapshotLabel, type Snapshot } from './domain';
 import { categoryKey } from '@/lib/categories';
 import { categoryGroup } from '@/lib/categories';
@@ -87,8 +84,7 @@ export async function GoogleCalendarPanel({
             : flash?.google === 'resolved_remote'
               ? 'Applied the Google Calendar version to that day.'
               : flash?.google === 'error'
-                ? (errorMessages[flash.reason as CalendarErrorCode] ??
-                  errorMessages.exchange_failed)
+                ? calendarErrorMessage(flash.reason, 'exchange_failed')
                 : null;
   if (!configured)
     return (
@@ -250,8 +246,7 @@ export async function GoogleCalendarPanel({
           {conn.lastSyncError && (
             <p role="alert" className={FORM_MESSAGE} data-ui="form-message">
               Sync failed:{' '}
-              {errorMessages[conn.lastSyncError as CalendarErrorCode] ??
-                errorMessages.unexpected}
+              {calendarErrorMessage(conn.lastSyncError, 'unexpected')}
             </p>
           )}
           {panels}
