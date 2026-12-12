@@ -14,6 +14,8 @@ export {
   stageUndo,
   setFollowUp,
   completeFollowUp,
+  restoreFollowUp,
+  followUpUndoInput,
   addJobNote,
   saveJobReminders,
 } from './applications';

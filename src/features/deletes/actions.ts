@@ -1,5 +1,5 @@
 'use server';
-import { failure } from '@/server/action';
+import { failure, sealed } from '@/server/action';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
@@ -49,11 +49,11 @@ export async function deleteBlockAction(
     const gone = await deleteBlock(user, blockId);
     refresh(['/today', '/calendar', '/review']);
     syncSoon(user);
-    return {
+    return sealed({
       ok: true,
       message: `Deleted ${gone.title}.`,
       undo: blockUndo(blockId, gone),
-    };
+    });
   } catch (error) {
     return failed(error);
   }
@@ -97,7 +97,7 @@ export async function deletePrepItemAction(
     const user = await owner();
     const item = await deletePrepItem(user, id(f));
     refresh(['/jobs', '/today']);
-    return {
+    return sealed({
       ok: true,
       message: `Deleted ${item.title}.`,
       undo: {
@@ -113,7 +113,7 @@ export async function deletePrepItemAction(
           dsaTopicId: item.dsaTopicId,
         },
       },
-    };
+    });
   } catch (error) {
     return failed(error);
   }

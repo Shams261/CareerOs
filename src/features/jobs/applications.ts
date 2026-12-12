@@ -2,7 +2,8 @@ import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { DUPLICATE_TOKEN, ownedApplication, replayed, type Tx } from './owned';
 import { cancelRoundBlock, renameScheduleBlock } from './round-blocks';
-import { clearJobReminders } from './reminders';
+import { clearJobReminders, jobReminderPrefix } from './reminders';
+import { STAGE_UNDO_NOTES, type StageUndoNote } from './funnel';
 import { z } from 'zod';
 import { locked, type ScheduleUser } from '@/server/lock';
 import { PreviewRequired } from '@/features/schedule/editing';
@@ -14,6 +15,7 @@ import {
   closedState,
   followUpVersion,
   isOpen,
+  owners,
   stages,
   type ClosedState,
   detailsInput,
@@ -265,7 +267,7 @@ export async function restoreStage(
   const p = restoreInput.parse(raw);
   return locked(user.id, async (tx) => {
     const app = await ownedApplication(tx, user.id, p.id);
-    await restoreStageIn(tx, user, app, p, now, 'Stage change undone');
+    await restoreStageIn(tx, user, app, p, now, STAGE_UNDO_NOTES[0]);
   });
 }
 
@@ -279,7 +281,7 @@ export async function restoreStageIn(
   app: StageApp,
   p: { stage: (typeof stages)[number]; closed?: ClosedState },
   now: Date,
-  note: string,
+  note: StageUndoNote,
 ) {
   {
     await moveStage(tx, user, app, p.stage, now, note, randomUUID());
@@ -449,6 +451,13 @@ export async function completeFollowUp(
       throw new UserError(
         'The next action changed since this page opened. Reload to see it.',
       );
+    const before = {
+      nextAction: app.nextAction,
+      nextActionDate: app.nextActionDate
+        ? calendarDate(app.nextActionDate)
+        : null,
+      actionOwner: app.actionOwner,
+    };
     const done = await tx.jobActivity.create({
       data: {
         userId: user.id,
@@ -461,7 +470,7 @@ export async function completeFollowUp(
         requestId: input.requestId,
       },
     });
-    await tx.jobApplication.update({
+    const after = await tx.jobApplication.update({
       where: { id: app.id },
       data: {
         nextAction: input.nextAction,
@@ -471,8 +480,97 @@ export async function completeFollowUp(
         actionOwner: input.actionOwner,
       },
     });
+    const reminders = await clearJobReminders(
+      tx,
+      user.id,
+      { applications: [app.id] },
+      now,
+    );
+    // WI-167 (T2-11): Done has an Undo, the step as it was (a replay above has none).
+    const payload: FollowUpUndo = {
+      id: app.id,
+      before,
+      after: followUpVersion(after),
+      reminders,
+    };
+    return {
+      ...done,
+      undo: { kind: 'restore-follow-up' as const, payload },
+    };
+  });
+}
+
+/** What Done on a next step changed (WI-167, T2-11), carried by its Undo. */
+export const followUpUndoInput = z.object({
+  id: z.string().min(1),
+  /** The step Done completed: its words, its day and whose move it was. */
+  before: z.object({
+    nextAction: z.string().max(2000).nullable(),
+    nextActionDate: z.iso.date().nullable(),
+    actionOwner: z.enum(owners),
+  }),
+  /** The step Done left (`followUpVersion`): Undo refuses once it changed. */
+  after: z.string().max(2400),
+  /** The reminders about the step that Done marked read. */
+  reminders: z.array(z.string().min(1)).max(500),
+});
+type FollowUpUndo = z.infer<typeof followUpUndoInput>;
+
+/**
+ * Undo of Done on a next step (WI-167, T2-11): the step comes back as it was (its words, its
+ * day, whose move), with one more history entry, and its reminders return to the bell. It
+ * runs under the owner lock and only while the application is open and its step is still the
+ * one Done left, so it runs once and never overwrites a step set since.
+ */
+export async function restoreFollowUp(
+  user: ScheduleUser,
+  raw: unknown,
+  now = new Date(),
+) {
+  const p = followUpUndoInput.parse(raw);
+  return locked(user.id, async (tx) => {
+    const app = await ownedApplication(tx, user.id, p.id);
+    if (!isOpen(app.stage))
+      throw new UserError('The application was closed since. Nothing undone.');
+    if (followUpVersion(app) !== p.after)
+      throw new UserError('The next step changed since. Nothing undone.');
+    // A reminder queued about the step Done left goes, as when any step changes.
     await clearJobReminders(tx, user.id, { applications: [app.id] }, now);
-    return done;
+    await tx.jobActivity.create({
+      data: {
+        userId: user.id,
+        applicationId: app.id,
+        type: 'FOLLOW_UP_SET',
+        occurredAt: now,
+        note: `Done undone: ${followUpNote(
+          p.before.nextAction,
+          p.before.nextActionDate,
+          p.before.actionOwner,
+        )}`,
+      },
+    });
+    if (p.reminders.length)
+      await tx.notificationLog.updateMany({
+        where: {
+          id: { in: p.reminders },
+          userId: user.id,
+          type: 'JOB_FOLLOW_UP',
+          dedupeKey: {
+            startsWith: jobReminderPrefix(user.id, 'JOB_FOLLOW_UP', app.id),
+          },
+        },
+        data: { readAt: null },
+      });
+    return tx.jobApplication.update({
+      where: { id: app.id },
+      data: {
+        nextAction: p.before.nextAction,
+        nextActionDate: p.before.nextActionDate
+          ? new Date(p.before.nextActionDate)
+          : null,
+        actionOwner: p.before.actionOwner,
+      },
+    });
   });
 }
 

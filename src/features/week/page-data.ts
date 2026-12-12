@@ -117,6 +117,7 @@ export async function weekGoals(
       weekGoalId: true,
       dsaProblemId: true,
       roadmapItemId: true,
+      dailyPlan: { select: { date: true } },
     },
   });
   return rows.map((g) => {
@@ -180,7 +181,9 @@ export async function weekGoals(
         )
         .map((b) => ({
           blockId: b.id,
-          day: dayKey(b.plannedStart, user.timezone),
+          // The day a time is on is its plan's day (WI-167, the final audit's T2-9): the rule
+          // Home lists by, so after a timezone change a goal is never on two days.
+          day: key(b.dailyPlan.date),
           start: b.plannedStart,
           end: b.plannedEnd,
           status: b.status,

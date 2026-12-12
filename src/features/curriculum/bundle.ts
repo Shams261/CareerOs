@@ -1,4 +1,6 @@
 import { z } from 'zod';
+// Relative: scripts read this file outside Next.js too.
+import { isWebUrl } from '../roadmap/web-link';
 
 /**
  * The roadmap bundle: everything `scripts/import-roadmap.ts` needs, as plain JSON. Built from
@@ -198,6 +200,15 @@ export function validateBundle(bundle: Bundle) {
           problems.push(
             `${r.title}: ${i.slug} links to an unknown problem ${i.problemUrl}`,
           );
+        // An item's link and references: the item form's rule, http or https only (WI-167,
+        // SEC-6). The import and the publish refuse a bundle with any other scheme.
+        if (i.url && !isWebUrl(i.url))
+          problems.push(`${r.title}: ${i.slug} has a link that is not http(s)`);
+        for (const ref of i.references ?? [])
+          if (!isWebUrl(ref.url))
+            problems.push(
+              `${r.title}: ${i.slug} has a reference that is not http(s)`,
+            );
         if (i.dsaTopic && !bundle.dsa.topics.some((t) => t.name === i.dsaTopic))
           problems.push(
             `${r.title}: ${i.slug} links to an unknown topic ${i.dsaTopic}`,

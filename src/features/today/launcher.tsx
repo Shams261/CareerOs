@@ -13,6 +13,7 @@ import {
 } from '@/features/execution/focus-domain';
 import { clock } from '@/features/execution/ring';
 import { stopUnlinkedAction } from '@/features/schedule/actions';
+import { nextAfter } from '@/features/schedule/launcher';
 import { ExecutionControls } from '@/features/schedule/forms';
 import { categoryGroup } from '@/lib/categories';
 import type { TimeBlock } from '@/generated/prisma/client';
@@ -145,14 +146,13 @@ export function Launcher({
         <Button>Stop session</Button>
       </ActionForm>
     );
-    const after = blocks
-      .filter(
-        (b) =>
-          ['PLANNED', 'IN_PROGRESS'].includes(b.status) &&
-          b.id !== block?.id &&
-          b.plannedStart > now,
-      )
-      .sort((a, b) => +a.plannedStart - +b.plannedStart)[0];
+    // A goal already on now is next too (WI-167, T1-7), never skipped for a later one.
+    const found = nextAfter(
+      blocks as unknown as BlockLike[],
+      block?.id ?? null,
+      now,
+    );
+    const after = found ? full(found.id) : null;
     if (after)
       next = `Next: ${blockTitle(after, roundOf(after))} · ${hhmm(after.plannedStart, zone)}`;
   } else if (state.kind === 'current' || state.kind === 'next') {

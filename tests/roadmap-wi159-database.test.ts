@@ -346,9 +346,10 @@ describe.skipIf(!url)('the Roadmap redesign (WI-159, PostgreSQL)', () => {
     const week = await itemWeekGoals(user, [hashing.id, limiter.id, queues.id]);
     expect([...week.entries()].sort()).toEqual(
       [
-        [hashing.id, { label: 'This week ✓' }],
-        [limiter.id, { label: `This week · ${sun} ✓` }],
-        [queues.id, { label: `This week · ${sun} ✓` }],
+        // WI-167 (T1-13): the words lost their tick.
+        [hashing.id, { label: 'This week' }],
+        [limiter.id, { label: `This week · ${sun}` }],
+        [queues.id, { label: `This week · ${sun}` }],
       ].sort(),
     );
     // A full week (seven listed): without a day it is refused; with a day the goal is that

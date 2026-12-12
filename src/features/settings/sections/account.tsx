@@ -65,7 +65,7 @@ export function AccountGroup({ v }: { v: SettingsView }) {
               <Button className="mt-3">Save</Button>
             </ActionForm>
           </SidePanel>
-          <SidePanel id="sessions" title="Sessions">
+          <SidePanel id="sessions" title="Devices">
             <ul className={ui(PLAIN_LIST, 'grid')}>
               {sessions.map((s) => (
                 <li

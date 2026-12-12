@@ -1,7 +1,7 @@
 import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
 import { shortDate, dayKey } from '@/lib/time';
-import { aiCheckAction, aiEnabledAction, aiLimitAction } from './actions';
+import { aiCheckAction, aiLimitAction } from './actions';
 import {
   budgetLine,
   dollars,
@@ -11,7 +11,6 @@ import {
 } from './domain';
 import type { aiState } from './service';
 import {
-  CHECK,
   FORM_MESSAGE,
   STATUS_LINE,
   CHOICE,
@@ -63,19 +62,7 @@ export function AiSettings({
         </p>
       )}
       <LimitForm limit={state.limit} />
-      <ActionForm action={aiEnabledAction} label="Quiz me switch">
-        <label className={CHECK} data-ui="check">
-          <input
-            type="checkbox"
-            name="enabled"
-            defaultChecked={state.enabled}
-          />
-          Offer Quiz me on roadmap items
-        </label>
-        <Button variant="secondary" size="small">
-          Save
-        </Button>
-      </ActionForm>
+      {/* WI-167 (T2-17): Quiz me is its own row's switch in Settings; not repeated here. */}
       <ActionForm action={aiCheckAction} label="Check the provider again">
         <Button variant="secondary" size="small">
           Check the provider again

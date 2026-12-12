@@ -13,6 +13,7 @@ import {
 } from '@/lib/action-error';
 import type { ActionState } from '@/lib/action-state';
 import { forgetAll } from '@/server/memo';
+import { sealUndo } from '@/server/undo-seal';
 
 export const SAVE_FAILED = 'Unable to save. Reload and try again.';
 
@@ -77,9 +78,21 @@ export async function runAction(
     }
     return typeof done === 'string'
       ? { message: done, ok: true }
-      : { ...done, ok: true };
+      : sealed({ ...done, ok: true });
   } catch (error) {
     unstable_rethrow(error);
     return known?.(error) ?? { message: failure(error, area, fallback) };
   }
+}
+
+/** An action's answer with its Undo sealed (WI-167, SEC-4): it runs once, within minutes. */
+export function sealed<T extends { undo?: ActionState['undo'] }>(state: T): T {
+  if (!state.undo || state.undo.seal) return state;
+  return {
+    ...state,
+    undo: {
+      ...state.undo,
+      seal: sealUndo(state.undo.kind, state.undo.payload),
+    },
+  };
 }

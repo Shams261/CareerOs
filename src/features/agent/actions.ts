@@ -1,6 +1,6 @@
 'use server';
 import { unstable_rethrow } from 'next/navigation';
-import { failure, runAction } from '@/server/action';
+import { failure, runAction, sealed } from '@/server/action';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { owner } from '@/server/db';
@@ -138,7 +138,7 @@ export async function removeMemoryAction(
     );
     revalidatePath('/settings');
     revalidatePath('/rumi');
-    return {
+    return sealed({
       ok: true,
       message: 'Removed.',
       undo: {
@@ -150,7 +150,7 @@ export async function removeMemoryAction(
           expiresAt: row.expiresAt?.toISOString().slice(0, 10) ?? null,
         },
       },
-    };
+    });
   } catch (error) {
     return {
       message: failure(error, 'agent', 'Unable to save. Reload and try again.'),

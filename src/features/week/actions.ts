@@ -4,6 +4,7 @@ import { runAction } from '@/server/action';
 import { owner } from '@/server/db';
 import type { ActionState } from '@/lib/action-state';
 import { plural } from '@/lib/copy';
+import { weekdayDate } from '@/lib/time';
 import {
   addLinkedGoal,
   pinGoalDay,
@@ -14,8 +15,9 @@ import {
 } from './service';
 import { closeWeekWindow } from './close';
 
-const perform = (work: () => Promise<string>) =>
-  runAction(work, { area: 'week' });
+const perform = (
+  work: () => Promise<string | { message: string; undo?: ActionState['undo'] }>,
+) => runAction(work, { area: 'week' });
 const id = (form: FormData) => z.string().min(1).parse(form.get('id'));
 
 /**
@@ -45,16 +47,21 @@ export async function weekGoalAction(_s: ActionState, form: FormData) {
       .parse(form.get('op'));
     if (op === 'remove') {
       const g = await removeWeekGoal(user, id(form));
-      return `Removed: ${g.title}.`;
+      // WI-167 (T1-9): Goal's Remove has the Undo Home's has.
+      return {
+        message: `Removed: ${g.title}.`,
+        undo: { kind: 'restore-week-goal', payload: g.undo },
+      };
     }
-    if (op === 'day' || op === 'anyday') {
-      await pinGoalDay(user, {
-        goalId: id(form),
-        day: op === 'day' ? form.get('day') : '',
-      });
-      return op === 'day'
-        ? 'Added to that day.'
-        : 'Left for any day this week.';
+    if (op === 'day') {
+      const day = z.iso.date().parse(form.get('day'));
+      await pinGoalDay(user, { goalId: id(form), day });
+      // Said as what happened, with the day (WI-167, T1-15): it was moved, not added.
+      return `Moved to ${weekdayDate(day)}.`;
+    }
+    if (op === 'anyday') {
+      await pinGoalDay(user, { goalId: id(form), day: '' });
+      return 'Left for any day this week.';
     }
     await setWeekGoalDone(user, id(form), op === 'done');
     return op === 'done' ? 'Goal done.' : 'Back to open.';
@@ -69,12 +76,17 @@ export async function settleAction(_s: ActionState, form: FormData) {
     const one = form.get('id');
     if (one) {
       const g = await settleGoal(user, String(one), decision);
-      if (decision === 'drop') return 'Dropped.';
+      // The same answer from a tab left open is told as it stands (WI-167, T1-6); the other
+      // answer is refused by the service in words.
+      const already = 'already' in g && g.already;
+      if (decision === 'drop') return already ? 'Already dropped.' : 'Dropped.';
       // On a Sunday evening, Close the week carries a goal to next week (WI-157).
       const to = g.weekStart?.toISOString().slice(0, 10);
-      return to && to > closeWeekWindow(new Date(), user.timezone).thisWeek
-        ? 'Carried to next week.'
-        : 'Carried to this week.';
+      const where =
+        to && to > closeWeekWindow(new Date(), user.timezone).thisWeek
+          ? 'next week'
+          : 'this week';
+      return already ? `Already carried to ${where}.` : `Carried to ${where}.`;
     }
     const n = await settleWeek(
       user,

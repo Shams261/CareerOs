@@ -305,13 +305,23 @@ function requiredMessage(el: HTMLInputElement) {
       : null;
   if (legend) return `Answer “${legend}” first.`;
   const label = el.labels?.[0];
+  // The label's own words, without the control it wraps (a select's options are text too).
+  // WI-167 (T2-14): all of them, so 'Type “DISCONNECT” to confirm' keeps its middle.
+  const own = label
+    ? [...label.childNodes]
+        .filter(
+          (n) =>
+            n.nodeType === Node.TEXT_NODE ||
+            (n instanceof HTMLElement &&
+              !n.matches('input, select, textarea, button, [role=status]')),
+        )
+        .map((n) => n.textContent ?? '')
+        .join('')
+        .replace(/\s+/g, ' ')
+        .trim()
+    : '';
   const text =
-    (label
-      ? [...label.childNodes]
-          .filter((n) => n.nodeType === Node.TEXT_NODE)
-          .map((n) => n.textContent?.trim())
-          .find(Boolean)
-      : null) ??
+    (own || null) ??
     el.getAttribute('aria-label') ??
     el.getAttribute('placeholder') ??
     'This field';
@@ -346,7 +356,7 @@ export function UndoButton({
       disabled={busy}
       onClick={async () => {
         setBusy(true);
-        const r = await undoAction(undo.kind, undo.payload);
+        const r = await undoAction(undo.kind, undo.payload, undo.seal);
         setBusy(false);
         setResult(r.message);
         if (r.ok) {

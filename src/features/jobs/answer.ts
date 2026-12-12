@@ -6,6 +6,7 @@ import { dayKey } from '@/lib/time';
 import { ownedRound, replayed, type Tx } from './owned';
 import { settleScheduleBlock } from './round-blocks';
 import { clearJobReminders } from './reminders';
+import { STAGE_UNDO_NOTES } from './funnel';
 import { followUpNote, moveStage, restoreStageIn } from './applications';
 import {
   answerInput,
@@ -224,7 +225,7 @@ export async function undoAnswer(
         app,
         { stage: p.stage, closed: p.closed },
         now,
-        'Result undone',
+        STAGE_UNDO_NOTES[1],
       );
       app = await tx.jobApplication.findUniqueOrThrow({
         where: { id: app.id },

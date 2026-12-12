@@ -99,9 +99,10 @@ describe('runAction (WI-122)', () => {
         after,
       },
     );
+    // Since WI-167 (SEC-4) the Undo carries the server's seal as well.
     expect(result).toEqual({
       message: 'Saved.',
-      undo: { kind: 'x', payload: 1 },
+      undo: { kind: 'x', payload: 1, seal: expect.any(String) },
       ok: true,
     });
     expect(forgetAll).toHaveBeenCalled();

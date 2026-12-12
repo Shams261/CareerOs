@@ -1,4 +1,5 @@
 import type { RoadmapItem } from '@/generated/prisma/client';
+import { webReferences, webUrl } from './web-link';
 
 /**
  * What an item's Undo carries (WI-158, ARCH-4 and ARCH-12). The restore (`undo/service.ts`)
@@ -50,13 +51,14 @@ export function removedItemPayload(
     kind: item.kind,
     title: item.title,
     notes: item.notes,
-    url: item.url,
+    // Only http(s) links travel in an Undo (WI-167, SEC-6).
+    url: webUrl(item.url),
     slug: item.slug,
     scope: item.scope,
     checkpoint: item.checkpoint,
     priority: item.priority,
     estimateMinutes: item.estimateMinutes,
-    references: item.references,
+    references: item.references == null ? null : webReferences(item.references),
     sourceRef: item.sourceRef,
     nextRevisionAt: day(item.nextRevisionAt),
     revisionStage: item.revisionStage,

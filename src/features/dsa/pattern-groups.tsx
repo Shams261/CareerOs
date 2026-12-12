@@ -64,8 +64,9 @@ function remember(id: string | null) {
 
 /**
  * The open phase's patterns (WI-155): one row each with its name, its count, Start (it becomes
- * the current study) and Mark complete. No pattern opens by itself: only the one the owner
- * opened, kept in the address. Open, a pattern shows its problems, and Foundations its lessons.
+ * the current study) and Mark done, on the row of the phase the pattern is worked in (WI-167).
+ * No pattern opens by itself: only the one the owner opened, kept in the address. Open, a
+ * pattern shows its problems, and Foundations its lessons.
  */
 export function PatternGroups({
   patterns,
@@ -160,11 +161,20 @@ export function PatternGroups({
   );
 }
 
-/** Start (the current study, no timer) and Mark complete, or Not done on a complete pattern. */
+/**
+ * Start (the current study, no timer) and Mark done, or Not done on a pattern marked done.
+ * A pattern is one topic across the phases (WI-167, T1-8): Start and Mark done are on the row
+ * of the phase it is worked in, so Start lands on the row pressed; its other rows keep the
+ * slots empty. Done ✓ and Not done are on every row, as the mark is the pattern's.
+ */
 function PatternControls({ g }: { g: PatternView }) {
+  // Fixed slots, so every row's count and buttons line up whether Start is there or not.
+  const slots =
+    'grid grid-cols-[64px_136px] items-center justify-items-end whitespace-nowrap gap-2 phone:flex phone:justify-start phone:pb-2.5 phone:pl-[38px]';
+  if (!g.complete && !g.here)
+    return <div className={cn(slots, 'phone:hidden')} aria-hidden="true" />;
   return (
-    // Fixed slots, so every row's count and buttons line up whether Start is there or not.
-    <div className="grid grid-cols-[64px_136px] items-center justify-items-end whitespace-nowrap gap-2 phone:flex phone:justify-start phone:pb-2.5 phone:pl-[38px]">
+    <div className={slots}>
       {g.complete || g.current ? (
         <span className="phone:hidden" />
       ) : (
@@ -181,7 +191,7 @@ function PatternControls({ g }: { g: PatternView }) {
       )}
       <ActionForm
         action={patternCompleteAction}
-        label={g.complete ? `${g.name} not done` : `${g.name} complete`}
+        label={g.complete ? `${g.name} not done` : `${g.name} done`}
         toast
       >
         <input type="hidden" name="id" value={g.id} />
@@ -194,10 +204,10 @@ function PatternControls({ g }: { g: PatternView }) {
           variant="secondary"
           size="small"
           aria-label={
-            g.complete ? `Not done: ${g.name}` : `Mark complete: ${g.name}`
+            g.complete ? `Not done: ${g.name}` : `Mark done: ${g.name}`
           }
         >
-          {g.complete ? 'Not done' : 'Mark complete'}
+          {g.complete ? 'Not done' : 'Mark done'}
         </Button>
       </ActionForm>
     </div>

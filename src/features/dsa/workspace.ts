@@ -116,6 +116,11 @@ export type CurrentStudy = {
   next: NextStep | null;
   /** When nothing is left in it (or it is marked complete): the pattern to offer next. */
   then: { topic: WorkTopic; label: string } | null;
+  /**
+   * The owner marked the pattern done (WI-167, T1-8): the banner says so instead of "Nothing
+   * left", which would be false while a phase still has problems.
+   */
+  marked: boolean;
 };
 
 /**
@@ -212,6 +217,7 @@ export function currentStudy<
       chosen,
       next,
       then,
+      marked: completed.has(t.id),
     };
   };
   // The default walk: phases in order, every pattern of a phase before the next phase.
@@ -245,6 +251,29 @@ export function currentStudy<
   }
   const found = walk(null);
   return found ? study(found.t, found.ph, found.next, false) : null;
+}
+
+/**
+ * The phase each pattern is worked in (WI-167, T1-8): the phase its Start lands on, the one the
+ * current study would show if the owner chose it (its first phase with something left, else its
+ * first phase with problems; a pattern of lessons alone, its lessons' phase). A pattern is one
+ * `DsaTopic` across the phases and the owner's marks (`currentDsaTopicId`, `PatternCompletion`)
+ * name the topic only, so Practice offers Start and Mark done on this one row of the pattern:
+ * what is pressed is what the banner then shows. `undefined` for a pattern with nothing in it.
+ */
+export function patternPhases<P extends WorkProblem, L extends WorkLesson>(
+  input: Omit<
+    Parameters<typeof currentStudy<P, L>>[0],
+    'currentTopicId' | 'skip' | 'completed'
+  >,
+  topicIds: readonly string[],
+): Map<string, Phase | null | undefined> {
+  return new Map(
+    topicIds.map((id) => {
+      const s = currentStudy({ ...input, currentTopicId: id });
+      return [id, s?.topic.id === id ? s.phase : undefined];
+    }),
+  );
 }
 
 /**

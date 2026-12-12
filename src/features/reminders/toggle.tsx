@@ -8,7 +8,10 @@ import { reminderSwitchAction, revisionReminderAction } from './actions';
 
 // WI-165: every on/off is the one switch; it acts at once and says nothing when it worked.
 const TOGGLE = (on: boolean, label: string) => (
-  <SwitchButton on={on} label={`${label} reminder`} />
+  <SwitchButton
+    on={on}
+    label={/reminders?$/i.test(label) ? label : `${label} reminder`}
+  />
 );
 
 /** Plan, Goal or Wrap on or off (WI-153), one button each. */

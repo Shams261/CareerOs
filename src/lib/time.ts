@@ -68,9 +68,16 @@ export const shortDate = (day: string) =>
 /** A DATE label shown as "Thu 22 Oct". */
 export const weekdayDate = (day: string) =>
   formatInTimeZone(new Date(`${day}T12:00:00Z`), 'UTC', 'EEE d MMM');
-/** A DATE label shown in full, "Wednesday, 31 December", for the goal card (WI-088). */
-export const longDate = (day: string) =>
-  formatInTimeZone(new Date(`${day}T12:00:00Z`), 'UTC', 'EEEE, d MMMM');
+/**
+ * The Target's date (WI-088): since WI-167 (UX-12, T2-18) short like every other date,
+ * "Fri 5 Feb", with the year when it is not this year's ("Thu 1 Jan 2099").
+ */
+export const longDate = (day: string, thisYear = new Date().getUTCFullYear()) =>
+  formatInTimeZone(
+    new Date(`${day}T12:00:00Z`),
+    'UTC',
+    Number(day.slice(0, 4)) === thisYear ? 'EEE d MMM' : 'EEE d MMM yyyy',
+  );
 /** A clock time as the app reads it everywhere since WI-021: "06:00", "19:30". */
 export const hhmm = (date: Date, zone: string) =>
   formatInTimeZone(date, zone, 'HH:mm');

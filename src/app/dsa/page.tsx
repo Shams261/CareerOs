@@ -12,6 +12,7 @@ import {
 import {
   currentStudy,
   LEVELS,
+  patternPhases,
   practiceWorkspace,
   type Level,
   type View,
@@ -137,11 +138,19 @@ export default async function Dsa({
   const urlOf = (p: { problemUrl: string }) =>
     resourceUrl.safeParse(p.problemUrl).success ? p.problemUrl : null;
   const rowOf = (p: (typeof problems)[number]) => problemRow(p, day, urlOf(p));
+  const groups = listed?.groups ?? [];
   const view = practiceView({
     phases: whole.phases,
     open,
-    groups: listed?.groups ?? [],
+    groups,
     currentTopicId: study?.topic.id ?? null,
+    // WI-167 (T1-8): a pattern's rows in the other phases are not "current", and Start and
+    // Mark done are on the row of the phase it is worked in, the one Start lands on.
+    currentPhase: study?.phase ?? null,
+    homes: patternPhases(
+      { problems, topics, lessons },
+      groups.map((g) => g.topic.id),
+    ),
     completed,
     rowOf,
     asked: query.p,
@@ -306,7 +315,8 @@ export default async function Dsa({
                     </>
                   )}
                   {study.label}{' '}
-                  <span className="text-[15px] font-normal tracking-normal text-ink-2">
+                  {/* The count never splits over two lines (WI-167, UX-13). */}
+                  <span className="text-[15px] font-normal tracking-normal whitespace-nowrap text-ink-2">
                     · {study.done} of {study.total}{' '}
                     {study.kind === 'lessons' ? 'done' : 'solved'}
                   </span>
@@ -322,8 +332,12 @@ export default async function Dsa({
                   </>
                 ) : study.then ? (
                   <>
-                    Nothing left in {study.label}. Next pattern:{' '}
-                    <b className="text-ink">{study.then.label}</b>
+                    {/* Marked done with problems still open (WI-167, T1-8): never
+                        "Nothing left". */}
+                    {study.marked
+                      ? `You marked ${study.label} done.`
+                      : `Nothing left in ${study.label}.`}{' '}
+                    Next pattern: <b className="text-ink">{study.then.label}</b>
                   </>
                 ) : (
                   'Every pattern is done.'

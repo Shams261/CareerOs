@@ -212,8 +212,9 @@ describe('the screen says less (X, U, S, paging)', () => {
     expect(partLabel(9)).toBe('Part 10');
   });
   it('says an item is one of this week’s goals, with its day when it has one', () => {
-    expect(weekLabel('2026-12-08')).toBe('This week · Tue ✓');
-    expect(weekLabel(null)).toBe('This week ✓');
+    // WI-167 (T1-13): no tick, which read as done on an item that is not.
+    expect(weekLabel('2026-12-08')).toBe('This week · Tue');
+    expect(weekLabel(null)).toBe('This week');
   });
   it('picks Start’s length from the estimate when it is one of the lengths', () => {
     expect(startLength(90)).toBe(90);

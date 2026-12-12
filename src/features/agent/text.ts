@@ -263,6 +263,22 @@ export const WRITE_CARD_WORDS: Record<
   },
 };
 
+/**
+ * What a card's receipt names (WI-167, T2-10): the card's first line; a held change's without
+ * its verb, which the receipt's own word already says ("Started · Graphs", never "Started ·
+ * Start: Graphs").
+ */
+export function receiptDetail(
+  card: { kind: string; summary: readonly string[] },
+  apply: string,
+) {
+  const first = card.summary[0];
+  const held = card.kind === 'ask_first' || card.kind === 'offer_start';
+  return held && first?.startsWith(`${apply}: `)
+    ? first.slice(apply.length + 2)
+    : first;
+}
+
 /** The words on a card. */
 export const REQUEST_WORDS: Record<
   string,

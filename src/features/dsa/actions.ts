@@ -42,7 +42,7 @@ export async function makeCurrentAction(_state: ActionState, form: FormData) {
     return `Studying ${patternLabel(topic.name)} now.`;
   });
 }
-/** Mark complete, or Not done again (WI-155): the owner's mark on the pattern only. */
+/** Mark done, or Not done again (WI-155): the owner's mark on the pattern only. */
 export async function patternCompleteAction(
   _state: ActionState,
   form: FormData,
@@ -55,7 +55,7 @@ export async function patternCompleteAction(
       complete,
     );
     const name = patternLabel(topic.name);
-    return complete ? `${name} marked complete.` : `${name} is open again.`;
+    return complete ? `${name} marked done.` : `${name} is open again.`;
   });
 }
 /** A revision step's status, set by the owner's select (ADR-038, WI-155). */

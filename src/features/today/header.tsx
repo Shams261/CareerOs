@@ -45,7 +45,8 @@ export function TodayHeader({
           <DatePick
             key={day}
             value={day}
-            long={formatInTimeZone(bounds.start, zone, 'EEEE, d MMMM')}
+            // One date look on every page (WI-167, UX-12): short, as on a phone.
+            long={formatInTimeZone(bounds.start, zone, 'EEE d MMM')}
             short={formatInTimeZone(bounds.start, zone, 'EEE d MMM')}
           />
           <Link

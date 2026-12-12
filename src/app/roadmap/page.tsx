@@ -168,7 +168,8 @@ export default async function RoadmapPage({
                 </span>
                 <span className="sr-only">,</span> {partLabel(study.partIndex)}{' '}
                 · {partName(study.part)}{' '}
-                <span className="text-[15px] font-normal tracking-normal text-ink-2">
+                {/* The count never splits over two lines (WI-167, UX-13). */}
+                <span className="text-[15px] font-normal tracking-normal whitespace-nowrap text-ink-2">
                   · {study.done} of {study.total} done
                 </span>
               </>

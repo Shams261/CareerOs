@@ -108,6 +108,20 @@ export const label = (value: string) => {
   // An empty value (an older stage change without its from-stage) reads as nothing, never throws.
   return text ? text[0].toUpperCase() + text.slice(1) : '';
 };
+/**
+ * A company's initial on its tile (WI-167, T2-12): the first whole character, an emoji or a
+ * flag included, never half of a surrogate pair (which drew U+FFFD on the server and broke
+ * hydration on /jobs).
+ */
+export function companyInitial(company: string) {
+  const text = company.trim();
+  const first =
+    new Intl.Segmenter('en', { granularity: 'grapheme' })
+      .segment(text)
+      [Symbol.iterator]()
+      .next().value?.segment ?? Array.from(text)[0];
+  return first ? first.toUpperCase() : '?';
+}
 /** One pair of words for who moves next, used everywhere the owner is shown. */
 export const ownerLabel = (o: string) =>
   o === 'ME' ? 'Your move' : o === 'COMPANY' ? 'Their move' : 'Not set';

@@ -8,6 +8,8 @@ import { addNote } from '@/features/notes/service';
 import { addPriority, removePriority } from '@/features/review/service';
 import {
   answerUndoInput,
+  followUpUndoInput,
+  restoreFollowUp,
   restoreStage,
   undoAnswer,
 } from '@/features/jobs/service';
@@ -20,9 +22,11 @@ import { deleteRoutine, saveBlock } from '@/features/schedule/editing';
 import { removeMemory } from '@/features/agent/service';
 import { keepLineIn } from '@/features/agent/memory-service';
 import { followPractice } from '@/features/roadmap/follow';
+import { itemReferencesInput, itemUrlInput } from '@/features/roadmap/domain';
 import {
   removeWeekGoalIn,
   reopenFromItemIn,
+  restoreRemovedGoal,
   setWeekGoalDone,
 } from '@/features/week/service';
 import { moveGoalBackIn, removeAddedGoalsIn } from '@/features/quicklog/goals';
@@ -199,13 +203,14 @@ const kinds = {
     kind: z.enum(['CONCEPT', 'QUESTION']),
     title: z.string().min(1).max(200),
     notes: z.string().max(20000).nullable().optional(),
-    url: z.string().max(2000).nullable().optional(),
+    // WI-167 (SEC-6): the form's own http(s) rule, as everywhere a link enters.
+    url: itemUrlInput.nullable().optional(),
     slug: z.string().max(200).nullable().optional(),
     scope: z.string().max(8000).nullable().optional(),
     checkpoint: z.string().max(4000).nullable().optional(),
     priority: z.number().int().min(1).max(3).optional(),
     estimateMinutes: z.number().int().nullable().optional(),
-    references: z.unknown().optional(),
+    references: itemReferencesInput.nullable().optional(),
     sourceRef: z.string().max(200).nullable().optional(),
     nextRevisionAt: z.string().nullable().optional(),
     revisionStage: z.number().int().optional(),
@@ -255,6 +260,10 @@ const kinds = {
     stage: z.enum(stages),
     closed: closedState.optional(),
   }),
+  /** A job step's Done undone (WI-167): the step, its day and whose move it was, as they were. */
+  'restore-follow-up': followUpUndoInput,
+  // WI-167 (T1-9): Goal's Remove brings the week goal back whole; the week checks the payload.
+  'restore-week-goal': z.unknown(),
   /**
    * Reopen, Done or Revised undone: the item's status and revision schedule as they were, and
    * (WI-158, ARCH-12) the week's goals that Done finished open again.
@@ -668,6 +677,14 @@ export async function restore(
     case 'restore-stage': {
       await restoreStage(user, kinds[k].parse(payload));
       return 'Stage restored.';
+    }
+    case 'restore-week-goal': {
+      await restoreRemovedGoal(user, payload);
+      return 'Goal restored.';
+    }
+    case 'restore-follow-up': {
+      await restoreFollowUp(user, kinds[k].parse(payload));
+      return 'Step restored.';
     }
     case 'restore-roadmap-state': {
       const p = kinds[k].parse(payload);
