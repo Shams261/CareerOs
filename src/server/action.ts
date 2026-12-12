@@ -4,7 +4,13 @@ import { revalidatePath } from 'next/cache';
 import { unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
 import { issueMessages } from '@/lib/validation';
-import { errorCode, ownerWords, withReference } from '@/lib/action-error';
+import {
+  errorCode,
+  isNulRefusal,
+  NUL_WORDS,
+  ownerWords,
+  withReference,
+} from '@/lib/action-error';
 import type { ActionState } from '@/lib/action-state';
 import { forgetAll } from '@/server/memo';
 
@@ -22,6 +28,8 @@ export function failure(
 ): string {
   unstable_rethrow(error);
   if (error instanceof z.ZodError) return issueMessages(error.issues);
+  // WI-166: a NUL byte the owner typed (or pasted) is refused by PostgreSQL; say so in words.
+  if (isNulRefusal(error)) return NUL_WORDS;
   const words = ownerWords(error);
   if (words) return words;
   const ref = randomUUID().slice(0, 8);

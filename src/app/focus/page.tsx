@@ -6,7 +6,7 @@ import { categoryGroup } from '@/lib/categories';
 import { recordedBefore } from '@/features/execution/focus-domain';
 import { focusBlock, runningSession } from '@/features/execution/page-data';
 import { blockTargets } from '@/features/schedule/page-data';
-import { resourceUrl } from '@/lib/validation';
+import { addressId, resourceUrl } from '@/lib/validation';
 export const metadata = { title: 'Focus' };
 
 /**
@@ -20,12 +20,13 @@ export default async function FocusPage({
 }) {
   const user = await owner(),
     now = new Date(),
-    query = await searchParams;
+    query = await searchParams,
+    // WI-166: an address value that cannot be an id (a NUL byte, say) is no block.
+    asked = addressId(query.block);
   const running = await runningSession(user);
   // A session is already running for something else: Focus shows that one (one at a time).
-  if (running && query.block && query.block !== running.taskId)
-    redirect('/focus');
-  const blockId = running ? running.taskId : (query.block ?? null);
+  if (running && asked && asked !== running.taskId) redirect('/focus');
+  const blockId = running ? running.taskId : (asked ?? null);
   const block = blockId ? await focusBlock(user, blockId) : null;
   if (!running && !block) redirect('/today');
   // "Start 20 min" from a study nudge (WI-028): a short target instead of the planned end.

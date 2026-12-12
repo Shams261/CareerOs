@@ -84,14 +84,22 @@ export function tomorrowSlot(
   target: string,
   zone: string,
   taken: Interval[],
+  notBefore?: Date,
 ): (Interval & { same: boolean }) | null {
   const length = +block.plannedEnd - +block.plannedStart;
   const first = repeatedInstant(target, hhmm(block.plannedStart, zone), zone);
   const dayEnd = dayBounds(target, zone).end;
   const free = (slot: Interval) => !taken.some((t) => overlaps(slot, t));
   const same = { start: first, end: new Date(+first + length) };
-  if (free(same)) return { ...same, same: true };
-  for (let at = +first + STEP_MS; at + length <= +dayEnd; at += STEP_MS) {
+  // Moved to today (WI-166): never to a time already gone; the search starts at the next
+  // quarter hour from now.
+  const floor = notBefore && +first < +notBefore ? +notBefore : null;
+  if (floor === null && free(same)) return { ...same, same: true };
+  const from =
+    floor === null
+      ? +first + STEP_MS
+      : +first + Math.ceil((floor - +first) / STEP_MS) * STEP_MS;
+  for (let at = from; at + length <= +dayEnd; at += STEP_MS) {
     const slot = { start: new Date(at), end: new Date(at + length) };
     if (free(slot)) return { ...slot, same: false };
   }
@@ -113,8 +121,12 @@ export function moveLabel(
     : `Moves to ${at} (${hhmm(original, zone)} is taken)`;
 }
 
-/** Tomorrow is the owner's tomorrow, also when closing an earlier day. */
-export const closeTarget = (today: string) => shiftDay(today, 1);
+/**
+ * Where what is left goes: tomorrow when today is closed, today when an earlier day is
+ * (WI-166, the final audit's T1-3: closing Friday on Saturday used to skip Saturday).
+ */
+export const closeTarget = (today: string, day: string = today) =>
+  day < today ? today : shiftDay(today, 1);
 
 /** The submitted close: the day, one line, and a choice per block still left. */
 const closeDayInput = z.object({
@@ -145,10 +157,11 @@ export function readCloseForm(entries: Iterable<[string, unknown]>) {
   return closeDayInput.parse(out);
 }
 
-/** "Day closed · 2 moved to tomorrow · 1 let go · 1 marked done." */
-export function closedMessage(counts: Record<Choice, number>) {
+/** "Day closed · 2 moved to tomorrow · 1 let go · 1 marked done." ("to today" for an earlier day.) */
+export function closedMessage(counts: Record<Choice, number>, toToday = false) {
   const parts = ['Day closed'];
-  if (counts.tomorrow) parts.push(`${counts.tomorrow} moved to tomorrow`);
+  if (counts.tomorrow)
+    parts.push(`${counts.tomorrow} moved to ${toToday ? 'today' : 'tomorrow'}`);
   if (counts.letgo) parts.push(`${counts.letgo} let go`);
   if (counts.done) parts.push(`${counts.done} marked done`);
   return `${parts.join(' · ')}.`;

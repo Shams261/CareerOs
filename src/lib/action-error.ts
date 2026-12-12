@@ -25,6 +25,32 @@ export const errorCode = (error: unknown) =>
     ? String((error as { code: unknown }).code)
     : '';
 
+/** The words for text holding a NUL byte (`\u0000`), which PostgreSQL refuses in text (WI-166). */
+export const NUL_WORDS =
+  "Text can't contain a hidden null character. Remove it and try again.";
+
+/**
+ * Whether the database refused a NUL byte in text (SQLSTATE 22021), as pg raises it or as
+ * Prisma's driver adapter wraps it (`meta.driverAdapterError.cause.originalCode`). The owner
+ * typed it, so it is answered in words, never as "Unable to save… Reference" (WI-166).
+ */
+export function isNulRefusal(error: unknown): boolean {
+  const seen: unknown[] = [];
+  let at: unknown = error;
+  while (at && typeof at === 'object' && !seen.includes(at)) {
+    seen.push(at);
+    const e = at as {
+      code?: unknown;
+      originalCode?: unknown;
+      meta?: { driverAdapterError?: unknown };
+      cause?: unknown;
+    };
+    if (e.code === '22021' || e.originalCode === '22021') return true;
+    at = e.meta?.driverAdapterError ?? e.cause;
+  }
+  return false;
+}
+
 /** The fallback line with a short reference the owner can quote; the log carries the same. */
 export const withReference = (fallback: string, ref: string) =>
   `${fallback} Reference ${ref}.`;

@@ -1,6 +1,7 @@
 'use client';
 import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
+import { TimeField } from '@/components/time-field';
 import { logWorkAction } from './actions';
 import { KIND_LIST } from '@/features/schedule/kinds';
 
@@ -57,7 +58,7 @@ export function LogWorkForm() {
       <div className="grid grid-cols-2 gap-3 phone:grid-cols-1">
         <label>
           Ended at <span className="font-normal text-meta">(now if empty)</span>
-          <input type="time" name="endLocal" />
+          <TimeField name="endLocal" />
         </label>
         <label>
           Kind <span className="font-normal text-meta">(optional)</span>

@@ -19,6 +19,7 @@ import {
   openPanel,
 } from '@/components/side-panel';
 import { Button } from '@/components/ui/button';
+import { TimeField } from '@/components/time-field';
 import { buttonProps, linkProps } from '@/components/ui/button-class';
 import { MENU_ITEM, MENU_ITEM_DANGER } from '@/components/ui/classes';
 import { cn } from '@/lib/utils';
@@ -622,7 +623,7 @@ export function ItemList({
                         </label>
                         <label className="m-0 grid gap-1.5">
                           Time (optional)
-                          <input name="startLocal" type="time" step={300} />
+                          <TimeField name="startLocal" />
                         </label>
                       </div>
                       <input type="hidden" name="minutes" value={r.minutes} />

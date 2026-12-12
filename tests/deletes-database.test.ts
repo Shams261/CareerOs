@@ -275,21 +275,26 @@ describe.skipIf(!url)('Deletes on every record (WI-060)', () => {
       await prisma.actualSession.count({ where: { id: session.id } }),
     ).toBe(0);
     expect(gone.attemptIds).toEqual([attempt.id]);
-    await restore(user, 'restore-session', {
-      category: gone.category,
-      startedAt: gone.startedAt.toISOString(),
-      endedAt: gone.endedAt!.toISOString(),
-      attemptIds: gone.attemptIds,
-      activityIds: gone.activityIds,
-    });
-    const back = await prisma.actualSession.findMany({
-      where: { userId: user.id, startedAt: gone.startedAt },
-    });
-    expect(back).toHaveLength(1);
     expect(
       (await prisma.dsaAttempt.findUniqueOrThrow({ where: { id: attempt.id } }))
         .actualSessionId,
-    ).toBe(back[0].id);
+    ).toBeNull();
+    // WI-166: no screen issued `restore-session` any more, and it is no longer an undo kind:
+    // a payload sent anyway restores nothing (a deleted block's sessions come back with it).
+    await expect(
+      restore(user, 'restore-session', {
+        category: gone.category,
+        startedAt: gone.startedAt.toISOString(),
+        endedAt: gone.endedAt!.toISOString(),
+        attemptIds: gone.attemptIds,
+        activityIds: gone.activityIds,
+      }),
+    ).rejects.toThrow('Nothing to undo.');
+    expect(
+      await prisma.actualSession.count({
+        where: { userId: user.id, startedAt: gone.startedAt },
+      }),
+    ).toBe(0);
   });
 
   it('hides an imported problem and deletes one the owner added', async () => {

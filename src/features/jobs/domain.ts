@@ -699,8 +699,8 @@ export function splitMoves<
 
 /**
  * The job steps a day's list shows on Home and Goal (WI-161, the owner's decision 4): an open
- * application's own dated step that is the owner's (or an offer's, whoever answers), on its
- * day; today also shows the ones that are late. They are read from the application, never
+ * application's own dated step that is the owner's or not set (or an offer's, whoever
+ * answers), on its day; today also shows the ones that are late, theirs included. They are read from the application, never
  * copied: not a week goal, not counted for the streak, and Done marks the step done.
  */
 export function dayJobSteps<
@@ -718,7 +718,12 @@ export function dayJobSteps<
       (a) =>
         isOpen(a.stage) &&
         a.nextActionDate &&
-        (a.actionOwner === 'ME' || a.stage === 'OFFER') &&
+        // The same rule as Jobs' "Your move" (`applicationMove`, WI-166, the final audit's
+        // T2-6): a step not set as theirs is the owner's, and a late one of theirs is the
+        // owner's to follow up.
+        (a.actionOwner !== 'COMPANY' ||
+          a.stage === 'OFFER' ||
+          (day === today && calendarDate(a.nextActionDate) < today)) &&
         (calendarDate(a.nextActionDate) === day ||
           (day === today && calendarDate(a.nextActionDate) < today)),
     )

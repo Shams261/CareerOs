@@ -63,7 +63,9 @@ describe('small fixes on the Roadmap pages (WI-158, O and P)', () => {
     const list = src('features/roadmap/item-list.tsx');
     expect(list).not.toMatch(/Schedule/);
     expect(list).toMatch(/action=\{addToWeekAction\}/);
-    expect(list).toMatch(/name="startLocal" type="time"/);
+    // The one 24-hour field (WI-166): a browser's picker shows "02:30 PM" by its locale.
+    expect(list).toMatch(/<TimeField name="startLocal" \/>/);
+    expect(list).not.toMatch(/type="time"/);
     // The one word for finishing (WI-159's polish), its tick a little apart from it.
     expect(list).toMatch(
       /className=\{cn\(ACTION, 'gap-1\.5'\)\}\s*>\s*<Check size=\{15\} aria-hidden="true" \/> Done\s*</,

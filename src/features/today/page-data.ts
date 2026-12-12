@@ -115,7 +115,11 @@ export async function todayPage(
     }),
     db().actualSession.findFirst({
       where: { userId: user.id, endedAt: null },
-      include: { task: true },
+      // With its sessions: a session started before midnight belongs to yesterday's goal,
+      // which Home's launcher still has to stop (WI-166).
+      include: {
+        task: { include: { sessions: { orderBy: { startedAt: 'asc' } } } },
+      },
     }),
     // Full rows: the block form lists them; the active one is Today's Target (WI-152).
     ownerTargets(user, now),
@@ -197,9 +201,16 @@ export async function todayPage(
   const summary = daySummary(blocks, sessions, bounds, now);
   // The launcher follows the session record first; a running session on another day is
   // reached through the shell strip, so only today's launcher shows it.
+  // WI-166 (the final audit's T1-2): a session that crossed midnight runs on yesterday's goal.
+  // The launcher is given that goal too, so its Stop and Done are the goal's own, not the
+  // unlinked session's (which refused it). The day's list is not changed.
+  const launcherBlocks =
+    running?.task && !blocks.some((b) => b.id === running.taskId)
+      ? [...blocks, running.task]
+      : blocks;
   const state = isToday
     ? launcherState(
-        blocks,
+        launcherBlocks,
         running
           ? {
               id: running.id,
@@ -225,7 +236,9 @@ export async function todayPage(
       stopTime: stop,
       reviewed,
     });
-  const preview = closing ? await previewSlots(user, blocks, today, now) : null;
+  const preview = closing
+    ? await previewSlots(user, blocks, today, now, day)
+    : null;
   // The Day Print (WI-033): the closed day's picture; while it is open, today's live rings.
   const print = (letGo: boolean) =>
     dayPrint({
@@ -342,6 +355,7 @@ export async function todayPage(
     routines,
     notes,
     blocks,
+    launcherBlocks,
     targets,
     nearestGoal,
     facts,

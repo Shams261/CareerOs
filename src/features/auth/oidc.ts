@@ -35,6 +35,15 @@ export const authErrorMessages: Record<AuthErrorCode, string> = {
     'This database belongs to a different owner. Set OWNER_EMAIL to that address, or update the stored owner email (migration checklist in docs/engineering/backup-restore.md).',
   rate_limited: 'Too many sign-in attempts. Wait a minute and try again.',
 };
+/**
+ * The words for a code from the address (`/login?error=`). Only the table's own keys count: an
+ * inherited name such as `constructor` or `__proto__` is unknown and gets the generic words (WI-166).
+ */
+export function authErrorMessage(code: string): string {
+  return Object.hasOwn(authErrorMessages, code)
+    ? authErrorMessages[code as AuthErrorCode]
+    : authErrorMessages.exchange_failed;
+}
 
 export function authorizationUrl(
   cfg: AuthConfig,

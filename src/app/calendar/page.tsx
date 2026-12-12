@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { BAR_TITLE } from '@/components/bar-title';
+import { BAR_TITLE, PAGE_TITLE } from '@/components/bar-title';
 import { isDeleted } from '@/features/deletes/domain';
 import { openTemplates } from '@/features/schedule/templates';
 import { Briefcase, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -234,12 +234,10 @@ export default async function Calendar({
       />
     );
   };
-  // The heading counts the goals the card lists (2026-12-05): it used to count only the
-  // week's first seven, above a list that showed more.
-  const shown = {
-    total: weekRows.length,
-    done: weekRows.filter((g) => g.done).length,
-  };
+  // One number on every page (WI-166, the final audit's T2-5): the week's listed goals
+  // (`weekFact`), as on Home, Progress, Rumi and the reminders. A goal for one day only is
+  // still in the list under its day; it is that day's, not one of the week's.
+  const shown = { total: fact.total, done: fact.done };
   const leftCount = shown.total - shown.done;
   return (
     <>
@@ -253,9 +251,7 @@ export default async function Calendar({
         next={`/calendar?date=${shiftDay(days[0], 7)}`}
       />
       <header className={BAR_TITLE}>
-        <h1 className="m-0 text-[1.9rem] leading-none phone:text-[1.5rem]">
-          Goal
-        </h1>
+        <h1 className={PAGE_TITLE}>Goal</h1>
         <nav className="flex items-center gap-1" aria-label="Week navigation">
           <Link
             {...buttonProps(

@@ -8,7 +8,7 @@ import { AppearanceGroup } from '@/features/settings/sections/appearance';
 import { AccountGroup } from '@/features/settings/sections/account';
 import { DataGroup } from '@/features/settings/sections/data';
 import { RumiGroup } from '@/features/settings/sections/rumi';
-import { BAR_TITLE } from '@/components/bar-title';
+import { BAR_TITLE, PAGE_TITLE } from '@/components/bar-title';
 export const metadata = { title: 'Settings' };
 
 /**
@@ -29,9 +29,7 @@ export default async function Settings({
     <div className="max-w-[888px] pb-6 phone:pb-24">
       <HashScroll />
       <header className={BAR_TITLE}>
-        <h1 className="m-0 font-display text-[32px] leading-none font-semibold tracking-[-0.01em] phone:text-[28px]">
-          Settings
-        </h1>
+        <h1 className={PAGE_TITLE}>Settings</h1>
       </header>
       <RemindersGroup v={v} />
       <RumiGroup v={v} />

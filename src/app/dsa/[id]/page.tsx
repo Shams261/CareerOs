@@ -4,7 +4,7 @@ import { PanelButton, SidePanel } from '@/components/side-panel';
 import { ActionForm } from '@/components/action-form';
 import { FeedbackOutlet } from '@/components/feedback-outlet';
 import { Button } from '@/components/ui/button';
-import { BAR_TITLE } from '@/components/bar-title';
+import { BAR_TITLE, PAGE_TITLE_LONG } from '@/components/bar-title';
 import {
   removeProblemAction,
   unhideProblemAction,
@@ -19,7 +19,7 @@ import { ladderState, ownNote } from '@/features/dsa/domain';
 import { RevisionTable } from '@/features/dsa/ladder';
 import { HowDidItGo, WhatILearned } from '@/features/dsa/problem-lead';
 import { RumiItems } from '@/features/dsa/rumi-items';
-import { resourceUrl } from '@/lib/validation';
+import { addressId, resourceUrl } from '@/lib/validation';
 import { dayKey } from '@/lib/time';
 import { traceForTopic } from '@/features/drills/trace';
 import { WatchItRun } from '@/features/drills/watch-it-run';
@@ -66,8 +66,9 @@ export async function generateMetadata({
   const gate = await areaGate('practice');
   if (gate.off) return areaOffTitle('practice');
   const user = gate.user,
-    { id } = await params;
-  const p = await problemName(user, id);
+    // WI-166: an address that cannot be an id (a NUL byte, say) is not found, unread.
+    id = addressId((await params).id);
+  const p = id ? await problemName(user, id) : null;
   if (!p) notFound();
   return { title: `${p.title} · Practice` };
 }
@@ -83,9 +84,13 @@ export default async function Problem({
   const gate = await areaGate('practice');
   if (gate.off) return gate.off;
   const user = gate.user,
-    { id } = await params,
-    { from, block: finishedBlock } = await searchParams,
+    id = addressId((await params).id),
+    query = await searchParams,
+    // WI-166: an address value that cannot be an id is treated as not given.
+    from = addressId(query.from),
+    finishedBlock = addressId(query.block),
     now = new Date();
+  if (!id) notFound();
   const page = await problemPage(user, id, from);
   if (!page) notFound();
   const { p, topics, origin, running, imported } = page;
@@ -170,9 +175,7 @@ export default async function Problem({
           .filter(Boolean)
           .join(' · ')}
       </p>
-      <h1 className="m-0 mt-1.5 font-display text-[32px] leading-[1.15] font-semibold tracking-[-0.01em] [overflow-wrap:anywhere] phone:text-[28px]">
-        {p.title}
-      </h1>
+      <h1 className={ui(PAGE_TITLE_LONG, 'mt-1.5')}>{p.title}</h1>
       <FeedbackOutlet channel="problem" className="mt-3" />
       {/* One action row (WI-155): the length and Start, Open on LeetCode, and ⋯, all one
           height (40px, 44px for a finger) on one line. */}

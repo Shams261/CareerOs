@@ -46,6 +46,18 @@ export const errorMessages: Record<CalendarErrorCode, string> = {
     'Google Calendar is temporarily unavailable. Sync will retry.',
   unexpected: 'Sync failed unexpectedly. Details were logged on the server.',
 };
+/**
+ * The words for a code read from the address or a stored row. Only the table's own keys count: an
+ * inherited name such as `constructor` or `__proto__` is unknown and gets the fallback (WI-166).
+ */
+export function calendarErrorMessage(
+  code: string | null | undefined,
+  fallback: CalendarErrorCode,
+): string {
+  return code && Object.hasOwn(errorMessages, code)
+    ? errorMessages[code as CalendarErrorCode]
+    : errorMessages[fallback];
+}
 export function codeOf(error: unknown): CalendarErrorCode {
   if (error instanceof CalendarError) return error.code;
   if (error instanceof GoogleApiError)

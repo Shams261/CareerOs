@@ -3,11 +3,7 @@ import { BrandLogo } from '@/components/brand';
 import { redirect } from 'next/navigation';
 import { currentSession } from '@/server/session';
 import { signInAction } from '@/features/auth/actions';
-import {
-  authErrorMessages,
-  safeNext,
-  type AuthErrorCode,
-} from '@/features/auth/oidc';
+import { authErrorMessage, safeNext } from '@/features/auth/oidc';
 import { Button } from '@/components/ui/button';
 import { linkProps } from '@/components/ui/button-class';
 import { CARD, FORM_MESSAGE, FORM_SUCCESS, ui } from '@/components/ui/classes';
@@ -28,10 +24,7 @@ export default async function Login({
 }) {
   const q = await searchParams;
   if (await currentSession()) redirect(safeNext(q.next));
-  const error = q.error
-    ? (authErrorMessages[q.error as AuthErrorCode] ??
-      authErrorMessages.exchange_failed)
-    : null;
+  const error = q.error ? authErrorMessage(String(q.error)) : null;
   return (
     <section className={ui(CARD, LOGIN_CARD)} aria-labelledby="login-heading">
       <div className="look:mb-9 look:phone:mb-7">

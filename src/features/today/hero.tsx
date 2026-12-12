@@ -246,7 +246,7 @@ export function DoneHero({
         <h2 className={TITLE}>
           {done === planned
             ? `${planned === 1 ? 'Today’s goal is' : `All ${planned} goals are`} done.`
-            : `${done} of ${plural(planned, 'goal')} done; the rest is decided.`}
+            : `${done} of ${plural(planned, 'goal')} done.`}
         </h2>
       </div>
       <div className={ROW}>

@@ -10,7 +10,7 @@ import { JobSearch } from '@/features/jobs/search';
 import { LIST_HEADING } from '@/features/jobs/classes';
 import { PanelButton, SidePanel } from '@/components/side-panel';
 import { FeedbackOutlet } from '@/components/feedback-outlet';
-import { BAR_TITLE } from '@/components/bar-title';
+import { BAR_TITLE, PAGE_TITLE } from '@/components/bar-title';
 import { plural } from '@/lib/copy';
 import { buttonProps, linkProps } from '@/components/ui/button-class';
 import { EMPTY, EYEBROW, SETUP_CARD } from '@/components/ui/classes';
@@ -64,9 +64,7 @@ export default async function Jobs({
   return (
     <div className="pb-6 phone:pb-24">
       <header className={BAR_TITLE}>
-        <h1 className="m-0 font-display text-[32px] leading-none font-semibold tracking-[-0.01em] phone:text-[28px]">
-          Jobs
-        </h1>
+        <h1 className={PAGE_TITLE}>Jobs</h1>
         {total > 0 && (
           <PanelButton
             panel="add-application"

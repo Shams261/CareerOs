@@ -17,7 +17,7 @@ import {
   saveExcludedCategories,
   syncCalendar,
 } from './service';
-import { OAUTH_COOKIE } from './domain';
+import { OAUTH_COOKIE, OAUTH_COOKIE_PATH } from './domain';
 
 function deps() {
   const d = defaultDeps();
@@ -46,7 +46,7 @@ export async function connectCalendarAction() {
     httpOnly: true,
     sameSite: 'lax',
     secure: new URL(d.config.redirectUri).protocol === 'https:',
-    path: '/api/calendar/oauth',
+    path: OAUTH_COOKIE_PATH,
     maxAge: 600,
   });
   redirect(url);

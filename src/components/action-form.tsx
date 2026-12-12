@@ -317,6 +317,9 @@ function requiredMessage(el: HTMLInputElement) {
     'This field';
   const name = text.replace(/\s*\((optional|required)\)\s*$/i, '').trim();
   if (el.validity.valueMissing) return `${name} is required.`;
+  // WI-166: the one 24-hour time field says how a time is written.
+  if (el.validity.patternMismatch && el.matches('[data-ui~=time-field]'))
+    return `${name}: use 24-hour time, such as 14:30.`;
   if (el.validity.typeMismatch || el.validity.patternMismatch)
     return `${name} does not look right.`;
   if (el.validity.rangeUnderflow || el.validity.rangeOverflow)

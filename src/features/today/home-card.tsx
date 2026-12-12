@@ -5,6 +5,7 @@ import { StreakNotes } from '@/features/streak/line';
 import { QuoteLine } from './daily-line-card';
 import { dayPart, greeting } from './daily-line';
 import type { TodayView } from './page-data';
+import { PAGE_TITLE_LONG } from '@/components/bar-title';
 
 /**
  * The top of Home (WI-152; redrawn on 2026-12-04 after the owner called the card cluttered):
@@ -23,9 +24,8 @@ export async function HomeHello({ v }: { v: TodayView }) {
       className="mb-5 border-b border-divider pb-5"
       aria-label="Today at a glance"
     >
-      <p className="m-0 font-display text-[2.3rem] leading-[1.05] phone:text-[1.8rem]">
-        {greeting(part, user.name)}
-      </p>
+      {/* One page-title look (WI-166, UX-3); the page's h1 is "Today", for screen readers. */}
+      <p className={PAGE_TITLE_LONG}>{greeting(part, user.name)}</p>
       <QuoteLine day={day} part={part} initial={quoteOn} />
       <Suspense fallback={null}>
         <StreakNotes user={user} now={now} />

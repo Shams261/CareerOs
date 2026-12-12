@@ -17,7 +17,7 @@ import {
   safeNext,
   verifyIdToken,
 } from '@/features/auth/oidc';
-import { LOGIN_COOKIE } from '@/features/auth/constants';
+import { LOGIN_COOKIE, LOGIN_COOKIE_PATH } from '@/features/auth/constants';
 export const runtime = 'nodejs';
 
 /** Google redirects here after sign-in. Only the configured OWNER_EMAIL receives a session. */
@@ -26,7 +26,8 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const jar = await cookies();
   const raw = jar.get(LOGIN_COOKIE)?.value;
-  jar.delete(LOGIN_COOKIE);
+  // WI-166: deleted with the path it was set with; the default path left it in the browser.
+  jar.delete({ name: LOGIN_COOKIE, path: LOGIN_COOKIE_PATH });
   const fail = (code: string) =>
     Response.redirect(new URL(`/login?error=${code}`, cfg.baseUrl), 303);
   try {

@@ -2,6 +2,7 @@
 import { ActionForm } from '@/components/action-form';
 import { FormMore } from '@/components/form-more';
 import { Button } from '@/components/ui/button';
+import { TimeField } from '@/components/time-field';
 import { addBoardGoalAction } from './actions';
 
 /**
@@ -73,7 +74,7 @@ export function GoalAddBar({
         <div className="grid grid-cols-3 gap-3 phone:grid-cols-1">
           <label>
             Start time
-            <input type="time" name="startLocal" />
+            <TimeField name="startLocal" />
           </label>
           <label>
             How many?

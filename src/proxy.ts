@@ -48,6 +48,10 @@ const formTargets = () => {
 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
+  // WI-166 (the final audit's SEC-5): a NUL byte in the address reaches no page, route or
+  // database read; PostgreSQL refuses it in text, which used to show the error page.
+  if (/%00/.test(request.nextUrl.href) || request.nextUrl.href.includes('\0'))
+    return new NextResponse('Not found', { status: 404 });
   if (CRON.includes(path)) {
     if (
       equal(

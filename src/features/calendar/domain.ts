@@ -164,3 +164,5 @@ export function snapshotLabel(s: Snapshot, zone: string) {
 }
 /** httpOnly cookie carrying the encrypted OAuth state + PKCE verifier between redirects. */
 export const OAUTH_COOKIE = 'careeros_google_oauth';
+/** The path it is set with; the callback deletes it with the same path, or it would outlive the callback (WI-166). */
+export const OAUTH_COOKIE_PATH = '/api/calendar/oauth';

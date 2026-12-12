@@ -3,6 +3,7 @@ import { owner } from '@/server/db';
 import { runAction } from '@/server/action';
 import type { ActionState } from '@/lib/action-state';
 import { zoneLabel } from '@/lib/zones';
+import { UserError } from '@/lib/action-error';
 import {
   ZonePreview,
   checkZone,
@@ -23,8 +24,11 @@ export async function timezoneAction(
     async () => {
       const user = await owner();
       const zone = checkZone(f.get('timezone'));
+      // WI-166 (T2-8): an unchanged zone is said in the open panel, never closed in silence.
       if (zone === user.timezone)
-        return `Your days already follow ${zoneLabel(zone)}.`;
+        throw new UserError(
+          `Your days already follow ${zoneLabel(zone)}. Choose another timezone, or close.`,
+        );
       if (f.get('token') !== zone)
         throw new ZonePreview(
           zone,

@@ -3,6 +3,7 @@
  * today and the words of a reminder row. Covered by tests/settings-domain.test.ts.
  */
 import { formatInTimeZone } from 'date-fns-tz';
+import { inQuietHours } from '@/features/nudges/domain';
 
 /**
  * WI-165 (the owner's decision 7): what will still ring today, as one line above the reminder
@@ -22,29 +23,74 @@ export function ringsToday(input: {
   revision: { on: boolean; time: string };
   /** The owner's own reminders still waiting today; none while their switch is off. */
   own: Date[];
+  /**
+   * WI-166 (the final audit's T2-7): Jobs' reminders the job will still make today (a time at
+   * or before now means its next run), and whether today's revision reminder was already made.
+   */
+  jobs?: { follow: Date[]; interviews: Date[] };
+  revisionSent?: boolean;
+  /** WI-166: in quiet hours everything but the owner's own waits in the bell. */
+  quiet?: { start: string; end: string };
 }) {
   const at = (d: Date) => formatInTimeZone(d, input.zone, 'HH:mm');
   const nowAt = at(input.now);
+  const quiet = input.quiet;
+  let held = false;
+  // A time in quiet hours is left out of what rings; the line says the rest waits (WI-166).
+  const rings = (local: string) => {
+    if (quiet && inQuietHours(local, quiet.start, quiet.end)) {
+      held = true;
+      return false;
+    }
+    return true;
+  };
+  const when = (d: Date) => (+d <= +input.now ? 'soon' : at(d));
   const starts = [...input.starts].sort((a, b) => +a - +b);
   const parts: string[] = [];
   const first = starts[0];
   if (input.plan && first) {
     const t = new Date(+first - 60 * 60_000);
-    if (+t > +input.now) parts.push(`Plan ${at(t)}`);
+    if (+t > +input.now && rings(at(t))) parts.push(`Plan ${at(t)}`);
   }
   if (input.goal) {
     const times = starts
       .map((s) => new Date(+s - 30 * 60_000))
       .filter((t) => +t > +input.now)
-      .map(at);
+      .map(at)
+      .filter(rings);
     if (times.length)
       parts.push(
         `Goal ${times.slice(0, 3).join(', ')}${times.length > 3 ? ` and ${times.length - 3} more` : ''}`,
       );
   }
-  if (input.revision.on && input.revision.time > nowAt)
-    parts.push(`Revision ${input.revision.time} if something is due`);
-  if (input.wrap && starts.length && nowAt < '21:00')
+  if (input.revision.on) {
+    const time =
+      input.revision.time > nowAt
+        ? input.revision.time
+        : input.revisionSent
+          ? null
+          : nowAt;
+    if (time && rings(time))
+      parts.push(
+        `Revision ${time === nowAt ? 'soon' : time} if something is due`,
+      );
+  }
+  if (input.jobs) {
+    const follow = [...input.jobs.follow]
+      .sort((a, b) => +a - +b)
+      .filter((d) => rings(at(+d < +input.now ? input.now : d)));
+    if (follow.length)
+      parts.push(
+        `Job follow-up ${when(follow[0])}${follow.length > 1 ? ` (${follow.length})` : ''}`,
+      );
+    const rounds = [...input.jobs.interviews]
+      .sort((a, b) => +a - +b)
+      .filter((d) => rings(at(+d < +input.now ? input.now : d)))
+      .map(when);
+    if (rounds.length)
+      parts.push(`Interview ${[...new Set(rounds)].join(', ')}`);
+  }
+  if (input.wrap && starts.length && nowAt < '21:00' && rings('21:00'))
     parts.push('Wrap 21:00 if something is left');
   if (input.own.length)
     parts.push(
@@ -53,7 +99,8 @@ export function ringsToday(input: {
         .map(at)
         .join(', ')}`,
     );
-  return parts.length ? parts.join(' · ') : 'Nothing more rings today';
+  const line = parts.length ? parts.join(' · ') : 'Nothing more rings today';
+  return held ? `${line} · in quiet hours the rest waits in the bell` : line;
 }
 
 /** "3 hours" or "45 min": an interview reminder's lead as a person says it. */

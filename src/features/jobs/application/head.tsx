@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { PAGE_TITLE_LONG } from '@/components/bar-title';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
 import { shortDate } from '@/lib/time';
 import { FeedbackOutlet } from '@/components/feedback-outlet';
@@ -38,9 +39,7 @@ export function ApplicationHead({ v }: { v: ApplicationView }) {
         >
           <ArrowLeft size={16} aria-hidden="true" />
         </Link>
-        <h1 className="m-0 font-display text-[32px] leading-none font-semibold tracking-[-0.01em] [overflow-wrap:anywhere] phone:text-[28px]">
-          {app.company}
-        </h1>
+        <h1 className={PAGE_TITLE_LONG}>{app.company}</h1>
         <div className="flex items-center gap-2">
           {app.jobUrl && (
             <a

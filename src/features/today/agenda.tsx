@@ -117,7 +117,8 @@ export function Agenda(props: Props) {
     : { open: groups.earlier, folded: [], label: '' };
   const sections: [string, AgendaEntry[]][] = isToday
     ? [
-        ['Earlier', earlier.open],
+        // The folded line already says Earlier; its open rows follow it unlabelled (WI-166).
+        [earlier.folded.length ? '' : 'Earlier', earlier.open],
         ['Now', groups.now],
         ['Later', groups.later],
       ]
@@ -192,7 +193,7 @@ export function Agenda(props: Props) {
         <ol data-part="list" className={ui(PLAIN_LIST, 'm-0')}>
           {sections.map(([label, list]) =>
             list.length ? (
-              <li key={label || 'all'} hidden={!shown(list)}>
+              <li key={label || 'open'} hidden={!shown(list)}>
                 {label && (
                   <p
                     data-part="label"

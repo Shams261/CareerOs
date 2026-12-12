@@ -155,12 +155,6 @@
     display: block;
     margin: 14px 0;
   }
-  input[type='time'] {
-    border: 1px solid var(--border);
-    padding: 10px;
-    border-radius: 6px;
-    margin-left: 12px;
-  }
   @media (max-width: 700px) {
     h1 {
       font-size: 30px;

@@ -2,6 +2,7 @@
 import { ActionForm } from '@/components/action-form';
 import { FormMore } from '@/components/form-more';
 import { Button } from '@/components/ui/button';
+import { TimeField } from '@/components/time-field';
 import { addGoalAction } from './actions';
 import { ACTIONS, CHECK } from '@/components/ui/classes';
 import { KIND_LIST } from '@/features/schedule/kinds';
@@ -74,7 +75,7 @@ export function AddGoalForm({
         <label>
           Start time{' '}
           {!past && <span className="font-normal text-meta">(optional)</span>}
-          <input type="time" name="startLocal" required={past} />
+          <TimeField name="startLocal" required={past} />
         </label>
         <fieldset className="m-0 flex flex-wrap gap-2 border-0 p-0">
           <legend className="mb-1.5 p-0 text-[0.9rem] text-ink-2">

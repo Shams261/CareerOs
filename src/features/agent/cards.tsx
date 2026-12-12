@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { X } from 'lucide-react';
 import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
+import { TimeField } from '@/components/time-field';
 import type { ActionState } from '@/lib/action-state';
 import { weekdayDate } from '@/lib/time';
 import {
@@ -154,14 +155,13 @@ export function ProposalCard({
                   <span className="mt-1.5 flex flex-wrap gap-2">
                     <label className={PLAN_LABEL}>
                       Start
-                      <input
-                        type="time"
+                      <TimeField
                         defaultValue={edits[i]?.start ?? b.start}
-                        onChange={(e) =>
+                        onValue={(start) =>
                           setEdits((x) => ({
                             ...x,
                             [i]: {
-                              start: e.target.value,
+                              start,
                               end: x[i]?.end ?? b.end,
                             },
                           }))
@@ -170,15 +170,14 @@ export function ProposalCard({
                     </label>
                     <label className={PLAN_LABEL}>
                       End
-                      <input
-                        type="time"
+                      <TimeField
                         defaultValue={edits[i]?.end ?? b.end}
-                        onChange={(e) =>
+                        onValue={(end) =>
                           setEdits((x) => ({
                             ...x,
                             [i]: {
                               start: x[i]?.start ?? b.start,
-                              end: e.target.value,
+                              end,
                             },
                           }))
                         }
@@ -284,11 +283,11 @@ export function ProposalCard({
             </label>
             <label className={PLAN_LABEL}>
               Start
-              <input name="start" type="time" required />
+              <TimeField name="start" required />
             </label>
             <label className={PLAN_LABEL}>
               End
-              <input name="end" type="time" required />
+              <TimeField name="end" required />
             </label>
             <Button
               variant="secondary"
