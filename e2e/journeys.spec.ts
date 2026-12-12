@@ -1548,7 +1548,7 @@ test('Settings saves the dark theme and stays accessible', async ({ page }) => {
   await page
     .getByRole('button', { name: 'Devices you are signed in on' })
     .click();
-  const panel = page.getByRole('dialog', { name: 'Sessions' });
+  const panel = page.getByRole('dialog', { name: 'Devices' });
   await expect(panel).toContainText('This device');
   await accessible(page);
   // Crawlers get a plain refusal, not the login page.
@@ -1892,9 +1892,9 @@ test('Practice holds the DSA curriculum: three phases, lessons, due today and th
   // The opened pattern stays open, and is in the address.
   await expect(band).toHaveAttribute('aria-expanded', 'true');
   await expect(page).toHaveURL(/[?&]p=/);
-  // Mark complete: "Done ✓", quieter, and Not done undoes it. The banner offers the next.
+  // Mark done: "Done ✓", quieter, and Not done undoes it. The banner offers the next.
   await pattern
-    .getByRole('button', { name: 'Mark complete: Two Pointers' })
+    .getByRole('button', { name: 'Mark done: Two Pointers' })
     .click();
   await expect(band).toContainText('Done ✓');
   await expect(pattern).toHaveAttribute('data-complete', 'true');
@@ -1943,7 +1943,7 @@ test('Practice holds the DSA curriculum: three phases, lessons, due today and th
       .first(),
   ).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'Mark complete: Foundations' }),
+    page.getByRole('button', { name: 'Mark done: Foundations' }),
   ).toBeVisible();
 
   // The owner's own problems wait under the phases, never in one.
@@ -2139,7 +2139,9 @@ test('a practical engineering item: copy the exercise prompt, add it to this wee
     .getByRole('button', { name: 'Add to this week', exact: true })
     .click();
   await expect(week).toBeHidden();
-  await expect(row).toContainText(/This week · \w{3} ✓/);
+  // No tick on an item that is not done (WI-167, T1-13).
+  await expect(row).toContainText(/This week · \w{3}/);
+  await expect(row).not.toContainText(/This week · \w{3} ✓/);
   await expect(row.getByRole('link', { name: 'Open Goal' })).toHaveAttribute(
     'href',
     '/calendar',

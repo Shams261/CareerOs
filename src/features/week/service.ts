@@ -303,8 +303,173 @@ export async function removeWeekGoalIn(
     }
     await tx.weekGoal.delete({ where: { id } });
     await renumber(tx, user.id, week);
-    return { ...g, week };
+    // What an Undo needs to put it back as it was (WI-167, the final audit's T1-9).
+    const undo: RemovedGoal = {
+      id: g.id,
+      weekStart: week,
+      title: g.title,
+      category: g.category,
+      goalId: g.goalId,
+      target: g.target,
+      targetUnit: g.targetUnit,
+      startCount: g.startCount,
+      durationMinutes: g.durationMinutes,
+      dsaProblemId: g.dsaProblemId,
+      roadmapItemId: g.roadmapItemId,
+      independent: g.independent,
+      listed: g.listed,
+      day: g.day ? g.day.toISOString().slice(0, 10) : null,
+      ordering: g.ordering,
+      carriedFromId: g.carriedFromId,
+      blockIds: planned.map((b) => b.id).slice(0, 50),
+    };
+    return { ...g, week, undo };
   }
+}
+
+/** A removed goal as its Undo carries it (WI-167, T1-9): the row and the times it took. */
+const removedGoalInput = z.object({
+  id: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{1,40}$/)
+    .optional(),
+  weekStart: z.iso.date(),
+  title: z.string().trim().min(1).max(160),
+  category: z.string().max(60).nullable(),
+  goalId: z.string().max(60).nullable(),
+  target: z.number().int().min(1).max(1000).nullable(),
+  targetUnit: z.string().max(40).nullable(),
+  startCount: z.number().int().min(0).max(1000),
+  durationMinutes: z.number().int().min(1).max(600).nullable(),
+  dsaProblemId: z.string().max(60).nullable(),
+  roadmapItemId: z.string().max(60).nullable(),
+  independent: z.boolean(),
+  listed: z.boolean(),
+  day: z.iso.date().nullable(),
+  ordering: z.number().int().min(0).max(1000),
+  carriedFromId: z.string().max(60).nullable(),
+  blockIds: z.array(z.string().min(1).max(60)).max(50),
+});
+type RemovedGoal = z.infer<typeof removedGoalInput>;
+
+/**
+ * Undo of Remove on Goal (WI-167, the final audit's T1-9): the goal comes back as it was, with
+ * its own id, its day, its place in the list and the planned times Remove took. Under the owner
+ * lock, every id looked up under the owner's id, so a payload from the browser can only ever
+ * bring back the owner's own goal; links that no longer point at the owner's records are left
+ * out, a full week refuses it, and a second Undo finds it in place and changes nothing.
+ */
+export async function restoreRemovedGoal(user: ScheduleUser, raw: unknown) {
+  const p = removedGoalInput.parse(raw);
+  if (!isWeekStart(p.weekStart))
+    throw new UserError('A week starts on Monday.');
+  if (p.day && !inWeekDays(p.weekStart, p.day))
+    throw new UserError('Choose a day in that week.');
+  return locked(user.id, async (tx) => {
+    if (p.id) {
+      const there = await tx.weekGoal.findUnique({
+        where: { id: p.id },
+        select: { userId: true },
+      });
+      if (there && there.userId !== user.id)
+        throw new Error('Nothing to undo.');
+      if (there) return 'Goal restored.';
+    }
+    const [goal, problem, item, from] = await Promise.all([
+      p.goalId
+        ? tx.goal.findFirst({ where: { id: p.goalId, userId: user.id } })
+        : null,
+      p.dsaProblemId
+        ? tx.dsaProblem.findFirst({
+            where: { id: p.dsaProblemId, userId: user.id },
+          })
+        : null,
+      p.roadmapItemId
+        ? tx.roadmapItem.findFirst({
+            where: { id: p.roadmapItemId, userId: user.id },
+          })
+        : null,
+      p.carriedFromId
+        ? tx.weekGoal.findFirst({
+            where: {
+              id: p.carriedFromId,
+              userId: user.id,
+              carriedTo: { is: null },
+            },
+          })
+        : null,
+    ]);
+    // A problem's or an item's goal whose problem or item is gone cannot come back as it was.
+    if ((p.dsaProblemId && !problem) || (p.roadmapItemId && !item))
+      throw new UserError(
+        'What this goal was for is gone, so it stays removed.',
+      );
+    const link = problem ?? item;
+    if (
+      link &&
+      (await tx.weekGoal.findFirst({
+        where: {
+          AND: [
+            inWeek(user.id, p.weekStart),
+            problem
+              ? { dsaProblemId: problem.id }
+              : { roadmapItemId: item!.id },
+          ],
+        },
+      }))
+    )
+      return 'Already in this week.';
+    const room = await checkRoom(tx, user.id, p.weekStart);
+    if (p.listed && room.full) throw new UserError(FULL);
+    await tx.weekGoal.updateMany({
+      where: {
+        AND: [inWeek(user.id, p.weekStart), { ordering: { gte: p.ordering } }],
+      },
+      data: { ordering: { increment: 1 } },
+    });
+    const made = await tx.weekGoal.create({
+      data: {
+        ...(p.id ? { id: p.id } : {}),
+        userId: user.id,
+        weekStart: date(p.weekStart),
+        title: p.title,
+        category: p.category,
+        goalId: goal?.id ?? null,
+        target: p.target,
+        targetUnit: p.target ? p.targetUnit : null,
+        startCount: p.startCount,
+        durationMinutes: p.durationMinutes,
+        dsaProblemId: problem?.id ?? null,
+        roadmapItemId: item?.id ?? null,
+        independent: !!problem && p.independent,
+        listed: p.listed,
+        day: p.day ? date(p.day) : null,
+        ordering: Math.min(p.ordering, room.count),
+        carriedFromId: from?.id ?? null,
+      },
+    });
+    // Its planned times come back: only the owner's, only those Remove took (cancelled as
+    // "Deleted", nothing recorded on them since).
+    if (p.blockIds.length)
+      await tx.timeBlock.updateMany({
+        where: {
+          id: { in: p.blockIds },
+          dailyPlan: { userId: user.id },
+          status: 'CANCELLED',
+          skipReason: 'Deleted',
+          sessions: { none: {} },
+        },
+        data: {
+          status: 'PLANNED',
+          skipReason: null,
+          ...(made.dsaProblemId || made.roadmapItemId
+            ? {}
+            : { weekGoalId: made.id }),
+        },
+      });
+    await renumber(tx, user.id, p.weekStart);
+    return 'Goal restored.';
+  });
 }
 
 type GoalWork = {
@@ -377,6 +542,71 @@ export async function logGoalWorkIn(
 }
 
 /**
+ * A goal's time moved to another day (WI-167, the final audit's T1-5: Home's Move edits the
+ * time, and the goal stayed set for the old day, so Home and Goal disagreed). An open goal set
+ * for the day the time left goes with it, once no other time of it is still to do there: to the
+ * new day inside its week, or, outside it, back to any day of its week. Inside the caller's
+ * owner lock, the caller's own block, only the owner's goals.
+ */
+export async function followGoalDayIn(
+  tx: Tx,
+  user: ScheduleUser,
+  block: {
+    id: string;
+    weekGoalId: string | null;
+    dsaProblemId: string | null;
+    roadmapItemId: string | null;
+  },
+  from: string,
+  to: string,
+) {
+  if (from === to) return 0;
+  const links: Prisma.WeekGoalWhereInput[] = [
+    ...(block.weekGoalId ? [{ id: block.weekGoalId }] : []),
+    ...(block.dsaProblemId ? [{ dsaProblemId: block.dsaProblemId }] : []),
+    ...(block.roadmapItemId ? [{ roadmapItemId: block.roadmapItemId }] : []),
+  ];
+  if (!links.length) return 0;
+  const week = weekOf(from);
+  const goals = await tx.weekGoal.findMany({
+    where: {
+      AND: [
+        inWeek(user.id, week),
+        {
+          day: date(from),
+          completedAt: null,
+          settledAt: null,
+          OR: links,
+        },
+      ],
+    },
+    select: { id: true, dsaProblemId: true, roadmapItemId: true },
+  });
+  let moved = 0;
+  for (const g of goals) {
+    const left = await tx.timeBlock.count({
+      where: {
+        id: { not: block.id },
+        dailyPlan: { userId: user.id, date: date(from) },
+        status: { in: ['PLANNED', 'IN_PROGRESS'] },
+        ...(g.dsaProblemId
+          ? { dsaProblemId: g.dsaProblemId }
+          : g.roadmapItemId
+            ? { roadmapItemId: g.roadmapItemId }
+            : { weekGoalId: g.id }),
+      },
+    });
+    if (left) continue;
+    await tx.weekGoal.update({
+      where: { id: g.id },
+      data: { day: inWeekDays(week, to) ? date(to) : null },
+    });
+    moved += 1;
+  }
+  return moved;
+}
+
+/**
  * Puts an open goal on a day of its week while it has no time (`day` empty: any day). A day
  * after its week carries it there instead, see `settleGoalIn`.
  */
@@ -442,10 +672,24 @@ async function settleGoalIn(
   const g = await owned(tx, user.id, id);
   const week = mustWeek(g);
   if (g.completedAt) return g;
+  // Settled once, settled (WI-167, the final audit's T1-6): the same answer again is told so,
+  // the other one is refused in words. A tab left open never turns a carry into a drop or
+  // carries a goal that was dropped; read under the owner lock, from the row just read.
+  if (g.settledAt) {
+    const carried = await carriedOn(tx, user.id, g, week);
+    const thisWeek = weekOf(dayKey(now, user.timezone));
+    if (carried && decision === 'carry') return { ...carried, already: true };
+    if (!carried && decision === 'drop') return { ...g, already: true };
+    if (carried) {
+      const to = carried.weekStart?.toISOString().slice(0, 10) ?? '';
+      throw new UserError(
+        `Already carried to ${to === thisWeek ? 'this week' : to > thisWeek ? 'next week' : 'a later week'}, so it is not dropped.`,
+      );
+    }
+    throw new UserError('Already dropped, so it is not carried.');
+  }
   if (decision === 'drop')
-    return g.settledAt
-      ? g
-      : tx.weekGoal.update({ where: { id }, data: { settledAt: now } });
+    return tx.weekGoal.update({ where: { id }, data: { settledAt: now } });
   // A day past Sunday names its week; otherwise this week, or next week from the goal's own
   // Sunday evening, when Close the week carries it (WI-157).
   const to = day ? weekOf(day) : carryTo(week, now, user.timezone);
@@ -454,7 +698,7 @@ async function settleGoalIn(
   const already = await tx.weekGoal.findUnique({
     where: { carriedFromId: g.id },
   });
-  if (already) return already;
+  if (already) return { ...already, already: true };
   const pin = day ? date(day) : null;
   // The same problem or topic may already be a goal of that week: then nothing is added.
   const kind = goalKind(g);
@@ -506,6 +750,27 @@ async function settleGoalIn(
   });
   await tx.weekGoal.update({ where: { id }, data: { settledAt: now } });
   return made;
+}
+
+/**
+ * Where a settled goal was carried, if it was: the row it continues as, or (WI-156, ARCH-12)
+ * the same problem's or topic's goal of a later week that was there when it was settled, as
+ * `weekOutcomes` reads it. Null: it was dropped.
+ */
+async function carriedOn(tx: Tx, userId: string, g: Row, week: string) {
+  const row = await tx.weekGoal.findUnique({ where: { carriedFromId: g.id } });
+  if (row || !g.settledAt || (!g.dsaProblemId && !g.roadmapItemId)) return row;
+  return tx.weekGoal.findFirst({
+    where: {
+      userId,
+      weekStart: { gt: date(week) },
+      createdAt: { lte: g.settledAt },
+      ...(g.dsaProblemId
+        ? { dsaProblemId: g.dsaProblemId }
+        : { roadmapItemId: g.roadmapItemId }),
+    },
+    orderBy: { weekStart: 'asc' },
+  });
 }
 
 /** Carry or Drop for every goal of a past week that is still open. */

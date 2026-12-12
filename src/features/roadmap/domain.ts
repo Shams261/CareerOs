@@ -4,6 +4,7 @@ import { shiftDay } from '@/lib/day';
 import { weekdayDate } from '@/lib/time';
 import { revises, type RevisingRoadmap } from './ladder';
 import { itemHref } from '@/lib/item-href';
+import { isWebUrl } from './web-link';
 export { practiceStatus } from './follow';
 export {
   DEFAULT_PROMPT_TEMPLATE,
@@ -52,9 +53,23 @@ const scenarioSchema = z.object({
 });
 const referenceSchema = z.object({
   label: z.string().min(1).max(200),
-  url: z.string().min(1).max(2000),
+  // The item form's rule everywhere (WI-167, SEC-6): an http or https address only.
+  url: z
+    .string()
+    .min(1)
+    .max(2000)
+    .refine(isWebUrl, 'Use an http or https address'),
   kind: z.string().max(80).optional(),
 });
+/**
+ * An item's link and references as a stored payload carries them (WI-167, SEC-6): for a
+ * restore (an Undo) to hold them to the form's rule, an http or https address.
+ */
+export const itemUrlInput = z
+  .string()
+  .max(2000)
+  .refine(isWebUrl, 'Use an http or https address');
+export const itemReferencesInput = z.array(referenceSchema).max(200);
 
 /** Scenarios as the roadmap form edits them: `id | Name | intro`, one per line. */
 export function parseScenarioLines(text: string): Scenario[] {
@@ -88,7 +103,7 @@ export function parseReferenceLines(text: string): Reference[] {
     if (!line) continue;
     const [label, url, kind] = line.split('|').map((p) => p.trim());
     const target = url || label;
-    if (!/^https?:\/\//.test(target))
+    if (!/^https?:\/\//.test(target) || !isWebUrl(target))
       throw new Error(
         `Reference line needs "Label | https://url": ${line.slice(0, 60)}`,
       );

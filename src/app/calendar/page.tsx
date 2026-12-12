@@ -149,6 +149,13 @@ export default async function Calendar({
     days[0] === shiftDay(thisWeek[0], 7) &&
     days.every((day) => !!planOf(day)?.generatedAt);
   const weekBlocks = plans.flatMap((p) => p.blocks);
+  // A time is on its plan's day, the rule Home and the week's goals read (WI-167, T2-9): after
+  // a timezone change a goal near midnight is under one day on both pages, never two.
+  const planDay = new Map(
+    plans.map((p) => [p.id, p.date.toISOString().slice(0, 10)]),
+  );
+  const dayOf = (b: (typeof weekBlocks)[number]) =>
+    planDay.get(b.dailyPlanId) ?? dayKey(b.plannedStart, user.timezone);
   // One list for the week (2026-12-05): each goal once, under its day; a planned row that is
   // no goal's occurrence under its day too; the days already past in one fold.
   const steps = await stepRows;
@@ -165,7 +172,7 @@ export default async function Calendar({
       .filter((b) => b.status !== 'CANCELLED')
       .map((b) => ({
         ...b,
-        day: dayKey(b.plannedStart, user.timezone),
+        day: dayOf(b),
         start: b.plannedStart,
       })),
     days,
@@ -182,7 +189,7 @@ export default async function Calendar({
         : '';
     const round = roundOf(b);
     const title = blockTitle(b, round);
-    const day = dayKey(b.plannedStart, user.timezone);
+    const day = dayOf(b);
     const meta = `${rowMeta(b, round, now, user.timezone)}${google}`;
     return (
       <BlockRowShell

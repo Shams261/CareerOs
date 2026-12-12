@@ -176,16 +176,20 @@ export async function GoogleCalendarPanel({
           className={DSA_FORM}
           closeOnSuccess
         >
-          {categories.map((c) => (
-            <label className={CHECK} data-ui="check" key={c}>
-              <input type="hidden" name="category" value={c} />
+          {/* WI-167 (T2-15): one box per group as the owner reads it ("Job search" is two
+              kinds); ticked, it syncs every kind in the group. */}
+          {groupCategories(categories).map(([group, kinds]) => (
+            <label className={CHECK} data-ui="check" key={group}>
+              {kinds.map((c) => (
+                <input key={c} type="hidden" name="category" value={c} />
+              ))}
               <input
                 type="checkbox"
                 name="sync"
-                value={c}
-                defaultChecked={!excluded.includes(c)}
+                value={kinds.join('\n')}
+                defaultChecked={kinds.some((c) => !excluded.includes(c))}
               />
-              {categoryGroup(c)}
+              {group}
             </label>
           ))}
           <Button>Save categories</Button>
@@ -306,4 +310,14 @@ export async function CalendarAttention({ user }: { user: ScheduleUser }) {
       </a>
     </p>
   );
+}
+
+/** The sync kinds by the group the owner reads, in their first order (WI-167). */
+function groupCategories(categories: string[]) {
+  const groups = new Map<string, string[]>();
+  for (const c of categories) {
+    const g = categoryGroup(c);
+    groups.set(g, [...(groups.get(g) ?? []), c]);
+  }
+  return [...groups];
 }

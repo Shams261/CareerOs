@@ -15,7 +15,7 @@ import { pageInput } from './page-schema';
 import { readPage } from './page-context';
 import { formatInTimeZone } from 'date-fns-tz';
 import { db } from '@/server/db';
-import type { Prisma } from '@/generated/prisma/client';
+import { Prisma } from '@/generated/prisma/client';
 import { aiConfig } from '@/lib/env';
 import { dayBounds, dayKey, hhmm, shortDate } from '@/lib/time';
 import { locked, type ScheduleUser } from '@/server/lock';
@@ -177,14 +177,38 @@ const WORDS: CallWords = {
   log: '[agent] chat',
 };
 
-/** The conversation list, newest first. */
-export const conversations = (user: ScheduleUser) =>
-  db().agentConversation.findMany({
+/**
+ * The conversation list, newest first, each dated by its last message (WI-167, T2-13): a
+ * rename changes the title only, never where the conversation sits or the day it shows.
+ */
+export async function conversations(user: ScheduleUser) {
+  const list = await db().agentConversation.findMany({
     where: { userId: user.id },
     orderBy: { updatedAt: 'desc' },
     take: 50,
-    select: { id: true, title: true, updatedAt: true },
+    select: { id: true, title: true, createdAt: true },
   });
+  if (!list.length) return [];
+  const last = new Map(
+    (
+      await db().agentMessage.groupBy({
+        by: ['conversationId'],
+        where: {
+          userId: user.id,
+          conversationId: { in: list.map((c) => c.id) },
+        },
+        _max: { createdAt: true },
+      })
+    ).map((m) => [m.conversationId, m._max.createdAt]),
+  );
+  return list
+    .map((c) => ({
+      id: c.id,
+      title: c.title,
+      updatedAt: last.get(c.id) ?? c.createdAt,
+    }))
+    .sort((a, b) => +b.updatedAt - +a.updatedAt);
+}
 
 /** One conversation with its messages, or null when it is not the owner's. */
 export const conversation = (user: ScheduleUser, id: string) =>
@@ -259,10 +283,18 @@ export async function renameConversation(
   raw: unknown,
 ) {
   const title = z.string().trim().min(1).max(60).parse(raw);
-  const found = await db().agentConversation.updateMany({
+  const was = await db().agentConversation.findFirst({
     where: { id, userId: user.id },
-    data: { title },
+    select: { updatedAt: true },
   });
+  // WI-167 (T2-13): a rename keeps the conversation's time, so History and the drawer still
+  // place it by its last message.
+  const found = was
+    ? await db().agentConversation.updateMany({
+        where: { id, userId: user.id },
+        data: { title, updatedAt: was.updatedAt },
+      })
+    : { count: 0 };
   if (!found.count) throw new Error('This conversation no longer exists.');
   return title;
 }
@@ -298,11 +330,6 @@ export async function removeMemory(user: ScheduleUser, id: string) {
 }
 
 /**
- * The message limits (ADR-024; WI-162, audit H), checked inside the owner lock: answers, not
- * questions, are counted, so a refused or failed question never uses one up. The refusal
- * names the count and when the next message is free.
- */
-/**
  * The latest saved answer to a study question of the owner's (WI-162, Part 9.2): the answer
  * that followed the last question with this key, when it still exists.
  */
@@ -329,6 +356,25 @@ async function savedFor(
   });
 }
 
+/**
+ * WI-167 (SEC-1): a question still being answered. Its place is taken when it is opened under
+ * the owner lock (`ANSWERING` in its metadata) and given back when its answer is stored or its
+ * run fails; a run the process lost is let go once it cannot still be running.
+ */
+const ANSWERING = 'answering';
+const answering = (user: ScheduleUser, now: Date) => ({
+  userId: user.id,
+  role: 'USER' as const,
+  createdAt: { gte: new Date(+now - RUN_WINDOW_MS) },
+  metadata: { path: [ANSWERING], equals: true },
+});
+
+/**
+ * The message limits (ADR-024; WI-162, audit H), checked inside the owner lock: answers and the
+ * questions being answered now are counted (WI-167, SEC-1), so questions sent at once cannot
+ * pass the limit, and a refused or failed question never uses one up. The refusal names the
+ * count and when the next message is free.
+ */
 export async function checkRate(
   tx: Prisma.TransactionClient,
   user: ScheduleUser,
@@ -342,7 +388,7 @@ export async function checkRate(
   // WI-162 (Part 9.2): a saved answer reused costs nothing and is not counted.
   const saved = { metadata: { path: ['saved'], equals: true } } as const;
   const dayStart = dayBounds(dayKey(now, user.timezone), user.timezone).start;
-  const [recent, all, reused] = await Promise.all([
+  const [recent, all, reused, asking] = await Promise.all([
     tx.agentMessage.findMany({
       where: answered(new Date(+now - 3600_000)),
       orderBy: { createdAt: 'desc' },
@@ -351,6 +397,12 @@ export async function checkRate(
     }),
     tx.agentMessage.count({ where: answered(dayStart) }),
     tx.agentMessage.count({ where: { ...answered(dayStart), ...saved } }),
+    // WI-167 (SEC-1): the questions being answered now hold their place, so questions sent at
+    // the same moment see each other under this lock.
+    tx.agentMessage.findMany({
+      where: answering(user, now),
+      select: { createdAt: true },
+    }),
   ]);
   const hour = recent
     .filter(
@@ -361,13 +413,14 @@ export async function checkRate(
           (m.metadata as Record<string, unknown>).saved === true
         ),
     )
+    .slice(0, AGENT_RATE.hour)
+    .map((h) => h.createdAt)
+    .concat(asking.map((q) => q.createdAt))
+    .sort((a, b) => +b - +a)
     .slice(0, AGENT_RATE.hour);
-  const day = all - reused;
-  const refusal = rateRefusal(
-    hour.map((h) => h.createdAt),
-    day,
-    user.timezone,
-  );
+  const day =
+    all - reused + asking.filter((q) => +q.createdAt >= +dayStart).length;
+  const refusal = rateRefusal(hour, day, user.timezone);
   if (refusal) throw new AiRefusal(refusal);
 }
 
@@ -380,30 +433,62 @@ export async function checkRate(
  */
 export async function sendMessage(
   user: ScheduleUser & AreaFlags,
-  input: {
-    conversationId?: string | null;
-    text: unknown;
-    /** Each read as it starts, for the live "reading" line (WI-055). Never the result. */
-    onRead?: (tool: string) => void;
-    /** Each change as it starts (WI-102), for the same line. Never its arguments. */
-    onWrite?: (tool: string) => void;
-    /** The message came by voice (WI-104): only that, and whether it was edited. */
-    voice?: VoiceMeta | null;
-    /** WI-117: the path of the page Rumi was opened on, read for the owner only. */
-    page?: string | null;
-    /** WI-119: the answer's text as it is written (and a reset when a round turns to tools). */
-    onStream?: (e: StreamEvent) => void;
-    /** WI-162 (audit L): the page's id for this question, so a repeat runs once. */
-    requestId?: string | null;
-    /** WI-162 (audit U): the owner's Stop; the answer keeps what arrived, marked stopped. */
-    signal?: AbortSignal;
-    /** WI-162 (audit F): the roadmap item Explain it names. */
-    item?: string | null;
-    /** WI-162 (Part 9.2): Ask again: the saved answer is skipped and the model asked. */
-    fresh?: boolean;
-  },
+  input: MessageInput,
   now = new Date(),
   fetcher: Fetcher = fetch,
+) {
+  // WI-167 (SEC-1): the question's place in the limits, given back when its run fails, as a
+  // question never answered was never counted. A stored answer gives it back with itself.
+  const taken: Taken = {};
+  try {
+    return await answerMessage(user, input, now, fetcher, taken);
+  } catch (error) {
+    if (taken.id) await giveBack(db(), taken).catch(() => null);
+    throw error;
+  }
+}
+
+/** The question's id and voice once it is stored (WI-167, SEC-1). */
+type Taken = { id?: string; voice?: VoiceMeta | null };
+/** Gives a question's place in the limits back: its metadata is what it held before. */
+const giveBack = (
+  client: Pick<Prisma.TransactionClient, 'agentMessage'>,
+  taken: Taken,
+) =>
+  client.agentMessage.update({
+    where: { id: taken.id },
+    data: { metadata: taken.voice ?? Prisma.DbNull },
+    select: { id: true },
+  });
+
+type MessageInput = {
+  conversationId?: string | null;
+  text: unknown;
+  /** Each read as it starts, for the live "reading" line (WI-055). Never the result. */
+  onRead?: (tool: string) => void;
+  /** Each change as it starts (WI-102), for the same line. Never its arguments. */
+  onWrite?: (tool: string) => void;
+  /** The message came by voice (WI-104): only that, and whether it was edited. */
+  voice?: VoiceMeta | null;
+  /** WI-117: the path of the page Rumi was opened on, read for the owner only. */
+  page?: string | null;
+  /** WI-119: the answer's text as it is written (and a reset when a round turns to tools). */
+  onStream?: (e: StreamEvent) => void;
+  /** WI-162 (audit L): the page's id for this question, so a repeat runs once. */
+  requestId?: string | null;
+  /** WI-162 (audit U): the owner's Stop; the answer keeps what arrived, marked stopped. */
+  signal?: AbortSignal;
+  /** WI-162 (audit F): the roadmap item Explain it names. */
+  item?: string | null;
+  /** WI-162 (Part 9.2): Ask again: the saved answer is skipped and the model asked. */
+  fresh?: boolean;
+};
+async function answerMessage(
+  user: ScheduleUser & AreaFlags,
+  input: MessageInput,
+  now: Date,
+  fetcher: Fetcher,
+  taken: Taken,
 ) {
   const cfg = aiConfig();
   if (!cfg) throw new AiRefusal(UNAVAILABLE);
@@ -419,6 +504,7 @@ export async function sendMessage(
   )?.rumiAsksFirst;
   await ready(user, cfg, now, fetcher, { requireEnabled: false });
   const requestId = input.requestId ? z.uuid().parse(input.requestId) : null;
+  const voice = input.voice ? voiceInput.parse(input.voice) : null;
   // WI-162 (Part 9.2, D13): a study question's key; its saved answer is reused, never a records
   // one. The key holds the words, the answer's language, Rumi's style and Explain it's item.
   const key = savableQuestion(text, !!input.item)
@@ -471,7 +557,12 @@ export async function sendMessage(
         createdAt: now,
         requestId,
         ...(savedAnswer ? { questionKey: key } : {}),
-        ...(input.voice ? { metadata: voiceInput.parse(input.voice) } : {}),
+        // WI-167 (SEC-1): a question the model answers takes its place in the limits now.
+        ...(savedAnswer
+          ? voice
+            ? { metadata: voice }
+            : {}
+          : { metadata: { ...voice, [ANSWERING]: true } }),
       },
       select: { id: true },
     });
@@ -528,6 +619,8 @@ export async function sendMessage(
   if (opened.saved)
     return { conversationId: opened.conversationId, message: opened.saved };
   const { conversationId, history, askedId } = opened;
+  taken.id = askedId;
+  taken.voice = voice;
   // WI-162 (Part 9.1, D12): the answer's ceiling. A conversation where a tool-free answer ran
   // out under the small one (it was really a long explanation) keeps the large one.
   const budget = answerBudget(text, {
@@ -791,7 +884,14 @@ export async function sendMessage(
                   error: `At most ${CALLS_PER_ROUND} calls in one round.`,
                 } as const);
           let result: unknown;
-          if (!read.ok) result = { error: read.error };
+          // WI-167 (T2-3): after the owner's Stop no call of this round runs, so a change not
+          // yet made is never made; one made before it keeps its receipt and Undo.
+          if (input.signal?.aborted) {
+            stopped = true;
+            result = {
+              error: 'Stopped by the owner. Nothing more was done.',
+            };
+          } else if (!read.ok) result = { error: read.error };
           else {
             used.push(read.name);
             input.onRead?.(read.name);
@@ -960,48 +1060,53 @@ export async function sendMessage(
   }
   // WI-162 (Part 9.3): measured on every records answer; shown only in `enforce`.
   const missing = reply && !stopped ? unsure(reply) : [];
-  const saved = await db().agentMessage.create({
-    data: {
-      conversationId,
-      userId: user.id,
-      role: 'ASSISTANT',
-      content: reply,
-      metadata: {
-        tools: used,
-        costMicros: spent,
-        ...(cut ? { cut: true } : {}),
-        ...(missing.length
-          ? GROUNDING.mode === 'enforce'
-            ? { ungrounded: missing, notGrounded: true }
-            : { ungrounded: missing }
-          : {}),
-        // WI-162 (merge B's eval): the card guard sent this answer back once.
-        ...(toldNoCard ? { sentBack: 'card' } : {}),
-        // Cut under the small ceiling with no tool: Continue and what follows get room.
-        ...(cut &&
-        !used.length &&
-        (budget.maxTokens === CEILING.ordinary ||
-          history.some(
-            (m) =>
-              m.role === 'ASSISTANT' &&
-              (m.metadata as Record<string, unknown> | null)?.large === true,
-          ))
-          ? { large: true }
-          : {}),
-        ...(stopped ? { stopped: true } : {}),
-        ...(streakLine && carriedStreak(used) ? { streak: true } : {}),
-        ...(proposals.length ? { proposals } : {}),
-        ...(actions.length
-          ? { actions: actions as Prisma.InputJsonValue[] }
-          : {}),
-        ...(requests.length
-          ? { requests: requests as Prisma.InputJsonValue[] }
-          : {}),
-        ...(seen.size ? { seen: [...seen].slice(-SEEN_MAX) } : {}),
+  // WI-167 (SEC-1): the answer is stored and the question's place given back at once, so
+  // the limit never counts both, nor neither.
+  const [saved] = await db().$transaction([
+    db().agentMessage.create({
+      data: {
+        conversationId,
+        userId: user.id,
+        role: 'ASSISTANT',
+        content: reply,
+        metadata: {
+          tools: used,
+          costMicros: spent,
+          ...(cut ? { cut: true } : {}),
+          ...(missing.length
+            ? GROUNDING.mode === 'enforce'
+              ? { ungrounded: missing, notGrounded: true }
+              : { ungrounded: missing }
+            : {}),
+          // WI-162 (merge B's eval): the card guard sent this answer back once.
+          ...(toldNoCard ? { sentBack: 'card' } : {}),
+          // Cut under the small ceiling with no tool: Continue and what follows get room.
+          ...(cut &&
+          !used.length &&
+          (budget.maxTokens === CEILING.ordinary ||
+            history.some(
+              (m) =>
+                m.role === 'ASSISTANT' &&
+                (m.metadata as Record<string, unknown> | null)?.large === true,
+            ))
+            ? { large: true }
+            : {}),
+          ...(stopped ? { stopped: true } : {}),
+          ...(streakLine && carriedStreak(used) ? { streak: true } : {}),
+          ...(proposals.length ? { proposals } : {}),
+          ...(actions.length
+            ? { actions: actions as Prisma.InputJsonValue[] }
+            : {}),
+          ...(requests.length
+            ? { requests: requests as Prisma.InputJsonValue[] }
+            : {}),
+          ...(seen.size ? { seen: [...seen].slice(-SEEN_MAX) } : {}),
+        },
+        createdAt: later(),
       },
-      createdAt: later(),
-    },
-  });
+    }),
+    giveBack(db(), taken),
+  ]);
   await db().agentConversation.update({
     where: { id: conversationId },
     data: { updatedAt: saved.createdAt },

@@ -222,14 +222,16 @@ export function shownRows(
 }
 
 /**
- * An item that is one of this week's goals (WI-159, the owner's decision 4): "This week · Tue ✓"
- * when the goal has a day (its own, or the day of its first time), else "This week ✓".
+ * An item that is one of this week's goals (WI-159, the owner's decision 4): "This week · Tue"
+ * when the goal has a day (its own, or the day of its first time), else "This week". No tick
+ * (WI-167, T1-13): the row shows it only while the item is not done, and a tick there read as
+ * done.
  */
 export function weekLabel(day: string | null) {
-  if (!day) return 'This week ✓';
+  if (!day) return 'This week';
   const weekday = new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', {
     weekday: 'short',
     timeZone: 'UTC',
   });
-  return `This week · ${weekday} ✓`;
+  return `This week · ${weekday}`;
 }

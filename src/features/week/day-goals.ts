@@ -51,7 +51,14 @@ export function untimedGoals(
           (isToday &&
             g.kind === 'own' &&
             !!g.completedAt &&
-            dayKey(g.completedAt, zone) === day))
+            dayKey(g.completedAt, zone) === day &&
+            // A goal belongs to its own day's count (WI-167, the final audit's T1-16): one
+            // finished by completing its time of another day (a session past midnight) is
+            // that day's, unless units were logged on it today.
+            (g.loggedToday > 0 ||
+              !g.occurrences.some(
+                (o) => o.day !== day && o.status === 'COMPLETED',
+              ))))
       );
     if (onDay.some((o) => stillOpen(o.status))) return false;
     return (

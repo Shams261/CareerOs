@@ -44,9 +44,58 @@ export type FunnelApp = {
   /** The owner's applied date (a DATE label), else the day it was added once applied. */
   appliedOn: string | null;
   addedOn: string;
+  /** The stages its history reached, undone moves left out (`reachedStages`). */
   history: string[];
   rounds: { type: string; status: string }[];
 };
+
+/**
+ * The notes an Undo writes on the stage entry that moves an application back (WI-160's
+ * Undo of a stage change, WI-161's Undo of How did it go?). History is append-only: an undone
+ * move stays a row, and the funnel reads it through these (WI-167, T2-4).
+ */
+export const STAGE_UNDO_NOTES = [
+  'Stage change undone',
+  'Result undone',
+] as const;
+export type StageUndoNote = (typeof STAGE_UNDO_NOTES)[number];
+
+/** One entry of an application's stage history, oldest first: a CREATED or STAGE_CHANGED row. */
+export type StageEntry = {
+  fromStage: string | null;
+  toStage: string;
+  note: string | null;
+};
+
+const isUndo = (e: StageEntry) =>
+  e.fromStage !== null &&
+  (STAGE_UNDO_NOTES as readonly string[]).includes(e.note ?? '');
+
+/**
+ * The stages an application really reached, from its history oldest first (WI-167, T2-4): an
+ * Undo's entry (X → S) takes out the latest move before it that it reverses (S → X), and
+ * itself with it. A move back made by hand is not an Undo: what it left was reached.
+ */
+export function reachedStages(entries: StageEntry[]) {
+  const kept: (StageEntry | null)[] = [...entries];
+  entries.forEach((undo, i) => {
+    if (!isUndo(undo)) return;
+    for (let j = i - 1; j >= 0; j--) {
+      const move = kept[j];
+      if (
+        move &&
+        !isUndo(move) &&
+        move.fromStage === undo.toStage &&
+        move.toStage === undo.fromStage
+      ) {
+        kept[j] = null;
+        kept[i] = null;
+        return;
+      }
+    }
+  });
+  return kept.flatMap((e) => (e ? [e.toStage] : []));
+}
 
 /** How far one application got: -1 while only saved, else an index into FUNNEL_STEPS. */
 export function reach(app: FunnelApp) {

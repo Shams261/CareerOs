@@ -7,15 +7,31 @@ import { z } from 'zod';
 import { syncSoon } from '@/features/calendar/background';
 import { undoWrite } from '@/features/agent/writes';
 import { restore } from './service';
+import { claimUndo } from '@/server/undo-seal';
 
-/** Called from the Undo button beside a success message. */
-export async function undoAction(kind: string, payload: unknown) {
+/**
+ * Called from the Undo button beside a success message. Since WI-167 (SEC-4) it runs only an
+ * Undo the server sealed when it handed it out, once; a kind that removes or reopens the owner's
+ * own record may still come unsealed (a receipt built in the browser).
+ */
+export async function undoAction(
+  kind: string,
+  payload: unknown,
+  seal?: string,
+) {
+  const claim = claimUndo(kind, payload, seal);
+  if (!claim.ok)
+    return {
+      ok: false,
+      message: 'This Undo has expired or was used. Nothing was changed.',
+    };
   try {
     const message = await restore(await owner(), kind, payload);
     forgetAll();
     revalidatePath('/', 'layout');
     return { ok: true, message };
   } catch (error) {
+    claim.release();
     return {
       ok: false,
       message: failure(error, 'undo', 'Unable to undo. Reload and try again.'),

@@ -10,6 +10,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import {
+  companyInitial,
   followUpVersion,
   label,
   nextRound,
@@ -151,7 +152,7 @@ export function MoveRow({
     >
       <div className={CARD}>
         <span className={TILE} aria-hidden="true">
-          {app.company.trim().charAt(0).toUpperCase()}
+          {companyInitial(app.company)}
         </span>
         <div className="grid min-w-0 gap-0.5">
           <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
@@ -256,7 +257,7 @@ export function ClosedRow({
     >
       <div className={cn(CARD, 'bg-surface-2 [box-shadow:none]')}>
         <span className={TILE} aria-hidden="true">
-          {app.company.trim().charAt(0).toUpperCase()}
+          {companyInitial(app.company)}
         </span>
         <div className="grid min-w-0 gap-0.5">
           <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">

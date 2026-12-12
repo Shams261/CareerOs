@@ -76,8 +76,10 @@ export function RevisionTable({
                     className="m-0 h-10 min-h-10 w-auto rounded-md px-2 py-0 text-[0.9rem]"
                     onChange={(e) => e.currentTarget.form?.requestSubmit()}
                   >
-                    <option value="open">Not completed</option>
-                    <option value="done">Completed</option>
+                    {/* The app's word (WI-167, UX-11); ADR-038's states are Completed and
+                        Not completed, stored as "done" and "". */}
+                    <option value="open">Not done</option>
+                    <option value="done">Done</option>
                   </select>
                 </label>
               </ActionForm>

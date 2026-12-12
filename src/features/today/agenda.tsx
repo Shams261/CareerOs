@@ -166,7 +166,9 @@ export function Agenda(props: Props) {
         {props.addForm}
       </SidePanel>
       {props.top}
-      <div className="px-3 pb-1 empty:hidden">
+      {/* On a phone the round Rumi button sits over the card's right edge (WI-167, T1-14): while
+          it is in the right corner, the rows keep its width free, so it covers no Done. */}
+      <div className="px-3 pb-1 empty:hidden phone:[[data-ui~=shell]:has([data-rumi=button][data-side=right])_&]:pr-[60px]">
         {/* Keyed by the day: an answer given on one day is not shown on another. */}
         <FeedbackOutlet key={day} channel="blocks" className="mx-2 mt-3" />
         <div className="px-2">{props.untimed}</div>

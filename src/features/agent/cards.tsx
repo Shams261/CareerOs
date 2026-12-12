@@ -21,6 +21,7 @@ import type { CardView } from './request-domain';
 import {
   REQUEST_WORDS,
   WRITE_CARD_WORDS,
+  receiptDetail,
   WRITE_LINKS,
   type WriteTool,
 } from '@/features/agent/text';
@@ -316,7 +317,9 @@ export function ProposalCard({
           detail={weekdayDate(proposal.day)}
           link={link}
           undone={status !== 'applied'}
-          undo={undo ? () => undoAction(undo.kind, undo.payload) : null}
+          undo={
+            undo ? () => undoAction(undo.kind, undo.payload, undo.seal) : null
+          }
           onUndone={() => {
             setUndone(true);
             setUndo(null);
@@ -490,9 +493,11 @@ export function RequestCard({
         <Receipt
           key={status}
           label={words.done.replace(/\.$/, '')}
-          detail={card.summary[0]}
+          detail={receiptDetail(card, words.apply)}
           undone={status !== 'applied'}
-          undo={undo ? () => undoAction(undo.kind, undo.payload) : null}
+          undo={
+            undo ? () => undoAction(undo.kind, undo.payload, undo.seal) : null
+          }
           final={words.final}
           onUndone={() => {
             // The card is open again, to apply against the records as they are now.

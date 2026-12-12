@@ -7,7 +7,7 @@ import type { ActionState } from '@/lib/action-state';
 const name = z
   .string()
   .trim()
-  .min(1, 'Name: enter at least one character.')
+  .min(1, 'Name is required.')
   .max(60, 'Name: at most 60 characters.');
 
 /** What Silsila calls the owner (WI-074): the greeting's name, kept on the owner row. */

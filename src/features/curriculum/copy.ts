@@ -1,6 +1,7 @@
 // Relative imports only: scripts run this outside Next.js too.
 import { Prisma } from '../../generated/prisma/client';
 import { followPractice } from '../roadmap/follow';
+import { webReferences, webUrl } from '../roadmap/web-link';
 import { applyManifest, dsaRoadmap, setDsaSurface } from '../dsa/classify';
 import { DSA_ROADMAP_KEY, isDsaCurriculum } from '../dsa/manifest';
 import type { Bundle, BundleItem } from './bundle';
@@ -280,10 +281,12 @@ function itemRow(
     estimateMinutes: i.estimateMinutes ?? null,
     scope: i.scope ?? null,
     checkpoint: i.checkpoint ?? null,
-    references: i.references?.length
-      ? (i.references as Prisma.InputJsonValue)
+    // The published bundle was checked when published; a link that is not http(s) is still
+    // never copied into a workspace (WI-167, SEC-6).
+    references: webReferences(i.references).length
+      ? (webReferences(i.references) as Prisma.InputJsonValue)
       : Prisma.DbNull,
-    url: i.url ?? null,
+    url: webUrl(i.url),
     sourceRef: i.sourceRef ?? null,
     notes: i.notes ?? null,
     ordering,

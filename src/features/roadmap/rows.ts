@@ -10,6 +10,7 @@ import type { RoadmapItem } from '@/generated/prisma/client';
 import { sourcePlan } from '@/features/listen/domain';
 import { areasOf, hrefShown, type AreaFlags } from '@/features/areas/domain';
 import type { Reference } from './prompt';
+import { webUrl } from './web-link';
 import { itemLadder, itemStateText, type RevisingRoadmap } from './ladder';
 import {
   kindBadge,
@@ -36,7 +37,7 @@ type RowItem = RoadmapItem & {
 
 /**
  * This week's goals that are these items (WI-159, the owner's decision 4): the row says
- * "This week · Tue ✓" (the goal's day, or the day of its first time) or "This week ✓".
+ * "This week · Tue" (the goal's day, or the day of its first time) or "This week".
  */
 export async function itemWeekGoals(
   user: ScheduleUser,
@@ -118,7 +119,9 @@ export function itemRows({
 }): ItemRow[] {
   const areas = areasOf(user);
   return items.map((item) => {
-    const references = (item.references as Reference[] | null) ?? [];
+    const references = (
+      Array.isArray(item.references) ? item.references : []
+    ) as Reference[];
     const reading = item.practiceRole === 'RESOURCE';
     const ladder = itemLadder(item, roadmap, today, user.timezone);
     const testNamed = isTestNamed(item.title, roadmap.title);
@@ -130,16 +133,19 @@ export function itemRows({
       title: shownTitle(item.title),
       status: item.status,
       reading,
-      readHref: item.url ?? references[0]?.url ?? null,
+      // Only an http(s) address is ever a link (WI-167, SEC-6): any other is plain text.
+      readHref: webUrl(item.url) ?? webUrl(references[0]?.url),
       checkpoint: item.checkpoint,
       covers: item.dsaProblem ? null : coversLine(shownScope(item.scope)),
       links: [
         ...(item.url
           ? [
               {
-                href: item.url,
-                label: linkTitle(item.url),
-                under: item.url.replace(/^https?:\/\/(www\.)?/, ''),
+                href: webUrl(item.url),
+                label: webUrl(item.url) ? linkTitle(item.url) : item.url,
+                under: webUrl(item.url)
+                  ? item.url.replace(/^https?:\/\/(www\.)?/, '')
+                  : null,
                 kind: 'Open',
               },
             ]
@@ -147,8 +153,8 @@ export function itemRows({
         ...references
           .filter((r) => r.url !== item.url)
           .map((r) => ({
-            href: r.url,
-            label: r.label,
+            href: webUrl(r.url),
+            label: String(r.label ?? r.url ?? ''),
             under: r.kind ?? null,
             kind: kindBadge(r.kind) === 'VIDEO' ? 'Watch' : 'Open',
           })),

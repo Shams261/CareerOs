@@ -171,6 +171,8 @@ export default async function Lesson({
         days={weekChoices(today)}
         sections={sections}
         roadmapId={null}
+        // Up next is Practice's Next: the first lesson not done that is not a reading (T1-11).
+        nextRule="order"
       />
     </>
   );

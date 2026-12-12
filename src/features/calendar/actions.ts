@@ -80,7 +80,11 @@ export async function resolveConflictAction(_s: ActionState, form: FormData) {
 export async function categoriesAction(_s: ActionState, form: FormData) {
   return perform(async () => {
     const all = form.getAll('category').map(String);
-    const synced = new Set(form.getAll('sync').map(String));
+    // WI-167 (T2-15): one box per group on screen; a ticked box carries its group's kinds,
+    // one per line, so "Job search" covers interviews too.
+    const synced = new Set(
+      form.getAll('sync').flatMap((v) => String(v).split('\n')),
+    );
     await saveExcludedCategories(
       await owner(),
       all.filter((c) => !synced.has(c)),

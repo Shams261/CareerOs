@@ -1,5 +1,5 @@
 import 'server-only';
-import { jobsFunnel } from './funnel';
+import { jobsFunnel, reachedStages } from './funnel';
 import { memo } from '@/server/memo';
 import type { Prisma } from '@/generated/prisma/client';
 import { db } from '@/server/db';
@@ -57,14 +57,15 @@ const rowSelect = (userId: string) =>
 /**
  * The Jobs page's applications (WI-161: the list alone; the week's counts and the next job
  * goal left with their cards). A closed application's row is read only for the list that
- * shows it (`withClosed`); otherwise they are counted (WI-160, ARCH-7).
+ * shows it (`withClosed`); otherwise only its id, company and role, for the search to find it
+ * (WI-160, ARCH-7; WI-167, T2-16).
  */
 async function loadJobSnapshot(
   user: ScheduleUser,
   now: Date,
   withClosed: boolean,
 ) {
-  const [apps, closedCount] = await Promise.all([
+  const [apps, closedNames] = await Promise.all([
     db().jobApplication.findMany({
       where: withClosed
         ? { userId: user.id }
@@ -74,8 +75,10 @@ async function loadJobSnapshot(
     }),
     withClosed
       ? null
-      : db().jobApplication.count({
+      : db().jobApplication.findMany({
           where: { userId: user.id, stage: { in: [...closedStages] } },
+          select: { id: true, company: true, role: true },
+          orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
         }),
   ]);
   return {
@@ -84,7 +87,9 @@ async function loadJobSnapshot(
       lastActivityAt: last[0]?.occurredAt ?? a.createdAt,
     })),
     /** Closed applications, whether or not their rows were read. */
-    closed: closedCount ?? apps.filter((a) => !isOpen(a.stage)).length,
+    closed: closedNames?.length ?? apps.filter((a) => !isOpen(a.stage)).length,
+    /** The closed ones' names while their rows are not read: the open list's search finds them. */
+    closedNames: closedNames ?? [],
   };
 }
 
@@ -283,13 +288,15 @@ async function loadFunnel(user: ScheduleUser, now: Date) {
       stage: true,
       appliedAt: true,
       createdAt: true,
-      // The stage it was added at counts as reached, like a later move (WI-160, ARCH-8).
+      // The stage it was added at counts as reached, like a later move (WI-160, ARCH-8); a
+      // move that was undone does not (WI-167, T2-4), so the entries come oldest first.
       activities: {
         where: {
           type: { in: ['CREATED', 'STAGE_CHANGED'] },
           toStage: { not: null },
         },
-        select: { toStage: true },
+        orderBy: [{ occurredAt: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+        select: { fromStage: true, toStage: true, note: true },
       },
       // A round still to come has not been reached.
       rounds: {
@@ -305,7 +312,9 @@ async function loadFunnel(user: ScheduleUser, now: Date) {
         stage: a.stage,
         appliedOn: a.appliedAt ? a.appliedAt.toISOString().slice(0, 10) : null,
         addedOn: dayKey(a.createdAt, user.timezone),
-        history: a.activities.map((x) => x.toStage!),
+        history: reachedStages(
+          a.activities.map((x) => ({ ...x, toStage: x.toStage! })),
+        ),
         rounds: a.rounds,
       })),
     dayKey(now, user.timezone),

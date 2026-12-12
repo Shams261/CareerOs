@@ -83,6 +83,7 @@ export async function followUpAction(_s: ActionState, f: FormData) {
     'Next step saved.',
   );
 }
+/** Done on a next step; its Undo brings the step back as it was (WI-167, T2-11). */
 export async function followUpDoneAction(_s: ActionState, f: FormData) {
   return perform(
     async () => completeFollowUp(await owner(), fields(f)),

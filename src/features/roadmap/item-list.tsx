@@ -38,6 +38,7 @@ import { ItemForm, type ItemFormItem } from './item-form';
 import { renderPrompt, type PromptItem, type Scenario } from './prompt';
 import { useGrill } from './grill';
 import { OPEN_ITEM_EVENT } from './events';
+import { upNextOf, type UpNextRule } from './up-next';
 
 type Status = 'NOT_STARTED' | 'IN_PROGRESS' | 'DONE';
 
@@ -57,7 +58,13 @@ export type ItemRow = {
   /** The scope as one line after "Covers:", with its short form when long; null when none. */
   covers: { text: string; short: string | null } | null;
   /** "Study here first": the item's link and its references. */
-  links: { href: string; label: string; under: string | null; kind: string }[];
+  /** `href` is null for an address that is not http(s): drawn as plain text (SEC-6). */
+  links: {
+    href: string | null;
+    label: string;
+    under: string | null;
+    kind: string;
+  }[];
   /** The Learn topic it is linked to, in Links & note. */
   learn: { href: string; label: string } | null;
   notes: string | null;
@@ -74,7 +81,7 @@ export type ItemRow = {
   ladder: { n: number; day: string; done: boolean; due: boolean }[] | null;
   /** A step is due today: Rumi is told so. */
   due: boolean;
-  /** One of this week's goals: "This week · Tue ✓". */
+  /** One of this week's goals: "This week · Tue" (shown while the item is not done). */
   week: { label: string } | null;
   study: {
     id: string;
@@ -119,13 +126,6 @@ function subscribeHash(onChange: () => void) {
   return () => window.removeEventListener('hashchange', onChange);
 }
 
-/** The first row still to study: one started, else the first not started (Continue's rule). */
-const upNextOf = (rows: ItemRow[], statusOf: (r: ItemRow) => Status) =>
-  (
-    rows.find((r) => !r.problem && statusOf(r) === 'IN_PROGRESS') ??
-    rows.find((r) => !r.problem && statusOf(r) === 'NOT_STARTED')
-  )?.id ?? null;
-
 /**
  * A roadmap's part, or a Practice pattern's lessons, as one calm checklist (WI-155, shared since
  * WI-159): a tick, the title and its state. A row opens in place to what it is for (Done when),
@@ -149,6 +149,7 @@ export function ItemList({
   more = null,
   roadmapId = null,
   empty = 'Nothing matches here.',
+  nextRule = 'started',
 }: {
   rows: ItemRow[];
   /** The row open on arrival when the address names none. */
@@ -171,6 +172,11 @@ export function ItemList({
   /** The roadmap's id: an item edited into another part is followed there. */
   roadmapId?: string | null;
   empty?: string;
+  /**
+   * Which row reads "Up next" (`up-next.ts`): a roadmap's Continue rule, or Practice's
+   * Current study rule for a pattern's lessons (WI-167, T1-11).
+   */
+  nextRule?: UpNextRule;
 }) {
   const router = useRouter();
   const streamed = useGrill();
@@ -271,7 +277,7 @@ export function ItemList({
       return n;
     });
   };
-  const upNext = upNextOf(rows, statusOf);
+  const upNext = upNextOf(rows, statusOf, nextRule);
   // The study prompt, copied by Copy prompt (ADR-033: built here, never stored). Where the
   // clipboard is refused, the text opens in a panel to copy by hand.
   const [copied, setCopied] = useState<{ id: string; text: string } | null>(
@@ -1178,28 +1184,40 @@ function LinksAndNote({ r }: { r: ItemRow }) {
           <p className={cn(LABEL, 'm-0')}>Study here first</p>
           {r.links.length > 0 && (
             <ul className="m-0 grid list-none gap-1.5 p-0">
-              {r.links.map((l) => (
-                <li key={l.href}>
-                  <a
-                    className={REF}
-                    href={l.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <span className="min-w-0 font-medium [overflow-wrap:anywhere]">
-                      {l.label}
-                      {l.under && (
-                        <small className="block text-[12.5px] font-normal text-ink-2">
-                          {l.under}
-                        </small>
-                      )}
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-[13px] font-medium whitespace-nowrap text-primary">
-                      {l.kind} <ExternalLink size={13} aria-hidden="true" />
-                    </span>
-                  </a>
-                </li>
-              ))}
+              {r.links.map((l, i) => {
+                const text = (
+                  <span className="min-w-0 font-medium [overflow-wrap:anywhere]">
+                    {l.label}
+                    {l.under && (
+                      <small className="block text-[12.5px] font-normal text-ink-2">
+                        {l.under}
+                      </small>
+                    )}
+                  </span>
+                );
+                return (
+                  <li key={`${i}:${l.href ?? l.label}`}>
+                    {l.href ? (
+                      <a
+                        className={REF}
+                        href={l.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {text}
+                        <span className="inline-flex items-center gap-1 text-[13px] font-medium whitespace-nowrap text-primary">
+                          {l.kind} <ExternalLink size={13} aria-hidden="true" />
+                        </span>
+                      </a>
+                    ) : (
+                      // Not an http(s) address (WI-167, SEC-6): its words, never a link.
+                      <span className={cn(REF, 'hover:border-border')}>
+                        {text}
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
           {r.learn && (

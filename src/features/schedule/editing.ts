@@ -12,8 +12,9 @@ import {
 } from './domain';
 import { validateGoal, ownedBlock, clearBlockReminders } from './service';
 import { locked, type ScheduleUser } from '@/server/lock';
-import { dayKey, hhmm } from '@/lib/time';
+import { dayKey, hhmm, weekdayDate } from '@/lib/time';
 import { UserError } from '@/lib/action-error';
+import { followGoalDayIn } from '@/features/week/service';
 export class PreviewRequired extends Error {
   constructor(
     public token: string,
@@ -113,6 +114,14 @@ export async function saveBlockIn(
     await tx.timeBlock.update({ where: { id: existing.id }, data });
     await clearBlockReminders(tx, user.id, existing.id);
     await followLinkedInterview(tx, user.id, existing, range);
+    // A goal set for the day this time left goes with it (WI-167, T1-5).
+    await followGoalDayIn(
+      tx,
+      user,
+      existing,
+      existing.dailyPlan.date.toISOString().slice(0, 10),
+      input.day,
+    );
     return { id: existing.id, created: false };
   }
   const made = await tx.timeBlock.create({ data, select: { id: true } });
@@ -363,10 +372,19 @@ export async function saveRoutineIn(
     const changes = options.sync
       ? await proposals(tx, user, candidate, now)
       : [];
-    const lines = changes.map(
-      (p) =>
-        `${p.day}: ${p.kind} ${p.title}${p.start ? ` → ${hhmm(p.start, user.timezone)}–${hhmm(p.end!, user.timezone)}` : ''}`,
-    );
+    // In the app's words (WI-167, T1-12): "Sat 12 Dec: Night read moves to 21:00–21:30".
+    const lines = changes.map((p) => {
+      const slot = p.start
+        ? `${hhmm(p.start, user.timezone)}–${hhmm(p.end!, user.timezone)}`
+        : '';
+      const what =
+        p.kind === 'cancel'
+          ? `${p.title} is removed`
+          : p.kind === 'create'
+            ? `${p.title} is added at ${slot}`
+            : `${p.title} moves to ${slot}`;
+      return `${weekdayDate(p.day)}: ${what}`;
+    });
     const token = fingerprint({
       input: candidate,
       changes,
@@ -394,7 +412,7 @@ export async function saveRoutineIn(
           );
           if (overlap.length)
             throw new Error(
-              `${change.day}: overlaps ${overlap.map((b) => b.title).join(', ')}. Check “Allow this overlap” and preview again.`,
+              `${weekdayDate(change.day)}: overlaps ${overlap.map((b) => b.title).join(', ')}. Check “Allow this overlap” and preview again.`,
             );
         }
       }

@@ -115,7 +115,7 @@ export default async function Jobs({
           <p className="mx-0 mt-0 mb-4 text-[15px] text-ink-2">
             {facts.join(' · ')}
           </p>
-          {open.length > SEARCH_FROM && <JobSearch />}
+          {open.length > SEARCH_FROM && <JobSearch closed={data.closedNames} />}
           <FeedbackOutlet channel="applications" className="mb-3" />
           <section aria-labelledby="mine-heading" className="mb-7">
             <h2 id="mine-heading" className={LIST_HEADING}>
