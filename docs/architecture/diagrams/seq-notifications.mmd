@@ -3,20 +3,17 @@ sequenceDiagram
   participant C as Scheduler (every minute)
   participant R as /api/notifications/process
   participant N as processNotifications
-  participant L as writeRumiLines
   participant P as deliverPending
   participant DB as PostgreSQL
-  participant M as OpenRouter
   participant W as Push services
   C->>R: POST (Bearer CRON_SECRET)
   R->>N: per owner, under the owner lock
-  N->>DB: due reminders and study nudges → NotificationLog (unique dedupeKey)
-  R->>L: outside every lock: one pending Rumi line
-  L->>DB: reads by code (today, activity, jobs)
-  L->>M: one short line (pinned provider, ZDR)
-  M-->>L: line → checked (length, banned words, numbers must exist) or template kept
+  N->>DB: read today's goals, the streak, the week, the switches, quiet hours
+  N->>DB: Rumi's reminders (plan, soon, late, wrap) from fixed templates · Revision and Jobs' rows while their area is on<br/>NotificationLog, unique dedupeKey · in quiet hours inAppOnly
+  R->>R: writeRumiLines (finds no pending line since WI-163)
   R->>P: deliver up to 100 pushes
-  P->>W: encrypted payload, generic lock-screen text
+  P->>DB: each owner's quiet hours again: only REMINDER rows pass at night
+  P->>W: encrypted payload, generic lock-screen text (the owner's own words for REMINDER)
   W-->>P: 201 / 404-410 gone / 429-5xx retry (max 3 attempts)
-  R->>R: daily jobs, each on its own: provider check, memory prune, nudge times, retention
+  R->>R: daily jobs, each on its own: provider check, memory prune, learned times, retention
   R->>DB: JobRun notifications (counts only)

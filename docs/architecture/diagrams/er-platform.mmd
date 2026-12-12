@@ -3,6 +3,14 @@ erDiagram
     string id PK
     string email UK
     string timezone
+    boolean practiceOn
+    boolean jobsOn
+    boolean remindPlan
+    boolean remindGoal
+    boolean remindWrap
+    boolean remindOwn
+    boolean rumiAsksFirst
+    string activeGoalId FK
   }
   Session {
     string id PK
@@ -28,11 +36,15 @@ erDiagram
     string title
     timestamptz scheduledFor
     timestamptz readAt
+    timestamptz sentAt
+    boolean inAppOnly
     string dedupeKey UK
   }
   StudyNudgeSetting {
     string id PK
     string userId UK
+    string quietStart
+    string quietEnd
   }
   JobRun {
     string name PK
@@ -45,4 +57,4 @@ erDiagram
   User ||--o{ PushSubscription : "userId"
   User ||--o{ NotificationPreference : "userId"
   User ||--o{ NotificationLog : "userId"
-  User ||--o{ StudyNudgeSetting : "userId"
+  User ||--o| StudyNudgeSetting : "userId"

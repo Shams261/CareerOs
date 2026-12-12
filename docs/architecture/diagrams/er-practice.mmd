@@ -2,15 +2,18 @@ erDiagram
   DsaTopic {
     string id PK
     string name UK
-    enum status
+    int ordering
   }
   DsaProblem {
-    int revisionStage
     string id PK
     string title
     string topicId FK
+    enum phase
     enum confidence
+    date revisionStartedOn
+    string revisionOutcomes
     date nextRevisionAt
+    int attemptsCount
   }
   DsaAttempt {
     string id PK
@@ -19,6 +22,17 @@ erDiagram
     timestamptz attemptedAt
     enum confidenceAfter
     string actualSessionId FK
+  }
+  PatternCompletion {
+    string userId PK
+    string topicId PK
+    enum phase PK
+    timestamptz completedAt
+  }
+  User {
+    string id PK
+    string currentDsaTopicId FK
+    enum currentDsaPhase
   }
   Resource {
     string id PK
@@ -44,6 +58,9 @@ erDiagram
   DsaTopic ||--o{ DsaProblem : "topicId"
   DsaProblem ||--o{ DsaAttempt : "problemId"
   ActualSession |o--o{ DsaAttempt : "actualSessionId"
+  DsaTopic ||--o{ PatternCompletion : "topicId"
+  User ||--o{ PatternCompletion : "userId"
+  DsaTopic |o--o{ User : "currentDsaTopicId"
   DsaProblem |o--o{ Resource : "problemId"
   LearningTopic |o--o{ Resource : "learningTopicId"
   Goal |o--o{ Resource : "goalId"

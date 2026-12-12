@@ -11,11 +11,11 @@ sequenceDiagram
     J->>S: addInterviewToSchedule
     S->>DB: one TimeBlock for the round on that day (unique interviewRoundId)
   end
-  O->>J: Record result (Completed / Cancelled / No-show, optional stage)
-  J->>S: recordRoundResult(requestId)
-  S->>DB: round status · JobActivity INTERVIEW_RESULT
-  S->>DB: settle the linked block (refused while a session runs on it)
-  opt stage chosen
-    S->>DB: stage + JobActivity stage history (same transaction)
-  end
-  S-->>O: message + Undo · calendar syncs soon
+  O->>J: How did it go? Through / Waiting / Not through
+  J->>S: answerRound(requestId)
+  S->>DB: round result · JobActivity INTERVIEW_RESULT · stage and next step in one transaction
+  S->>DB: settle the linked goal (refused while a session runs on it)
+  S-->>O: message + sealed Undo (restore-answer) · calendar syncs soon
+  O->>J: It was cancelled / No-show
+  J->>S: recordRoundResult
+  S-->>O: message + sealed Undo (restore-round-status: Scheduled and the goal's state, once)
