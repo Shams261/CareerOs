@@ -21,6 +21,18 @@ export type TrailStop = {
   anchor: string;
 };
 
+/**
+ * Whether a goal with a time is done today: its block is completed, and it is not a goal
+ * counted in units still to finish (two of five). One rule for Home's count and its trail
+ * (WI-171: Home subtracted every unfinished goal, even one whose block was let go, so it
+ * could say "0 of 2" while the trail showed one stop done).
+ */
+export const blockDone = (
+  b: { status: string; weekGoalId: string | null },
+  unfinished: ReadonlySet<string>,
+) =>
+  b.status === 'COMPLETED' && !(b.weekGoalId && unfinished.has(b.weekGoalId));
+
 export function trailStops(input: {
   blocks: {
     id: string;
@@ -41,9 +53,7 @@ export function trailStops(input: {
       key: `block:${b.id}`,
       title: b.title,
       at: b.at,
-      done:
-        b.status === 'COMPLETED' &&
-        !(b.weekGoalId && input.unfinished.has(b.weekGoalId)),
+      done: blockDone(b, input.unfinished),
       anchor: `block-${b.id}`,
     }));
   const loose = input.untimed.map((g): TrailStop => ({

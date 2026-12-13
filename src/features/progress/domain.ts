@@ -117,21 +117,6 @@ export function bestsList(input: {
 }
 
 /**
- * The season in one line (U): from the first day with a session, the days since and the
- * sessions recorded. "Since 26 Oct · 42 days · 105 sessions". Null before the first session.
- */
-export function seasonLine(
-  weeks: { day: string; sessions: number; future: boolean }[][],
-) {
-  const days = weeks.flat().filter((c) => !c.future);
-  const first = days.findIndex((c) => c.sessions > 0);
-  if (first < 0) return null;
-  const season = days.slice(first);
-  const sessions = season.reduce((n, c) => n + c.sessions, 0);
-  return `Since ${shortDate(season[0].day)} · ${plural(season.length, 'day')} · ${plural(sessions, 'session')}`;
-}
-
-/**
  * An earlier week in one row (T): "23 – 29 Nov · 3 of 5 goals · 6 of 7 days" (since WI-170 the
  * carried and dropped are said by each goal when the week opens). Parts that are zero are left
  * out; a week with no goals gives its days alone.
@@ -140,14 +125,11 @@ export function earlierWeekLine(w: {
   weekStart: string;
   total: number;
   done: number;
-  carried: number;
-  dropped: number;
   days: number;
 }) {
   return [
     shortWeekLabel(w.weekStart),
     w.total ? `${w.done} of ${plural(w.total, 'goal')}` : '',
-    // Carried and dropped are said by each goal's row when the week opens (WI-170 review).
     w.days ? `${w.days} of 7 days` : '',
   ]
     .filter(Boolean)

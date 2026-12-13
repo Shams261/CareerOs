@@ -29,7 +29,6 @@ Since WI-170 (ADR-045, the owner's choice of 2026-12-12) the palette is the **tr
 | Text (petrol)                      | `#0B3B52` | `#FFF6E3` |
 | Action                             | `#0F5C73` | `#F5B731` |
 | Route, progress, done (teal)       | `#1F9E97` | `#5CC9BE` |
-| Accent (late, warnings)            | `#C42B23` | `#F0862B` |
 | Selected / active tint             | `#FDEFC9` | `#463818` |
 | Gold (the best mark)               | `#F5B731` | `#F5B731` |
 | Secondary text                     | `#3F6577` | `#C9D8DE` |

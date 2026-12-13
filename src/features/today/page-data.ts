@@ -3,7 +3,7 @@ import { db, type owner } from '@/server/db';
 import { everUsed } from './reads';
 import { ownerWords } from '@/lib/action-error';
 import { dayBounds, dayKey, hhmm } from '@/lib/time';
-import { trailStops } from './trail-domain';
+import { blockDone, trailStops } from './trail-domain';
 import { shiftDay, weekOf } from '@/lib/day';
 import { generateThroughSunday } from '@/features/schedule/service';
 import { dateInput } from '@/features/schedule/domain';
@@ -272,16 +272,20 @@ export async function todayPage(
   // with a session behind it that is still to finish today (two of five) is not done yet.
   const onList = (g: (typeof untimed)[number]) =>
     g.occurrences.some((o) => o.day === day);
-  const unfinished = untimed.filter(
-    (g) => !g.done && onList(g) && forDay(g, day),
-  ).length;
+  const unfinished = new Set(
+    untimed
+      .filter((g) => !g.done && onList(g) && forDay(g, day))
+      .map((g) => g.id),
+  );
+  // Done is one rule for the count and the trail (`blockDone`): a completed block of a goal
+  // still to finish is not done, and a let-go one was never counted (WI-171).
   const goalsToday = {
     planned:
       summary.planned +
       untimed.filter((g) => !onList(g) && (forDay(g, day) || g.done)).length,
     done:
-      Math.max(0, summary.completed - unfinished) +
-      untimed.filter((g) => g.done && !onList(g)).length,
+      blocks.filter((b) => b.status !== 'CANCELLED' && blockDone(b, unfinished))
+        .length + untimed.filter((g) => g.done && !onList(g)).length,
   };
   // WI-170 (ADR-045): the same goals as the day's count, as the stops of Home's trail.
   const trail = isToday
@@ -297,11 +301,7 @@ export async function todayPage(
         untimed: untimed
           .filter((g) => !onList(g) && (forDay(g, day) || g.done))
           .map((g) => ({ id: g.id, title: g.title, done: g.done })),
-        unfinished: new Set(
-          untimed
-            .filter((g) => !g.done && onList(g) && forDay(g, day))
-            .map((g) => g.id),
-        ),
+        unfinished,
       })
     : null;
   const weekNow = isToday ? weekFact(weekRows, weekOf(today), today) : null;

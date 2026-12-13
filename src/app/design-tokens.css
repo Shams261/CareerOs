@@ -90,18 +90,13 @@
   --bubble-items: #3aa7a0;
   --bubble-apps: #c08a45;
   --bubble-rounds: #5f74cf;
-  /* WI-170 (ADR-045): the trail poster. The route and progress are the accent; the best mark
-   * gold; poster cards carry a 2px outline and an offset shadow. */
-  --accent: #c42b23;
-  --accent-soft: #fbe2dd;
-  /* WI-170 (the owner's choice): the trail's route and a reached stop are teal; red is kept
-   * for what is late. */
+  /* WI-170 (ADR-045): the trail poster. The route, progress and done are teal (the owner's
+   * choice), red stays for what is late (`--danger`), the best mark is gold; poster cards carry
+   * a 2px outline and an offset shadow. */
   --route: #1f9e97;
   --route-deep: #12706f;
   --gold: #f5b731;
   --gold-soft: #fdefc9;
-  --orange: #f0862b;
-  --sky: #3db4b8;
   --outline: #0b3b52;
   /* The offset shadow's colour: the outline in light; a deep shade in dark, where the outline
    * is light enough to be seen. */
@@ -171,14 +166,10 @@
   --bubble-items: #5fc2bb;
   --bubble-apps: #d6a66a;
   --bubble-rounds: #8396e0;
-  --accent: #f0862b;
-  --accent-soft: #43302a;
   --route: #5cc9be;
   --route-deep: #3fb3a8;
   --gold: #f5b731;
   --gold-soft: #3a3a22;
-  --orange: #f0862b;
-  --sky: #3db4b8;
   /* In dark the poster edge is a muted gold, so the page's one main card still stands out. */
   --outline: #c9a24a;
   --poster-shade: #05161f;

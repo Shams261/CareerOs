@@ -11,7 +11,6 @@ import { MAX_WEEK_GOALS } from '@/features/week/domain';
 import { streakFor } from '@/features/streak/service';
 import { openDayLine, runHeadline } from '@/features/streak/domain';
 import { reviewOf } from '@/features/review/service';
-import { seasonFor } from '@/features/look-back/service';
 import { shiftDay } from '@/lib/day';
 import {
   bestsList,
@@ -28,9 +27,9 @@ type Owner = ScheduleUser & AreaFlags;
 
 /**
  * Progress, read in one place (WI-156, ARCH-14; redrawn in WI-157, ADR-039): the streak, this
- * week's one number and the week that can be closed are the page's own; the history and the
- * season are read by their own sections (`progressHistory`, `progressSeason`), so one of them
- * failing leaves the rest. The words come from the streak's, the week's and Progress's
+ * week's one number and the week that can be closed are the page's own; the history and this
+ * sprint so far are read by their own sections (`progressHistory`, `sprintSoFar`), so one of
+ * them failing leaves the rest. The words come from the streak's, the week's and Progress's
  * domains, the same rules Home and Goal use.
  */
 export async function progressPage(user: Owner, now: Date) {
@@ -97,9 +96,6 @@ export async function progressPage(user: Owner, now: Date) {
 }
 export type ProgressView = Awaited<ReturnType<typeof progressPage>>;
 
-/** The season line's read: its own, cached and area-aware (ARCH-5, ARCH-6). */
-export const progressSeason = (user: Owner, now: Date) => seasonFor(user, now);
-
 /** Earlier weeks shown, the run's bests beside them. */
 const WEEKS = 8;
 /**
@@ -125,8 +121,6 @@ export async function progressHistory(user: Owner, now: Date) {
         weekStart: monday,
         total: o?.total ?? 0,
         done: o?.done ?? 0,
-        carried: o?.carried ?? 0,
-        dropped: o?.dropped ?? 0,
         days,
         goals: o?.goals ?? [],
       };

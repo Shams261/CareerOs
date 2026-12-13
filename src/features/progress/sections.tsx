@@ -15,8 +15,7 @@ import { shortDate } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import { plural } from '@/lib/copy';
 import { CARD_TITLE } from '@/components/ui/classes';
-import { progressHistory, progressSeason } from './page-data';
-import { seasonLine } from './domain';
+import { progressHistory } from './page-data';
 import { PANEL } from './close-card';
 
 type Owner = ScheduleUser & AreaFlags;
@@ -151,29 +150,6 @@ export async function EarlierWeeks({ user, now }: { user: Owner; now: Date }) {
         </div>
       )}
     </section>
-  );
-}
-
-/**
- * The season in one line (WI-157, U): "Since 26 Oct · 42 days · 105 sessions · Look back".
- * The grid and the moments stay on Look back. Read through the cached, area-aware `seasonFor`.
- */
-export async function SeasonSection({ user, now }: { user: Owner; now: Date }) {
-  const season = await progressSeason(user, now);
-  const line = season ? seasonLine(season.grid.weeks) : null;
-  if (!line) return null;
-  return (
-    // One line, no card (the owner's review): the season is a footnote to the week.
-    <p className="m-0 mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-row-2 text-ink-2">
-      <span>{line}</span>
-      <Link
-        {...linkProps('inline-flex min-h-11 items-center gap-1')}
-        href="/review/look-back"
-        prefetch={false}
-      >
-        Look back <ArrowRight size={14} aria-hidden="true" />
-      </Link>
-    </p>
   );
 }
 

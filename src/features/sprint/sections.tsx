@@ -5,8 +5,67 @@ import { CARD_TITLE } from '@/components/ui/classes';
 import { cn } from '@/lib/utils';
 import type { ScheduleUser } from '@/server/lock';
 import { PANEL } from '@/features/progress/close-card';
-import { sprintsFor } from './page-data';
+import type { AreaFlags } from '@/features/areas/domain';
+import { plural } from '@/lib/copy';
+import { shortDate } from '@/lib/time';
+import { sprintSoFar, sprintsFor } from './page-data';
 import { reportBubbles, stretchLine } from './domain';
+import { SprintBubbles } from './bubbles';
+
+/**
+ * Progress → This sprint so far (WI-171, the owner's ask of 2026-12-13: the bubbles were seen
+ * only on a kept sprint's page, so rarely): the stretch since the last Start fresh as live
+ * bubbles, the same facts and colours a kept sprint freezes. In the place of the season's line,
+ * whose days and sessions it says again; Look back is one link under it.
+ */
+export async function SprintSoFarSection({
+  user,
+  now,
+}: {
+  user: ScheduleUser &
+    AreaFlags & {
+      sprintStartedOn: Date | null;
+      sprintDays: number | null;
+      freshOn: Date | null;
+    };
+  now: Date;
+}) {
+  const v = await sprintSoFar(user, now);
+  const r = v.report;
+  return (
+    <section className={PANEL} aria-labelledby="sprint-now-h">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 id="sprint-now-h" className={cn('m-0', CARD_TITLE)}>
+          This sprint so far
+        </h2>
+        <p className="m-0 text-row-2 text-ink-2 tabular-nums">
+          Since {shortDate(r.startedOn)}
+          {r.startedOn.slice(0, 4) !== r.endedOn.slice(0, 4)
+            ? ` ${r.startedOn.slice(0, 4)}`
+            : ''}{' '}
+          ·{' '}
+          {v.status
+            ? `day ${v.status.day} of ${v.status.of}`
+            : plural(r.days, 'day')}
+        </p>
+      </div>
+      {v.bubbles.length ? (
+        <SprintBubbles bubbles={v.bubbles} className="mt-4" />
+      ) : (
+        <p className="m-0 mt-2 text-ink-2">
+          Nothing recorded yet. A goal done or time recorded shows here.
+        </p>
+      )}
+      <Link
+        {...linkProps('mt-1 inline-flex min-h-11 items-center gap-1')}
+        href="/review/look-back"
+        prefetch={false}
+      >
+        Look back <ArrowRight size={14} aria-hidden="true" />
+      </Link>
+    </section>
+  );
+}
 
 /** Progress → Sprints (WI-169): the sprints kept at Start fresh, newest first. */
 export async function SprintsSection({

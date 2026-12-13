@@ -5,9 +5,52 @@ import { memo } from '@/server/memo';
 import { dayKey } from '@/lib/time';
 import type { ScheduleUser } from '@/server/lock';
 import { stretchOf } from './service';
-import { defaultSprintName, type SprintReport } from './domain';
+import { areasOf, type AreaFlags } from '@/features/areas/domain';
+import {
+  areaBubbles,
+  defaultSprintName,
+  reportBubbles,
+  sprintStatus,
+  type SprintReport,
+} from './domain';
 
 const label = (d: Date) => d.toISOString().slice(0, 10);
+
+type StretchUser = ScheduleUser & {
+  sprintStartedOn: Date | null;
+  sprintDays: number | null;
+  freshOn: Date | null;
+};
+
+/**
+ * The stretch now, one read-only snapshot for Start fresh and Progress (ADR-017): every write
+ * drops it, so neither shows an old one for longer than the memo's three minutes of reads.
+ */
+const stretchNow = (user: StretchUser, now: Date) =>
+  memo(user.id, `stretch:${dayKey(now, user.timezone)}`, () =>
+    stretchOf(user, now),
+  );
+
+/**
+ * Progress's "This sprint so far" (WI-171, the owner's ask of 2026-12-13): the stretch since
+ * the last Start fresh as its bubbles, live, with the day of its length when one is set.
+ */
+export async function sprintSoFar(user: StretchUser & AreaFlags, now: Date) {
+  const report = await stretchNow(user, now);
+  const startedOn = user.sprintStartedOn ? label(user.sprintStartedOn) : null;
+  const status = sprintStatus(
+    { startedOn, days: user.sprintDays },
+    dayKey(now, user.timezone),
+  );
+  return {
+    report,
+    bubbles: areaBubbles(reportBubbles(report), areasOf(user)),
+    // "day 3 of 7" only when the length counts this same stretch and has not run out: a length
+    // chosen later counts from its own day, and one that ran out is Home's end card.
+    status:
+      status && !status.ended && startedOn === report.startedOn ? status : null,
+  };
+}
 
 /** The kept sprints, newest first, for Progress and Settings. */
 export async function sprintsFor(user: ScheduleUser) {
@@ -44,9 +87,7 @@ export async function startFreshView(
 ) {
   const [stretch, kept] = await Promise.all([
     // A read-only snapshot (ADR-017): every write drops it, so Start fresh never shows an old one.
-    memo(user.id, `stretch:${dayKey(now, user.timezone)}`, () =>
-      stretchOf(user, now),
-    ),
+    stretchNow(user, now),
     db().sprint.count({ where: { userId: user.id } }),
   ]);
   return {
