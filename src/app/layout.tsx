@@ -98,7 +98,8 @@ export default async function RootLayout({
         <body>
           <main
             id="main"
-            className="grid min-h-screen place-items-center px-5 py-12 phone:px-4 phone:py-6"
+            // The landing page (WI-172) takes the whole width; sign-in and privacy stay centred.
+            className="grid min-h-screen place-items-center px-5 py-12 phone:px-4 phone:py-6 [&:has([data-ui~=landing])]:block [&:has([data-ui~=landing])]:p-0"
           >
             {children}
           </main>

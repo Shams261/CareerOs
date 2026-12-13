@@ -4,7 +4,7 @@ For the owner's first days on a deployed Silsila. The app leads with the first s
 
 ## Sign in
 
-- [ ] Open `https://<host>` and press **Continue with Google** with the account in `OWNER_EMAIL`. Only that verified address can sign in; a database that already belongs to another owner refuses rather than making a second workspace.
+- [ ] Open `https://<host>`: signed out it is the landing page (WI-172); press **Sign in**, then **Continue with Google** with the account in `OWNER_EMAIL`. Only that verified address can sign in; a database that already belongs to another owner refuses rather than making a second workspace.
 - [ ] Sign-in lasts 30 days per browser. Settings → You → **Signed in** lists the devices and signs out the others.
 
 ## The first screen

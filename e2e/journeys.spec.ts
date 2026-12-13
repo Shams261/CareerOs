@@ -346,6 +346,44 @@ test('Goal’s Weekly Express: a station is a choice, the arrows move it, Pause 
   await fitsPhone(page, '/calendar');
 });
 
+test.describe('the landing page, signed out (WI-172)', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+  test('says what Silsila is, keeps sign-in the owner’s, and reads nothing private', async ({
+    page,
+  }) => {
+    const res = await page.goto('/');
+    expect(res?.status()).toBe(200);
+    await expect(page).toHaveURL(/\/$/);
+    await expect(
+      page.getByRole('heading', {
+        level: 1,
+        name: /Plan once\. Show up daily\./,
+      }),
+    ).toBeVisible();
+    // The three steps, the private beta and the one way in.
+    for (const step of [
+      'Set a Target',
+      'Choose this week’s goals',
+      'Show up daily, one tap',
+    ])
+      await expect(page.getByRole('heading', { name: step })).toBeVisible();
+    const bar = page.getByRole('complementary', { name: 'Private beta' });
+    await expect(bar).toContainText('not open to new accounts yet');
+    await accessible(page);
+    await fitsPhone(page, '/');
+    await bar.getByRole('link', { name: 'Sign in' }).click();
+    await expect(page).toHaveURL(/\/login$/);
+    // A private page still asks for sign-in.
+    await page.goto('/today');
+    await expect(page).toHaveURL(/\/login/);
+  });
+});
+
+test('the owner opening / goes straight to Home (WI-172)', async ({ page }) => {
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/today$/);
+});
+
 test('a roadmap item is added and marked done', async ({ page }) => {
   await page.goto('/roadmap');
   // The Target moved to Goal (WI-152): this page is the roadmaps alone; its title is in the

@@ -136,7 +136,7 @@ Keep `CRON_SECRET` in the cron environment or a root-only file, not in the cront
 1. `curl https://<host>/api/health` → `{"status":"ok","database":"ok","sessionTimeZone":"UTC","schema":"current","jobs":"ok"}` (`jobs` is `stale` until the reminder job has run once).
 2. `curl -I https://<host>/today` → `307` to `/login?next=%2Ftoday`, with `strict-transport-security` and `content-security-policy` headers.
 3. `curl -X POST https://<host>/api/notifications/process` without the bearer → `401`.
-4. Sign in with the owner account; sign in with any other Google account → refused ("This Silsila workspace is private").
+4. Sign in with the owner account; sign in with any other Google account → refused ("Silsila is in private beta and not open to new accounts yet.").
 5. Follow the [onboarding checklist](../product/onboarding.md).
 
 ### Updating
