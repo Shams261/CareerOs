@@ -14,6 +14,7 @@ const GROUP_HEAD = 'mx-0.5 mb-2 flex items-baseline justify-between gap-3';
 // The app's one section heading (WI-168, the final audit's UX-8).
 const GROUP_TITLE = SECTION_HEADING;
 const GROUP_FACT = 'text-[13px] text-meta';
+// WI-170 (the owner's review): Settings has no one task, so no group is a poster card.
 const CARD =
   'm-0 list-none rounded-lg border border-border bg-surface p-0 [box-shadow:var(--shadow-sm)]';
 // Wide: name, fact, control in one line. Phone: the name over its fact, the control beside

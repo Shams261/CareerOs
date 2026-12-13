@@ -9,7 +9,7 @@ import { ACTIONS, CARD as BASE_CARD, MUTED, ui } from '@/components/ui/classes';
 // A closed day's card: the picture, a headline, the colours, Save. Its headings and lines sit
 // close, with no margins of their own.
 const CARD =
-  'mx-0 mt-0 grid rounded-lg border border-border bg-surface px-5 py-[18px] [box-shadow:var(--shadow-sm)] [&_h2]:m-0 [&_p]:m-0';
+  'mx-0 mt-0 grid rounded-lg border-2 border-outline bg-surface px-5 py-[18px] [box-shadow:var(--shadow-poster-sm)] [&_h2]:m-0 [&_p]:m-0';
 // In the day's column it is a narrow card with a larger heading.
 const CARD_COLUMN = 'mb-4 max-w-[480px] gap-2.5 [&_h2]:text-[19px]';
 // In Today's rail it is the size of the other rail cards (WI-082).

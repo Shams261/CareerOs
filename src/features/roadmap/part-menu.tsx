@@ -53,7 +53,7 @@ export function PartMenu({
         id={id}
         hidden={!open}
         aria-label="Parts"
-        className="absolute top-[calc(100%+6px)] left-0 z-30 m-0 max-h-[60vh] w-[min(360px,calc(100vw-32px))] list-none overflow-auto rounded-[12px] border border-border bg-surface p-1.5 [box-shadow:var(--shadow-md)]"
+        className="absolute top-[calc(100%+6px)] left-0 z-30 m-0 max-h-[60vh] w-[min(360px,calc(100vw-32px))] list-none overflow-auto rounded-[12px] border-2 border-outline bg-surface p-1.5 [box-shadow:var(--shadow-poster)]"
       >
         {parts.map((p) => (
           <li key={p.href}>

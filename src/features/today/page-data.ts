@@ -3,6 +3,7 @@ import { db, type owner } from '@/server/db';
 import { everUsed } from './reads';
 import { ownerWords } from '@/lib/action-error';
 import { dayBounds, dayKey, hhmm } from '@/lib/time';
+import { trailStops } from './trail-domain';
 import { shiftDay, weekOf } from '@/lib/day';
 import { generateThroughSunday } from '@/features/schedule/service';
 import { dateInput } from '@/features/schedule/domain';
@@ -282,6 +283,27 @@ export async function todayPage(
       Math.max(0, summary.completed - unfinished) +
       untimed.filter((g) => g.done && !onList(g)).length,
   };
+  // WI-170 (ADR-045): the same goals as the day's count, as the stops of Home's trail.
+  const trail = isToday
+    ? trailStops({
+        blocks: blocks.map((b) => ({
+          id: b.id,
+          title: b.title,
+          at: hhmm(b.plannedStart, user.timezone),
+          start: b.plannedStart,
+          status: b.status,
+          weekGoalId: b.weekGoalId,
+        })),
+        untimed: untimed
+          .filter((g) => !onList(g) && (forDay(g, day) || g.done))
+          .map((g) => ({ id: g.id, title: g.title, done: g.done })),
+        unfinished: new Set(
+          untimed
+            .filter((g) => !g.done && onList(g) && forDay(g, day))
+            .map((g) => g.id),
+        ),
+      })
+    : null;
   const weekNow = isToday ? weekFact(weekRows, weekOf(today), today) : null;
   // The welcome is for a workspace that has never held anything. An owner whose day and week
   // happen to be empty (the last routine deleted, a quiet Saturday) keeps the usual Home; before
@@ -336,7 +358,8 @@ export async function todayPage(
     jobSteps: jobStepsOfDay,
     reminders: remindersToday,
     goalsToday,
-    weekNow,
+    // One count for the trail's line, bar, ticks and walker: its own stops (WI-170 audit).
+    trail,
     hero,
     banner,
     user,

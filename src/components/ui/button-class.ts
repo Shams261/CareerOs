@@ -26,19 +26,25 @@ export type ButtonLook = {
  * word (WI-168, the final audit's UX-7: the primary Done had its tick against the word).
  */
 const SHAPE =
-  'look:inline-flex look:min-h-11 look:items-center look:justify-center look:rounded-md look:border look:px-4 look:py-[10px] look:text-[13px] look:font-semibold look:has-[svg]:gap-1.5';
+  'look:inline-flex look:min-h-11 look:items-center look:justify-center look:rounded-md look:border-2 look:px-4 look:py-[10px] look:text-[13px] look:font-semibold look:has-[svg]:gap-1.5';
 /** Colour changes ease in; a press shrinks it a little (never while disabled). */
 const MOTION =
-  'look:motion-safe:[transition:background-color_var(--motion-fast)_var(--motion-easing),border-color_var(--motion-fast)_var(--motion-easing)] look:motion-safe:not-disabled:active:[transform:scale(0.98)]';
+  'look:motion-safe:[transition:background-color_var(--motion-fast)_var(--motion-easing),border-color_var(--motion-fast)_var(--motion-easing),box-shadow_var(--motion-fast)_var(--motion-easing),transform_var(--motion-fast)_var(--motion-easing)] look:motion-safe:not-disabled:active:[transform:translate(0,0)_scale(0.98)]';
+/**
+ * WI-170 (ADR-045), the trail poster: a boxed button lifts onto its offset shadow under the
+ * pointer and settles back when pressed.
+ */
+const LIFT =
+  'look:not-disabled:hover:[box-shadow:var(--shadow-poster-sm)] look:motion-safe:not-disabled:hover:[transform:translate(-1px,-1px)] look:not-disabled:active:[box-shadow:none]';
 /** Disabled is faded; while its form is sending, the label gives way to a spinner. */
 const STATES =
   "look:disabled:cursor-not-allowed look:disabled:opacity-65 look:aria-busy:pointer-events-none look:aria-busy:relative look:aria-busy:cursor-wait look:aria-busy:text-transparent look:aria-busy:after:absolute look:aria-busy:after:size-4 look:aria-busy:after:animate-[silsila-spin_700ms_linear_infinite] look:aria-busy:after:rounded-[50%] look:aria-busy:after:border-2 look:aria-busy:after:border-solid look:aria-busy:after:content-[''] look:motion-reduce:aria-busy:after:animate-none";
 /** The spinner's ring, open on the right; after the colours, which would otherwise replace it. */
 const SPINNER_GAP = 'look:aria-busy:after:border-r-transparent';
 const PRIMARY =
-  'look:border-transparent look:bg-primary look:text-on-brand look:hover:bg-primary-hover look:active:bg-primary-active look:aria-busy:after:border-on-brand';
+  'look:border-outline look:bg-primary look:text-on-brand look:hover:bg-primary-hover look:active:bg-primary-active look:aria-busy:after:border-on-brand';
 const SECONDARY =
-  'look:border-border look:bg-surface look:text-ink look:hover:border-ink-2 look:hover:bg-subtle look:aria-busy:after:border-ink';
+  'look:border-border-strong look:bg-surface look:hover:border-outline look:text-ink look:hover:bg-gold-soft look:aria-busy:after:border-ink';
 /** A destructive button keeps its colours under the pointer and when pressed. */
 const DESTRUCTIVE =
   'look:border-danger look:bg-danger-soft look:text-danger look:aria-busy:after:border-ink';
@@ -81,6 +87,7 @@ function lookClass({ variant = 'primary', size, tone }: ButtonLook) {
   return ui(
     SHAPE,
     MOTION,
+    LIFT,
     STATES,
     variant === 'secondary'
       ? SECONDARY

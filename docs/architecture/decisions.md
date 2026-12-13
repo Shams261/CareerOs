@@ -1034,3 +1034,22 @@ Persona, banned words, the never-read fields, the write classes and the model ar
 - **Backups** are not touched: the encrypted copies expire after 35 days, as the dialog says.
 
 **Consequences.** One migration (`20261213000000_sprints`, additive). The export lists the kept sprints (their summaries, not their nested exports). The SQL scripts delete sprints and bridges too. A stretch's records can be read again only from a kept sprint's export.
+
+---
+
+## ADR-045 — The trail poster: one palette, poster cards and buttons, Home's goals as a trail
+
+**Status:** Accepted (2026-12-12, the owner's ask for WI-170). Amends the brand system's colours (`docs/product/brand-system.md`) and ADR-036 (Home's top).
+
+**Context.** The owner found the white-and-green app flat and asked for the look of an illustrated "New hire guide" they had found (a trail poster: flat landscape, a route with stops, gold, orange, red, teal and petrol, a 2px outline and an offset shadow, a walker that moves and a toast when a stop is reached). Two rules came with it: the text and its fonts stay as they are, and finishing a goal should feel like a step on a trail.
+
+**Decision.**
+
+- **One palette:** cream canvas, white cards, petrol text, a petrol-blue action, teal for the route, progress and done (the owner's choice: red stays for what is late), gold for a reached stop and the best mark, a cream-gold tint for what is selected or active (`--primary-soft`). In dark the outline is a muted gold (`#C9A24A`) so the edges stay visible (3:1 on a card), and the offset shadow a deep shade (`--poster-shade`). Dark is a petrol night with a gold action. Every text colour is 4.5:1 or more on the canvas and both surfaces, and so is each soft tint, checked by `tests/theme-contrast.test.ts`.
+- **Poster cards and buttons:** a 2px outline and an offset shadow on the main cards, menus and boxed buttons; a button lifts onto its shadow under the pointer. Inputs, dividers and rows keep the soft border.
+- **Home's day trail:** on a wide screen a 300px picture above the day's card; on a phone a 140px strip under the greeting with no labels, its card opening under it, so the goal and its Start stay on the first screen (WI-152). The goals Home's list counts are the stops of one route through a flat landscape (`trailStops`), timed goals in time order, then the ones without a time, seven at most. The walker stands one leg further for each goal done. A stop opens a small card that leads to the goal's row on the list, where Start, Done and Move are, so the server's rules for a goal are unchanged and live in one place. The line, the bar, the ticks and the walker read one count: the trail's own stops. Every goal done puts the walker on the summit, where the flag turns gold.
+- **Small motifs beyond Home** (the owner's choice): a landscape vignette in the sidebar on every page and the week as a summit on Progress (`components/landscape.tsx`). Lists stay light: secondary buttons have a soft edge, Jobs' rows no offset shadow.
+- **Goal's week is the Weekly Express** (the owner's choice of 2026-12-13, from a video and a page of their own): a train on a viaduct with a plate per day, gold once it counted, and the GOALS station's windows lit one per goal done. Its sky follows the owner's clock (night 20:00–06:00, a low sun 06:00–08:00 and 17:00–20:00, day between), not the app's theme. That is the one place the picture's colours are not the theme's tokens: they are the picture's own properties (`express-palette.ts`), so a night stays a night in light mode. The card, its words and its buttons follow the theme. Home's trail is the same valley's cable line (the owner's word of the same day, for one style on both pages): the stops are today's goals, and the cable car rides one stop further per goal done. The walker and the route above are replaced; the stops, their card and the count are unchanged.
+- **Motion** (the route drawing itself, the walker's halo, the flag, the clouds, a reached stop's pop) runs only when the owner allows motion.
+
+**Consequences.** No migration. Colours are tokens only (`--accent`, `--gold`, `--outline`, `--shadow-poster`, `--scene-*`), so the old pages changed with no change of their own; the cards and buttons changed in their shared looks. The trail is decoration plus real buttons; its picture is `aria-hidden`. Goal done is still said once, by the day's banner.

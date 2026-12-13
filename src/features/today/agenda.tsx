@@ -167,7 +167,10 @@ export function Agenda(props: Props) {
         <p className="m-0 mb-3 text-ink-2">Something you still have to do.</p>
         {props.addForm}
       </SidePanel>
-      {props.top}
+      {/* WI-170: the trail's stop for the goal that is on now leads here (its row is hidden). */}
+      <div id="day-top" tabIndex={-1} className="outline-none">
+        {props.top}
+      </div>
       {/* On a phone the round Rumi button sits over the card's right edge (WI-167, T1-14): while
           it is in the right corner, the rows keep its width free, so it covers no Done. */}
       <div className="px-3 pb-1 empty:hidden phone:[[data-ui~=shell]:has([data-rumi=button][data-side=right])_&]:pr-[60px]">

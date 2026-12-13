@@ -32,13 +32,28 @@ import { cn } from '@/lib/utils';
  * button sits above that, each button the same width.
  */
 const CARD =
-  'relative grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-4 rounded-lg border border-border bg-surface px-4 py-3 [box-shadow:var(--shadow-sm)] hover:border-primary phone:grid-cols-[2.25rem_minmax(0,1fr)] phone:gap-x-3 phone:px-3';
+  'relative grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-4 bg-surface px-4 py-2.5 hover:bg-surface-2 phone:grid-cols-[2.25rem_minmax(0,1fr)] phone:gap-x-3 phone:px-3';
+/**
+ * WI-170 (the owner's review: Jobs was twelve cards): the applications are rows of one light
+ * card, a hairline between them. When the search hides every row, the card goes too.
+ */
+export const JOB_LIST =
+  'm-0 list-none overflow-hidden rounded-lg border border-border bg-surface p-0 [box-shadow:var(--shadow-sm)] [&>li:not([hidden])~li]:border-t [&>li:not([hidden])~li]:border-divider [&:not(:has(>li:not([hidden])))]:hidden';
 const TILE =
-  'grid size-10 place-items-center self-start rounded-md bg-surface-2 font-display text-card-title font-semibold text-ink-2 ring-1 ring-border phone:size-9';
+  'grid size-9 place-items-center self-center rounded-md bg-surface-2 font-display text-card-title font-semibold text-ink-2 ring-1 ring-border phone:size-9';
 const NAME =
-  "text-row font-semibold text-ink no-underline [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-lg after:content-[''] focus-visible:outline-none focus-visible:after:[outline:2px_solid_var(--focus-ring)]";
+  "text-row font-semibold text-ink no-underline [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-lg after:content-[''] focus-visible:outline-none focus-visible:after:[outline:2px_solid_var(--focus-ring)] focus-visible:after:[outline-offset:-3px]";
 const ACTION =
   'relative z-[1] min-w-[8.5rem] justify-center phone:col-start-2 phone:mt-2 phone:min-h-11 phone:justify-self-start';
+/**
+ * WI-170 (the owner's review): a row's move is a quiet link, not a boxed button; the row's
+ * words say what it is, the link where to do it.
+ */
+const ACTION_LINK =
+  'relative z-[1] inline-flex min-h-11 items-center justify-end whitespace-nowrap phone:col-start-2 phone:justify-self-start';
+/** Done on a step: a button that reads like the links beside it. */
+const QUIET_BUTTON =
+  '[&_[data-ui~=button]]:border-transparent [&_[data-ui~=button]]:bg-transparent [&_[data-ui~=button]]:text-primary [&_[data-ui~=button]]:underline [&_[data-ui~=button]]:underline-offset-4 [&_[data-ui~=button]:hover]:[box-shadow:none] [&_[data-ui~=button]:hover]:[transform:none] [&_[data-ui~=button]:hover]:bg-transparent [&_[data-ui~=button]]:justify-end phone:[&_[data-ui~=button]]:justify-start phone:[&_[data-ui~=button]]:px-0';
 
 /** The tag beside the name: a round in teal, an offer in green, the rest quiet. */
 export function StandingTag({
@@ -144,7 +159,7 @@ export function MoveRow({
   const tag = standing(app, move.roundId ?? nextRound(app.rounds, now)?.id);
   const words = moveWords(app, move, now, zone);
   const Icon = MOVE_ICON[move.kind];
-  const small = buttonProps({ variant: 'secondary', size: 'small' }, ACTION);
+  const small = buttonProps({ variant: 'link' }, ACTION_LINK);
   return (
     <li
       data-source="job"
@@ -160,18 +175,24 @@ export function MoveRow({
               {app.company}
             </Link>
             <StandingTag text={tag} />
-          </span>
-          <span className="text-[14px] text-meta [overflow-wrap:anywhere]">
-            {app.role}
+            {/* The role on the name's line (WI-170: two lines a row, not three). */}
+            <span className="min-w-0 text-[14px] text-meta [overflow-wrap:anywhere]">
+              {app.role}
+            </span>
           </span>
           {/* The icon keeps its column; the words and their tags wrap beside it. */}
-          <span className="mt-1 grid grid-cols-[15px_minmax(0,1fr)] items-start gap-x-2 text-[14px]">
+          <span className="mt-0.5 grid grid-cols-[15px_minmax(0,1fr)] items-start gap-x-2 text-[14px]">
             <Icon
               size={15}
               aria-hidden="true"
               className={cn(
                 'mt-[3px]',
-                move.urgent ? 'text-danger' : 'text-meta',
+                // Red only for what is late; a result to give or a step due today is gold.
+                words.late
+                  ? 'text-danger'
+                  : move.urgent
+                    ? 'text-warning'
+                    : 'text-meta',
               )}
             />
             <span className="[overflow-wrap:anywhere]">
@@ -212,6 +233,7 @@ export function MoveRow({
           <span
             className={cn(
               ACTION,
+              QUIET_BUTTON,
               'inline-flex [&_[data-ui~=button]]:w-full [&_fieldset]:contents [&_form]:contents',
             )}
           >
@@ -255,7 +277,7 @@ export function ClosedRow({
       data-source="job"
       data-job-row={`${app.company} ${app.role}`.toLowerCase()}
     >
-      <div className={cn(CARD, 'bg-surface-2 [box-shadow:none]')}>
+      <div className={cn(CARD, 'bg-surface-2')}>
         <span className={TILE} aria-hidden="true">
           {companyInitial(app.company)}
         </span>

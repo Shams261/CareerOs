@@ -264,7 +264,7 @@ describe.skipIf(!url)('Close the week on Progress (WI-157)', () => {
     await settleGoal(u, ids[5], 'drop', monday);
     const h = await progressHistory(u, monday);
     expect(h.rows.map((r) => r.line)).toEqual([
-      '30 Nov – 6 Dec · 4 of 6 goals · 1 carried · 1 dropped · 2 of 7 days',
+      '30 Nov – 6 Dec · 4 of 6 goals · 2 of 7 days',
     ]);
     expect(h.rows[0].goals.at(-1)).toMatchObject({
       title: 'Goal 6',

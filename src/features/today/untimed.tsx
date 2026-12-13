@@ -67,6 +67,8 @@ export function UntimedGoals({
         return (
           <li
             key={g.id}
+            // WI-170: the day trail's stop for this goal points here.
+            id={`goal-${g.id}`}
             className="grid grid-cols-[1.25rem_minmax(0,1fr)] items-start gap-x-3 border-t border-divider py-3 first:border-t-0"
           >
             <span

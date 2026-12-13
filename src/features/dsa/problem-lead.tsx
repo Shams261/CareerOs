@@ -9,7 +9,7 @@ import { problemNotesAction } from './actions';
 
 import { HOW_IT_WENT as ANSWERS } from './answers';
 const CARD =
-  'mb-6 scroll-mt-24 rounded-xl border border-border bg-surface p-5 [box-shadow:var(--shadow-sm)] phone:p-4';
+  'mb-6 scroll-mt-24 rounded-xl border-2 border-outline bg-surface p-5 [box-shadow:var(--shadow-poster-sm)] phone:p-4';
 /** A card's heading: 17px semibold, a little tight, as Home's and Goal's. */
 const HEADING =
   'm-0 mb-3 text-[17px] leading-snug font-semibold tracking-[-0.01em]';

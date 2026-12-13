@@ -23,7 +23,7 @@ export function NextCard({
 }) {
   return (
     <section
-      className="mb-3 rounded-xl border border-border bg-surface p-5 [box-shadow:var(--shadow-sm)] phone:p-4"
+      className="mb-3 rounded-xl border-2 border-outline bg-surface p-5 [box-shadow:var(--shadow-poster-sm)] phone:p-4"
       aria-label="Next in Practice"
     >
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3">

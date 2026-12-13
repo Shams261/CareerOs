@@ -12,7 +12,7 @@ import { sprintEndLine } from './domain';
 export function SprintEnd({ days }: { days: number }) {
   return (
     <section
-      className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border bg-surface px-5 py-4"
+      className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border-2 border-outline bg-surface px-5 py-4"
       aria-label="Sprint done"
     >
       <p className="m-0 flex-1 text-row font-semibold text-ink">

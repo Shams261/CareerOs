@@ -1,3 +1,4 @@
+import { SidebarVignette } from '@/components/landscape';
 import { savedRumiButton, savedTextSize, savedTheme } from '@/server/theme';
 import { themeColor } from '@/lib/theme';
 import Link from 'next/link';
@@ -151,10 +152,12 @@ export default async function RootLayout({
               </HideOnFocus>
             </Suspense>
             <Navigation areas={areas} />
+            {/* WI-170 (ADR-045): the trail poster's vignette on every page. */}
+            <SidebarVignette className="mt-auto mb-3 w-full self-stretch phone:hidden" />
             <footer
               className={ui(
                 MUTED,
-                'mt-auto border-t border-t-border pt-6 phone:hidden',
+                'border-t border-t-border pt-3 phone:hidden',
               )}
             >
               <form action={signOutAction} className="mt-2">

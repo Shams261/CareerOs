@@ -1,33 +1,33 @@
 /* Silsila final tokens. Keep design-tokens.json in sync. */
 :root {
-  --brand-teal: #1e6b5b;
-  --brand-ink: #1b1a16;
-  --brand-ivory: #f4f1ea;
-  --background: #f4f1ea;
+  --brand-teal: #0f5c73;
+  --brand-ink: #0b3b52;
+  --brand-ivory: #fff6e3;
+  --background: #fff6e3;
   --surface: #ffffff;
-  --surface-2: #fbf9f4;
-  --surface-muted: #ece7dd;
+  --surface-2: #fdf4df;
+  --surface-muted: #f6e8c8;
   --surface-elevated: #ffffff;
-  --text-primary: #1b1a16;
-  --text-secondary: #4f4b44;
-  --text-muted: #716c63;
-  --text-on-brand: #fffdf8;
-  --border: #e6e1d7;
-  --border-subtle: #efebe3;
-  --border-strong: #beb7aa;
-  --primary: #1e6b5b;
-  --primary-hover: #175648;
-  --primary-active: #12483d;
-  --primary-soft: #e4efea;
-  --focus-ring: #1e6b5b;
-  --success: #347a5c;
-  --success-soft: #e4efe8;
-  --warning: #a86f19;
-  --warning-soft: #f7ecd8;
-  --danger: #a94843;
-  --danger-soft: #f7e6e4;
-  --info: #4f7080;
-  --info-soft: #e6eef2;
+  --text-primary: #0b3b52;
+  --text-secondary: #3f6577;
+  --text-muted: #496a7c;
+  --text-on-brand: #fff8ec;
+  --border: #e5d2a8;
+  --border-subtle: #f0e3c4;
+  --border-strong: #a08a5c;
+  --primary: #0f5c73;
+  --primary-hover: #0c4d61;
+  --primary-active: #0b3b52;
+  --primary-soft: #fdefc9;
+  --focus-ring: #0f5c73;
+  --success: #196e66;
+  --success-soft: #ddf1ee;
+  --warning: #975009;
+  --warning-soft: #fcebc9;
+  --danger: #c0282b;
+  --danger-soft: #fbe2dd;
+  --info: #2a64a6;
+  --info-soft: #e1ecf7;
   --font-ui:
     var(--font-inter), Inter, Geist, -apple-system, BlinkMacSystemFont,
     'Segoe UI', sans-serif;
@@ -46,8 +46,8 @@
   --space-8: 32px;
   --space-10: 40px;
   --space-12: 48px;
-  --shadow-sm: 0 1px 2px rgb(27 26 22 / 5%);
-  --shadow-md: 0 8px 24px -12px rgb(27 26 22 / 18%);
+  --shadow-sm: 0 1px 2px rgb(11 59 82 / 8%);
+  --shadow-md: 0 10px 26px -12px rgb(11 59 82 / 24%);
   --content-max: 1280px;
   --reading-max: 760px;
   --motion-fast: 120ms;
@@ -68,15 +68,15 @@
   --error-bg: var(--danger-soft);
   --info-bg: var(--info-soft);
   --focus: var(--focus-ring);
-  --success-text: #2e7053;
-  --info-text: #496979;
-  --warning-text: #8a5a12;
+  --success-text: #196e66;
+  --info-text: #2a64a6;
+  --warning-text: #975009;
   /* WI-112: the warm cream tile behind Rumi's poses, and its floor shadow. */
-  --rumi-tile-top: #f8f2e6;
-  --rumi-tile-bottom: #eee4d1;
-  --rumi-floor: rgb(84 64 36 / 30%);
+  --rumi-tile-top: #fdf0d3;
+  --rumi-tile-bottom: #f6e1b8;
+  --rumi-floor: rgb(11 59 82 / 25%);
   /* Home's tint behind the goal that is on, and Practice's tile on an attention row. */
-  --today-row-tint: #edf3ef;
+  --today-row-tint: #fdefc9;
   --practice-tile-bg: #eee6f7;
   --practice-tile-fg: #5b3e8e;
   /* WI-169: a kept sprint's bubbles, one hue per fact; the fill is this hue mixed into the
@@ -90,44 +90,77 @@
   --bubble-items: #3aa7a0;
   --bubble-apps: #c08a45;
   --bubble-rounds: #5f74cf;
+  /* WI-170 (ADR-045): the trail poster. The route and progress are the accent; the best mark
+   * gold; poster cards carry a 2px outline and an offset shadow. */
+  --accent: #c42b23;
+  --accent-soft: #fbe2dd;
+  /* WI-170 (the owner's choice): the trail's route and a reached stop are teal; red is kept
+   * for what is late. */
+  --route: #1f9e97;
+  --route-deep: #12706f;
+  --gold: #f5b731;
+  --gold-soft: #fdefc9;
+  --orange: #f0862b;
+  --sky: #3db4b8;
+  --outline: #0b3b52;
+  /* The offset shadow's colour: the outline in light; a deep shade in dark, where the outline
+   * is light enough to be seen. */
+  --poster-shade: #0b3b52;
+  --shadow-poster: 4px 4px 0 var(--poster-shade);
+  --shadow-poster-sm: 2px 2px 0 var(--poster-shade);
+  /* WI-170: Home's day trail, a flat landscape (sky, hills, peaks, water, trees). */
+  --scene-sky: #fdefc9;
+  --scene-sun: #f0862b;
+  --scene-sun-ring: #f5b731;
+  --scene-cloud: #ffffff;
+  --scene-far: #9ad6c9;
+  --scene-peak: #0b3b52;
+  --scene-peak-2: #2a6fb5;
+  --scene-snow: #ffffff;
+  --scene-mid: #f5c75a;
+  --scene-near: #f39b52;
+  --scene-water: #3db4b8;
+  --scene-tree: #12706f;
+  --scene-tree-2: #0b3b52;
+  --scene-path: #fffdf7;
   color-scheme: light;
 }
 .dark {
-  --background: #14130f;
-  --surface: #1f1e19;
-  --surface-2: #1a1915;
-  --surface-muted: #24221d;
-  --surface-elevated: #27251f;
-  --text-primary: #f3efe6;
-  --text-secondary: #beb7aa;
-  --text-muted: #999286;
-  --text-on-brand: #14130f;
-  --border: #35322c;
-  --border-subtle: #2a2822;
-  --border-strong: #4b473e;
-  --primary: #4fb59f;
-  --primary-hover: #63c1ad;
-  --primary-active: #76ccb9;
-  --primary-soft: #173b33;
-  --focus-ring: #4fb59f;
-  --success: #64b58a;
-  --success-soft: #193429;
-  --warning: #d6a354;
-  --warning-soft: #3b2c15;
-  --danger: #dc7771;
-  --danger-soft: #3c211f;
-  --info: #81a8ba;
-  --info-soft: #1d3039;
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 18%);
-  --shadow-md: 0 10px 28px rgb(0 0 0 / 25%);
+  --background: #0a2533;
+  --surface: #10384c;
+  --surface-2: #0d2e3f;
+  --surface-muted: #143f55;
+  --surface-elevated: #154258;
+  --text-primary: #fff6e3;
+  --text-secondary: #c9d8de;
+  --text-muted: #9db6c1;
+  --text-on-brand: #0b3b52;
+  --border: #2a5c73;
+  --border-subtle: #1c4a5f;
+  --border-strong: #5f93aa;
+  --primary: #f5b731;
+  --primary-hover: #f7c452;
+  --primary-active: #f9d077;
+  --primary-soft: #463818;
+  --focus-ring: #f5b731;
+  --success: #5cc9be;
+  --success-soft: #14424a;
+  --warning: #f0a54b;
+  --warning-soft: #3f3120;
+  --danger: #f28176;
+  --danger-soft: #46262b;
+  --info: #86bceb;
+  --info-soft: #173a55;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 25%);
+  --shadow-md: 0 10px 28px rgb(0 0 0 / 35%);
   --success-text: var(--success);
   --info-text: var(--info);
   --warning-text: var(--warning);
-  --rumi-tile-top: #3a362e;
-  --rumi-tile-bottom: #2b2822;
+  --rumi-tile-top: #16465c;
+  --rumi-tile-bottom: #0f3446;
   --rumi-floor: rgb(0 0 0 / 45%);
-  --today-row-tint: #1b2e29;
-  --practice-tile-bg: #2b2338;
+  --today-row-tint: #143f55;
+  --practice-tile-bg: #22385a;
   --practice-tile-fg: #b9a3dc;
   --bubble-goals: #ef9f7d;
   --bubble-days: #72c597;
@@ -138,5 +171,32 @@
   --bubble-items: #5fc2bb;
   --bubble-apps: #d6a66a;
   --bubble-rounds: #8396e0;
+  --accent: #f0862b;
+  --accent-soft: #43302a;
+  --route: #5cc9be;
+  --route-deep: #3fb3a8;
+  --gold: #f5b731;
+  --gold-soft: #3a3a22;
+  --orange: #f0862b;
+  --sky: #3db4b8;
+  /* In dark the poster edge is a muted gold, so the page's one main card still stands out. */
+  --outline: #c9a24a;
+  --poster-shade: #05161f;
+  --shadow-poster: 4px 4px 0 var(--poster-shade);
+  --shadow-poster-sm: 2px 2px 0 var(--poster-shade);
+  --scene-sky: #0d2e3f;
+  --scene-sun: #f5b731;
+  --scene-sun-ring: #f0862b;
+  --scene-cloud: #1c4a5f;
+  --scene-far: #1f5f5c;
+  --scene-peak: #05161f;
+  --scene-peak-2: #143f55;
+  --scene-snow: #c9d8de;
+  --scene-mid: #6e5a22;
+  --scene-near: #7a4220;
+  --scene-water: #1f6f7a;
+  --scene-tree: #0f5a56;
+  --scene-tree-2: #05161f;
+  --scene-path: #f6e8c8;
   color-scheme: dark;
 }

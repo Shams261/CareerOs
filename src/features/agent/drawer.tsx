@@ -50,7 +50,7 @@ const FOCUSABLE =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 // A sheet above the round button, in its corner; on a phone the whole width above the bar.
 const DRAWER =
-  'fixed right-6 bottom-[88px] z-30 flex max-h-[min(680px,calc(100vh-120px))] w-[min(440px,calc(100vw-48px))] flex-col overflow-hidden rounded-lg border border-border bg-surface [box-shadow:var(--shadow-md)] data-[side=left]:right-auto data-[side=left]:left-[272px] phone:right-0 phone:bottom-[calc(64px+env(safe-area-inset-bottom))] phone:left-0 phone:max-h-[calc(100vh-140px)] phone:w-full phone:rounded-b-none phone:data-[side=left]:left-0 [&[hidden]]:hidden';
+  'fixed right-6 bottom-[88px] z-30 flex max-h-[min(680px,calc(100vh-120px))] w-[min(440px,calc(100vw-48px))] flex-col overflow-hidden rounded-lg border-2 border-outline bg-surface [box-shadow:var(--shadow-md)] data-[side=left]:right-auto data-[side=left]:left-[272px] phone:right-0 phone:bottom-[calc(64px+env(safe-area-inset-bottom))] phone:left-0 phone:max-h-[calc(100vh-140px)] phone:w-full phone:rounded-b-none phone:data-[side=left]:left-0 [&[hidden]]:hidden';
 
 /**
  * Rumi from any page (WI-060): a round button at the bottom right opens a chat drawer beside

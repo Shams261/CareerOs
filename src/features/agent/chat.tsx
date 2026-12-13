@@ -87,7 +87,7 @@ import {
 // One layout on Rumi's page and in the drawer (WI-162): a column whose log scrolls and whose
 // composer stays at its foot; on the page it is a card that fills the screen's height.
 const CHAT_PAGE =
-  'flex h-full min-h-0 min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface p-5 [box-shadow:var(--shadow-sm)] phone:rounded-none phone:border-x-0 phone:p-3 phone:[box-shadow:none]';
+  'flex h-full min-h-0 min-w-0 flex-col gap-3 rounded-lg border-2 border-outline bg-surface p-5 [box-shadow:var(--shadow-poster-sm)] phone:rounded-none phone:border-x-0 phone:p-3 phone:[box-shadow:none]';
 const CHAT_DRAWER =
   'flex min-h-0 min-w-0 flex-1 flex-col gap-3.5 bg-surface px-4 pt-3 pb-4';
 // The delete question on one line: the form's fieldset holds its parts.

@@ -132,8 +132,9 @@ export function seasonLine(
 }
 
 /**
- * An earlier week in one row (T): "23 – 29 Nov · 3 of 5 goals · 1 carried · 1 dropped · 6 of 7
- * days". Parts that are zero are left out; a week with no goals gives its days alone.
+ * An earlier week in one row (T): "23 – 29 Nov · 3 of 5 goals · 6 of 7 days" (since WI-170 the
+ * carried and dropped are said by each goal when the week opens). Parts that are zero are left
+ * out; a week with no goals gives its days alone.
  */
 export function earlierWeekLine(w: {
   weekStart: string;
@@ -146,8 +147,7 @@ export function earlierWeekLine(w: {
   return [
     shortWeekLabel(w.weekStart),
     w.total ? `${w.done} of ${plural(w.total, 'goal')}` : '',
-    w.carried ? `${w.carried} carried` : '',
-    w.dropped ? `${w.dropped} dropped` : '',
+    // Carried and dropped are said by each goal's row when the week opens (WI-170 review).
     w.days ? `${w.days} of 7 days` : '',
   ]
     .filter(Boolean)

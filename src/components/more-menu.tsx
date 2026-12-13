@@ -14,10 +14,10 @@ import { buttonProps } from '@/components/ui/button-class';
 
 /** The list under the ⋯: a floating card of rows, against the button's right edge. */
 const LIST =
-  'look:scroll-mt-[72px] look:absolute look:top-[calc(100%+6px)] look:right-0 look:z-[25] look:flex look:min-w-[220px] look:flex-col look:items-stretch look:rounded-[12px] look:border look:border-border look:bg-surface look:p-1.5 look:[box-shadow:var(--shadow-md)] look:data-[align=start]:right-auto look:data-[align=start]:left-0';
+  'look:scroll-mt-[72px] look:absolute look:top-[calc(100%+6px)] look:right-0 look:z-[25] look:flex look:min-w-[220px] look:flex-col look:items-stretch look:rounded-[12px] look:border-2 look:border-outline look:bg-surface look:p-1.5 look:[box-shadow:var(--shadow-poster)] look:data-[align=start]:right-auto look:data-[align=start]:left-0';
 /** A form in the list adds no box of its own; a button in it reads as a row, like an item. */
 const LIST_INSIDE =
-  'look:[&_form]:contents look:[&_[data-ui~=button]]:block look:[&_[data-ui~=button]]:min-h-10 look:[&_[data-ui~=button]]:w-full look:[&_[data-ui~=button]]:cursor-pointer look:[&_[data-ui~=button]]:rounded-[8px] look:[&_[data-ui~=button]]:[border:0] look:[&_[data-ui~=button]]:bg-transparent look:[&_[data-ui~=button]]:px-3 look:[&_[data-ui~=button]]:py-2 look:[&_[data-ui~=button]]:text-left look:[&_[data-ui~=button]]:text-[15px] look:[&_[data-ui~=button]]:font-medium look:[&_[data-ui~=button]]:text-ink look:[&_[data-ui~=button]]:[box-shadow:none] look:[&_[data-ui~=button]:hover]:bg-subtle look:[&_[data-ui~=button]:focus-visible]:[outline-offset:-2px] look:[&_[data-ui~=button]:focus-visible]:[outline:2px_solid_var(--focus-ring)]';
+  'look:[&_form]:contents look:[&_[data-ui~=button]]:block look:[&_[data-ui~=button]]:min-h-10 look:[&_[data-ui~=button]]:w-full look:[&_[data-ui~=button]]:cursor-pointer look:[&_[data-ui~=button]]:rounded-[8px] look:[&_[data-ui~=button]]:[border:0] look:[&_[data-ui~=button]]:bg-transparent look:[&_[data-ui~=button]]:px-3 look:[&_[data-ui~=button]]:py-2 look:[&_[data-ui~=button]]:text-left look:[&_[data-ui~=button]]:text-[15px] look:[&_[data-ui~=button]]:font-medium look:[&_[data-ui~=button]]:text-ink look:[&_[data-ui~=button]]:[box-shadow:none] look:[&_[data-ui~=button]:hover]:[box-shadow:none] look:[&_[data-ui~=button]:hover]:[transform:none] look:[&_[data-ui~=button]:hover]:bg-subtle look:[&_[data-ui~=button]:focus-visible]:[outline-offset:-2px] look:[&_[data-ui~=button]:focus-visible]:[outline:2px_solid_var(--focus-ring)]';
 
 /**
  * The "⋯" menu for a row's less-used actions (WI-063): a labelled button and a short list that
@@ -116,6 +116,11 @@ export function MoreMenu({
         {...buttonProps(
           { variant: 'secondary', size: 'small', hook: 'more-menu-toggle' },
           'min-w-9',
+          // WI-170 (the owner's review): the ⋯ is a bare icon, not a box; it shows its edge
+          // only while pointed at or open, so a list of rows is not a column of boxes. A caller
+          // with its own icon (a split button's caret, the stage menu) keeps its box.
+          !icon &&
+            'border-transparent bg-transparent hover:border-border-strong hover:bg-surface hover:[box-shadow:none] hover:[transform:none] aria-expanded:border-border-strong aria-expanded:bg-surface',
           className,
         )}
         aria-label={label}

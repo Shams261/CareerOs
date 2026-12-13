@@ -13,7 +13,7 @@ export const SEASON =
   'grid grid-cols-[minmax(0,1fr)_minmax(260px,340px)] items-start gap-5 max-[1101px]:grid-cols-[minmax(0,1fr)]';
 /** The card the season's grid sits in. */
 export const SEASON_CARD =
-  'grid gap-2.5 rounded-lg border border-border bg-surface p-3.5 [box-shadow:var(--shadow-sm)]';
+  'grid gap-2.5 rounded-lg border-2 border-outline bg-surface p-3.5 [box-shadow:var(--shadow-poster-sm)]';
 /** The moment and the month, one under the other. */
 export const SEASON_SIDE = 'grid gap-4';
 
@@ -163,7 +163,7 @@ export function MomentCard({ moments }: { moments: Moment[] }) {
 export function MonthCard({ month }: { month: ReturnType<typeof monthFacts> }) {
   return (
     <section
-      className={`${SIDE_CARD} border border-border bg-surface [box-shadow:var(--shadow-sm)]`}
+      className={`${SIDE_CARD} border-2 border-outline bg-surface [box-shadow:var(--shadow-poster-sm)]`}
       aria-labelledby="month-heading"
     >
       <p className={ui(EYEBROW, 'm-0')}>{month.month} so far</p>

@@ -203,27 +203,14 @@ export default async function RoadmapPage({
           />
         )}
         {(dueRows.length > 0 || live.length > 0) && (
-          <div className="mt-3 mb-4 flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            {dueRows.length > 0 ? (
-              <PanelButton
-                panel="due"
-                {...buttonProps(
-                  { variant: 'link' },
-                  'text-small font-semibold',
-                )}
-                data-ui="roadmap-due"
-              >
-                {dueRows.length} due for revision{' '}
-                <ArrowRight size={14} aria-hidden="true" />
-              </PanelButton>
-            ) : (
-              <span />
-            )}
+          // WI-170 (the owner's review): the search is one full line over the roadmaps, at the
+          // left; the revisions due sit under it, in that order for the eye and for Tab.
+          <div className="mt-3 mb-4 flex flex-col items-stretch gap-2">
             {live.length > 0 && (
               <form
                 role="search"
                 action="/roadmap"
-                className="flex items-center gap-2 phone:w-full"
+                className="flex w-full items-center gap-2"
               >
                 <label className="m-0 flex-1">
                   <span className="sr-only">Find an item</span>
@@ -233,7 +220,7 @@ export default async function RoadmapPage({
                     defaultValue={q}
                     maxLength={80}
                     placeholder="Find an item"
-                    className="m-0 h-10 w-[240px] text-[14px] phone:w-full"
+                    className="m-0 h-10 w-full text-[14px]"
                   />
                 </label>
                 <Button variant="secondary" size="small" aria-label="Find">
@@ -241,6 +228,19 @@ export default async function RoadmapPage({
                 </Button>
               </form>
             )}
+            {dueRows.length > 0 ? (
+              <PanelButton
+                panel="due"
+                {...buttonProps(
+                  { variant: 'link' },
+                  'self-start text-small font-semibold',
+                )}
+                data-ui="roadmap-due"
+              >
+                {dueRows.length} due for revision{' '}
+                <ArrowRight size={14} aria-hidden="true" />
+              </PanelButton>
+            ) : null}
           </div>
         )}
         {q && (

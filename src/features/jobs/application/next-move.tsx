@@ -78,6 +78,8 @@ export function NextMove({ v }: { v: ApplicationView }) {
       <div
         className={cn(
           STRIP,
+          // The page's one poster card (WI-170, the owner's review): its next step.
+          'border-2 border-outline [box-shadow:var(--shadow-poster-sm)]',
           move.urgent || late ? 'bg-warning-soft' : 'bg-primary-soft',
         )}
       >

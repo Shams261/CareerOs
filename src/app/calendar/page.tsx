@@ -58,6 +58,9 @@ import { WeekSuggestions } from '@/features/week/add-form';
 import { areasOf } from '@/features/areas/domain';
 import { DSA_ROADMAP_KEY } from '@/lib/item-href';
 import { LastWeek } from '@/features/week/carry';
+import { WeekExpress } from '@/features/week/express';
+import { pathDays } from '@/features/week/path-domain';
+import { streakOrNull } from '@/features/streak/service';
 import { buttonProps } from '@/components/ui/button-class';
 import {
   CARD_TITLE,
@@ -94,17 +97,26 @@ export default async function Calendar({
   // The week's job steps (WI-161, decision 4), from today to its Sunday.
   const stepRows =
     jobs && days[6] >= today ? jobSteps(user, days[6]) : Promise.resolve([]);
-  const [page, weekRows, lastRows, targetSet, roadmaps, practiceNextStep] =
-    await Promise.all([
-      planPage(user, today, days),
-      weekGoals(user, days[0], now),
-      thisWeekShown
-        ? weekGoals(user, shiftDay(thisWeek[0], -7), now)
-        : Promise.resolve([]),
-      targets(user, now),
-      thisWeekShown ? roadmapList(user, now) : Promise.resolve([]),
-      thisWeekShown && practice ? practiceNext(user, now) : null,
-    ]);
+  const [
+    page,
+    weekRows,
+    lastRows,
+    targetSet,
+    roadmaps,
+    practiceNextStep,
+    streak,
+  ] = await Promise.all([
+    planPage(user, today, days),
+    weekGoals(user, days[0], now),
+    thisWeekShown
+      ? weekGoals(user, shiftDay(thisWeek[0], -7), now)
+      : Promise.resolve([]),
+    targets(user, now),
+    thisWeekShown ? roadmapList(user, now) : Promise.resolve([]),
+    thisWeekShown && practice ? practiceNext(user, now) : null,
+    // WI-170: the week path reads the streak's counted days (the header's own read).
+    streakOrNull(user, now),
+  ]);
   const {
     routines,
     plans,
@@ -308,11 +320,25 @@ export default async function Calendar({
         </p>
       )}
       <TargetLine lead={targetSet.lead} today={today} />
+      {/* WI-170 (the owner's choice of 2026-12-13): the week as the Weekly Express, the page's one poster. */}
+      {/* Only where the streak can say each day: read, and within its 400 days. */}
+      {streak && days[0] <= today && days[0] >= shiftDay(today, -400) && (
+        <WeekExpress
+          days={days}
+          path={pathDays(days, today, streak.counted, streak.bridged)}
+          today={today}
+          done={fact.done}
+          total={fact.total}
+          zone={user.timezone}
+          now={now}
+          current={thisWeekShown}
+        />
+      )}
       <FeedbackOutlet channel="week" className="mb-3" />
       {/* One card is the week (2026-12-05): what is left, the one way to add, and every goal
           once under its day. */}
       <section
-        // The app's card (WI-168, UX-10): its radius and its shadow.
+        // A light card (WI-170): the week path above is the page's one poster.
         className="mb-4 rounded-lg border border-border bg-surface [box-shadow:var(--shadow-sm)]"
         aria-labelledby="week-goals-heading"
       >

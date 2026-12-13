@@ -244,10 +244,25 @@ export function DoneHero({
     <section className={CARD} aria-label="Today so far">
       <div>
         <p className={ui(EYEBROW, 'm-0 text-ink-2')}>Today</p>
-        <h2 className={TITLE}>
-          {done === planned
-            ? `${planned === 1 ? 'Today’s goal is' : `All ${planned} goals are`} done.`
-            : `${done} of ${plural(planned, 'goal')} done.`}
+        <h2 className={cn(TITLE, 'flex items-center gap-2.5')}>
+          {/* WI-170: the day's finish said plainly, with the gold of a reached summit; the tick
+              and its edge are the poster's dark shade in both themes (gold under cream text is
+              unreadable in dark). */}
+          {done === planned && (
+            <span
+              aria-hidden="true"
+              className="grid size-8 shrink-0 place-items-center rounded-full border-2 border-[var(--poster-shade)] bg-gold text-[var(--poster-shade)] motion-safe:animate-[trail-found_1.8s_ease-out_both]"
+            >
+              <Check size={17} strokeWidth={3} />
+            </span>
+          )}
+          <span>
+            {done === planned
+              ? planned === 1
+                ? 'Today’s goal is done.'
+                : `All ${planned} of today’s goals done.`
+              : `${done} of ${plural(planned, 'goal')} done.`}
+          </span>
         </h2>
       </div>
       <div className={ROW}>

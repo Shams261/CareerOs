@@ -58,6 +58,14 @@
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
   --color-info-text: var(--info-text);
+  /* WI-170 (ADR-045): the trail poster's own colours. */
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-gold: var(--gold);
+  --color-gold-soft: var(--gold-soft);
+  --color-outline: var(--outline);
+  --color-route: var(--route);
+  --color-route-deep: var(--route-deep);
   --ease-silsila: var(--motion-easing);
 }
 
@@ -249,12 +257,14 @@
   h2 {
     letter-spacing: -0.02em;
   }
+  /* WI-170 (the owner's review): a field is white with a clear edge; cream is kept for what is
+     selected or active, so an empty field never reads as highlighted. */
   input:not([type='checkbox']):not([type='hidden']),
   select,
   textarea {
-    background: var(--surface-2);
+    background: var(--surface);
     min-height: 44px;
-    border-color: var(--border);
+    border-color: var(--border-strong);
   }
   input:hover,
   select:hover,
@@ -541,5 +551,106 @@
   }
   50% {
     transform: translateY(-6px);
+  }
+}
+
+/* WI-170: the Weekly Express on Goal, and its valley on Home (the cable line). The clouds drift, the balloon floats, the stars and the
+   lake twinkle, the sun's rays turn, the flags flutter, the flowers sway, the engine smokes, a
+   shooting star crosses the night now and then, a lit window pops in and glows. The train itself
+   is moved by script, its wheels turned by the distance it runs; so is Home's cable car. Each
+   class that uses them is `motion-safe:`. */
+@keyframes express-float {
+  to {
+    transform: translateY(-12px);
+  }
+}
+@keyframes express-drift {
+  to {
+    transform: translateX(48px);
+  }
+}
+@keyframes express-twinkle {
+  50% {
+    opacity: 0.15;
+  }
+}
+@keyframes express-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes express-flutter {
+  to {
+    transform: skewY(8deg) scaleX(0.88);
+  }
+}
+@keyframes express-breeze {
+  to {
+    transform: skewX(4deg);
+  }
+}
+@keyframes express-smoke {
+  0% {
+    opacity: 0.94;
+    transform: translate(0, 0) scale(0.38);
+  }
+  65% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-114px, -80px) scale(1.7);
+  }
+}
+@keyframes express-shoot {
+  0% {
+    opacity: 0;
+    transform: translate(180px, -80px);
+  }
+  6% {
+    opacity: 1;
+  }
+  14%,
+  100% {
+    opacity: 0;
+    transform: translate(-130px, 70px);
+  }
+}
+@keyframes express-pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0.2;
+  }
+  70% {
+    transform: scale(1.13);
+  }
+}
+@keyframes express-glow {
+  50% {
+    opacity: 0.48;
+  }
+}
+@keyframes express-cross {
+  from {
+    transform: translateX(520px);
+  }
+  to {
+    transform: translateX(1300px);
+  }
+}
+@keyframes trail-found {
+  0%,
+  60% {
+    box-shadow: 0 0 0 3px var(--gold);
+  }
+  100% {
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+@layer base {
+  /* A row the trail led to glows gold for a moment. */
+  [data-trail-found] {
+    border-radius: var(--radius-sm);
+    animation: trail-found 1.8s ease-out both;
   }
 }
