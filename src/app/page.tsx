@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
 import { currentSession } from '@/server/session';
 import { Landing } from '@/features/landing/landing';
 
@@ -23,10 +22,11 @@ export const metadata: Metadata = {
 };
 
 /**
- * `/` (WI-172): the owner goes straight to Home; anyone else sees the landing page, which reads
- * nothing but the session. Sign-in stays the owner's alone.
+ * `/` (WI-172): the landing page, which reads nothing but the session. Since WI-175 the owner
+ * signed in sees it too (the owner's choice of 2026-12-13), with Open Silsila for Home in place
+ * of Sign in; the installed app still opens on Home (`start_url` is /today). Sign-in stays the
+ * owner's alone.
  */
 export default async function Root() {
-  if (await currentSession()) redirect('/today');
-  return <Landing />;
+  return <Landing signedIn={Boolean(await currentSession())} />;
 }

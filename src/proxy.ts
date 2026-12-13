@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { LANDING_HEADER } from '@/server/landing';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { env } from '@/lib/env';
 import { SESSION_COOKIE, resolveSession } from '@/server/session';
@@ -104,9 +105,13 @@ export async function proxy(request: NextRequest) {
   const headers = new Headers(request.headers);
   headers.set('x-nonce', nonce);
   headers.set('Content-Security-Policy', csp);
+  // The landing is a page of its own, without the app's shell, signed in too (WI-175); the
+  // layout reads this, set here alone (a visitor's own value is replaced).
+  headers.delete(LANDING_HEADER);
+  if (path === '/') headers.set(LANDING_HEADER, '1');
   const response = NextResponse.next({ request: { headers } });
   response.headers.set('Content-Security-Policy', csp);
-  // `/` answers by the session (the landing, or Home for the owner): never cached for another.
+  // `/` answers by the session (Sign in, or Open Silsila for the owner): never cached for another.
   if (!isPublic || path === '/') {
     response.headers.set('Cache-Control', 'private, no-store');
   }

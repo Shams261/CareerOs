@@ -15,6 +15,8 @@ import { aiConfig } from '@/lib/env';
 import './globals.css';
 import type { Viewport } from 'next';
 import { currentSession } from '@/server/session';
+import { LANDING_HEADER } from '@/server/landing';
+import { headers } from 'next/headers';
 import { signOutAction } from '@/features/auth/actions';
 import { NavigationProgress } from '@/components/progress-bar-top';
 import { ToastHost } from '@/components/toast';
@@ -86,9 +88,13 @@ export default async function RootLayout({
     savedTextSize(),
     savedRumiButton(),
   ]);
-  // Signed-out pages (sign-in) render without navigation.
-  const session = await currentSession();
-  if (!session)
+  // Signed-out pages (sign-in) render without navigation, and so does the landing page for
+  // the owner signed in (WI-175: it is a page of its own, with Open Silsila).
+  const [session, landing] = await Promise.all([
+    currentSession(),
+    headers().then((h) => h.get(LANDING_HEADER) === '1'),
+  ]);
+  if (!session || landing)
     return (
       <html
         lang="en"

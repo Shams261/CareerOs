@@ -13,7 +13,16 @@ import {
   resolveSession,
   revokeOtherSessions,
   revokeSession,
+  sessionIdle,
 } from '../src/server/session';
+
+describe('six hours without use (WI-175)', () => {
+  it('is idle only past six hours since the last visit', () => {
+    const seen = new Date('2026-12-13T08:00:00Z');
+    expect(sessionIdle(seen, new Date('2026-12-13T14:00:00Z'))).toBe(false);
+    expect(sessionIdle(seen, new Date('2026-12-13T14:00:01Z'))).toBe(true);
+  });
+});
 
 describe('device names for the Sessions list (WI-057)', () => {
   it('says the browser and the platform, nothing more', () => {
@@ -81,6 +90,40 @@ describe.skipIf(!url)('Sessions in Settings (WI-057)', () => {
     });
     expect(row.revokedAt).toBeNull();
     void theirs;
+  });
+
+  it('signs out after six hours without use, and every visit keeps it (WI-175)', async () => {
+    const t0 = new Date('2026-10-28T08:00:00Z');
+    const token = await createSession(owner, 'Idle', t0);
+    // Five hours and fifty minutes later it still opens, and the visit counts.
+    const t1 = new Date(+t0 + 350 * 60_000);
+    expect(await resolveSession(token, t1)).not.toBeNull();
+    // Five hours after that visit, eleven after sign-in: still in.
+    const t2 = new Date(+t1 + 5 * 3_600_000);
+    expect(await resolveSession(token, t2)).not.toBeNull();
+    // Six hours and a minute away: signed out, and no longer listed as live.
+    const t3 = new Date(+t2 + 6 * 3_600_000 + 60_000);
+    expect(await resolveSession(token, t3)).toBeNull();
+    const live = await activeSessions(owner, null, t3);
+    expect(live.map((s) => s.userAgent)).not.toContain('Idle');
+  });
+
+  it('ends at 30 days however often it is used (WI-175)', async () => {
+    const t0 = new Date('2026-10-28T08:00:00Z');
+    const token = await createSession(owner, 'Steady', t0);
+    const row = await prisma.session.findFirstOrThrow({
+      where: { userAgent: 'Steady' },
+    });
+    // Used an hour before its 30 days are up: in, until the 30 days end.
+    const late = new Date(+t0 + 30 * 86_400_000 - 3_600_000);
+    await prisma.session.update({
+      where: { id: row.id },
+      data: { lastSeenAt: late },
+    });
+    expect(await resolveSession(token, late)).not.toBeNull();
+    expect(
+      await resolveSession(token, new Date(+t0 + 30 * 86_400_000 + 60_000)),
+    ).toBeNull();
   });
 
   it('keeps a resolved session for a minute, and a sign-out ends it at once (WI-061)', async () => {

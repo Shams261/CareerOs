@@ -10,7 +10,20 @@ import { AuthError } from '@/features/auth/oidc';
 /** Server-side owner sessions (ADR-012). The cookie holds a random token; the DB holds its hash. */
 export const SESSION_COOKIE = 'careeros_session';
 export const SESSION_DAYS = 30;
-const TOUCH_MS = 3600000;
+/**
+ * Signed out after six hours without use (WI-175, the owner's choice of 2026-12-13): a session
+ * not seen for this long is refused, whatever its 30-day expiry. Every request counts as use,
+ * the page's own refresh and presence beat too, so a tab left open and visible on an awake
+ * screen stays in; a hidden tab, a locked or sleeping screen, sends nothing. `lastSeenAt` is
+ * written at most every ten minutes, so the sign-out can come up to ten minutes early, never
+ * late.
+ */
+const SESSION_IDLE_HOURS = 6;
+const IDLE_MS = SESSION_IDLE_HOURS * 3600000;
+const TOUCH_MS = 10 * 60000;
+/** The idle rule, alone (pure). */
+export const sessionIdle = (lastSeenAt: Date, now: Date) =>
+  +now - +lastSeenAt > IDLE_MS;
 
 /**
  * The owner's User row for a verified sign-in. A fresh database gets it on first sign-in. If other
@@ -70,7 +83,10 @@ onForget(forgetSessions);
 const loadSession = (tokenHash: string) =>
   db().session.findUnique({ where: { tokenHash }, include: { user: true } });
 
-/** Valid only if unexpired, unrevoked, and still the configured owner (allowlist re-checked). */
+/**
+ * Valid only if unexpired, used in the last six hours, unrevoked, and still the configured owner
+ * (allowlist re-checked).
+ */
 export async function resolveSession(
   token: string | undefined,
   now = new Date(),
@@ -99,6 +115,7 @@ export async function resolveSession(
     !session ||
     session.revokedAt ||
     session.expiresAt <= now ||
+    sessionIdle(session.lastSeenAt, now) ||
     session.user.email.toLowerCase() !== env().OWNER_EMAIL.toLowerCase()
   )
     return null;
@@ -137,7 +154,13 @@ export async function activeSessions(
   now = new Date(),
 ) {
   const rows = await db().session.findMany({
-    where: { userId, revokedAt: null, expiresAt: { gt: now } },
+    where: {
+      userId,
+      revokedAt: null,
+      expiresAt: { gt: now },
+      // Live means used in the last six hours too (WI-175).
+      lastSeenAt: { gte: new Date(+now - IDLE_MS) },
+    },
     orderBy: { lastSeenAt: 'desc' },
     select: { id: true, userAgent: true, createdAt: true, lastSeenAt: true },
   });

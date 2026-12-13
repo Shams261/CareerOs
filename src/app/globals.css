@@ -652,3 +652,43 @@
     animation: trail-found 1.8s ease-out both;
   }
 }
+/* A firefly over the night valley drifts and glows (WI-175). */
+@keyframes landing-firefly {
+  from {
+    transform: translate(0, 0);
+    opacity: 0.35;
+  }
+  to {
+    transform: translate(14px, -18px);
+    opacity: 1;
+  }
+}
+@layer base {
+  /* The landing hero grows (WI-175): while it waits to play, what will grow is not there yet;
+     the script animates each part from here. With reduced motion it never waits. */
+  @media (prefers-reduced-motion: no-preference) {
+    [data-grow='wait'] [data-g='letter'] {
+      transform: scaleY(0);
+    }
+    [data-grow='wait'] :is([data-g='bud'], [data-g='leaf'], [data-g='flower']) {
+      transform: scale(0);
+    }
+    [data-grow='wait'] [data-g='vine'] {
+      stroke-dashoffset: 908.2;
+    }
+  }
+  /* A letter is pressed only once the picture rests. */
+  [data-grow='wait'] [data-g='hit'] {
+    pointer-events: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-grow='done'] [data-g='hit'] {
+      cursor: pointer;
+    }
+  }
+  /* A bud until it ripens. */
+  [data-grow='wait'] [data-g='bud']:not([data-ripe]) {
+    fill: url(#gr-bud);
+    stroke: #116761;
+  }
+}

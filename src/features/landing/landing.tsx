@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Check, Undo2 } from 'lucide-react';
 import { CARD_TITLE, EYEBROW } from '@/components/ui/classes';
 import { cn } from '@/lib/utils';
@@ -10,21 +10,26 @@ import {
   ExpressStation,
   ExpressTrain,
 } from '@/features/week/express-scene';
+import { GrowHero } from './grow-hero';
+import { DotDays } from './dot-days';
+import { NightTree } from './night-tree';
 import { ExpressView, type ExpressStop } from '@/features/week/express-view';
 import { SprintBubbles } from '@/features/sprint/bubbles';
 import type { Bubble } from '@/features/sprint/domain';
-import Link from 'next/link';
 
 /*
  * The landing page (WI-172; redrawn in WI-173 on the owner's word of 2026-12-13: "as a designer,
  * check it as a user, make it amazing"). What Silsila is, for anyone who opens usesilsila.me
  * signed out:
- * - the name in dotted letters between two posies (after the Garden Planner's header);
+ * - since WI-175, the hero is the name growing: a seed, a vine, each dotted letter rising from it
+ *   as the can waters it, buds that become fruit, under the visitor's own sky (`GrowHero`);
  * - the promise, centred;
- * - the product itself as the hero: the Weekly Express, live and whole, with a made-up week
- *   (press a day and the train runs there), as the best pages lead with a working demo;
- * - three steps, then what keeps you going as a bento of tiles, sprints, privacy;
- * - one way in: Sign in at the top right, quiet (the owner's choice of 2026-12-13).
+ * - See your week: the Weekly Express, live and whole, with a made-up week (press a day and the
+ *   train runs there), moved under the hero in WI-175;
+ * - three steps, then what keeps you going as a bento of tiles (the streak's tile fills its dotted
+ *   name day by day, `DotDays`), sprints, privacy;
+ * - the footer: the same valley at night, the tree the seed became (`NightTree`);
+ * - one way in: Sign in at the top right, quiet; Open Silsila for the owner signed in (WI-175).
  * Every example is made up; nothing is read from a database. Sign-in stays the owner's alone.
  */
 
@@ -143,110 +148,6 @@ function Tile({
   );
 }
 
-function Lettering() {
-  const word = (props: { fill: string; opacity?: number }) => (
-    <text
-      x="248"
-      y="112"
-      textAnchor="middle"
-      fontSize="124"
-      fontWeight="600"
-      transform="skewX(-10)"
-      style={{ fontFamily: 'var(--font-display), Georgia, serif' }}
-      {...props}
-    >
-      Silsila
-    </text>
-  );
-  return (
-    <svg
-      // Fitted to the leaned word, so the posies sit close to it.
-      viewBox="52 0 372 150"
-      role="img"
-      aria-label="Silsila"
-      className="mx-2 block h-auto w-[min(340px,44vw)] phone:mx-0 phone:w-[min(200px,50vw)]"
-    >
-      <defs>
-        <pattern
-          id="lt-dots"
-          width="4"
-          height="4"
-          patternUnits="userSpaceOnUse"
-        >
-          <circle cx="2" cy="2" r="1.55" fill="#ffffff" />
-        </pattern>
-        <linearGradient id="lt-ink" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="var(--route)" />
-          <stop offset="1" stopColor="var(--primary)" />
-        </linearGradient>
-        <mask id="lt-mask">{word({ fill: 'url(#lt-dots)' })}</mask>
-      </defs>
-      {word({ fill: 'var(--route-deep)', opacity: 0.16 })}
-      <rect
-        x="52"
-        width="372"
-        height="150"
-        fill="url(#lt-ink)"
-        mask="url(#lt-mask)"
-      />
-    </svg>
-  );
-}
-
-function Posy({ flip = false }: { flip?: boolean }) {
-  // [x, y, scale, colour]: a loose bunch, tallest by the name (the svg's right edge).
-  const blooms: [number, number, number, string][] = [
-    [150, 92, 1.5, '#ff6843'],
-    [132, 104, 1.35, '#ffad27'],
-    [160, 116, 1.2, '#fffdee'],
-    [112, 98, 1.25, '#fffdee'],
-    [96, 112, 1.4, '#ff6843'],
-    [140, 126, 1.05, '#ffe25e'],
-    [78, 104, 1.1, '#ffad27'],
-    [120, 128, 1.15, '#ff6843'],
-    [60, 118, 1.2, '#fffdee'],
-    [44, 108, 0.95, '#ffe25e'],
-    [84, 128, 0.9, '#fffdee'],
-    [30, 124, 0.85, '#ffad27'],
-  ];
-  return (
-    <svg
-      viewBox="0 0 170 130"
-      aria-hidden="true"
-      className={cn(
-        'block h-[124px] w-auto shrink-0 phone:h-[min(62px,16vw)]',
-        flip && '-scale-x-100',
-      )}
-    >
-      <use
-        href="#xp-pine"
-        transform="translate(22 130) scale(1.05)"
-        color="var(--x-pine)"
-      />
-      <use
-        href="#xp-pine"
-        transform="translate(58 130) scale(.7)"
-        color="var(--x-leaf)"
-      />
-      <use
-        href="#xp-pine"
-        transform="translate(6 130) scale(.55)"
-        color="var(--x-leaf)"
-      />
-      {blooms.map(([x, y, sc, c], i) => (
-        <g key={i} transform={`translate(${x} ${y})`}>
-          <g
-            className="motion-safe:animate-[express-breeze_2s_ease-in-out_infinite_alternate]"
-            style={{ animationDelay: `-${i * 0.4}s` }}
-          >
-            <use href="#xp-bloom" transform={`scale(${sc})`} color={c} />
-          </g>
-        </g>
-      ))}
-    </svg>
-  );
-}
-
 /** A section's eyebrow and big title, centred. */
 function SectionHead({
   id,
@@ -267,36 +168,26 @@ function SectionHead({
   );
 }
 
-export function Landing() {
+export function Landing({ signedIn = false }: { signedIn?: boolean }) {
   return (
     <div data-ui="landing" className="w-full bg-canvas text-ink">
-      {/* The name between two posies, quiet on the page (the Garden Planner's header). */}
-      <header
-        style={
-          {
-            '--x-pine': '#116761',
-            '--x-leaf': '#339970',
-            '--x-fir': '#064956',
-          } as CSSProperties
-        }
-        className="relative flex items-end justify-center overflow-hidden px-6 pt-10 pb-2 max-[900px]:pt-16 phone:px-2"
-      >
-        <Posy />
-        <Lettering />
-        <Posy flip />
-        {/* The one Sign in (WI-173, the owner's choice after my review of 2026-12-13): top right,
-            where a returning owner looks for it, quiet, since the visitor cannot use it yet. */}
-        <Link
-          href="/login"
-          prefetch={false}
-          className="absolute top-4 right-6 inline-flex min-h-11 items-center rounded-pill border border-border bg-surface/80 px-4 text-row-2 font-semibold text-ink hover:border-outline phone:top-3 phone:right-3"
+      {/* The name grows (WI-175): the hero, under the visitor's own sky. */}
+      <header className="relative">
+        <p className="sr-only">Silsila</p>
+        <GrowHero />
+        {/* The one way in (WI-173): top right, quiet. The owner signed in opens Home (WI-175).
+            Plain links on this page: a full load draws the app's own layout (the landing's
+            has no shell, and a client navigation would keep it). */}
+        <a
+          href={signedIn ? '/today' : '/login'}
+          className="absolute top-4 right-6 inline-flex min-h-11 items-center rounded-pill border border-border bg-surface/85 px-4 text-row-2 font-semibold text-ink hover:border-outline phone:top-3 phone:right-3"
         >
-          Sign in
-        </Link>
+          {signedIn ? 'Open Silsila' : 'Sign in'}
+        </a>
       </header>
 
       <section
-        className={cn(SECTION, 'mt-6 text-center phone:mt-4')}
+        className={cn(SECTION, 'mt-2 text-center')}
         aria-labelledby="landing-title"
       >
         <h1
@@ -318,13 +209,18 @@ export function Landing() {
         </p>
       </section>
 
-      {/* The product itself, live (WI-173): the week as a train, a made-up one. */}
+      {/* The product itself, live (WI-173), under the hero since WI-175: the week as a train. */}
       <section
-        className={cn(SECTION, 'mt-10 phone:mt-8')}
-        aria-label="Try the week"
+        className={cn(SECTION, 'mt-20 phone:mt-14')}
+        aria-labelledby="week-h"
       >
-        <p className="m-0 mb-3 text-center text-row-2 text-ink-2">
-          Your week as a train. <b className="text-ink">Press a day</b> and it
+        <SectionHead
+          id="week-h"
+          eyebrow="See your week"
+          title="Your week as a train"
+        />
+        <p className="m-0 -mt-4 mb-4 text-center text-row-2 text-ink-2">
+          An example week. <b className="text-ink">Press a day</b> and the train
           runs there.
         </p>
         <ExpressView
@@ -435,22 +331,8 @@ export function Landing() {
             title="One streak, one plain rule"
             text="A day counts with 25 minutes recorded, or one goal, problem or lesson done, on all seven days. When a day does not count, a saved point can bridge it the next day, once that day counts."
           >
-            <p className="m-0 flex items-center gap-1.5" aria-hidden="true">
-              {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
-                <span
-                  key={i}
-                  className={cn(
-                    'grid size-8 place-items-center rounded-full border-2 text-[12px] font-bold',
-                    i < 5
-                      ? 'border-route-deep bg-route-deep text-on-brand'
-                      : 'border-border text-meta',
-                  )}
-                >
-                  {d}
-                </span>
-              ))}
-            </p>
-            <p className="m-0 mt-2 text-meta">Day 5 · today counts</p>
+            {/* Every dot is a day (WI-175): the dotted name fills, day by day. */}
+            <DotDays />
           </Tile>
           <Tile
             className="col-span-2 phone:col-span-1"
@@ -519,13 +401,12 @@ export function Landing() {
             title="Your data stays yours"
             text="Export everything as one file whenever you like, or start fresh. Google Calendar sync writes only to a calendar of its own and never touches your others."
           >
-            <Link
+            <a
               href="/privacy"
-              prefetch={false}
               className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4"
             >
               Read the privacy notice
-            </Link>
+            </a>
           </Tile>
         </div>
       </section>
@@ -553,9 +434,9 @@ export function Landing() {
         </div>
       </section>
 
-      {/* From day to night (WI-173, the owner's review: "the footer is not right"): the page
-          opens on the valley by day and ends on it at night, the week done, the train at the
-          GOALS station with every window lit, and the name and what it means in the sky. */}
+      {/* From day to night (WI-173): the page ends on the valley at night with the name and what
+          it means in the sky. Since WI-175 the train is in See your week, and here stands the
+          tree the hero's seed became, with fireflies (the owner's choice A of 2026-12-13). */}
       <footer
         style={expressStyle('night')}
         className="relative mt-20 border-t-2 border-outline bg-[var(--x-sky)] text-[var(--x-title)] phone:mt-14"
@@ -597,14 +478,8 @@ export function Landing() {
               <stop offset="1" stopColor="var(--x-horizon)" />
             </linearGradient>
           </defs>
-          <ExpressBack sky="url(#ft-sky)" />
-          <g transform="translate(1090 353)">
-            <ExpressStation done={6} total={6} />
-          </g>
-          <g transform="translate(940 353)">
-            <ExpressTrain />
-          </g>
-          <ExpressFront />
+          <ExpressBack sky="url(#ft-sky)" viaduct={false} />
+          <NightTree />
         </svg>
         <div className="border-t-2 border-outline bg-[var(--x-fir)]">
           <div
@@ -636,13 +511,12 @@ export function Landing() {
                   {label}
                 </a>
               ))}
-              <Link
+              <a
                 href="/privacy"
-                prefetch={false}
                 className="inline-flex min-h-11 items-center text-[var(--x-title)] underline underline-offset-4"
               >
                 Privacy
-              </Link>
+              </a>
             </nav>
           </div>
         </div>

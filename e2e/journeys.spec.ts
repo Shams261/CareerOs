@@ -370,7 +370,10 @@ test.describe('the landing page, signed out (WI-172)', () => {
     // Who it is for now, under the promise (WI-173).
     await expect(page.getByText('Opening to more people soon')).toBeVisible();
     // One way in, at the top right (WI-173: the owner's review, "two Sign in on one page"), and
-    // the week as a live example in the hero: a station is a choice.
+    // the week as a live example under the hero (WI-175): a station is a choice.
+    await expect(
+      page.getByRole('heading', { name: 'Your week as a train' }),
+    ).toBeVisible();
     await expect(page.getByRole('link', { name: 'Sign in' })).toHaveCount(1);
     const week = page.getByRole('region', { name: 'The Weekly Express' });
     await week.getByRole('radio').first().click();
@@ -388,9 +391,18 @@ test.describe('the landing page, signed out (WI-172)', () => {
   });
 });
 
-test('the owner opening / goes straight to Home (WI-172)', async ({ page }) => {
+test('the owner opening / sees the landing with Open Silsila (WI-175)', async ({
+  page,
+}) => {
   await page.goto('/');
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('link', { name: 'Sign in' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Open Silsila' }).click();
   await expect(page).toHaveURL(/\/today$/);
+  // Home with the app's own shell: the landing's plain layout is not kept (a full load).
+  await expect(
+    page.getByRole('complementary', { name: 'Workspace' }),
+  ).toBeVisible();
 });
 
 test('a roadmap item is added and marked done', async ({ page }) => {
