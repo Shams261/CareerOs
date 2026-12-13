@@ -674,7 +674,7 @@
       transform: scale(0);
     }
     [data-grow='wait'] [data-g='vine'] {
-      stroke-dashoffset: 908.2;
+      stroke-dashoffset: var(--len);
     }
   }
   /* A letter is pressed only once the picture rests. */

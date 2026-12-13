@@ -1,19 +1,21 @@
 'use client';
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import {
+  useEffect,
+  useRef,
+  useSyncExternalStore,
+  type CSSProperties,
+} from 'react';
 import { expressStyle } from '@/features/week/express-palette';
 import { timeOfDay, type TimeOfDay } from '@/features/week/express-domain';
 import {
   GROW_BASE,
   GROW_DOTS,
   GROW_LEAN,
-  GROW_LEAVES,
   GROW_LETTERS,
-  GROW_SEED,
   GROW_SIZE,
-  GROW_TIP,
   GROW_VIEW,
-  GROW_VINE,
-  GROW_VINE_LENGTH,
+  GROW_VINES,
+  type GrowVine,
 } from './grow-geometry';
 
 /*
@@ -99,6 +101,58 @@ function Sky() {
   );
 }
 
+/** A vine with its leaves and the flower at its tip, finished; the script grows it. */
+function Vine({ v }: { v: GrowVine }) {
+  return (
+    <>
+      <path
+        data-g="vine"
+        d={v.d}
+        fill="none"
+        stroke="#339970"
+        strokeWidth="7"
+        strokeDasharray={v.length}
+        style={{ '--len': v.length } as CSSProperties}
+      />
+      {v.leaves.map((l) => (
+        <g
+          key={l.at}
+          transform={`translate(${l.x} ${l.y}) rotate(${l.rotate})`}
+        >
+          <path
+            data-g="leaf"
+            d={LEAF}
+            fill="#5DBB63"
+            stroke="#116761"
+            strokeWidth="2"
+            className="[transform-box:fill-box] [transform-origin:0%_50%]"
+          />
+        </g>
+      ))}
+      <g transform={`translate(${v.tip.x + 8} ${v.tip.y - 8})`}>
+        <g
+          data-g="flower"
+          className="[transform-box:fill-box] [transform-origin:50%_50%]"
+        >
+          {[0, 72, 144, 216, 288].map((a) => (
+            <ellipse
+              key={a}
+              cy="-12"
+              rx="8"
+              ry="12"
+              fill="#fffdf2"
+              stroke="#e5d2a8"
+              strokeWidth="1.5"
+              transform={`rotate(${a})`}
+            />
+          ))}
+          <circle r="7" fill="#F5B731" />
+        </g>
+      </g>
+    </>
+  );
+}
+
 /** The visitor's own hour (the server draws the day); read once, the page is short-lived. */
 const noChange = () => () => {};
 const visitorTime = (): TimeOfDay => timeOfDay(new Date().getHours());
@@ -118,14 +172,17 @@ export function GrowHero() {
     };
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return rest();
     let alive = true;
-    const q = <T extends Element>(sel: string) => [
-      ...root.querySelectorAll<T>(sel),
+    // The vine the screen shows (WI-176): a phone has its own, shorter one.
+    const which = matchMedia('(max-width: 700px)').matches ? 'phone' : 'wide';
+    const V = GROW_VINES[which];
+    const set = root.querySelector<SVGGElement>(`[data-set=${which}]`)!;
+    const letters = [
+      ...root.querySelectorAll<SVGTextElement>('[data-g=letter]'),
     ];
-    const letters = q<SVGTextElement>('[data-g=letter]');
-    const buds = q<SVGCircleElement>('[data-g=bud]');
-    const leaves = q<SVGPathElement>('[data-g=leaf]');
-    const vine = root.querySelector<SVGPathElement>('[data-g=vine]')!;
-    const flower = root.querySelector<SVGGElement>('[data-g=flower]')!;
+    const buds = [...root.querySelectorAll<SVGCircleElement>('[data-g=bud]')];
+    const leaves = [...set.querySelectorAll<SVGPathElement>('[data-g=leaf]')];
+    const vine = set.querySelector<SVGPathElement>('[data-g=vine]')!;
+    const flower = set.querySelector<SVGGElement>('[data-g=flower]')!;
     const can = root.querySelector<SVGGElement>('[data-g=can]')!;
     const fx = root.querySelector<SVGGElement>('[data-g=fx]')!;
     const open = new Set<number>();
@@ -178,8 +235,8 @@ export function GrowHero() {
           if (!alive) return resolve();
           const k = Math.min(1, (now - t0) / ms);
           shown = from + (to - from) * (1 - (1 - k) ** 2);
-          vine.style.strokeDashoffset = String(GROW_VINE_LENGTH - shown);
-          GROW_LEAVES.forEach((leaf, i) => {
+          vine.style.strokeDashoffset = String(V.length - shown);
+          V.leaves.forEach((leaf, i) => {
             if (!open.has(i) && shown >= leaf.at) {
               open.add(i);
               void go(
@@ -205,8 +262,8 @@ export function GrowHero() {
         if (!alive) return;
         // A seed falls, the can comes, the first water.
         const seed = document.createElementNS(NS, 'ellipse');
-        seed.setAttribute('cx', String(GROW_SEED.x));
-        seed.setAttribute('cy', String(GROW_SEED.y));
+        seed.setAttribute('cx', String(V.seed.x));
+        seed.setAttribute('cy', String(V.seed.y));
         seed.setAttribute('rx', '7');
         seed.setAttribute('ry', '10');
         seed.setAttribute('fill', '#7A4A2E');
@@ -222,22 +279,22 @@ export function GrowHero() {
         void go(
           can,
           [
-            { opacity: 0, transform: canAt(GROW_SEED.x + 160) },
-            { opacity: 1, transform: canAt(GROW_SEED.x + 6) },
+            { opacity: 0, transform: canAt(V.seed.x + 160) },
+            { opacity: 1, transform: canAt(V.seed.x + 6) },
           ],
           { duration: 520 },
         );
         await sleep(540);
         if (!alive) return;
-        await pour(GROW_SEED.x + 6, GROW_SEED.y + 4);
+        await pour(V.seed.x + 6, V.seed.y + 4);
         void go(seed, [{ opacity: 1 }, { opacity: 0 }], { duration: 260 }).then(
           () => seed.remove(),
         );
-        let x = GROW_SEED.x + 6;
+        let x = V.seed.x + 6;
         // A day for each letter: the vine reaches it, the can waters it, it rises.
         for (const [i, l] of GROW_LETTERS.entries()) {
           if (!alive) return;
-          void vineTo(l.at, 420);
+          void vineTo(V.at[i], 420);
           await go(
             can,
             [{ transform: canAt(x) }, { transform: canAt(l.mid) }],
@@ -246,7 +303,7 @@ export function GrowHero() {
             },
           );
           x = l.mid;
-          await pour(l.mid, l.foot);
+          await pour(l.mid, V.foot[i]);
           void go(
             letters[i],
             [
@@ -279,7 +336,7 @@ export function GrowHero() {
           ],
           { duration: 500 },
         );
-        await vineTo(GROW_VINE_LENGTH, 600);
+        await vineTo(V.length, 600);
         await go(
           flower,
           [
@@ -381,13 +438,13 @@ export function GrowHero() {
       <svg
         ref={svg}
         viewBox={`0 0 ${GROW_VIEW.w} ${GROW_VIEW.h}`}
-        // A phone sees the middle 900, the vine whole.
+        // A phone sees the middle 660, its own vine whole and the word twice as large (WI-176).
         preserveAspectRatio="xMidYMid slice"
         data-grow="wait"
         aria-hidden="true"
         strokeLinecap="round"
         strokeLinejoin="round"
-        className="mx-auto block aspect-[1200/400] h-auto w-full max-w-[1280px] phone:aspect-[900/400]"
+        className="mx-auto block aspect-[1200/400] h-auto w-full max-w-[1280px] phone:aspect-[660/400]"
       >
         <defs>
           <pattern
@@ -435,48 +492,12 @@ export function GrowHero() {
           </radialGradient>
         </defs>
         <Sky />
-        <path
-          data-g="vine"
-          d={GROW_VINE}
-          fill="none"
-          stroke="#339970"
-          strokeWidth="7"
-          strokeDasharray={GROW_VINE_LENGTH}
-        />
-        {GROW_LEAVES.map((l) => (
-          <g
-            key={l.at}
-            transform={`translate(${l.x} ${l.y}) rotate(${l.rotate})`}
-          >
-            <path
-              data-g="leaf"
-              d={LEAF}
-              fill="#5DBB63"
-              stroke="#116761"
-              strokeWidth="2"
-              className="[transform-box:fill-box] [transform-origin:0%_50%]"
-            />
-          </g>
-        ))}
-        <g transform={`translate(${GROW_TIP.x + 8} ${GROW_TIP.y - 8})`}>
-          <g
-            data-g="flower"
-            className="[transform-box:fill-box] [transform-origin:50%_50%]"
-          >
-            {[0, 72, 144, 216, 288].map((a) => (
-              <ellipse
-                key={a}
-                cy="-12"
-                rx="8"
-                ry="12"
-                fill="#fffdf2"
-                stroke="#e5d2a8"
-                strokeWidth="1.5"
-                transform={`rotate(${a})`}
-              />
-            ))}
-            <circle r="7" fill="#F5B731" />
-          </g>
+        {/* The vine, the leaves and the flower: a wide screen's and a phone's (WI-176). */}
+        <g data-set="wide" className="phone:hidden">
+          <Vine v={GROW_VINES.wide} />
+        </g>
+        <g data-set="phone" className="hidden phone:inline">
+          <Vine v={GROW_VINES.phone} />
         </g>
         <g transform={LEAN}>
           <g mask="url(#gr-mask)" fill="url(#gr-ink)">
