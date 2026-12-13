@@ -16,6 +16,7 @@ import { reminderKey } from '@/features/notifications/domain';
 import { followUpState, interviewWindow } from '@/features/jobs/domain';
 import { DEFAULT_NUDGES } from '@/features/nudges/domain';
 import { cacheLine } from '@/features/ai/domain';
+import { startFreshView } from '@/features/sprint/page-data';
 import { ownReminders } from '@/features/notifications/own-reminder';
 import { ownReminderWords } from '@/features/notifications/own-reminder-domain';
 
@@ -167,6 +168,7 @@ export async function settingsPage(
     cacheUse,
     quiet,
     todays,
+    startFresh,
   ] = await Promise.all([
     // Revision's two rows and Jobs' two (WI-153); the retired kinds are not shown.
     db().notificationPreference.findMany({ where: { userId: user.id } }),
@@ -208,6 +210,8 @@ export async function settingsPage(
       },
       select: { plannedStart: true },
     }),
+    // WI-169: Start fresh's panel (the stretch now) and the sprint's length.
+    startFreshView(user, now),
   ]);
   const today = dayKey(now, user.timezone);
   const revision = prefs.find((p) => p.type === 'TECHNICAL_REVIEW');
@@ -221,6 +225,7 @@ export async function settingsPage(
     flash,
     today,
     rumiCache: cacheLine(cacheUse),
+    startFresh,
     quiet: {
       start: quiet?.quietStart ?? DEFAULT_NUDGES.quietStart,
       end: quiet?.quietEnd ?? DEFAULT_NUDGES.quietEnd,

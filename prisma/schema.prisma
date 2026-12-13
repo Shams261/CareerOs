@@ -201,6 +201,17 @@ model User {
   /// WI-162 (ADR-042): "Ask before changing anything". On, every change Rumi would make at once
   /// is shown as a card and waits for the owner's press.
   rumiAsksFirst      Boolean                  @default(false)
+  /// WI-169 (ADR-044): the day the current sprint began, the owner's last Start fresh. Null: the
+  /// sprint runs from the first record.
+  sprintStartedOn    DateTime?                @db.Date
+  /// WI-169: the sprint's length in days, chosen by the owner (7, 14 or 30). Null: no length;
+  /// the sprint lasts until the next Start fresh.
+  sprintDays         Int?
+  /// WI-169: the request id of the last Start fresh press, so a second delivery of it does nothing.
+  freshRequestId     String?
+  /// WI-169: the day of the last Start fresh. A stretch never begins before it, so two kept
+  /// sprints never overlap, even when work is logged for a day before it.
+  freshOn            DateTime?                @db.Date
   createdAt          DateTime                 @default(now()) @db.Timestamptz(3)
   updatedAt          DateTime                 @updatedAt @db.Timestamptz(3)
   goals              Goal[]                   @relation("GoalOwner")
@@ -235,6 +246,31 @@ model User {
   noticedAnswers     NoticedAnswer[]
   streakRepairs      StreakRepair[]
   patternCompletions PatternCompletion[]
+  sprints            Sprint[]
+}
+
+/// WI-169 (ADR-044): a stretch the owner kept at Start fresh: the summary of its records and the
+/// export of that day, both frozen. Its records are gone, so nothing here is ever recomputed.
+model Sprint {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  note      String?
+  /// The first and last day of the stretch, the owner's calendar labels.
+  startedOn DateTime @db.Date
+  endedOn   DateTime @db.Date
+  days      Int
+  /// The summary shown on its page and in the report (`SprintReport` in `sprint/domain.ts`).
+  report    Json
+  /// The owner's export (`exportOwnerData`) as it was when the stretch was kept.
+  data      Json
+  /// The Start fresh press that kept it: a second delivery of the same press keeps nothing more.
+  requestId String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([userId, requestId])
+  @@index([userId, endedOn])
 }
 
 /// WI-150 (ADR-035): one day without counted work that the owner bridged with a saved point and
@@ -868,6 +904,9 @@ model CalendarConnection {
   lastIncrementalSyncAt DateTime?                @db.Timestamptz(3)
   lastSyncError         String?
   lastSyncSummary       Json?
+  /// WI-169: Silsila events to delete, left by Start fresh; each sync pass deletes them and keeps
+  /// only the ones that failed, so a missed delete is tried again instead of staying forever.
+  pendingEventDeletes   String[]                 @default([])
   connectedAt           DateTime?                @db.Timestamptz(3)
   disconnectedAt        DateTime?                @db.Timestamptz(3)
   createdAt             DateTime                 @default(now()) @db.Timestamptz(3)

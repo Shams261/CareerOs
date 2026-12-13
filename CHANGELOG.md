@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Nothing yet.
+- WI-169 (Start fresh and sprints, 2026-12-12, migration `20261213000000_sprints`): **Start fresh** in Settings → Data clears what you did and gives you a new start today. It shows what this stretch held ("12 Nov – 12 Dec · 31 days · 14 of 22 goals · 19 days counted · best streak 9 · 26 h recorded"), asks whether to **save it as a sprint** (a name and a note of what you learnt) or start fresh without saving, and asks you to type RESET. Your goals, plans, recorded time, streak, Practice attempts, Jobs and Rumi chats go; roadmaps, Practice problems and routines stay, back at zero; your settings, Rumi's memory, Google Calendar and sign-in stay. A **saved sprint** is in Progress → Sprints with its report, which you can download as a page or as its data, or delete. **Sprint length** in Settings (7, 14 or 30 days, or none): Home shows "Day 3 of 7", and when the days are done it asks Save and start fresh or Keep going. A saved sprint's page shows its numbers as soft, floating bubbles, each in its own colour, the best ones larger.
 
 ## 4.0.0 — Version 2: one shape for any person (WI-147 to WI-168, 2026-12-02 to 2026-12-12)
 

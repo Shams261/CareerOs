@@ -79,6 +79,17 @@
   --today-row-tint: #edf3ef;
   --practice-tile-bg: #eee6f7;
   --practice-tile-fg: #5b3e8e;
+  /* WI-169: a kept sprint's bubbles, one hue per fact; the fill is this hue mixed into the
+   * surface, so it is soft in both themes. */
+  --bubble-goals: #e4875f;
+  --bubble-days: #4fae7b;
+  --bubble-streak: #d9a91f;
+  --bubble-time: #4c97cf;
+  --bubble-problems: #8a6fd1;
+  --bubble-lessons: #d46a8e;
+  --bubble-items: #3aa7a0;
+  --bubble-apps: #c08a45;
+  --bubble-rounds: #5f74cf;
   color-scheme: light;
 }
 .dark {
@@ -118,5 +129,14 @@
   --today-row-tint: #1b2e29;
   --practice-tile-bg: #2b2338;
   --practice-tile-fg: #b9a3dc;
+  --bubble-goals: #ef9f7d;
+  --bubble-days: #72c597;
+  --bubble-streak: #e8c14e;
+  --bubble-time: #73b2e0;
+  --bubble-problems: #a993e2;
+  --bubble-lessons: #e38ba9;
+  --bubble-items: #5fc2bb;
+  --bubble-apps: #d6a66a;
+  --bubble-rounds: #8396e0;
   color-scheme: dark;
 }

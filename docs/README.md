@@ -52,7 +52,6 @@ Silsila (formerly CareerOS) is a single-owner personal execution system, live at
 Each work item ends with `docs/WI-NNN-HANDOFF.md`: what changed, the gate results and the owner's steps. `docs/` keeps the last ten and WI-012's.
 
 - [WI-012](WI-012-HANDOFF.md): the Roadmap is the tracker (kept because the published curriculum links to it).
-- [WI-159](WI-159-HANDOFF.md): the Roadmap redesign.
 - [WI-160](WI-160-HANDOFF.md): the Jobs bugs.
 - [WI-161](WI-161-HANDOFF.md): the Jobs redesign.
 - [WI-162](WI-162-HANDOFF.md): Rumi acts, in three merges.
@@ -62,6 +61,7 @@ Each work item ends with `docs/WI-NNN-HANDOFF.md`: what changed, the gate result
 - [WI-166](WI-166-HANDOFF.md): the final audit's fixes.
 - [WI-167](WI-167-HANDOFF.md): the rest of the final audit.
 - [WI-168](WI-168-HANDOFF.md): the final audit's last items.
+- [WI-169](WI-169-HANDOFF.md): Start fresh and sprints.
 
 Older handoffs are under the archive tag (up to WI-119) or in git history (from WI-120); [HISTORY](HISTORY.md) says how to read them.
 

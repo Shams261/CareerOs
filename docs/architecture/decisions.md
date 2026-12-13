@@ -1015,3 +1015,22 @@ Persona, banned words, the never-read fields, the write classes and the model ar
 - No migration. The page is 2.9 screens at 1280x800 where it was 5.1, with every reminder above the fold.
 - `settingsSummary`, `reminderContext`, the index, the head and the setup card's section are deleted with their tests' cases; `setup/` stays for its own tests until WI-163. "Restore default curriculum" has no button (`restoreCurriculumAction` is kept, listed in `knip.json`); Roadmap and Practice add the ready roadmaps since WI-159.
 - A device list with per-device removal, a reminder language, delete-my-data and a privacy link were asked for by the review and are not built.
+
+---
+
+## ADR-044 — Start fresh and sprints: a stretch kept as a frozen summary, never as live records
+
+**Status:** Accepted (2026-12-12, the owner's decisions for WI-169). Amends ADR-035 (the streak is counted from the records, so Start fresh begins it again) and ADR-036 (a new workspace and a fresh one look the same).
+
+**Context.** The owner wants to start again on a given day: after seven or thirty days of use, clear what happened and plan anew, and choose whether the stretch is kept. Nothing in the app did this; the SQL scripts (`reset-owner-data.sql`, `fresh-start.sql`) are owner-run from a workstation and clear more than the owner asked for (roadmaps, routines).
+
+**Decision.**
+
+- **A sprint is the stretch between two Start fresh presses.** It needs no setup. The owner may give it a length (7, 14 or 30 days, `User.sprintDays`), counted from its first day (`User.sprintStartedOn`). With a length, Home shows "Day 3 of 7". Once it runs out, one card offers Save and start fresh or Keep going (Keep going removes the length).
+- **Start fresh is in Settings → Data, in three steps:** what the stretch held, keep it or not (with a name, a note and the next sprint's length), then the word RESET, which the server checks again.
+- **What goes:** the stretch's activity (plans and goals with their times, sessions, check-ins, week goals and their units, weekly reviews, the streak's bridges, Practice attempts and pattern marks, learning activity, notes, notifications, Targets, Jobs with their rounds and prep, Rumi's conversations). **What stays at zero:** roadmaps and their items, Practice's problems, learning topics. **What stays:** the owner, settings and switches, routines, Rumi's memory, push devices, the calendar connection, sign-in and the kept sprints. Today is planned again from the routines, its passed times left out. The Google events of the deleted goals are queued on the connection in the same transaction (`pendingEventDeletes`), and every sync pass deletes them and keeps those that failed (sync only counts an orphan; it never deletes one on its own). A stretch never begins before the last Start fresh (`User.freshOn`).
+- **A kept sprint is frozen:** `Sprint.report` (the summary: goals, days counted, best streak, time by kind, problems, lessons and items, applications and rounds, the goals done, the Targets) and `Sprint.data` (the owner's export of that moment). Its page is `/sprints/[id]`, outside Progress's folder so a missing one answers 404; it downloads as one HTML report and as that export. The owner may delete it.
+- **One transaction under the owner lock**, with the press's request id: a second delivery keeps nothing twice.
+- **Backups** are not touched: the encrypted copies expire after 35 days, as the dialog says.
+
+**Consequences.** One migration (`20261213000000_sprints`, additive). The export lists the kept sprints (their summaries, not their nested exports). The SQL scripts delete sprints and bridges too. A stretch's records can be read again only from a kept sprint's export.

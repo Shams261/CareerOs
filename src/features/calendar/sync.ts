@@ -200,6 +200,7 @@ async function syncCalendarInner(
           error instanceof Error ? error.name : 'Error',
         );
       });
+    await drainDeletes(ctx);
     let token: string;
     if (full) token = await fullSync(ctx);
     else {
@@ -289,6 +290,31 @@ async function pull(ctx: Ctx, syncToken: string | null) {
   } while (pageToken);
   if (!next) throw new CalendarError('unexpected');
   return next;
+}
+
+/** At most this many leftover events are deleted in one pass; the rest wait for the next. */
+const DELETES_PER_PASS = 100;
+/**
+ * WI-169: the events Start fresh left to delete (their goals are gone, and a pass only counts
+ * such an orphan). Each is deleted from Silsila's own calendar; the ones that failed stay on
+ * the list for the next pass. Additions made meanwhile are kept: only the deleted ids leave it.
+ */
+async function drainDeletes(ctx: Ctx) {
+  const ids = ctx.conn.pendingEventDeletes.slice(0, DELETES_PER_PASS);
+  if (!ids.length) return;
+  const done: string[] = [];
+  for (const id of ids) {
+    try {
+      await ctx.api.deleteEvent(ctx.calendarId, id);
+      done.push(id);
+      ctx.summary.deletes++;
+    } catch (error) {
+      if (codeOf(error) === 'reauth_required') throw error;
+    }
+  }
+  if (done.length)
+    await db()
+      .$executeRaw`UPDATE "CalendarConnection" SET "pendingEventDeletes" = ARRAY(SELECT unnest("pendingEventDeletes") EXCEPT SELECT unnest(${done}::text[])) WHERE id = ${ctx.conn.id}`;
 }
 
 const findBlock = (userId: string, id: string) =>

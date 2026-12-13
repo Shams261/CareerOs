@@ -1,4 +1,5 @@
 import 'server-only';
+import type { Prisma } from '@/generated/prisma/client';
 import { db } from './db';
 
 const EXPORT_VERSION = 1;
@@ -7,7 +8,12 @@ const EXPORT_VERSION = 1;
  * Google tokens, sync tokens, watch-channel secrets, push subscription keys, sessions, the
  * maintenance ledger, or calendar sync internals. Backups remain the recovery mechanism.
  */
-export async function exportOwnerData(userId: string, now = new Date()) {
+export async function exportOwnerData(
+  userId: string,
+  now = new Date(),
+  // WI-169: Start fresh keeps a sprint's export from inside the owner lock's transaction.
+  client: Prisma.TransactionClient = db(),
+) {
   const own = { where: { userId } };
   const blockOmit = {
     calendarEtag: true,
@@ -51,8 +57,9 @@ export async function exportOwnerData(userId: string, now = new Date()) {
     prepDocs,
     noticedAnswers,
     streakBridges,
+    sprints,
   ] = await Promise.all([
-    db().user.findUniqueOrThrow({
+    client.user.findUniqueOrThrow({
       where: { id: userId },
       select: {
         id: true,
@@ -75,41 +82,44 @@ export async function exportOwnerData(userId: string, now = new Date()) {
         currentDsaTopicId: true,
         // WI-168: the phase of the pattern in study (null: where it is worked).
         currentDsaPhase: true,
+        // WI-169: the sprint in progress (its first day and its length, when one was chosen).
+        sprintStartedOn: true,
+        sprintDays: true,
       },
     }),
-    db().goal.findMany(own),
-    db().routineBlock.findMany(own),
-    db().dailyPlan.findMany({
+    client.goal.findMany(own),
+    client.routineBlock.findMany(own),
+    client.dailyPlan.findMany({
       ...own,
       include: { blocks: { omit: blockOmit } },
       orderBy: { date: 'asc' },
     }),
-    db().actualSession.findMany(own),
-    db().dailyCheckIn.findMany(own),
-    db().dsaProblem.findMany({
+    client.actualSession.findMany(own),
+    client.dailyCheckIn.findMany(own),
+    client.dsaProblem.findMany({
       ...own,
       include: { topic: { select: { name: true } } },
     }),
-    db().dsaAttempt.findMany(own),
+    client.dsaAttempt.findMany(own),
     // WI-155: the patterns the owner marked complete.
-    db().patternCompletion.findMany(own),
-    db().learningSubject.findMany(own),
-    db().learningTopic.findMany(own),
-    db().learningActivity.findMany(own),
-    db().resource.findMany(own),
-    db().jobApplication.findMany(own),
-    db().interviewRound.findMany(own),
-    db().interviewPrepItem.findMany(own),
-    db().jobActivity.findMany(own),
-    db().weeklyReview.findMany(own),
+    client.patternCompletion.findMany(own),
+    client.learningSubject.findMany(own),
+    client.learningTopic.findMany(own),
+    client.learningActivity.findMany(own),
+    client.resource.findMany(own),
+    client.jobApplication.findMany(own),
+    client.interviewRound.findMany(own),
+    client.interviewPrepItem.findMany(own),
+    client.jobActivity.findMany(own),
+    client.weeklyReview.findMany(own),
     // WI-152: every week's goals (what a review called priorities) with their logged units.
-    db().weekGoal.findMany({
+    client.weekGoal.findMany({
       ...own,
       orderBy: [{ weekStart: 'asc' }, { ordering: 'asc' }],
       include: { entries: { orderBy: { createdAt: 'asc' } } },
     }),
-    db().notificationPreference.findMany(own),
-    db().notificationLog.findMany({
+    client.notificationPreference.findMany(own),
+    client.notificationLog.findMany({
       ...own,
       select: {
         type: true,
@@ -124,7 +134,7 @@ export async function exportOwnerData(userId: string, now = new Date()) {
         createdAt: true,
       },
     }),
-    db().calendarConnection.findUnique({
+    client.calendarConnection.findUnique({
       where: { userId },
       select: {
         status: true,
@@ -134,28 +144,44 @@ export async function exportOwnerData(userId: string, now = new Date()) {
         lastSuccessfulSyncAt: true,
       },
     }),
-    db().roadmap.findMany({ ...own, include: { items: true } }),
-    db().quickNote.findMany(own),
-    db().studyNudgeSetting.findUnique({ where: { userId } }),
-    db().revisionCard.findMany(own),
-    db().aiSetting.findUnique({ where: { userId } }),
+    client.roadmap.findMany({ ...own, include: { items: true } }),
+    client.quickNote.findMany(own),
+    client.studyNudgeSetting.findUnique({ where: { userId } }),
+    client.revisionCard.findMany(own),
+    client.aiSetting.findUnique({ where: { userId } }),
     // The ledger holds no prompt or answer: model, endpoint, tokens, cost and time only.
-    db().aiUsage.findMany(own),
+    client.aiUsage.findMany(own),
     // Ask Rumi (WI-040): the owner's conversations and "Rumi knows" lines.
-    db().agentConversation.findMany({
+    client.agentConversation.findMany({
       ...own,
       include: { messages: { orderBy: { createdAt: 'asc' } } },
       orderBy: { createdAt: 'asc' },
     }),
-    db().agentMemory.findMany(own),
+    client.agentMemory.findMany(own),
     // WI-138: Rumi's settings (notes on or off, line language, voice consent and language).
-    db().agentSetting.findUnique({ where: { userId } }),
+    client.agentSetting.findUnique({ where: { userId } }),
     // WI-042: prep docs with their cited sources.
-    db().interviewPrepDoc.findMany({ ...own, orderBy: { createdAt: 'asc' } }),
+    client.interviewPrepDoc.findMany({ ...own, orderBy: { createdAt: 'asc' } }),
     // WI-043: answers to "Rumi noticed" cards (kind, acted or dismissed).
-    db().noticedAnswer.findMany(own),
+    client.noticedAnswer.findMany(own),
     // WI-164: the streak's bridges (the only stored part of the streak, ADR-035).
-    db().streakRepair.findMany({ ...own, orderBy: { day: 'asc' } }),
+    client.streakRepair.findMany({ ...own, orderBy: { day: 'asc' } }),
+    // WI-169: the sprints kept at Start fresh, their summaries only. Each one's own export is
+    // downloaded from its page; nesting it here would copy old exports into every new one.
+    client.sprint.findMany({
+      ...own,
+      orderBy: { endedOn: 'asc' },
+      select: {
+        id: true,
+        name: true,
+        note: true,
+        startedOn: true,
+        endedOn: true,
+        days: true,
+        report: true,
+        createdAt: true,
+      },
+    }),
   ]);
   return {
     format: 'careeros-export',
@@ -191,6 +217,7 @@ export async function exportOwnerData(userId: string, now = new Date()) {
     weeklyReviews: reviews,
     weekGoals,
     streakBridges,
+    sprints,
     notificationPreferences: preferences,
     studyNudges,
     revisionCards,

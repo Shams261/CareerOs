@@ -5,6 +5,8 @@ import { readdir, readFile } from 'node:fs/promises';
 const url = process.env.TEST_DATABASE_URL;
 
 const domainTables = [
+  'StreakRepair',
+  'Sprint',
   'CalendarSyncConflict',
   'NotificationLog',
   'WeekGoalEntry',
@@ -75,6 +77,8 @@ const fixture = `
   INSERT INTO "WeeklyPriority" (id,"userId","reviewId",title,ordering,"goalId","updatedAt") VALUES ('wp','u','wr','Finish trees',0,'g',now());
   INSERT INTO "WeekGoalEntry" (id,"userId","weekGoalId",day,count,"requestId") VALUES ('we','u','wp','2026-09-21',2,'r1');
   INSERT INTO "NotificationLog" (id,"userId",type,title,body,"scheduledFor","dedupeKey") VALUES ('nl','u','DAILY_PROGRESS','t','b',now(),'k');
+  INSERT INTO "StreakRepair" (id,"userId",day,reason) VALUES ('sr','u','2026-10-20','Ill');
+  INSERT INTO "Sprint" (id,"userId",name,"startedOn","endedOn",days,report,data,"requestId") VALUES ('sp','u','Sprint 1','2026-10-01','2026-10-21',21,'{}','{}','r9');
   INSERT INTO "CalendarSyncConflict" (id,"userId","timeBlockId","providerEventId","localSnapshot","remoteSnapshot","detectedAt") VALUES ('cs','u','tb','ev','{}','{}',now());
 `;
 

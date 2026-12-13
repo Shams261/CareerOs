@@ -28,6 +28,7 @@ import {
 } from '../src/lib/token-crypto';
 import { localInstant } from '../src/lib/time';
 import { generatePlan } from '../src/features/schedule/service';
+import { resetWorkspace } from '../src/features/sprint/service';
 import {
   addInterviewToSchedule,
   createApplication,
@@ -905,6 +906,51 @@ describe.skipIf(!url)(
       const after = await reload(b.id);
       expect(after.calendarSyncStatus).toBe('SYNCED');
       expect(+after.updatedAt).toBe(+b.updatedAt);
+    });
+
+    it('deletes the events of goals Start fresh cleared, and tries a failed one again next pass (WI-169)', async () => {
+      const { fake, deps, user, calendarId } = await setup();
+      const a = await block(user.id, '2026-09-25', '07:30', '09:00');
+      const b = await block(user.id, '2026-09-26', '07:30', '09:00');
+      await syncCalendar(user, deps);
+      expect(eventFor(fake, calendarId, a.id)).toHaveLength(1);
+      const done = await resetWorkspace(
+        user,
+        {
+          confirm: 'RESET',
+          keep: false,
+          nextDays: null,
+          requestId: randomUUID(),
+        },
+        NOW,
+      );
+      expect(done.events).toBe(2);
+      // The first delete fails once; the other goes.
+      let failOnce = true;
+      fake.hook = (method) => {
+        if (method === 'deleteEvent' && failOnce) {
+          failOnce = false;
+          throw new GoogleApiError('transient', 503);
+        }
+      };
+      await syncCalendar(user, deps);
+      fake.hook = null;
+      const left = (
+        await prisma.calendarConnection.findUniqueOrThrow({
+          where: { userId: user.id },
+        })
+      ).pendingEventDeletes;
+      expect(left).toHaveLength(1);
+      await syncCalendar(user, deps);
+      expect(
+        (
+          await prisma.calendarConnection.findUniqueOrThrow({
+            where: { userId: user.id },
+          })
+        ).pendingEventDeletes,
+      ).toEqual([]);
+      expect(eventFor(fake, calendarId, a.id)).toHaveLength(0);
+      expect(eventFor(fake, calendarId, b.id)).toHaveLength(0);
     });
   },
 );

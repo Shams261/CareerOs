@@ -26,6 +26,10 @@ UPDATE "User" SET "currentDsaTopicId" = NULL, "currentDsaPhase" = NULL, "current
 
 -- Leaf tables first; every one of these cascades from User, so the order only matters for the
 -- two RESTRICT relations (LearningTopic -> LearningSubject, DsaProblem -> DsaTopic).
+-- WI-169: the streak's bridges and the sprints kept at Start fresh are activity too.
+DELETE FROM "StreakRepair";
+DELETE FROM "Sprint";
+UPDATE "User" SET "sprintStartedOn" = NULL, "sprintDays" = NULL;
 DELETE FROM "CalendarSyncConflict";
 DELETE FROM "NotificationLog";
 DELETE FROM "WeekGoalEntry";
@@ -56,7 +60,9 @@ DELETE FROM "DsaTopic";
 -- Counts to read before the transaction ends; every domain table must be at zero.
 SELECT t.name AS "table", t.rows
 FROM (
-  SELECT 'CalendarSyncConflict' AS name, count(*) AS rows FROM "CalendarSyncConflict" UNION ALL
+  SELECT 'StreakRepair' AS name, count(*) AS rows FROM "StreakRepair" UNION ALL
+  SELECT 'Sprint', count(*) FROM "Sprint" UNION ALL
+  SELECT 'CalendarSyncConflict', count(*) FROM "CalendarSyncConflict" UNION ALL
   SELECT 'NotificationLog', count(*) FROM "NotificationLog" UNION ALL
   SELECT 'WeekGoalEntry', count(*) FROM "WeekGoalEntry" UNION ALL
   SELECT 'WeeklyPriority', count(*) FROM "WeeklyPriority" UNION ALL
