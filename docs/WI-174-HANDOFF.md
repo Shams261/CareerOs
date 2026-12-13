@@ -1,6 +1,6 @@
 # WI-174 handoff: the walk-through's fixes
 
-Branch `feat/wi-174-walkthrough-fixes`, 2026-12-13. No migration.
+Branch `feat/wi-174-walkthrough-fixes`, 2026-12-13. No migration. **Live:** merged as `816e303` on 2026-12-13, Render's deploy `success` (the first CI run failed on `knip`, an unused export, fixed in `49d4d5b`).
 
 ## 1. Why
 
