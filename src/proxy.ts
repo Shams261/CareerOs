@@ -12,6 +12,9 @@ function equal(a: string, b: string) {
 }
 /** Reachable without a session; each validates its own credentials or serves no personal data. */
 const PUBLIC = [
+  // WI-172: the landing page, for anyone; it sends the signed-in owner to Home.
+  /^\/$/,
+  /^\/og\.png$/,
   /^\/login$/,
   /^\/privacy$/,
   /^\/api\/auth\/callback$/,
@@ -103,8 +106,11 @@ export async function proxy(request: NextRequest) {
   headers.set('Content-Security-Policy', csp);
   const response = NextResponse.next({ request: { headers } });
   response.headers.set('Content-Security-Policy', csp);
-  if (!isPublic) {
+  // `/` answers by the session (the landing, or Home for the owner): never cached for another.
+  if (!isPublic || path === '/') {
     response.headers.set('Cache-Control', 'private, no-store');
+  }
+  if (!isPublic) {
     response.headers.set('Server-Timing', `auth;dur=${authMs.toFixed(1)}`);
   }
   return response;

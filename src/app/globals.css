@@ -347,6 +347,11 @@
     /* A control reached by the keyboard or a link is never left under the header. */
     scroll-padding-top: 76px;
   }
+  /* The landing page's bar is fixed at the foot (WI-172): a link reached by the keyboard is
+     never left under it. */
+  html:has([data-ui~='landing']) {
+    scroll-padding-bottom: 96px;
+  }
   @media (min-width: 701px) {
     html[data-size='large'] {
       zoom: 1.12;

@@ -61,7 +61,14 @@ describe('proxy access control', () => {
     expect(await api.json()).toEqual({ error: 'unauthorized' });
     // R3: the service worker's opened stamp is a private API like any other.
     expect((await proxy(req('/api/notifications/opened'))).status).toBe(401);
+    // WI-172: the landing page and its picture are for anyone; private pages still go to login.
+    const landing = await proxy(req('/'));
+    expect(landing.status).toBe(200);
+    // It answers by the session, so no cache may keep it for another visitor.
+    expect(landing.headers.get('cache-control')).toBe('private, no-store');
     for (const open of [
+      '/',
+      '/og.png',
       '/login',
       '/privacy',
       '/api/health',
@@ -77,6 +84,8 @@ describe('proxy access control', () => {
       expect((await proxy(req(open))).status, open).toBe(200);
     // Only the art's own shapes: anything else under those folders stays signed-in.
     for (const closed of [
+      '/today',
+      '/og.png/x',
       '/mascot/../today',
       '/mascot/x.png',
       '/notify/a.webp',
