@@ -59,8 +59,6 @@
   --color-info-soft: var(--info-soft);
   --color-info-text: var(--info-text);
   /* WI-170 (ADR-045): the trail poster's own colours. */
-  --color-accent: var(--accent);
-  --color-accent-soft: var(--accent-soft);
   --color-gold: var(--gold);
   --color-gold-soft: var(--gold-soft);
   --color-outline: var(--outline);

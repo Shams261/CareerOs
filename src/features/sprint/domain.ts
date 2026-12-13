@@ -274,3 +274,17 @@ export function reportBubbles(r: SprintReport): Bubble[] {
   ];
   return all.filter((b): b is Bubble => !!b);
 }
+
+/**
+ * The live stretch's bubbles on Progress (WI-171): an area that is off is hidden everywhere
+ * (ADR-037), so its facts are left out. A kept sprint's page shows them all: it is a record.
+ */
+export const areaBubbles = (
+  bubbles: Bubble[],
+  areas: { practice: boolean; jobs: boolean },
+) =>
+  bubbles.filter(
+    (b) =>
+      (areas.practice || (b.key !== 'problems' && b.key !== 'lessons')) &&
+      (areas.jobs || (b.key !== 'apps' && b.key !== 'rounds')),
+  );

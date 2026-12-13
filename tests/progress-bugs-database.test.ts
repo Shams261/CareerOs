@@ -35,7 +35,7 @@ import {
   streakFor,
 } from '../src/features/streak/service';
 import { restart } from '../src/features/streak/restart';
-import { lookBack, seasonFor } from '../src/features/look-back/service';
+import { lookBack } from '../src/features/look-back/service';
 import { prepareNextWeek } from '../src/features/review/service';
 import {
   progressHistory,
@@ -529,22 +529,20 @@ describe.skipIf(!url)('Progress and the Weekly review (WI-156)', () => {
         completedAt: at('2026-12-04'),
       },
     });
+    // WI-171: Progress no longer reads the season; Look back is its one reader, and it keeps
+    // the same rule: the areas that are off are neither read nor shown.
     reached.clear();
-    const season = (await seasonFor(u, at('2026-12-06')))!;
-    expect(season.moments.map((m) => m.key)).toEqual(['first-session']);
-    for (const model of ['dsaAttempt', 'interviewRound', 'jobActivity'])
-      expect(reached.has(model), model).toBe(false);
-    // Progress reads no month facts; Look back keeps them, without the areas that are off.
-    expect(season).not.toHaveProperty('month');
     const page = (await lookBack(u, at('2026-12-06')))!;
     expect(page.moments.map((m) => m.key)).toEqual(['first-session']);
+    for (const model of ['dsaAttempt', 'interviewRound', 'jobActivity'])
+      expect(reached.has(model), model).toBe(false);
     expect(page.month.lines.some((l) => /practice|interview/.test(l))).toBe(
       false,
     );
     // Switched on, they come back.
     const on = { ...u, practiceOn: true, jobsOn: true };
     expect(
-      (await seasonFor(on, at('2026-12-06')))!.moments.map((m) => m.key).sort(),
+      (await lookBack(on, at('2026-12-06')))!.moments.map((m) => m.key).sort(),
     ).toEqual(
       [
         'first-interview',

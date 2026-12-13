@@ -12,7 +12,6 @@ import {
   earlierWeekLine,
   recordedLine,
   runHistory,
-  seasonLine,
   weekNumber,
 } from '../src/features/progress/domain';
 import {
@@ -280,34 +279,14 @@ describe('the chain’s history (T, U)', () => {
     ).toBe(2);
   });
 
-  it('says the season in one line from the first day with a session', () => {
-    const cell = (day: string, sessions: number, future = false) => ({
-      day,
-      sessions,
-      future,
-    });
-    expect(
-      seasonLine([
-        [
-          cell('2026-10-26', 0),
-          cell('2026-10-27', 2),
-          cell('2026-10-28', 0),
-          cell('2026-10-29', 3),
-          cell('2026-10-30', 0, true),
-        ],
-      ]),
-    ).toBe('Since 27 Oct · 3 days · 5 sessions');
-    expect(seasonLine([[cell('2026-10-26', 0)]])).toBeNull();
-  });
-
+  // Carried and dropped are said by each goal's row when the week opens (WI-170), so the row
+  // no longer takes them (WI-171).
   it('writes an earlier week as one row, zeros left out', () => {
     expect(
       earlierWeekLine({
         weekStart: '2026-11-23',
         total: 5,
         done: 3,
-        carried: 1,
-        dropped: 1,
         days: 6,
       }),
     ).toBe('23 – 29 Nov · 3 of 5 goals · 6 of 7 days');
@@ -316,8 +295,6 @@ describe('the chain’s history (T, U)', () => {
         weekStart: '2026-11-30',
         total: 0,
         done: 0,
-        carried: 0,
-        dropped: 0,
         days: 2,
       }),
     ).toBe('30 Nov – 6 Dec · 2 of 7 days');

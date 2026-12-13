@@ -22,10 +22,9 @@ import {
   EarlierWeeks,
   FunnelSection,
   ProgressSection,
-  SeasonSection,
 } from '@/features/progress/sections';
 
-import { SprintsSection } from '@/features/sprint/sections';
+import { SprintSoFarSection, SprintsSection } from '@/features/sprint/sections';
 import { WeekSummit } from '@/components/landscape';
 import { Disclosure } from '@/components/disclosure';
 export const metadata = { title: 'Progress' };
@@ -35,7 +34,8 @@ export const metadata = { title: 'Progress' };
  * the Close the week card and its one primary action (or, after it, one line). Then one card
  * for this week: the streak and its dots, "4 of 6 goals · 5 of 7 days counted", the time
  * recorded and the way to Goal; the run that ended, in the same card as Home's; earlier weeks
- * with the bests; the season in one line. Every number is counted from the records.
+ * with the bests; since WI-171 this sprint so far as bubbles, in the season's place. Every
+ * number is counted from the records.
  */
 export default async function Progress({
   searchParams,
@@ -127,14 +127,16 @@ export default async function Progress({
       {/* The run that ended yesterday, the same card as Home's (S). */}
       <StreakBreak s={s} said={v.brokeSaid} className="mb-4" />
 
+      {/* WI-171: the stretch since the last Start fresh as live bubbles (the season's line was
+          here; Look back is in this card). */}
+      <ProgressSection name="This sprint so far">
+        <SprintSoFarSection user={user} now={now} />
+      </ProgressSection>
       <ProgressSection name="Earlier weeks">
         <EarlierWeeks user={user} now={now} />
       </ProgressSection>
       <ProgressSection name="Sprints">
         <SprintsSection user={user} deleted={sprintDeleted} />
-      </ProgressSection>
-      <ProgressSection name="Your season">
-        <SeasonSection user={user} now={now} />
       </ProgressSection>
       {user.jobsOn && (
         <ProgressSection name="Job search">

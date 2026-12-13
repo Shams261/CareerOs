@@ -12,6 +12,9 @@ const user = {
   timezone: 'America/Toronto',
   practiceOn: true,
   jobsOn: true,
+  sprintStartedOn: null,
+  sprintDays: null,
+  freshOn: null,
 };
 vi.mock('@/server/db', () => ({
   owner: async () => user,
@@ -19,7 +22,7 @@ vi.mock('@/server/db', () => ({
     throw new Error('Progress reads through its loader only.');
   },
 }));
-// The streak and this week can be read; the season and the earlier weeks cannot.
+// The streak and this week can be read; this sprint so far and the earlier weeks cannot.
 vi.mock('@/features/streak/service', () => ({
   streakFor: async () => ({
     current: 3,
@@ -62,20 +65,24 @@ vi.mock('@/features/week/page-data', () => ({
   goalsDoneByWeek: async () => ({}),
 }));
 vi.mock('@/features/review/service', () => ({ reviewOf: async () => null }));
-vi.mock('@/features/look-back/service', () => ({
-  seasonFor: async () => {
+// WI-171: this sprint so far reads every kind of record (Jobs and Practice tables too).
+vi.mock('@/features/sprint/page-data', () => ({
+  sprintsFor: async () => [],
+  sprintSoFar: async () => {
     throw new Error('JobActivity is unavailable');
   },
 }));
 import Progress from '../src/app/progress/page';
-import { SprintsSection } from '../src/features/sprint/sections';
+import {
+  SprintSoFarSection,
+  SprintsSection,
+} from '../src/features/sprint/sections';
 import { progressPage } from '../src/features/progress/page-data';
 import {
   EarlierWeeks,
   FunnelSection,
   ProgressSection,
   SECTION_FAILED,
-  SeasonSection,
 } from '../src/features/progress/sections';
 import { QuietBoundary } from '../src/components/quiet-boundary';
 
@@ -89,14 +96,15 @@ function* walk(node: ReactNode): Generator<ReactElement> {
 }
 
 /**
- * WI-156 (ARCH-4, ARCH-14): Progress reads through one loader, and the season and the earlier
- * weeks are sections of their own. A failing season (it reads Jobs and Practice tables) or a
- * failing history no longer takes the streak and this week with it.
+ * WI-156 (ARCH-4, ARCH-14): Progress reads through one loader, and this sprint so far (the
+ * season's line until WI-171) and the earlier weeks are sections of their own. A failing sprint
+ * (it reads Jobs and Practice tables) or a failing history no longer takes the streak and this
+ * week with it.
  */
 describe('Progress is made of parts that fail alone (WI-156)', () => {
   const now = new Date('2026-12-09T17:00:00Z');
 
-  it('the loader reads the streak and this week only, so a failing season cannot fail it', async () => {
+  it('the loader reads the streak and this week only, so a failing sprint cannot fail it', async () => {
     const v = await progressPage(user, now);
     expect(v.headline).toBe('Day 3');
     expect(v.openLine).toBe('Today counts.');
@@ -109,7 +117,7 @@ describe('Progress is made of parts that fail alone (WI-156)', () => {
     expect(v.close).toBeNull();
   });
 
-  it('the page puts the season and the earlier weeks each in a section of their own', async () => {
+  it('the page puts this sprint so far and the earlier weeks each in a section of their own', async () => {
     const page = await Progress({ searchParams: Promise.resolve({}) });
     const sections = [...walk(page)].filter((e) => e.type === ProgressSection);
     expect(
@@ -118,10 +126,11 @@ describe('Progress is made of parts that fail alone (WI-156)', () => {
         return [props.name, props.children.type];
       }),
     ).toEqual([
+      // WI-171: the stretch since the last Start fresh as live bubbles, in the season's place.
+      ['This sprint so far', SprintSoFarSection],
       ['Earlier weeks', EarlierWeeks],
       // WI-169: the sprints kept at Start fresh.
       ['Sprints', SprintsSection],
-      ['Your season', SeasonSection],
       // WI-161: the job search's funnel, moved from Jobs, while Jobs is on.
       ['Job search', FunnelSection],
     ]);
@@ -129,7 +138,7 @@ describe('Progress is made of parts that fail alone (WI-156)', () => {
 
   it('a section streams on its own and shows one quiet line when it fails', async () => {
     const section = ProgressSection({
-      name: 'Your season',
+      name: 'This sprint so far',
       children: 'grid',
     }) as ReactElement<{
       name: string;
@@ -139,12 +148,14 @@ describe('Progress is made of parts that fail alone (WI-156)', () => {
     expect(section.type).toBe(QuietBoundary);
     expect(section.props.children.type).toBe(Suspense);
     expect(section.props.fallback.props.children).toEqual([
-      'Your season',
+      'This sprint so far',
       ': ',
       SECTION_FAILED,
     ]);
     // The failures reach the section's boundary, not the page.
-    await expect(SeasonSection({ user, now })).rejects.toThrow('JobActivity');
+    await expect(SprintSoFarSection({ user, now })).rejects.toThrow(
+      'JobActivity',
+    );
     await expect(EarlierWeeks({ user, now })).rejects.toThrow('weekGoal');
   });
 });

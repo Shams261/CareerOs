@@ -2365,10 +2365,11 @@ test('Version 2: one streak on Today, the bell, Progress, the reminders switch a
   await expect(
     page.getByRole('button', { name: 'Change the commitment' }),
   ).toHaveCount(0);
-  // The season is one line, and Look back opens from it.
-  await expect(
-    page.getByText(/^Since \d+ \w+ · \d+ days? · \d+ sessions?$/),
-  ).toBeVisible();
+  // WI-171: this sprint so far, as bubbles in the season line's place; Look back opens from it.
+  const sprint = page.getByRole('region', { name: 'This sprint so far' });
+  await expect(sprint).toContainText(
+    /Since \d+ \w+( \d{4})? · (\d+ days?|day \d+ of \d+)/,
+  );
   await expect(page.getByRole('link', { name: 'Look back' })).toHaveAttribute(
     'href',
     '/review/look-back',

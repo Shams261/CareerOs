@@ -1,6 +1,5 @@
 import 'server-only';
 import { db } from '@/server/db';
-import { memo } from '@/server/memo';
 import { areasOf, type AreaFlags } from '@/features/areas/domain';
 import { dayKey, repeatedInstant } from '@/lib/time';
 import { isTestNamed } from '@/lib/test-data';
@@ -266,13 +265,3 @@ export async function lookBack(user: SeasonUser, now = new Date()) {
   const season = await loadSeason(user, now, true);
   return season && { ...season, month: season.month! };
 }
-
-/**
- * The season on Progress (WI-156, ARCH-5): the grid and the moments only, no month facts, read
- * once per owner-day and dropped by every write, like the streak (ADR-017).
- */
-export const seasonFor = (user: SeasonUser, now = new Date()) =>
-  memo(user.id, `season:${dayKey(now, user.timezone)}`, async () => {
-    const season = await loadSeason(user, now, false);
-    return season && { grid: season.grid, moments: season.moments };
-  });

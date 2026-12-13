@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CABLE_VIEW,
+  blockDone,
   TRAIL_STOPS,
   cableCarX,
   cablePlate,
@@ -174,5 +175,32 @@ describe('the next stop', () => {
     expect(nextStopLine({ stops: [], done: 0, total: 0 })).toMatch(
       /Add a goal/,
     );
+  });
+});
+
+/** WI-171: Home's count and its trail say "done" by one rule. */
+describe('a goal with a time is done', () => {
+  const none = new Set<string>();
+  it('when its block is completed', () => {
+    expect(blockDone({ status: 'COMPLETED', weekGoalId: null }, none)).toBe(
+      true,
+    );
+    expect(blockDone({ status: 'PLANNED', weekGoalId: null }, none)).toBe(
+      false,
+    );
+  });
+  it('never when it was let go, so a goal still to finish takes nothing from the count', () => {
+    const unfinished = new Set(['g1']);
+    // The old count subtracted g1 from the completed blocks even when its block was let go.
+    const blocks = [
+      { status: 'COMPLETED', weekGoalId: 'g2' },
+      { status: 'SKIPPED', weekGoalId: 'g1' },
+    ];
+    expect(blocks.filter((b) => blockDone(b, unfinished))).toHaveLength(1);
+  });
+  it('not while it is a goal counted in units still to finish today', () => {
+    expect(
+      blockDone({ status: 'COMPLETED', weekGoalId: 'g1' }, new Set(['g1'])),
+    ).toBe(false);
   });
 });

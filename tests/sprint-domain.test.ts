@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 import { sprintReportHtml } from '../src/features/sprint/report-html';
 import {
+  areaBubbles,
   daysBetween,
   defaultSprintName,
   emptyStretch,
@@ -144,6 +145,24 @@ describe('sprints (WI-169)', () => {
     const keys = reportBubbles(report()).map((b) => b.key);
     expect(new Set(keys).size).toBe(keys.length);
     expect(keys).toHaveLength(9);
+  });
+  it('leaves a hidden area’s bubbles out of this sprint so far (WI-171, ADR-037)', () => {
+    const all = reportBubbles(report());
+    const keys = (areas: { practice: boolean; jobs: boolean }) =>
+      areaBubbles(all, areas).map((b) => b.key);
+    expect(keys({ practice: true, jobs: true })).toEqual(all.map((b) => b.key));
+    expect(keys({ practice: false, jobs: true })).not.toContain('problems');
+    expect(keys({ practice: false, jobs: true })).not.toContain('lessons');
+    expect(keys({ practice: true, jobs: false })).not.toContain('apps');
+    expect(keys({ practice: true, jobs: false })).not.toContain('rounds');
+    // The rest stay: goals, days, the streak, time and roadmap items are no area's.
+    expect(keys({ practice: false, jobs: false })).toEqual([
+      'goals',
+      'days',
+      'streak',
+      'time',
+      'items',
+    ]);
   });
   it('a Target or a note alone is worth keeping, as Start fresh deletes it', () => {
     expect(emptyStretch({ ...none, targets: ['Land a backend job'] })).toBe(
