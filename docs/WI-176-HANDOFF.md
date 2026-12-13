@@ -1,6 +1,6 @@
 # WI-176 handoff: the landing hero on a phone
 
-Branch `feat/wi-176-phone-hero`, 2026-12-13. No migration.
+Branch `feat/wi-176-phone-hero`, 2026-12-13. No migration. **Live:** merged as `7d077fd` on 2026-12-13, Render's deploy `success`.
 
 ## 1. The ask
 
