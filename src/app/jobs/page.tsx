@@ -17,7 +17,7 @@ import { LIST_HEADING } from '@/features/jobs/classes';
 import { PanelButton, SidePanel } from '@/components/side-panel';
 import { FeedbackOutlet } from '@/components/feedback-outlet';
 import { BAR_TITLE, PAGE_TITLE } from '@/components/bar-title';
-import { plural, TODAY_FIRST } from '@/lib/copy';
+import { plural } from '@/lib/copy';
 import { MoreRows } from '@/features/jobs/more-rows';
 import { buttonProps, linkProps } from '@/components/ui/button-class';
 import {

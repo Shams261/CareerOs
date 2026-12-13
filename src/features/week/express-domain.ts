@@ -59,7 +59,7 @@ export const STOP_TOP = (402.5 / 500) * 100;
  * A desktop shows the picture down to 470 (WI-174): the viaduct's arches are cut a little so
  * the week's list starts higher on a laptop's first screen. A phone keeps all 500.
  */
-export const DESKTOP_H = 470;
+const DESKTOP_H = 470;
 export const STOP_TOP_DESKTOP = (402.5 / DESKTOP_H) * 100;
 
 /** A station's plate across the picture, in % of its width. */
