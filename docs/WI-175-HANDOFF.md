@@ -1,6 +1,6 @@
 # WI-175 handoff: the landing page grows; six hours without use sign you out
 
-Branch `feat/wi-175-landing-grows`, 2026-12-13. No migration.
+Branch `feat/wi-175-landing-grows`, 2026-12-13. No migration. **Live:** merged as `a51c567` on 2026-12-13, Render's deploy `success`.
 
 ## 1. The owner's asks and choices (2026-12-13)
 
