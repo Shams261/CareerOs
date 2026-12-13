@@ -156,7 +156,17 @@ export function ExpressDefs() {
  * The sky, the mountains, the village, the lake and the viaduct: everything behind the train.
  * Home's cable line (WI-170) has a meadow in front instead of the viaduct.
  */
-export function ExpressBack({ viaduct = true }: { viaduct?: boolean }) {
+export function ExpressBack({
+  viaduct = true,
+  sky = 'url(#xp-sky)',
+}: {
+  viaduct?: boolean;
+  /**
+   * The sky's fill. A second picture on the same page in other colours (the landing's night
+   * footer) passes its own gradient: a gradient's stops take their colours where it is defined.
+   */
+  sky?: string;
+}) {
   const rand = seeded(1934);
   const stars = many(70, (i) => (
     <circle
@@ -196,7 +206,7 @@ export function ExpressBack({ viaduct = true }: { viaduct?: boolean }) {
   ));
   return (
     <g>
-      <rect width="1200" height="290" fill="url(#xp-sky)" />
+      <rect width="1200" height="290" fill={sky} />
       <g style={NIGHT}>
         {stars}
         <g transform="translate(700 76)">

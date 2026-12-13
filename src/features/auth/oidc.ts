@@ -30,7 +30,7 @@ export const authErrorMessages: Record<AuthErrorCode, string> = {
   exchange_failed: 'Google sign-in failed. Please try again.',
   invalid_token: 'Google returned an unexpected sign-in response.',
   email_unverified: 'That Google account email is not verified.',
-  not_owner: 'Silsila is in private beta and not open to new accounts yet.',
+  not_owner: 'Silsila is in early access and not open to new accounts yet.',
   owner_mismatch:
     'This database belongs to a different owner. Set OWNER_EMAIL to that address, or update the stored owner email (migration checklist in docs/engineering/backup-restore.md).',
   rate_limited: 'Too many sign-in attempts. Wait a minute and try again.',
