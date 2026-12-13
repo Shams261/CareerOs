@@ -1,4 +1,6 @@
 'use client';
+import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
 import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
 import { settleAction } from './actions';
@@ -37,5 +39,26 @@ export function LastWeek({
         </Button>
       </div>
     </ActionForm>
+  );
+}
+
+/**
+ * Last week's leftovers as one line (WI-174, the owner's choice after the walk-through of
+ * 2026-12-13): they are carried or dropped in one place, Progress's Close the week, which asks
+ * the rest of the week's end too. Goal only says how many are left and opens it.
+ */
+export function LastWeekLink({ line }: { line: string }) {
+  return (
+    <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-md border border-border bg-surface-2 px-3 py-2.5 text-ink">
+      <b>{line}</b>
+      <Link
+        href="/progress#close-week-h"
+        prefetch={false}
+        className="inline-flex items-center gap-1 font-semibold text-primary underline underline-offset-4"
+      >
+        Close the week
+        <ArrowRight size={15} aria-hidden="true" />
+      </Link>
+    </p>
   );
 }

@@ -23,6 +23,7 @@ import {
   hourIn,
   stopLeft,
   STOP_TOP,
+  STOP_TOP_DESKTOP,
   timeOfDay,
   trainStart,
   trainX,
@@ -289,12 +290,13 @@ export function ExpressView({
           <svg
             viewBox="0 0 1200 500"
             // A phone sees the right 800 of the 1200 (PHONE_VIEW), by CSS, so the server's
-            // HTML already has the phone's height.
-            preserveAspectRatio="xMaxYMax slice"
+            // HTML already has the phone's height. A desktop sees the top 470 of the 500
+            // (DESKTOP_H, WI-174): the box is shorter and the picture keeps its top.
+            preserveAspectRatio="xMaxYMin slice"
             aria-hidden="true"
             strokeLinecap="round"
             strokeLinejoin="round"
-            className="block aspect-[1200/500] h-auto w-full overflow-hidden phone:aspect-[800/500] [&_*]:transition-[fill,stop-color,opacity,transform] [&_*]:duration-700"
+            className="block aspect-[1200/470] h-auto w-full overflow-hidden phone:aspect-[800/500] [&_*]:transition-[fill,stop-color,opacity,transform] [&_*]:duration-700"
           >
             {defs}
             {back}
@@ -410,7 +412,8 @@ function Plate({
   const style = {
     '--l': `${left}%`,
     '--lp': `${leftPhone}%`,
-    top: `${STOP_TOP}%`,
+    '--top': `${STOP_TOP_DESKTOP}%`,
+    '--top-phone': `${STOP_TOP}%`,
     '--face': face,
     '--edge': edge,
   } as CSSProperties;
@@ -426,7 +429,7 @@ function Plate({
       onKeyDown={onKeyDown}
       style={style}
       className={cn(
-        'group pointer-events-auto absolute left-[var(--l)] flex h-[9.25%] min-h-10 w-[8.7%] -translate-x-1/2 -translate-y-1/2 items-center justify-center text-[clamp(12px,1.45cqw,18px)] font-bold text-[var(--x-plate-ink)] focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-focus phone:left-[var(--lp)] phone:min-h-8 phone:w-[12.6%] phone:text-[clamp(10px,3cqw,12.5px)]',
+        'group pointer-events-auto absolute top-[var(--top)] left-[var(--l)] flex h-[9.84%] min-h-10 w-[8.7%] -translate-x-1/2 -translate-y-1/2 items-center justify-center text-[clamp(12px,1.45cqw,18px)] font-bold text-[var(--x-plate-ink)] focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-focus phone:top-[var(--top-phone)] phone:left-[var(--lp)] phone:h-[9.25%] phone:min-h-8 phone:w-[12.6%] phone:text-[clamp(10px,3cqw,12.5px)]',
       )}
     >
       <span

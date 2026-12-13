@@ -57,7 +57,8 @@ import { practiceNext } from '@/features/dsa/page-data';
 import { WeekSuggestions } from '@/features/week/add-form';
 import { areasOf } from '@/features/areas/domain';
 import { DSA_ROADMAP_KEY } from '@/lib/item-href';
-import { LastWeek } from '@/features/week/carry';
+import { LastWeek, LastWeekLink } from '@/features/week/carry';
+import { closeWeekWindow } from '@/features/week/close';
 import { WeekExpress } from '@/features/week/express';
 import { pathDays } from '@/features/week/path-domain';
 import { streakOrNull } from '@/features/streak/service';
@@ -379,11 +380,17 @@ export default async function Calendar({
         )}
         {thisWeekShown && lastLine && (
           <div className="px-5 phone:px-4">
-            <LastWeek
-              weekStart={shiftDay(thisWeek[0], -7)}
-              line={lastLine}
-              titles={left.map((g) => g.title)}
-            />
+            {/* Carried or dropped in Progress's Close the week (WI-174). From Sunday 17:00 that
+                card closes this week, so last week's leftovers are still settled here. */}
+            {closeWeekWindow(now, user.timezone).evening ? (
+              <LastWeek
+                weekStart={shiftDay(thisWeek[0], -7)}
+                line={lastLine}
+                titles={left.map((g) => g.title)}
+              />
+            ) : (
+              <LastWeekLink line={lastLine} />
+            )}
           </div>
         )}
         {/* Done on a job step answers here; the step's row may leave its day. */}

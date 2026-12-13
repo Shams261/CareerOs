@@ -6,7 +6,7 @@ Production is a Supabase free project (ADR-014), which keeps no provider backups
 
 Every script under `scripts/` and the Prisma CLI (`prisma.config.ts`) start with `import 'dotenv/config'`, which reads the local `.env`. A variable already set in the shell wins over `.env`, so a command reaches production only when `DATABASE_URL` is given on its own line.
 
-- **Always give production commands an explicit `DATABASE_URL`**, as a prefix on that one command: `DATABASE_URL='<Supabase session-pooler URL>' DATABASE_SSL=no-verify pnpm db:deploy`. A bare `pnpm db:deploy` migrates the local `.env` database and reports success. That is what happened on 2026-12-10: the WI-162 migration never reached production, and Render's deploys of the three WI-162 merges failed (`docs/WI-164-HANDOFF.md`, section 7).
+- **Always give production commands an explicit `DATABASE_URL`**, as a prefix on that one command: `DATABASE_URL='<Supabase session-pooler URL>' DATABASE_SSL=no-verify pnpm db:deploy`. A bare `pnpm db:deploy` migrates the local `.env` database and reports success. That is what happened on 2026-12-10: the WI-162 migration never reached production, and Render's deploys of the three WI-162 merges failed (WI-164's handoff, section 7, in git history since WI-174).
 - Do not `export DATABASE_URL=…` for production in a shell you keep using: every later command in that shell goes to production too.
 - Quote the URL in single quotes (zsh treats `?` and `&` as special).
 - `psql` does not read `.env`; give it the URL as its first argument.

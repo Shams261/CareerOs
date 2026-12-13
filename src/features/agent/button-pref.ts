@@ -39,7 +39,14 @@ export const tucked = (s: {
   scrollingDown: boolean;
   scrollY: number;
   poseInView: boolean;
-}) => s.poseInView || (s.scrollingDown && s.scrollY > 120);
+  /** WI-174: a control or a line of the page lies under the head (a phone's Move, a label). */
+  coversPage?: boolean;
+}) =>
+  s.poseInView || Boolean(s.coversPage) || (s.scrollingDown && s.scrollY > 120);
+
+/** What under the head counts as covered (WI-174): something pressed or read, not a card's ground. */
+export const COVERED =
+  'a,button,input,select,textarea,label,[role=button],[role=switch],[role=radio],p,h1,h2,h3,h4,span,dt,dd,th,td,strong,b,small,em,time';
 
 /** Settings → Rumi button's context line. */
 export const buttonContext = (p: ButtonPref) =>

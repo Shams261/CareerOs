@@ -2015,7 +2015,8 @@ test('Practice holds the DSA curriculum: three phases, lessons, due today and th
   // Start on a pattern makes it the current study: the banner follows, and no timer starts.
   await pattern.getByRole('button', { name: 'Start Two Pointers' }).click();
   await expect(banner).toContainText('Two Pointers · 0 of 6 solved');
-  await expect(banner).toContainText('Next: valid palindrome');
+  // A problem's name starts with a capital on screen (WI-174, the owner's rule).
+  await expect(banner).toContainText('Next: Valid palindrome');
   await expect(page).toHaveURL(/\/dsa/);
   // The opened pattern stays open, and is in the address.
   await expect(band).toHaveAttribute('aria-expanded', 'true');
@@ -2029,7 +2030,7 @@ test('Practice holds the DSA curriculum: three phases, lessons, due today and th
   await expect(banner).toContainText('Next pattern');
   await pattern.getByRole('button', { name: 'Not done: Two Pointers' }).click();
   await expect(band).toContainText('0 of 6 solved');
-  await expect(banner).toContainText('Next: valid palindrome');
+  await expect(banner).toContainText('Next: Valid palindrome');
   await accessible(page);
 
   // A filter narrows the rows and never the progress; Find a problem searches every phase
@@ -2348,9 +2349,7 @@ test('Version 2: one streak on Today, the bell, Progress, the reminders switch a
   await page.getByRole('button', { name: /^Notifications:/ }).click();
   const attention = page.getByRole('dialog', { name: 'Notifications' });
   await expect(attention).toBeVisible();
-  await expect(
-    attention.getByRole('heading', { name: /^New/, level: 3 }),
-  ).toBeVisible();
+  // New is there only when something is (WI-174); To do always is.
   await expect(
     attention.getByRole('heading', { name: /^To do/ }),
   ).toBeVisible();
@@ -2363,7 +2362,9 @@ test('Version 2: one streak on Today, the bell, Progress, the reminders switch a
   if (await all.count()) {
     await all.click();
     await expect(all).toHaveCount(0);
-    await expect(attention.getByText('Nothing new.')).toBeVisible();
+    await expect(
+      attention.getByRole('heading', { name: /^New/, level: 3 }),
+    ).toHaveCount(0);
   }
   // A cleared to-do leaves the bell, and the bell stops counting it.
   const rest = attention.getByRole('button', { name: /^Clear:/ }).first();

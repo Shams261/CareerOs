@@ -50,6 +50,17 @@ export function JobSearch({ closed = [] }: { closed?: ClosedName[] }) {
                 row.hidden = !hit;
                 if (hit) left += 1;
               });
+            // The rest of Your move (WI-174) is searched too: shown while words are typed.
+            document
+              .querySelectorAll<HTMLElement>('[data-more-rows]')
+              .forEach((el) => {
+                el.hidden = !q && !('open' in el.dataset);
+              });
+            document
+              .querySelectorAll<HTMLElement>('[data-more-button]')
+              .forEach((el) => {
+                el.hidden = Boolean(q);
+              });
             setFound(
               q
                 ? {

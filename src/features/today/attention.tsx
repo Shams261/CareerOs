@@ -10,7 +10,14 @@ import { dayKey } from '@/lib/time';
 import { cookies } from 'next/headers';
 import { attentionItems, type RoundLike } from './domain';
 import { BellLists } from './attention-rows';
-import { BELL_COOKIE, bellView, bellWhen, readCleared } from './bell';
+import {
+  BELL_COOKIE,
+  bellLabel,
+  bellView,
+  bellWhen,
+  oneJobsRow,
+  readCleared,
+} from './bell';
 import { owner } from '@/server/db';
 import { todaysInterviews } from '@/features/jobs/service';
 import { PanelButton, SidePanel } from './panels';
@@ -108,12 +115,15 @@ export async function AttentionBell() {
     weeklyDue: weekly.status === 'fulfilled' && weekly.value,
     areas,
   });
+  const cleared = readCleared((await cookies()).get(BELL_COOKIE)?.value);
   const view = bellView({
     notes: reminders.status === 'fulfilled' ? reminders.value : [],
     todos: all,
-    cleared: readCleared((await cookies()).get(BELL_COOKIE)?.value),
+    cleared,
   });
-  const count = view.count;
+  // WI-174: the job rows as one, and a label that says what the number counts.
+  const todos = oneJobsRow(view.todos, cleared);
+  const count = view.unread + todos.length;
   return (
     <>
       <PanelButton
@@ -122,9 +132,7 @@ export async function AttentionBell() {
           { variant: 'secondary', size: 'small' },
           'relative phone:min-w-10 phone:flex-none phone:px-0',
         )}
-        aria-label={
-          count ? `Notifications: ${count} new` : 'Notifications: nothing new'
-        }
+        aria-label={bellLabel(view.unread, todos.length)}
       >
         <Bell size={17} aria-hidden="true" />
         {count > 0 && (
@@ -157,7 +165,7 @@ export async function AttentionBell() {
             unread: !n.readAt,
           }))}
           unread={view.unread}
-          todos={view.todos}
+          todos={todos}
         />
       </SidePanel>
     </>

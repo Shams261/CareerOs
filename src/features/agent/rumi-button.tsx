@@ -9,6 +9,7 @@ import {
   DRAG_SLOP,
   saveButtonPref,
   sideFor,
+  COVERED,
   tucked,
   type ButtonPref,
 } from './button-pref';
@@ -71,6 +72,7 @@ export function RumiButton({
   useEffect(() => {
     let lastY = window.scrollY;
     let down = false;
+    let covers = false;
     const visible = new Set<Element>();
     const update = () =>
       setTucked(
@@ -78,9 +80,43 @@ export function RumiButton({
           scrollingDown: down,
           scrollY: window.scrollY,
           poseInView: visible.size > 0,
+          coversPage: covers,
         }),
       );
+    // WI-174 (the walk-through): at rest on a phone the head sat on a row's Move and on a
+    // label. Once the page is still, it looks under its whole size and folds into its corner
+    // when something to press or read is there.
+    const wrap = document.querySelector<HTMLElement>('[data-rumi=button]');
+    const look = () => {
+      const box = wrap?.getBoundingClientRect();
+      if (!wrap || !box || !box.width) return;
+      // Its unfolded size, whatever it shows now: it folds toward its bottom corner.
+      const w = wrap.offsetWidth,
+        h = wrap.offsetHeight,
+        left = wrap.dataset.side === 'left' ? box.left : box.right - w,
+        top = box.bottom - h,
+        pad = 6;
+      const points = [
+        [left + w / 2, top + h / 2],
+        [left + pad, top + pad],
+        [left + w - pad, top + pad],
+        [left + pad, top + h - pad],
+        [left + w / 2, top + pad],
+      ];
+      covers = points.some(([x, y]) =>
+        document
+          .elementsFromPoint(x, y)
+          .some((el) => !wrap.contains(el) && el.matches(COVERED)),
+      );
+      update();
+    };
+    let still: ReturnType<typeof setTimeout> | undefined;
+    const settle = () => {
+      clearTimeout(still);
+      still = setTimeout(look, 180);
+    };
     const onScroll = () => {
+      settle();
       const y = window.scrollY;
       if (Math.abs(y - lastY) < 6) return;
       down = y > lastY;
@@ -102,14 +138,22 @@ export function RumiButton({
     let pending: ReturnType<typeof setTimeout> | undefined;
     const later = () => {
       clearTimeout(pending);
-      pending = setTimeout(scan, 300);
+      pending = setTimeout(() => {
+        scan();
+        look();
+      }, 300);
     };
     scan();
+    // The head unfolds first, then looks (its full size is what covers).
+    setTimeout(look, 400);
     const mo = new MutationObserver(later);
     if (main) mo.observe(main, { childList: true, subtree: true });
     window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', settle);
     return () => {
       clearTimeout(pending);
+      clearTimeout(still);
+      window.removeEventListener('resize', settle);
       io.disconnect();
       mo.disconnect();
       window.removeEventListener('scroll', onScroll);

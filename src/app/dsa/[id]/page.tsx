@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { sentenceStart } from '@/lib/copy';
 import { MoreMenu } from '@/components/more-menu';
 import { PanelButton, SidePanel } from '@/components/side-panel';
 import { ActionForm } from '@/components/action-form';
@@ -70,7 +71,7 @@ export async function generateMetadata({
     id = addressId((await params).id);
   const p = id ? await problemName(user, id) : null;
   if (!p) notFound();
-  return { title: `${p.title} · Practice` };
+  return { title: `${sentenceStart(p.title)} · Practice` };
 }
 
 export default async function Problem({
@@ -175,13 +176,18 @@ export default async function Problem({
           .filter(Boolean)
           .join(' · ')}
       </p>
-      <h1 className={ui(PAGE_TITLE_LONG, 'mt-1.5')}>{p.title}</h1>
+      <h1 className={ui(PAGE_TITLE_LONG, 'mt-1.5')}>
+        {sentenceStart(p.title)}
+      </h1>
       <FeedbackOutlet channel="problem" className="mt-3" />
       {/* One action row (WI-155): the length and Start, Open on LeetCode, and ⋯, all one
           height (40px, 44px for a finger) on one line. */}
       <div className="mt-5 mb-6 flex flex-wrap items-center gap-2">
         {!p.hiddenAt && !running && (
-          <StartTarget target={`problem:${p.id}`} title={p.title} />
+          <StartTarget
+            target={`problem:${p.id}`}
+            title={sentenceStart(p.title)}
+          />
         )}
         {validUrl && (
           <a
@@ -198,7 +204,7 @@ export default async function Problem({
           </a>
         )}
         <MoreMenu
-          label={`More for ${p.title}`}
+          label={`More for ${sentenceStart(p.title)}`}
           className="size-10 min-h-10 px-0 pointer-coarse:size-11 pointer-coarse:min-h-11"
         >
           {prompt && (
@@ -223,7 +229,7 @@ export default async function Problem({
           {!p.hiddenAt && (
             <ActionForm
               action={addLinkedGoalAction}
-              label={`Add ${p.title} to this week`}
+              label={`Add ${sentenceStart(p.title)} to this week`}
               broadcast="problem"
               toast
             >
@@ -315,8 +321,8 @@ export default async function Problem({
             label="Delete problem"
             question={
               imported
-                ? `Delete ${p.title} from Practice? It came with the curriculum, so its attempts are kept and Show again brings it back.`
-                : `Delete ${p.title} and its ${p.attemptsCount} attempt${p.attemptsCount === 1 ? '' : 's'}? This cannot be undone.`
+                ? `Delete ${sentenceStart(p.title)} from Practice? It came with the curriculum, so its attempts are kept and Show again brings it back.`
+                : `Delete ${sentenceStart(p.title)} and its ${p.attemptsCount} attempt${p.attemptsCount === 1 ? '' : 's'}? This cannot be undone.`
             }
           />
         </SidePanel>

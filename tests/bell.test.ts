@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  bellLabel,
   bellView,
+  oneJobsRow,
   bellWhen,
   addCleared,
   readCleared,
@@ -78,5 +80,44 @@ describe('the bell', () => {
     expect(bellWhen(new Date('2026-11-30T08:05:00-05:00'), now, zone)).toMatch(
       /^Mon.*30.*08:05$/,
     );
+  });
+
+  it('folds two or more job to-dos into one row that opens Jobs (WI-174)', () => {
+    const row = (id: string, source: string, due: number, tier = 3) => ({
+      id,
+      source,
+      due,
+      tier,
+      notificationIds: [id],
+    });
+    const todos = [
+      row('weekly', 'weekly', 1),
+      row('job:1', 'job', 2, 2),
+      row('prep:2', 'interview-prep', 3, 1),
+      row('job:3', 'job', 4),
+    ];
+    const folded = oneJobsRow(todos, new Set());
+    expect(folded.map((t) => t.id)).toEqual(['weekly', 'jobs', 'prep:2']);
+    expect(folded[1]).toMatchObject({
+      title: '2 job updates',
+      href: '/jobs',
+      due: 2,
+      tier: 2,
+      notificationIds: ['job:1', 'job:3'],
+    });
+    // One job to-do stays itself.
+    expect(oneJobsRow(todos.slice(0, 3), new Set())).toHaveLength(3);
+    // Cleared, the row is gone until a job comes due earlier.
+    expect(oneJobsRow(todos, new Set(['jobs@2'])).map((t) => t.id)).toEqual([
+      'weekly',
+      'prep:2',
+    ]);
+  });
+
+  it('says what the number counts: new or to do, never a to-do as new (WI-174)', () => {
+    expect(bellLabel(0, 13)).toBe('Notifications: 13 to do');
+    expect(bellLabel(2, 3)).toBe('Notifications: 2 new, 3 to do');
+    expect(bellLabel(1, 0)).toBe('Notifications: 1 new');
+    expect(bellLabel(0, 0)).toBe('Notifications: nothing new');
   });
 });

@@ -4,7 +4,7 @@ Date: 2026-12-11. No migration. ADR-043. Branch `feat/wi-165-settings`, cut from
 
 ## 1. Why
 
-The Settings review of 2026-12-10 and 11 (`output/review-9/`, the two pages in `output/Silsila-Settings-Audit.pdf`) found the one screen that had not been redrawn. WI-164 fixed the places where the page said one thing and did another. This is the second half: the owner's eight decisions of 2026-12-11 (`docs/WI-164-HANDOFF.md`, section 6), built to the UI auditor's mock-up (`output/review-9/ux/mock-1280.html`, `mock-390.html`).
+The Settings review of 2026-12-10 and 11 (`output/review-9/`, the two pages in `output/Silsila-Settings-Audit.pdf`) found the one screen that had not been redrawn. WI-164 fixed the places where the page said one thing and did another. This is the second half: the owner's eight decisions of 2026-12-11 (WI-164's handoff, section 6, in git history since WI-174), built to the UI auditor's mock-up (`output/review-9/ux/mock-1280.html`, `mock-390.html`).
 
 ## 2. The decisions, as built
 

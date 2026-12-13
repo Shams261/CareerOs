@@ -14,13 +14,13 @@ import {
   followUpVersion,
   label,
   nextRound,
+  roundDay,
   shownStage,
   standing,
   type AppLike,
   type Move,
 } from './domain';
-import { dayKey, hhmm, shortDate, weekdayDate } from '@/lib/time';
-import { shiftDay } from '@/lib/day';
+import { dayKey, hhmm, shortDate } from '@/lib/time';
 import { NextActionBox } from './next-action';
 import { buttonProps } from '@/components/ui/button-class';
 import { cn } from '@/lib/utils';
@@ -110,15 +110,7 @@ function moveWords(
   const round = move.roundId
     ? app.rounds.find((r) => r.id === move.roundId)
     : undefined;
-  const today = dayKey(now, zone);
-  const day = (d: Date) => {
-    const k = dayKey(d, zone);
-    return k === today
-      ? 'Today'
-      : k === shiftDay(today, 1)
-        ? 'Tomorrow'
-        : weekdayDate(k);
-  };
+  const day = (d: Date) => roundDay(d, now, zone);
   if (round && move.kind === 'result')
     return {
       text: round.title,
@@ -133,7 +125,11 @@ function moveWords(
     };
   const late = /^Overdue by (\d+) days?$/.exec(move.detail);
   return {
-    text: move.kind === 'none' ? 'No next step yet' : move.title,
+    // An offer says what it waits for (WI-174); any other application has no step yet.
+    text:
+      move.kind === 'none' && app.stage !== 'OFFER'
+        ? 'No next step yet'
+        : move.title,
     // "Due today" is the Today tag; a later date stays in words.
     when: late || move.detail === 'Due today' ? null : move.detail || null,
     late: late ? `${late[1]} day${late[1] === '1' ? '' : 's'} late` : null,
@@ -249,7 +245,7 @@ export function MoveRow({
         )}
         {move.kind === 'none' && (
           <Link {...small} href={`${href}#next-step`} prefetch={false}>
-            Set a step
+            {app.stage === 'OFFER' ? 'Set a date' : 'Set a step'}
           </Link>
         )}
         {(move.kind === 'wait' || move.kind === 'closed') && (

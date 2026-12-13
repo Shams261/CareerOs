@@ -1,5 +1,6 @@
 'use client';
 import { Plus } from 'lucide-react';
+import { sentenceStart } from '@/lib/copy';
 import { ActionForm } from '@/components/action-form';
 import { addLinkedGoalAction } from './actions';
 import { LABEL } from '@/components/ui/classes';
@@ -28,7 +29,7 @@ export function WeekSuggestions({
           <li key={s.target}>
             <ActionForm
               action={addLinkedGoalAction}
-              label={`Add ${s.title} to this week`}
+              label={`Add ${sentenceStart(s.title)} to this week`}
               broadcast="week"
             >
               <input type="hidden" name="target" value={s.target} />
@@ -38,7 +39,7 @@ export function WeekSuggestions({
                 title={s.source}
               >
                 <Plus size={14} aria-hidden="true" />
-                {s.title}
+                {sentenceStart(s.title)}
               </button>
             </ActionForm>
           </li>

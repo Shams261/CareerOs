@@ -31,7 +31,7 @@ export function hourIn(zone: string, now: Date) {
 
 /**
  * What a phone shows of the 1200×500 picture: its right 800 (the line's last stretch and the
- * goals station), cut by CSS (`preserveAspectRatio="xMaxYMax slice"` in a box of 800∶500), so
+ * goals station), cut by CSS (`preserveAspectRatio="xMaxYMin slice"` in a box of 800∶500), so
  * the server's HTML already has the phone's height and nothing moves when the page wakes up.
  */
 const PHONE_VIEW = { x: 400, y: 0, w: 800, h: 500 };
@@ -55,6 +55,12 @@ export const trainStart = (compact: boolean) =>
 
 /** A plate's height on the viaduct: its middle at 402.5 of the 500 shown, wide or phone. */
 export const STOP_TOP = (402.5 / 500) * 100;
+/**
+ * A desktop shows the picture down to 470 (WI-174): the viaduct's arches are cut a little so
+ * the week's list starts higher on a laptop's first screen. A phone keeps all 500.
+ */
+const DESKTOP_H = 470;
+export const STOP_TOP_DESKTOP = (402.5 / DESKTOP_H) * 100;
 
 /** A station's plate across the picture, in % of its width. */
 export const stopLeft = (i: number, compact: boolean) =>

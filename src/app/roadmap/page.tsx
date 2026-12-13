@@ -167,8 +167,10 @@ export default async function RoadmapPage({
                   ›
                 </span>
                 <span className="sr-only">,</span> {partLabel(study.partIndex)}{' '}
-                · {partName(study.part)}{' '}
-                {/* The count never splits over two lines (WI-167, UX-13). */}
+                · {partName(study.part)}
+                {/* The count never splits over two lines (WI-167, UX-13), and never starts one
+                    with its dot (WI-174): a no-break space ties it to the name's last word. */}
+                {'\u00a0'}
                 <span className="text-[15px] font-normal tracking-normal whitespace-nowrap text-ink-2">
                   · {study.done} of {study.total} done
                 </span>

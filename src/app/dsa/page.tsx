@@ -1,4 +1,5 @@
 import { RumiPose } from '@/features/agent/pose';
+import { plural, sentenceStart, TODAY_FIRST } from '@/lib/copy';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { areaGate } from '@/features/areas/gate';
@@ -196,6 +197,48 @@ export default async function Dsa({
     : [];
   const queue = whole.due.problems;
   const dueCount = queue.length + whole.due.lessons.length;
+  // The queue as rows, problems first in due order, then lessons (WI-174: today's three first).
+  const dueRows = [
+    ...queue.map((p) => {
+      const step = ladderState(p, day).dueStep;
+      return {
+        key: p.id,
+        href: `/dsa/${p.id}`,
+        title: sentenceStart(p.title),
+        meta: `${step ? `Revision ${step} · ` : ''}${patternLabel(p.topic.name)}`,
+        target: `problem:${p.id}` as const,
+      };
+    }),
+    ...whole.due.lessons.map((l) => ({
+      key: l.id,
+      href: `/dsa/learn/${l.id}`,
+      title: sentenceStart(l.title),
+      meta: 'Lesson',
+      target: `lesson:${l.id}` as const,
+    })),
+  ];
+  const dueRow = (r: (typeof dueRows)[number]) => (
+    <li className={DUE_ROW} key={r.key}>
+      <span className="min-w-0">
+        <Link
+          prefetch={false}
+          className="font-semibold text-ink no-underline [overflow-wrap:anywhere] hover:underline"
+          href={r.href}
+        >
+          {r.title}
+        </Link>
+        <span className={`${MUTED} block`}>{r.meta}</span>
+      </span>
+      {!running && (
+        <StartTarget
+          target={r.target}
+          title={r.title}
+          variant="secondary"
+          compact
+        />
+      )}
+    </li>
+  );
   // Owner-made topics only: the curriculum's patterns are the list itself (PM-8).
   const ownTopics = topics.filter((t) => !patternMeta(t.name));
   // Add a problem offers the patterns that hold problems, by their labels, and the owner's
@@ -282,7 +325,7 @@ export default async function Dsa({
           {unfinished?.blockId ? (
             <NextCard
               eyebrow={unfinished.running ? 'Running' : 'Paused'}
-              title={unfinished.title}
+              title={sentenceStart(unfinished.title)}
               href={href(unfinished)}
               reason={unfinished.reason}
               action={
@@ -313,8 +356,10 @@ export default async function Dsa({
                       <span className="sr-only">,</span>{' '}
                     </>
                   )}
-                  {study.label}{' '}
-                  {/* The count never splits over two lines (WI-167, UX-13). */}
+                  {study.label}
+                  {/* The count never splits over two lines (WI-167, UX-13), and never starts
+                      one with its dot (WI-174). */}
+                  {'\u00a0'}
                   <span className="text-[15px] font-normal tracking-normal whitespace-nowrap text-ink-2">
                     · {study.done} of {study.total}{' '}
                     {study.kind === 'lessons' ? 'done' : 'solved'}
@@ -326,7 +371,7 @@ export default async function Dsa({
                   <>
                     <span className="text-meta">Next: </span>
                     <StudyLink href={href(study.next)}>
-                      {study.next.title}
+                      {sentenceStart(study.next.title)}
                     </StudyLink>
                   </>
                 ) : study.then ? (
@@ -351,7 +396,7 @@ export default async function Dsa({
                   busyElsewhere ? null : (
                     <StartTarget
                       target={`${study.next.kind}:${study.next.id}`}
-                      title={study.next.title}
+                      title={sentenceStart(study.next.title)}
                     />
                   )
                 ) : study.then ? (
@@ -394,7 +439,10 @@ export default async function Dsa({
                 )}
                 data-ui="practice-due"
               >
-                {dueCount} {dueCount === 1 ? 'revision' : 'revisions'} due today{' '}
+                {/* Today's three first (WI-174, the owner's choice): a long queue read as debt. */}
+                {dueCount > TODAY_FIRST
+                  ? `${TODAY_FIRST} revisions for today · ${dueCount - TODAY_FIRST} more`
+                  : `${plural(dueCount, 'revision')} due today`}{' '}
                 <ArrowRight size={14} aria-hidden="true" />
               </PanelButton>
             ) : (
@@ -422,60 +470,25 @@ export default async function Dsa({
           </PendingRegion>
           <SidePanel
             id="revision-queue"
-            title={`To revise today · ${dueCount}`}
+            title={
+              dueCount > TODAY_FIRST
+                ? `For today · ${TODAY_FIRST} of ${dueCount}`
+                : `To revise today · ${dueCount}`
+            }
           >
             <ol className={PLAIN_LIST}>
-              {queue.map((p) => {
-                const step = ladderState(p, day).dueStep;
-                return (
-                  <li className={DUE_ROW} key={p.id}>
-                    <span className="min-w-0">
-                      <Link
-                        prefetch={false}
-                        className="font-semibold text-ink no-underline [overflow-wrap:anywhere] hover:underline"
-                        href={`/dsa/${p.id}`}
-                      >
-                        {p.title}
-                      </Link>
-                      <span className={`${MUTED} block`}>
-                        {step ? `Revision ${step} · ` : ''}
-                        {patternLabel(p.topic.name)}
-                      </span>
-                    </span>
-                    {!running && (
-                      <StartTarget
-                        target={`problem:${p.id}`}
-                        title={p.title}
-                        variant="secondary"
-                        compact
-                      />
-                    )}
-                  </li>
-                );
-              })}
-              {whole.due.lessons.map((l) => (
-                <li className={DUE_ROW} key={l.id}>
-                  <span className="min-w-0">
-                    <Link
-                      prefetch={false}
-                      className="font-semibold text-ink no-underline [overflow-wrap:anywhere] hover:underline"
-                      href={`/dsa/learn/${l.id}`}
-                    >
-                      {l.title}
-                    </Link>
-                    <span className={`${MUTED} block`}>Lesson</span>
-                  </span>
-                  {!running && (
-                    <StartTarget
-                      target={`lesson:${l.id}`}
-                      title={l.title}
-                      variant="secondary"
-                      compact
-                    />
-                  )}
-                </li>
-              ))}
+              {dueRows.slice(0, TODAY_FIRST).map(dueRow)}
             </ol>
+            {dueRows.length > TODAY_FIRST && (
+              <Disclosure
+                variant="link"
+                label={`Show ${dueRows.length - TODAY_FIRST} more`}
+              >
+                <ol className={PLAIN_LIST}>
+                  {dueRows.slice(TODAY_FIRST).map(dueRow)}
+                </ol>
+              </Disclosure>
+            )}
           </SidePanel>
           {/* While a problem is being found, its answer stands in for the phases. */}
           {filtering ? null : phased ? (

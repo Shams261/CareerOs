@@ -458,7 +458,7 @@ describe.skipIf(!url)('Progress and the Weekly review (WI-156)', () => {
     const u = await owner();
     const v = await progressPage(u as never, at('2026-12-07', -595));
     // WI-157: the week is one line, and an empty one says so.
-    expect(v.recorded).toBe('Nothing recorded yet this week');
+    expect(v.recorded).toBe('No time recorded yet this week');
     expect(v.number.line).toBe('0 of 7 days counted');
     expect(v.headline).toBe('No streak yet');
     const none = await progressHistory(u as never, at('2026-12-07', -595));

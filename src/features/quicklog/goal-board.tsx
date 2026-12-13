@@ -7,7 +7,8 @@ import { MoreMenu } from '@/components/more-menu';
 import { TimeField } from '@/components/time-field';
 import { BlockRows } from '@/features/schedule/block-row';
 import { cn } from '@/lib/utils';
-import { hhmm, weekdayDate } from '@/lib/time';
+import { dayKey, hhmm, weekdayDate } from '@/lib/time';
+import { sentenceStart } from '@/lib/copy';
 import { goalChangeRefused, progressWords } from '@/features/week/domain';
 import { weekGoalAction } from '@/features/week/actions';
 import type { BoardGroup } from '@/features/week/board';
@@ -143,6 +144,11 @@ function GoalRow<B>({
     was ? `was for ${weekdayDate(was)}` : null,
     g.carried ? 'carried' : null,
     over && !g.done && g.settledAt ? 'not finished' : null,
+    // The day it was done (WI-174): a goal of every day ("Read chapter 3") reads as two
+    // separate days in Done, not as one listed twice.
+    g.done && g.completedAt
+      ? `done ${weekdayDate(dayKey(g.completedAt, zone))}`
+      : null,
   ].filter(Boolean);
   const act = !over && !g.done;
   // Started today and not finished: the same press goes back to its session.
@@ -186,7 +192,10 @@ function GoalRow<B>({
           {g.done && <span className="sr-only"> (done)</span>}
         </p>
         {facts.length > 0 && (
-          <p className={cn('m-0', ROW_META)}>{facts.join(' · ')}</p>
+          // A line starts with a capital (WI-174): "Was for Mon 7 Dec", "Done Sat 12 Dec".
+          <p className={cn('m-0', ROW_META)}>
+            {sentenceStart(facts.join(' · '))}
+          </p>
         )}
       </div>
       {act && (

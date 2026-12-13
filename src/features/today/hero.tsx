@@ -22,8 +22,9 @@ import { cn } from '@/lib/utils';
 
 // The first, large row of the day's card (2026-12-04): tinted, edge to edge, no card of its own.
 // Its buttons are the app's own (WI-168, UX-7): 44px, 13px, as on every page.
+// Tighter on a desktop since WI-174 (py-8 gap-5 before): its Start is on a laptop's first screen.
 const CARD =
-  'flex flex-col gap-5 border-y border-divider bg-primary-soft px-5 py-8 phone:gap-3 phone:px-4 phone:py-5';
+  'flex flex-col gap-4 border-y border-divider bg-primary-soft px-5 py-6 phone:gap-3 phone:px-4 phone:py-5';
 // The day's one statement (WI-168, UX-4): 24px, 20 on a phone.
 const TITLE = cn('m-0 mt-1 [overflow-wrap:anywhere]', STATEMENT);
 const ROW = 'flex flex-wrap items-center gap-2';
