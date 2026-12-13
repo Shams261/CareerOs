@@ -8,7 +8,6 @@ import { RAIL_HEAD, RAIL_HEADING } from '../classes';
 import type { ApplicationView } from '../page-data';
 import { buttonProps } from '@/components/ui/button-class';
 import {
-  CARD,
   LEARNING_NOTES,
   MUTED,
   PANEL_DANGER,
@@ -21,7 +20,11 @@ export function ApplicationRail({ v }: { v: ApplicationView }) {
   return (
     <>
       {/* One Details card (WI-096): only the lines that exist, Edit opens the panel. */}
-      <section className={CARD} aria-labelledby="details-heading">
+      {/* Light: the next step is the page's one poster card (WI-170 review). */}
+      <section
+        className="mb-6 rounded-lg border border-border bg-surface p-6 [box-shadow:var(--shadow-sm)] phone:p-[18px]"
+        aria-labelledby="details-heading"
+      >
         <div className={RAIL_HEAD}>
           <h2 id="details-heading" className={RAIL_HEADING}>
             Details

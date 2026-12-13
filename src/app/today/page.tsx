@@ -1,4 +1,3 @@
-import { cn } from '@/lib/utils';
 import { PanelButton, SidePanel } from '@/components/side-panel';
 import { LogWorkForm } from '@/features/quicklog/log-form';
 import { Suspense } from 'react';
@@ -20,6 +19,11 @@ import { GoalPanel } from '@/features/today/sections/goal-panel';
 import { DayPanels } from '@/features/today/sections/day-panels';
 import { aiConfig } from '@/lib/env';
 import { HomeHello } from '@/features/today/home-card';
+import { DayTrail } from '@/features/today/trail';
+import { CableScene } from '@/features/today/cable-scene';
+import { trailLegs } from '@/features/today/trail-domain';
+import { ExpressCableCar, ExpressFront } from '@/features/week/express-scene';
+import { hourIn, timeOfDay } from '@/features/week/express-domain';
 import { Plus } from 'lucide-react';
 import { DoneBanner } from '@/features/today/done-banner';
 import {
@@ -31,16 +35,10 @@ import {
 import { UntimedGoals } from '@/features/today/untimed';
 import { JobSteps } from '@/features/jobs/day-steps';
 import { OwnReminders } from '@/features/notifications/own-reminders';
-import { WeekSide } from '@/features/today/week-side';
 import { AddGoalForm } from '@/features/quicklog/goal-form';
 import { MAX_WEEK_GOALS } from '@/features/week/domain';
 import { buttonProps } from '@/components/ui/button-class';
-import {
-  FORM_MESSAGE,
-  TODAY_WORKSPACE,
-  TODAY_WORKSPACE_RAIL,
-  ui,
-} from '@/components/ui/classes';
+import { FORM_MESSAGE, TODAY_WORKSPACE, ui } from '@/components/ui/classes';
 
 export const metadata = { title: 'Home' };
 
@@ -174,6 +172,22 @@ export default async function Today({
           )}
           {/* Greeting, quotation and the one streak: no card, nothing repeated. */}
           {isToday && <HomeHello v={v} />}
+          {/* WI-170 (ADR-045): the day's goals as the stops of a cable line, in Goal's world. */}
+          {isToday && v.trail && (
+            <DayTrail
+              trail={v.trail}
+              zone={user.timezone}
+              time={timeOfDay(hourIn(user.timezone, now))}
+              scene={
+                <CableScene
+                  done={trailLegs(v.trail)}
+                  total={v.trail.stops.length}
+                />
+              }
+              car={<ExpressCableCar />}
+              front={<ExpressFront />}
+            />
+          )}
           {/* The Day Print (WI-033): a closed past day's records as a picture, unless removed. */}
           <FeedbackOutlet channel="day-print" className="mb-4" />
           {v.closedPrint && !isToday && (
@@ -187,17 +201,9 @@ export default async function Today({
           <Suspense fallback={null}>
             <CalendarAttention user={user} />
           </Suspense>
-          <div
-            className={cn(
-              isToday ? TODAY_WORKSPACE_RAIL : TODAY_WORKSPACE,
-              // The day's card is the page: the side column is three short facts (2026-12-05).
-              isToday &&
-                (v.week.length
-                  ? 'min-[1100px]:grid-cols-[minmax(0,1fr)_256px] min-[1100px]:gap-x-10'
-                  : // No goals for the week yet: the day takes the whole width, the facts go under it.
-                    "grid-cols-[minmax(0,1fr)] [grid-template-areas:'launcher'_'agenda'_'rail'] grid-rows-none"),
-            )}
-          >
+          {/* WI-170: the day takes the whole width; the week, the Target and the notes are a
+              line under the greeting. */}
+          <div className={TODAY_WORKSPACE}>
             <Agenda
               keepDone={v.keepDone}
               entries={v.entries}
@@ -304,7 +310,6 @@ export default async function Today({
                 v.untimed.length + v.jobSteps.length + v.reminders.length
               }
             />
-            {isToday && <WeekSide v={v} />}
           </div>
           <DayPanels v={v} />
         </>

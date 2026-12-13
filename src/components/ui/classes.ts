@@ -236,15 +236,6 @@ export const TODAY_SUMMARY =
 /** Today's workspace: the day; Home's goal that is on is tinted by `--row-tint`. */
 export const TODAY_WORKSPACE =
   "look:mt-4 look:grid look:grid-cols-[minmax(0,1fr)] look:items-start look:gap-x-8 look:gap-y-0 look:[grid-template-areas:'launcher'_'agenda'] look:[--row-tint:var(--today-row-tint)] look:phone:pb-4";
-/** With a rail of 340px beside the day; one column below 1100px, the rail last. */
-export const TODAY_WORKSPACE_RAIL = merge(
-  TODAY_WORKSPACE,
-  "look:grid-cols-[minmax(0,1fr)_340px] look:grid-rows-[auto_1fr] look:[grid-template-areas:'launcher_rail'_'agenda_rail'] look:max-[1100px]:grid-cols-[minmax(0,1fr)] look:max-[1100px]:grid-rows-none look:max-[1100px]:gap-0 look:max-[1100px]:[grid-template-areas:'launcher'_'agenda'_'rail']",
-);
-/** The rail beside the day; under it below 1100px. */
-export const TODAY_RAIL =
-  'look:min-w-0 look:[grid-area:rail] look:max-[1100px]:mt-6 look:max-[1100px]:flex look:max-[1100px]:flex-col';
-
 /** One attention row: ruled off from the one above; its tile takes the source's tint. */
 export const ATTENTION_ROW =
   'look:border-t look:border-t-divider look:px-0 look:py-1 look:first:[border-top:0] look:data-[source=practice]:[--tile-bg:var(--practice-tile-bg)] look:data-[source=practice]:[--tile-fg:var(--practice-tile-fg)] look:data-[source=roadmap]:[--tile-bg:var(--info-bg)] look:data-[source=roadmap]:[--tile-fg:var(--info-text)] look:data-[source=notification]:[--tile-bg:var(--warning-bg)] look:data-[source=notification]:[--tile-fg:var(--warning-text)] look:data-[source=weekly]:[--tile-bg:var(--success-bg)] look:data-[source=weekly]:[--tile-fg:var(--success-text)] look:data-[source=rumi]:[--tile-bg:var(--primary-soft)] look:data-[source=rumi]:[--tile-fg:var(--primary)]';

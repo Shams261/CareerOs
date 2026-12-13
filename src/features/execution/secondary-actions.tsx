@@ -17,9 +17,9 @@ import { ACTIONS, ui } from '@/components/ui/classes';
  * plain; Skip asks for its reason in place inside it.
  */
 const MENU = cn(
-  'absolute top-[calc(100%+6px)] right-0 z-[6] grid min-w-[200px] gap-0.5 rounded-[12px] border border-border bg-surface p-1.5 [box-shadow:var(--shadow-md)]',
+  'absolute top-[calc(100%+6px)] right-0 z-[6] grid min-w-[200px] gap-0.5 rounded-[12px] border-2 border-outline bg-surface p-1.5 [box-shadow:var(--shadow-poster)]',
   'data-[up]:top-auto data-[up]:bottom-[calc(100%+6px)] phone:left-auto phone:max-w-[calc(100vw-32px)]',
-  '[&_[data-ui~=button]]:w-full [&_[data-ui~=button]]:justify-start [&_[data-ui~=button]]:border-transparent [&_[data-ui~=button]]:bg-transparent [&_[data-ui~=button]]:shadow-none [&_[data-ui~=button]:hover]:bg-subtle phone:[&_[data-ui~=button]]:min-h-10',
+  '[&_[data-ui~=button]]:w-full [&_[data-ui~=button]]:justify-start [&_[data-ui~=button]]:border-transparent [&_[data-ui~=button]]:bg-transparent [&_[data-ui~=button]]:shadow-none [&_[data-ui~=button]:hover]:bg-subtle [&_[data-ui~=button]:hover]:[box-shadow:none] [&_[data-ui~=button]:hover]:[transform:none] phone:[&_[data-ui~=button]]:min-h-10',
   '[&_[data-skip]]:grid [&_[data-skip-ask]]:static [&_[data-skip-ask]]:w-auto [&_[data-skip-ask]]:border-0 [&_[data-skip-ask]]:px-2 [&_[data-skip-ask]]:pt-1 [&_[data-skip-ask]]:pb-1.5 [&_[data-skip-ask]]:shadow-none',
   '[&_[data-skip-ask]_[data-ui~=actions]_[data-ui~=button]]:w-auto [&_[data-skip-ask]_[data-ui~=actions]_[data-ui~=button]]:border-border [&_[data-skip-ask]_[data-ui~=actions]_[data-ui~=button]:not([data-ui~=secondary])]:bg-primary [&_[data-skip-ask]_[data-ui~=actions]_[data-ui~=button]:not([data-ui~=secondary])]:text-[color:var(--on-primary)]',
 );
@@ -149,7 +149,7 @@ export function SkipStep({
         Skip<span className="sr-only">: {title}</span>
       </button>
       <span
-        className="absolute top-[calc(100%+6px)] right-0 z-[6] grid w-[260px] gap-2 rounded-[12px] border border-border bg-surface p-2.5 [box-shadow:var(--shadow-md)]"
+        className="absolute top-[calc(100%+6px)] right-0 z-[6] grid w-[260px] gap-2 rounded-[12px] border-2 border-outline bg-surface p-2.5 [box-shadow:var(--shadow-poster)]"
         data-skip-ask
         role="group"
         aria-label="Skip this goal"

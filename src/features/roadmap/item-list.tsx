@@ -419,7 +419,7 @@ export function ItemList({
         ref={listRef}
         data-ui="week-items"
         className={cn(
-          'm-0 list-none rounded-xl border border-border bg-surface p-0 [box-shadow:var(--shadow-sm)]',
+          'm-0 list-none rounded-xl border-2 border-outline bg-surface p-0 [box-shadow:var(--shadow-poster-sm)]',
           !rows.length && 'hidden',
         )}
       >

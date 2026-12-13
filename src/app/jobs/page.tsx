@@ -1,10 +1,11 @@
 import Link from 'next/link';
 import { RumiPose } from '@/features/agent/pose';
 import { areaGate } from '@/features/areas/gate';
-import { dayKey } from '@/lib/time';
+import { dayKey, hhmm, weekdayDate } from '@/lib/time';
+import { cn } from '@/lib/utils';
 import { jobSnapshot } from '@/features/jobs/service';
 import { isOpen, splitMoves } from '@/features/jobs/domain';
-import { ClosedRow, MoveRow } from '@/features/jobs/components';
+import { ClosedRow, JOB_LIST, MoveRow } from '@/features/jobs/components';
 import { QuickAddForm } from '@/features/jobs/forms';
 import { JobSearch } from '@/features/jobs/search';
 import { LIST_HEADING } from '@/features/jobs/classes';
@@ -13,7 +14,13 @@ import { FeedbackOutlet } from '@/components/feedback-outlet';
 import { BAR_TITLE, PAGE_TITLE } from '@/components/bar-title';
 import { plural } from '@/lib/copy';
 import { buttonProps, linkProps } from '@/components/ui/button-class';
-import { EMPTY, EYEBROW, SETUP_CARD } from '@/components/ui/classes';
+import {
+  EMPTY,
+  EYEBROW,
+  LABEL,
+  SETUP_CARD,
+  STATEMENT,
+} from '@/components/ui/classes';
 
 export const metadata = { title: 'Jobs' };
 
@@ -49,6 +56,13 @@ export default async function Jobs({
     .flatMap((a) => a.rounds)
     .filter((r) => r.status === 'SCHEDULED' && r.scheduledStart >= now).length;
   const offers = open.filter((a) => a.stage === 'OFFER').length;
+  // WI-170: the next interview on the page's one poster card.
+  const nextUp = open
+    .flatMap((a) => a.rounds.map((r) => ({ company: a.company, round: r })))
+    .filter(
+      (x) => x.round.status === 'SCHEDULED' && x.round.scheduledStart >= now,
+    )
+    .sort((a, b) => +a.round.scheduledStart - +b.round.scheduledStart)[0];
   const facts = [
     `${open.length} active`,
     interviews ? `${plural(interviews, 'interview')} ahead` : null,
@@ -101,7 +115,7 @@ export default async function Jobs({
           </h2>
           {data.closed > SEARCH_FROM && <JobSearch />}
           {closed.length ? (
-            <ul className="m-0 grid list-none gap-2.5 p-0">
+            <ul className={JOB_LIST}>
               {closed.map((a) => (
                 <ClosedRow key={a.id} app={a} zone={zone} />
               ))}
@@ -112,9 +126,41 @@ export default async function Jobs({
         </section>
       ) : (
         <>
-          <p className="mx-0 mt-0 mb-4 text-[15px] text-ink-2">
-            {facts.join(' · ')}
-          </p>
+          {/* The page's one poster card (WI-170, the owner's review): how many moves are
+              yours and theirs, and the next interview. */}
+          <section
+            aria-label="Where your search stands"
+            className="mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border-2 border-outline bg-surface px-6 py-4 [box-shadow:var(--shadow-poster-sm)] phone:px-4"
+          >
+            <div className="min-w-0">
+              <p className={cn('m-0', STATEMENT)}>
+                {mine.length
+                  ? `${plural(mine.length, 'move')} for you`
+                  : 'Nothing for you to do'}
+                {theirs.length > 0 && (
+                  <span className="font-normal text-ink-2">
+                    {' '}
+                    · {theirs.length} waiting on them
+                  </span>
+                )}
+              </p>
+              <p className="m-0 mt-1 text-row-2 text-ink-2">
+                {facts.join(' · ')}
+              </p>
+            </div>
+            {nextUp && (
+              <div className="min-w-0 text-right phone:text-left">
+                <p className={cn('m-0', LABEL)}>Next interview</p>
+                <p className="m-0 text-row font-semibold text-ink [overflow-wrap:anywhere]">
+                  {nextUp.company} · {nextUp.round.title}
+                </p>
+                <p className="m-0 text-row-2 text-ink-2 tabular-nums">
+                  {weekdayDate(dayKey(nextUp.round.scheduledStart, zone))},{' '}
+                  {hhmm(nextUp.round.scheduledStart, zone)}
+                </p>
+              </div>
+            )}
+          </section>
           {open.length > SEARCH_FROM && <JobSearch closed={data.closedNames} />}
           <FeedbackOutlet channel="applications" className="mb-3" />
           <section aria-labelledby="mine-heading" className="mb-7">
@@ -122,7 +168,7 @@ export default async function Jobs({
               Your move
             </h2>
             {mine.length ? (
-              <ul className="m-0 grid list-none gap-2.5 p-0">
+              <ul className={JOB_LIST}>
                 {mine.map(({ app, move }) => (
                   <MoveRow
                     key={app.id}
@@ -144,7 +190,7 @@ export default async function Jobs({
               <h2 id="theirs-heading" className={LIST_HEADING}>
                 Waiting on them
               </h2>
-              <ul className="m-0 grid list-none gap-2.5 p-0">
+              <ul className={JOB_LIST}>
                 {theirs.map(({ app, move }) => (
                   <MoveRow
                     key={app.id}

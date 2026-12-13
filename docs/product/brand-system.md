@@ -18,20 +18,26 @@ Inter (`font-ui`) is used for product UI. Cormorant Garamond semibold (`font-dis
 
 In Tailwind classes the roles read: `bg-canvas`, `bg-surface`, `bg-surface-2`, `bg-subtle`, `text-ink`, `text-ink-2`, `text-meta`, `text-primary`, `bg-primary-soft`, `border-border`, `border-divider`, and the semantic `success`, `warning`, `danger`, `info` with `-soft` and `-text`. They follow dark mode without a `dark:` class. Radii are `rounded-sm` (8 px), `-md` (12), `-lg` (16), `-xl` (18) and `-pill`; a token shadow is written `[box-shadow:var(--shadow-sm)]` (cards) or `[box-shadow:var(--shadow-md)]` (floating), because the `shadow-sm` and `shadow-md` utilities are Tailwind's own; fonts `font-ui` and `font-display`; the one breakpoint is `phone:` (700 px and below). Tailwind's own palette is switched off, so a colour in a class is always one of these.
 
-| Role              | Light     | Dark      |
-| ----------------- | --------- | --------- |
-| Canvas            | `#F4F1EA` | `#14130F` |
-| Surface (cards)   | `#FFFFFF` | `#1F1E19` |
-| Secondary surface | `#FBF9F4` | `#1A1915` |
-| Muted surface     | `#ECE7DD` | `#24221D` |
-| Text              | `#1B1A16` | `#F3EFE6` |
-| Accent/action     | `#1E6B5B` | `#4FB59F` |
-| Secondary text    | `#4F4B44` | `#BEB7AA` |
-| Meta text         | `#716C63` | `#999286` |
-| Border            | `#E6E1D7` | `#35322C` |
-| Row divider       | `#EFEBE3` | `#2A2822` |
+Since WI-170 (ADR-045, the owner's choice of 2026-12-12) the palette is the **trail poster**: cream, petrol, red, gold and teal in flat fields, the owner's "New hire guide" reference. The fonts did not change.
 
-Two surfaces give depth (WI-017): white cards on the ivory canvas, the secondary surface for the sidebar and inputs, one small shadow on cards and one larger shadow on anything that floats. Meta text (`--muted`) is for metadata only, never for essential content; secondary body copy uses `--ink-2`. The P0 mark uses the teal tint like every other selected state; there is no second accent.
+| Role                               | Light     | Dark      |
+| ---------------------------------- | --------- | --------- |
+| Canvas                             | `#FFF6E3` | `#0A2533` |
+| Surface (cards)                    | `#FFFFFF` | `#10384C` |
+| Secondary surface                  | `#FDF4DF` | `#0D2E3F` |
+| Muted surface                      | `#F6E8C8` | `#143F55` |
+| Text (petrol)                      | `#0B3B52` | `#FFF6E3` |
+| Action                             | `#0F5C73` | `#F5B731` |
+| Route, progress, done (teal)       | `#1F9E97` | `#5CC9BE` |
+| Accent (late, warnings)            | `#C42B23` | `#F0862B` |
+| Selected / active tint             | `#FDEFC9` | `#463818` |
+| Gold (the best mark)               | `#F5B731` | `#F5B731` |
+| Secondary text                     | `#3F6577` | `#C9D8DE` |
+| Meta text                          | `#496A7C` | `#9DB6C1` |
+| Border                             | `#E5D2A8` | `#2A5C73` |
+| Outline (poster cards and buttons) | `#0B3B52` | `#C9A24A` |
+
+**The poster look:** main cards, menus and boxed buttons carry a 2px outline (`border-2 border-outline`) and an offset shadow (`[box-shadow:var(--shadow-poster-sm)]` on cards, `--shadow-poster` on what floats). A boxed button lifts onto its shadow under the pointer and settles when pressed. Inputs, dividers and rows keep the soft border. Home's day trail draws its landscape from the `--scene-*` tokens, and a kept sprint's bubbles from the `--bubble-*` tokens. `tests/theme-contrast.test.ts` checks every text colour against the canvas and both surfaces, and each soft tint, at 4.5:1 in both themes.
 
 Tokens also cover elevated surfaces, borders, interaction states, focus, typography, radii, spacing, shadows, layout widths and motion. Light is always the default, independent of OS/browser appearance. Settings offers Light and Dark, saved per browser in the `silsila-theme` cookie for one year. The server renders the root class and theme-color from that cookie, including login, without a hydration-time theme switch. Missing or invalid cookies resolve to Light; System is not offered. Native controls use the selected color-scheme. The manifest and favicon default to Light. Teal is reserved for actions, selection and meaningful emphasis; calendar blocks remain neutral.
 

@@ -310,7 +310,7 @@ describe('the chain’s history (T, U)', () => {
         dropped: 1,
         days: 6,
       }),
-    ).toBe('23 – 29 Nov · 3 of 5 goals · 1 carried · 1 dropped · 6 of 7 days');
+    ).toBe('23 – 29 Nov · 3 of 5 goals · 6 of 7 days');
     expect(
       earlierWeekLine({
         weekStart: '2026-11-30',

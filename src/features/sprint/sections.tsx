@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 import type { ScheduleUser } from '@/server/lock';
 import { PANEL } from '@/features/progress/close-card';
 import { sprintsFor } from './page-data';
-import { stretchLine } from './domain';
+import { reportBubbles, stretchLine } from './domain';
 
 /** Progress → Sprints (WI-169): the sprints kept at Start fresh, newest first. */
 export async function SprintsSection({
@@ -57,9 +57,66 @@ export async function SprintsSection({
             <p className="m-0 text-row-2 text-ink-2 tabular-nums">
               {stretchLine(s.report)}
             </p>
+            <MiniBubbles report={s.report} />
           </li>
         ))}
       </ul>
     </section>
   );
+}
+
+/**
+ * A kept sprint's first four facts as small bubbles in its row (WI-170, the owner's ask): each
+ * in its own `--bubble-*` colour, as on the sprint's page, so the bubbles are seen from
+ * Progress and lead to the page that has them all.
+ */
+function MiniBubbles({
+  report,
+}: {
+  report: Parameters<typeof reportBubbles>[0];
+}) {
+  const bubbles = reportBubbles(report).slice(0, 4);
+  if (!bubbles.length) return null;
+  return (
+    <ul className="m-0 mt-2 mb-1 flex list-none flex-wrap gap-3 p-0">
+      {bubbles.map((b, i) => (
+        <li
+          key={b.key}
+          className="flex w-[72px] flex-col items-center gap-1 text-center even:mt-2 motion-safe:animate-[bubble-float_var(--float)_ease-in-out_infinite]"
+          style={
+            {
+              '--float': `${4.2 + (i % 3) * 0.9}s`,
+              animationDelay: `${-i * 0.7}s`,
+              '--hue': `var(--bubble-${b.key})`,
+            } as React.CSSProperties
+          }
+        >
+          <span
+            className={cn(
+              'grid size-14 place-items-center rounded-full border-2 border-[var(--hue)] px-1 leading-tight font-semibold text-ink tabular-nums [box-shadow:var(--shadow-sm)]',
+              mini(b, report).length > 6 ? 'text-[11px]' : 'text-[12.5px]',
+            )}
+            style={{
+              background: 'color-mix(in srgb, var(--hue) 30%, var(--surface))',
+            }}
+          >
+            {mini(b, report)}
+          </span>
+          <span className="text-[11.5px] leading-tight text-ink-2">
+            {b.label}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** A bubble's value for the small circle: hours rounded (the page has the minutes). */
+function mini(
+  b: { key: string; value: string },
+  r: Parameters<typeof reportBubbles>[0],
+) {
+  return b.key === 'time' && r.minutes >= 60
+    ? `${Math.round(r.minutes / 60)} h`
+    : b.value;
 }

@@ -23,7 +23,7 @@ export function StudyBanner({
 }) {
   return (
     <section
-      className="mb-2 rounded-xl border border-border bg-surface p-5 [box-shadow:var(--shadow-sm)] phone:p-4"
+      className="mb-2 rounded-xl border-2 border-outline bg-surface p-5 [box-shadow:var(--shadow-poster-sm)] phone:p-4"
       aria-label={eyebrow}
       data-ui="study-banner"
     >

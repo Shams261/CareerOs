@@ -40,8 +40,8 @@ export function PrepCheck({
           aria-label={`Done: ${title}`}
           onChange={(e) => e.currentTarget.form?.requestSubmit()}
         />
-        {/* Ticked, the words are struck through at once. */}
-        <span className="min-w-0 [overflow-wrap:anywhere] peer-checked:text-meta peer-checked:line-through">
+        {/* Ticked, the words are greyed at once. */}
+        <span className="min-w-0 [overflow-wrap:anywhere] peer-checked:text-meta">
           {children}
         </span>
       </label>

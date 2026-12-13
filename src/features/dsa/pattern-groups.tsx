@@ -90,6 +90,8 @@ export function PatternGroups({
   };
   return (
     <ul
+      // WI-170 (the owner's review): a list is light, a hairline and no offset shadow; the
+      // page's one poster card is the Current study above it.
       className="m-0 list-none overflow-hidden rounded-lg border border-border bg-surface p-0 [box-shadow:var(--shadow-sm)]"
       aria-label={label}
     >
@@ -175,12 +177,15 @@ function PatternControls({ g }: { g: PatternView }) {
   ) : null;
   return (
     <div className={slots}>
-      {g.complete || g.current ? (
+      {/* Nothing to start on a pattern done, marked or with every problem solved (the owner's
+          review of WI-170). */}
+      {g.complete || g.current || (g.total > 0 && g.done >= g.total) ? (
         <span className="phone:hidden" />
       ) : (
         <ActionForm action={makeCurrentAction} label={`Start ${g.name}`} toast>
           <input type="hidden" name="id" value={g.id} />
           {phase}
+          {/* The row's one boxed action; Mark done beside it is a quiet link. */}
           <Button
             variant="secondary"
             size="small"
@@ -203,8 +208,8 @@ function PatternControls({ g }: { g: PatternView }) {
           value={g.complete ? 'false' : 'true'}
         />
         <Button
-          variant="secondary"
-          size="small"
+          variant="link"
+          className="px-1"
           aria-label={
             g.complete ? `Not done: ${g.name}` : `Mark done: ${g.name}`
           }

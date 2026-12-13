@@ -5,6 +5,7 @@ import { StreakNotes } from '@/features/streak/line';
 import { QuoteLine } from './daily-line-card';
 import { dayPart, greeting } from './daily-line';
 import type { TodayView } from './page-data';
+import { HomeFacts } from './home-facts';
 import { PAGE_TITLE_LONG } from '@/components/bar-title';
 import { SprintEnd } from '@/features/sprint/home';
 import { sprintChip, sprintStatus } from '@/features/sprint/domain';
@@ -13,9 +14,9 @@ import { pillClass } from '@/components/ui/classes';
 /**
  * The top of Home (WI-152; redrawn on 2026-12-04 after the owner called the card cluttered):
  * no card. The greeting is the page's title on the canvas and the quotation one quiet line under
- * it; the one streak is the header's pill (2026-12-05). The day's numbers, the week
- * and the Target are not repeated here: the list below counts the day, and the week and the
- * Target sit beside it.
+ * it; the one streak is the header's pill (2026-12-05). The day's numbers are not repeated
+ * here: the list below counts the day. Since WI-170 the Target, the week and the notes are one
+ * line under the greeting (`HomeFacts`).
  */
 export async function HomeHello({ v }: { v: TodayView }) {
   const { user, now, day, today } = v;
@@ -45,6 +46,7 @@ export async function HomeHello({ v }: { v: TodayView }) {
         )}
       </div>
       <QuoteLine day={day} part={part} initial={quoteOn} />
+      <HomeFacts v={v} />
       {sprint?.ended && <SprintEnd days={sprint.of} />}
       <Suspense fallback={null}>
         <StreakNotes user={user} now={now} />

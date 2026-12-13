@@ -70,14 +70,32 @@ export const openPanel = (
   opened = typeof window === 'undefined' ? 0 : window.scrollY;
   set({ open: id, opener, focus });
 };
-export const closePanel = () => {
+function closeTo(fallback?: string) {
   const opener = state.opener;
   set({ open: null, opener: null, focus: null });
-  // Focus returns after the panel has gone, so the opener is focusable again.
+  // Focus returns after the panel has gone, so the opener is focusable again; when the opener
+  // has left the page, to `fallback` (an element id), so the focus is never lost to the body.
   setTimeout(() => {
     if (opener?.isConnected) opener.focus({ preventScroll: true });
+    else if (fallback)
+      document.getElementById(fallback)?.focus({ preventScroll: true });
   }, 0);
-};
+}
+export const closePanel = () => closeTo();
+/**
+ * WI-170: a panel whose card leaves the page (Close the week, once the week is closed) closes
+ * with it, so the next card of that name does not open by itself; the focus goes to `then`
+ * (an element id, focusable with `tabIndex={-1}`), since the card's button has gone.
+ */
+export function CloseWithCard({ id, then }: { id: string; then?: string }) {
+  useEffect(
+    () => () => {
+      if (state.open === id) closeTo(then);
+    },
+    [id, then],
+  );
+  return null;
+}
 const usePanelState = () =>
   useSyncExternalStore(subscribe, snapshot, () => serverSnapshot);
 /** The `focus` the open panel was asked for ("log", "edit"), for tabs inside it (WI-069). */

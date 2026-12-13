@@ -15,6 +15,7 @@ import {
   CloseWeekCard,
   FIGURES,
   PANEL,
+  POSTER_PANEL,
   WeekClosedLine,
 } from '@/features/progress/close-card';
 import {
@@ -25,6 +26,8 @@ import {
 } from '@/features/progress/sections';
 
 import { SprintsSection } from '@/features/sprint/sections';
+import { WeekSummit } from '@/components/landscape';
+import { Disclosure } from '@/components/disclosure';
 export const metadata = { title: 'Progress' };
 
 /**
@@ -58,8 +61,24 @@ export default async function Progress({
       {v.close?.kind === 'choose' && <ChooseGoalsLine close={v.close} />}
 
       {/* One card for this week (O, V): the streak, the week's one number and the time. */}
-      <section className={PANEL} aria-label="This week">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+      {/* The page's one poster card when no week is being closed (WI-170 review). */}
+      <section
+        className={cn(
+          v.close?.kind === 'close' ? PANEL : POSTER_PANEL,
+          'relative',
+        )}
+        aria-label="This week"
+      >
+        {/* WI-170: the week as a summit in the card's corner; its flag turns gold when every
+            goal is done. */}
+        <WeekSummit
+          className="absolute top-4 right-5 h-11 w-16 phone:hidden"
+          reached={
+            v.number.goals.total > 0 &&
+            v.number.goals.done === v.number.goals.total
+          }
+        />
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 pr-20 phone:pr-0">
           <h2
             // The card's one statement on the scale (WI-168, UX-4): Inter 24, 20 on a phone.
             className={cn('m-0 flex items-center gap-2', STATEMENT, FIGURES)}
@@ -91,13 +110,18 @@ export default async function Progress({
             <ArrowRight size={14} aria-hidden="true" />
           </Link>
         </p>
-        <p className="m-0 mt-1 text-row-2 text-ink-2">
-          {v.openLine} {plural(s.points, 'point')} of {MAX_POINTS} saved; one
-          more for every {POINT_EVERY} days that count.
-        </p>
-        {v.runs && (
-          <p className="m-0 mt-2 text-row-2 text-meta tabular-nums">{v.runs}</p>
-        )}
+        {/* The streak's rules and its history are one link away (WI-170 review). */}
+        <Disclosure variant="link" label="Streak details" className="mt-1">
+          <p className="m-0 mt-1 text-row-2 text-ink-2">
+            {v.openLine} {plural(s.points, 'point')} of {MAX_POINTS} saved; one
+            more for every {POINT_EVERY} days that count.
+          </p>
+          {v.runs && (
+            <p className="m-0 mt-2 text-row-2 text-meta tabular-nums">
+              {v.runs}
+            </p>
+          )}
+        </Disclosure>
       </section>
 
       {/* The run that ended yesterday, the same card as Home's (S). */}
