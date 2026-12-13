@@ -140,8 +140,11 @@ export function cableCarX(t: {
   return legs ? cableStopX(legs - 1, t.stops.length) : CABLE_START;
 }
 
-/** The part of the 1200×500 picture Home shows: the cable, the car and the meadow. */
-export const CABLE_VIEW = { x: 0, y: 40, w: 1200, h: 440 };
+/**
+ * The part of the 1200×500 picture Home shows: the cable, the car and the meadow. The meadow
+ * under the plates is shorter since WI-174 (450, was 480), for the first screen of a laptop.
+ */
+export const CABLE_VIEW = { x: 0, y: 40, w: 1200, h: 410 };
 
 /** A stop's plate, in % of the picture shown: under its place on the cable, on the meadow. */
 export const cablePlate = (i: number, n: number) => ({

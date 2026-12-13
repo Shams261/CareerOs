@@ -675,15 +675,44 @@ export function applicationMove(
       kind: 'wait',
     };
   }
+  // An offer with no step is answered, not "decided" (WI-174, the walk-through): it leads the
+  // list, since the answer is the owner's and has a deadline even before one is set.
+  const offer = app.stage === 'OFFER' && !app.nextAction;
   return {
-    title: app.nextAction ?? 'Decide the next step',
+    title: offer
+      ? 'Answer the offer'
+      : (app.nextAction ?? 'Decide the next step'),
     context: `${app.role} · No date set`,
     detail: `No date set`,
-    due: Number.MAX_SAFE_INTEGER - 2,
+    due: offer ? 0 : Number.MAX_SAFE_INTEGER - 2,
     urgent: false,
     kind: app.nextAction ? stepKind : 'none',
   };
 }
+/**
+ * Your move's first rows (WI-174, the owner's choice after the walk-through): the first three,
+ * plus any application touched in the last hour, so one just added or just moved stays in view.
+ * The rest wait behind "Show 7 more". Order is kept.
+ */
+export function firstMoves<T extends { app: { lastActivityAt: Date } }>(
+  rows: T[],
+  now: Date,
+  shown = 3,
+) {
+  const recent = (r: T) => +now - +r.app.lastActivityAt < 60 * 60 * 1000;
+  const first = rows.filter((r, i) => i < shown || recent(r));
+  return { first, later: rows.filter((r) => !first.includes(r)) };
+}
+
+/** A round's day in words, one rule for the list and its card (WI-174): Today, Tomorrow, "Mon 14 Dec". */
+export function roundDay(at: Date, now: Date, zone: string) {
+  const day = dayKey(at, zone),
+    today = dayKey(now, zone);
+  if (day === today) return 'Today';
+  if (day === shiftDay(today, 1)) return 'Tomorrow';
+  return weekdayDate(day);
+}
+
 /**
  * The open applications split for /jobs (WI-161, the owner's decision of 2026-12-07): "Your
  * move", everything the owner acts on (a result, an interview, a step, an offer, a step to

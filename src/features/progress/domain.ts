@@ -46,12 +46,13 @@ export function weekNumber(
 
 /**
  * Recorded time as one line (decision 1): every kind, the minutes the streak counts. An empty
- * week says so instead of a row of zeros (K).
+ * week says so instead of a row of zeros (K). It names time (WI-174): beside "4 of 7 goals",
+ * "Nothing recorded" read as if the goals had not been recorded either.
  */
 export const recordedLine = (minutes: number) =>
   minutes > 0
     ? `${formatDuration(minutes)} recorded`
-    : 'Nothing recorded yet this week';
+    : 'No time recorded yet this week';
 
 /**
  * The week's dots in words for sighted readers (UX-13): only what is not plain from a filled

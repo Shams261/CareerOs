@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { sentenceStart } from '@/lib/copy';
 import { useState } from 'react';
 import { ArrowUpRight, Check, ChevronDown, Circle } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -242,7 +243,7 @@ function LessonRow({ l }: { l: PatternView['lessons'][number] }) {
         className={cn(ROW_TITLE, 'phone:col-span-1')}
         href={l.href}
       >
-        {l.title}
+        {sentenceStart(l.title)}
       </Link>
     </div>
   );
@@ -260,7 +261,7 @@ function ProblemRow({
     <div data-problem className={cn(ROW, pattern && 'pl-3')}>
       <span className="min-w-0 phone:col-span-3">
         <Link prefetch={false} className={ROW_TITLE} href={`/dsa/${p.id}`}>
-          {p.title}
+          {sentenceStart(p.title)}
         </Link>
         {pattern && (
           <span className="block text-[13px] text-ink-2">{pattern}</span>
@@ -305,7 +306,7 @@ function ProblemRow({
           href={p.url}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label={`Open ${p.title} on ${p.platform}`}
+          aria-label={`Open ${sentenceStart(p.title)} on ${p.platform}`}
           title={`Open on ${p.platform}`}
         >
           <ArrowUpRight size={16} aria-hidden="true" />

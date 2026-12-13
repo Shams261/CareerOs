@@ -44,6 +44,15 @@ describe('the Rumi button’s place (WI-115)', () => {
     expect(
       tucked({ scrollingDown: true, scrollY: 60, poseInView: false }),
     ).toBe(false);
+    // WI-174: at rest on something to press or read, it folds too.
+    expect(
+      tucked({
+        scrollingDown: false,
+        scrollY: 0,
+        poseInView: false,
+        coversPage: true,
+      }),
+    ).toBe(true);
     expect(
       tucked({ scrollingDown: true, scrollY: 400, poseInView: false }),
     ).toBe(true);

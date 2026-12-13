@@ -169,22 +169,24 @@ export function DayTrail({
       )}
     >
       {/* The Daily Express (the owner's name, 2026-12-13): its name and the next stop, which
-          changes as the goals are done; the count is for a screen reader only. */}
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 border-b-2 border-outline px-5 py-3 phone:px-4 phone:py-2">
-        <h2 className="m-0 font-display text-[26px] leading-tight font-bold tracking-[-.01em] text-ink phone:text-[22px]">
-          The Daily Express
-        </h2>
-        <p className="m-0 min-w-0 flex-1 truncate text-row-2 text-ink-2">
-          {nextStopLine(trail)}
-        </p>
-        {trail.total > 0 && <p className="sr-only">{trailLine(trail)}</p>}
-      </div>
+          changes as the goals are done; the count is for a screen reader only. On the sky since
+          WI-174, as the Weekly Express has it, so the day's first goal is on the first screen
+          of a 13-inch laptop. */}
       <div
         className="@container relative bg-[var(--x-sky)]"
         onClick={(e) => {
           if (e.target === e.currentTarget) setOpen(null);
         }}
       >
+        <div className="pointer-events-none absolute top-[5.5%] left-[2.6%] z-10 max-w-[56%] text-[var(--x-title)] phone:static phone:max-w-none phone:border-b-2 phone:border-outline phone:bg-surface phone:px-4 phone:py-2 phone:text-ink">
+          <h2 className="m-0 font-display text-[clamp(24px,2.9cqw,32px)] leading-tight font-bold tracking-[-.01em] phone:text-[22px]">
+            The Daily Express
+          </h2>
+          <p className="m-0 truncate text-row-2 font-semibold text-[var(--x-sub)] phone:font-normal phone:text-ink-2">
+            {nextStopLine(trail)}
+          </p>
+          {trail.total > 0 && <p className="sr-only">{trailLine(trail)}</p>}
+        </div>
         <svg
           aria-hidden="true"
           viewBox={`${CABLE_VIEW.x} ${CABLE_VIEW.y} ${CABLE_VIEW.w} ${CABLE_VIEW.h}`}

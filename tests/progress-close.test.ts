@@ -177,7 +177,7 @@ describe('the week’s one number and its words (decision 1, O, K, UX-13)', () =
   it('says the time as one line, and an empty week plainly', () => {
     expect(recordedLine(976)).toBe('16h 16m recorded');
     expect(recordedLine(30)).toBe('30 min recorded');
-    expect(recordedLine(0)).toBe('Nothing recorded yet this week');
+    expect(recordedLine(0)).toBe('No time recorded yet this week');
   });
 
   it('writes the dots that are not plain from a filled one, in words', () => {

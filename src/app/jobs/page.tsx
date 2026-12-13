@@ -1,10 +1,15 @@
 import Link from 'next/link';
 import { RumiPose } from '@/features/agent/pose';
 import { areaGate } from '@/features/areas/gate';
-import { dayKey, hhmm, weekdayDate } from '@/lib/time';
+import { dayKey, hhmm } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import { jobSnapshot } from '@/features/jobs/service';
-import { isOpen, splitMoves } from '@/features/jobs/domain';
+import {
+  firstMoves,
+  isOpen,
+  roundDay,
+  splitMoves,
+} from '@/features/jobs/domain';
 import { ClosedRow, JOB_LIST, MoveRow } from '@/features/jobs/components';
 import { QuickAddForm } from '@/features/jobs/forms';
 import { JobSearch } from '@/features/jobs/search';
@@ -12,7 +17,8 @@ import { LIST_HEADING } from '@/features/jobs/classes';
 import { PanelButton, SidePanel } from '@/components/side-panel';
 import { FeedbackOutlet } from '@/components/feedback-outlet';
 import { BAR_TITLE, PAGE_TITLE } from '@/components/bar-title';
-import { plural } from '@/lib/copy';
+import { plural, TODAY_FIRST } from '@/lib/copy';
+import { MoreRows } from '@/features/jobs/more-rows';
 import { buttonProps, linkProps } from '@/components/ui/button-class';
 import {
   EMPTY,
@@ -52,6 +58,9 @@ export default async function Jobs({
   const open = data.apps.filter((a) => isOpen(a.stage));
   const total = open.length + data.closed;
   const { mine, theirs } = splitMoves(open, now, zone);
+  // Today's three first (WI-174, the owner's choice); an application touched in the last hour
+  // (just added, just moved) stays in view, so what was just done never disappears.
+  const { first, later } = firstMoves(mine, now);
   const interviews = open
     .flatMap((a) => a.rounds)
     .filter((r) => r.status === 'SCHEDULED' && r.scheduledStart >= now).length;
@@ -134,9 +143,12 @@ export default async function Jobs({
           >
             <div className="min-w-0">
               <p className={cn('m-0', STATEMENT)}>
-                {mine.length
-                  ? `${plural(mine.length, 'move')} for you`
-                  : 'Nothing for you to do'}
+                {/* Today's three first (WI-174, the owner's choice): "10 moves" read as debt. */}
+                {later.length
+                  ? `${plural(first.length, 'move')} for you · ${later.length} more`
+                  : mine.length
+                    ? `${plural(mine.length, 'move')} for you`
+                    : 'Nothing for you to do'}
                 {theirs.length > 0 && (
                   <span className="font-normal text-ink-2">
                     {' '}
@@ -150,12 +162,13 @@ export default async function Jobs({
             </div>
             {nextUp && (
               <div className="min-w-0 text-right phone:text-left">
-                <p className={cn('m-0', LABEL)}>Next interview</p>
+                {/* "Next round" (WI-174): a take-home is a round, not an interview. */}
+                <p className={cn('m-0', LABEL)}>Next round</p>
                 <p className="m-0 text-row font-semibold text-ink [overflow-wrap:anywhere]">
                   {nextUp.company} · {nextUp.round.title}
                 </p>
                 <p className="m-0 text-row-2 text-ink-2 tabular-nums">
-                  {weekdayDate(dayKey(nextUp.round.scheduledStart, zone))},{' '}
+                  {roundDay(nextUp.round.scheduledStart, now, zone)},{' '}
                   {hhmm(nextUp.round.scheduledStart, zone)}
                 </p>
               </div>
@@ -168,17 +181,34 @@ export default async function Jobs({
               Your move
             </h2>
             {mine.length ? (
-              <ul className={JOB_LIST}>
-                {mine.map(({ app, move }) => (
-                  <MoveRow
-                    key={app.id}
-                    app={app}
-                    move={move}
-                    now={now}
-                    zone={zone}
-                  />
-                ))}
-              </ul>
+              <>
+                <ul className={JOB_LIST}>
+                  {first.map(({ app, move }) => (
+                    <MoveRow
+                      key={app.id}
+                      app={app}
+                      move={move}
+                      now={now}
+                      zone={zone}
+                    />
+                  ))}
+                </ul>
+                {later.length > 0 && (
+                  <MoreRows count={later.length}>
+                    <ul className={cn(JOB_LIST, 'mt-2')}>
+                      {later.map(({ app, move }) => (
+                        <MoveRow
+                          key={app.id}
+                          app={app}
+                          move={move}
+                          now={now}
+                          zone={zone}
+                        />
+                      ))}
+                    </ul>
+                  </MoreRows>
+                )}
+              </>
             ) : (
               <p className={EMPTY}>
                 Nothing for you to do. Every move is theirs.

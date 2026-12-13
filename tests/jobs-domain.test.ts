@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applicationMove,
+  firstMoves,
   attention,
   attentionQueue,
   scheduleBlockTitle,
@@ -327,6 +328,15 @@ describe('the next move and the page primary (WI-022)', () => {
       title: 'Decide the next step',
       context: 'Backend Engineer · No date set',
     });
+    // An offer with no step is answered and leads the list (WI-174).
+    expect(
+      applicationMove({ ...base, stage: 'OFFER' }, now, zone),
+    ).toMatchObject({
+      title: 'Answer the offer',
+      context: 'Backend Engineer · No date set',
+      due: 0,
+      kind: 'none',
+    });
     expect(
       applicationMove({ ...base, stage: 'REJECTED' }, now, zone),
     ).toMatchObject({
@@ -365,5 +375,26 @@ describe('the Jobs rail and funnel (WI-096)', () => {
         'America/Toronto',
       ).detail,
     ).toBe('Overdue by 2 days');
+  });
+});
+
+describe('Your move, three first (WI-174)', () => {
+  const now = new Date('2026-12-13T12:00:00-05:00');
+  const row = (id: string, minutesAgo: number) => ({
+    id,
+    app: { lastActivityAt: new Date(+now - minutesAgo * 60_000) },
+  });
+  it('shows the first three and keeps one touched in the last hour in view', () => {
+    const rows = [
+      row('a', 900),
+      row('b', 900),
+      row('c', 900),
+      row('d', 900),
+      row('e', 5),
+    ];
+    const { first, later } = firstMoves(rows, now);
+    expect(first.map((r) => r.id)).toEqual(['a', 'b', 'c', 'e']);
+    expect(later.map((r) => r.id)).toEqual(['d']);
+    expect(firstMoves(rows.slice(0, 3), now).later).toEqual([]);
   });
 });

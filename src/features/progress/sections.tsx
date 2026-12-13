@@ -11,7 +11,6 @@ import type { AreaFlags } from '@/features/areas/domain';
 import { QuietBoundary } from '@/components/quiet-boundary';
 import { Disclosure } from '@/components/disclosure';
 import { linkProps } from '@/components/ui/button-class';
-import { shortDate } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import { plural } from '@/lib/copy';
 import { CARD_TITLE } from '@/components/ui/classes';
@@ -138,10 +137,9 @@ export async function EarlierWeeks({ user, now }: { user: Owner; now: Date }) {
       )}
       {history.bests.length > 0 && history.since && (
         <div className="mt-3 border-t border-divider pt-3">
-          {/* They cover the days the streak reads (ARCH-13). */}
-          <h3 className="m-0 text-row font-semibold text-ink">
-            Your bests since {shortDate(history.since)}
-          </h3>
+          {/* They cover the days the streak reads (ARCH-13). No date of their own (WI-174):
+              "since 26 Oct" under the sprint's "Since 29 Sep" read as two beginnings. */}
+          <h3 className="m-0 text-row font-semibold text-ink">Your bests</h3>
           <ul className="m-0 mt-1 flex list-none flex-wrap gap-x-6 gap-y-1 p-0 text-ink-2">
             {history.bests.map((b) => (
               <li key={b}>{b}</li>

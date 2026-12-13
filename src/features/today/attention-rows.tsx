@@ -120,59 +120,61 @@ export function BellLists({
 }) {
   return (
     <>
-      <section aria-labelledby="bell-notes" className="mb-6">
-        <div className="mb-1 flex items-center justify-between gap-3">
-          <h3 id="bell-notes" className={HEAD}>
-            New{unread ? ` · ${unread}` : ''}
-          </h3>
-          {unread > 0 && (
-            <ActionForm
-              action={readAllNotificationsAction}
-              broadcast="attention"
-            >
-              <Button variant="link" aria-label="Clear all notifications">
-                Clear all
-              </Button>
-            </ActionForm>
-          )}
-        </div>
-        {notes.length ? (
-          <ul className="m-0 flex list-none flex-col p-0">
-            {notes.map((n) => (
-              <li
-                key={n.id}
-                className="border-t border-divider first:border-t-0"
+      {/* New only when something is (WI-174): "Nothing new" beside a number read as a
+          contradiction; the number is the To do below. */}
+      {notes.length > 0 && (
+        <section aria-labelledby="bell-notes" className="mb-6">
+          <div className="mb-1 flex items-center justify-between gap-3">
+            <h3 id="bell-notes" className={HEAD}>
+              New{unread ? ` · ${unread}` : ''}
+            </h3>
+            {unread > 0 && (
+              <ActionForm
+                action={readAllNotificationsAction}
+                broadcast="attention"
               >
-                {n.unread ? (
-                  <ActionForm action={readNotificationAction}>
-                    <input type="hidden" name="id" value={n.id} />
-                    <button className="grid w-full cursor-pointer grid-cols-[0.6rem_minmax(0,1fr)_auto] items-baseline gap-x-2 border-0 bg-transparent px-0 py-2.5 text-left hover:bg-surface-2">
-                      <span
-                        aria-hidden="true"
-                        className="size-2 self-center rounded-full bg-primary"
-                      />
-                      <span className="text-row font-semibold text-ink [overflow-wrap:anywhere]">
-                        <span className="sr-only">Mark read: </span>
-                        {n.title}
-                      </span>
-                      <span className="text-small whitespace-nowrap text-meta">
-                        {n.when}
-                      </span>
-                      {n.body && (
-                        <span className="col-start-2 col-end-4 line-clamp-3 text-row-2 text-ink-2 [overflow-wrap:anywhere]">
-                          {n.body}
+                <Button variant="link" aria-label="Clear all notifications">
+                  Clear all
+                </Button>
+              </ActionForm>
+            )}
+          </div>
+          {
+            <ul className="m-0 flex list-none flex-col p-0">
+              {notes.map((n) => (
+                <li
+                  key={n.id}
+                  className="border-t border-divider first:border-t-0"
+                >
+                  {n.unread ? (
+                    <ActionForm action={readNotificationAction}>
+                      <input type="hidden" name="id" value={n.id} />
+                      <button className="grid w-full cursor-pointer grid-cols-[0.6rem_minmax(0,1fr)_auto] items-baseline gap-x-2 border-0 bg-transparent px-0 py-2.5 text-left hover:bg-surface-2">
+                        <span
+                          aria-hidden="true"
+                          className="size-2 self-center rounded-full bg-primary"
+                        />
+                        <span className="text-row font-semibold text-ink [overflow-wrap:anywhere]">
+                          <span className="sr-only">Mark read: </span>
+                          {n.title}
                         </span>
-                      )}
-                    </button>
-                  </ActionForm>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="m-0 text-row-2 text-meta">Nothing new.</p>
-        )}
-      </section>
+                        <span className="text-small whitespace-nowrap text-meta">
+                          {n.when}
+                        </span>
+                        {n.body && (
+                          <span className="col-start-2 col-end-4 line-clamp-3 text-row-2 text-ink-2 [overflow-wrap:anywhere]">
+                            {n.body}
+                          </span>
+                        )}
+                      </button>
+                    </ActionForm>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          }
+        </section>
+      )}
       <section aria-labelledby="bell-todo">
         <div className="mb-1 flex items-center justify-between gap-3">
           <h3 id="bell-todo" className={HEAD}>

@@ -44,6 +44,66 @@ export function addCleared(value: string | undefined, keys: string[]) {
 }
 
 /** What the panel shows and what the bell counts. */
+/**
+ * The bell's job rows as one (WI-174, the owner's choice after the walk-through of 2026-12-13):
+ * Jobs lists every move with its own button, so the bell says only how many wait there. One job
+ * to-do stays itself; two or more become "Jobs · 5 job updates", which opens Jobs. Clearing
+ * that row clears it until a job to-do comes due earlier (its key is the earliest due).
+ */
+export function oneJobsRow<
+  T extends {
+    id: string;
+    due: number;
+    source: string;
+    tier: number;
+    notificationIds: string[];
+  },
+>(todos: T[], cleared: Set<string>): (T | JobsRow)[] {
+  const jobs = todos.filter((t) => t.source === 'job');
+  if (jobs.length < 2) return todos;
+  const row: JobsRow = {
+    id: 'jobs',
+    source: 'job',
+    label: 'Jobs',
+    // Not "moves": Jobs counts its moves its own way (yours and theirs); this is the bell's count.
+    title: `${jobs.length} job updates`,
+    context: 'Each with its own button on Jobs',
+    href: '/jobs',
+    tier: Math.min(...jobs.map((j) => j.tier)) as JobsRow['tier'],
+    due: Math.min(...jobs.map((j) => j.due)),
+    notificationIds: jobs.flatMap((j) => j.notificationIds),
+  };
+  const rest = todos.filter((t) => t.source !== 'job');
+  if (cleared.has(todoKey(row))) return rest;
+  // In the bell's order: the row takes the place of the first job to-do.
+  const at = todos.indexOf(jobs[0]);
+  const before = todos.slice(0, at).filter((t) => t.source !== 'job');
+  return [...before, row, ...rest.slice(before.length)];
+}
+
+export type JobsRow = {
+  id: 'jobs';
+  source: 'job';
+  label: 'Jobs';
+  title: string;
+  context: string;
+  href: '/jobs';
+  tier: 1 | 2 | 3 | 4;
+  due: number;
+  notificationIds: string[];
+};
+
+/** The bell's label in words: what is new and what waits, never "new" for a to-do. */
+export function bellLabel(unread: number, todos: number) {
+  const parts = [
+    unread ? `${unread} new` : '',
+    todos ? `${todos} to do` : '',
+  ].filter(Boolean);
+  return parts.length
+    ? `Notifications: ${parts.join(', ')}`
+    : 'Notifications: nothing new';
+}
+
 export function bellView<T extends { id: string; due: number }>(input: {
   notes: BellNote[];
   todos: T[];
