@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   metadataBase: new URL('https://usesilsila.me'),
   title: { absolute: 'Silsila · Plan once. Show up daily.' },
   description:
-    'A Target, this week’s goals and today’s goals, one honest streak, and Rumi to do the work with you. Private beta.',
+    'A Target, this week’s goals and today’s goals, one honest streak, and Rumi to do the work with you. Early access.',
   // The landing and the privacy notice are the two pages a search engine may read (WI-172).
   robots: { index: true, follow: false },
   alternates: { canonical: 'https://usesilsila.me/' },

@@ -360,18 +360,27 @@ test.describe('the landing page, signed out (WI-172)', () => {
         name: /Plan once\. Show up daily\./,
       }),
     ).toBeVisible();
-    // The three steps, the private beta and the one way in.
+    // The three steps.
     for (const step of [
       'Set a Target',
       'Choose this week’s goals',
       'Show up daily, one tap',
     ])
       await expect(page.getByRole('heading', { name: step })).toBeVisible();
-    const bar = page.getByRole('complementary', { name: 'Private beta' });
-    await expect(bar).toContainText('not open to new accounts yet');
+    // Who it is for now, under the promise (WI-173).
+    await expect(page.getByText('Opening to more people soon')).toBeVisible();
+    // One way in, at the top right (WI-173: the owner's review, "two Sign in on one page"), and
+    // the week as a live example in the hero: a station is a choice.
+    await expect(page.getByRole('link', { name: 'Sign in' })).toHaveCount(1);
+    const week = page.getByRole('region', { name: 'The Weekly Express' });
+    await week.getByRole('radio').first().click();
+    await expect(week.getByRole('radio').first()).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
     await accessible(page);
     await fitsPhone(page, '/');
-    await bar.getByRole('link', { name: 'Sign in' }).click();
+    await page.getByRole('link', { name: 'Sign in' }).click();
     await expect(page).toHaveURL(/\/login$/);
     // A private page still asks for sign-in.
     await page.goto('/today');

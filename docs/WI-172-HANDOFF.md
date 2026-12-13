@@ -19,7 +19,7 @@ This is the third of the owner's asks after Version 2 (the plan of 2026-12-12; i
   - **A footer:** the domain, "Keep the chain going." and Privacy.
   - **A sticky bar** at the foot: "Private beta · not open to new accounts yet" and Sign in.
 - **The signed-out layout** (`src/app/layout.tsx`) lets the landing take the whole width (`:has([data-ui~=landing])`). Sign-in and privacy stay centred.
-- **A refused account** reads "Silsila is in private beta and not open to new accounts yet." (`not_owner` in `features/auth/oidc.ts`), and the security, deployment and Google docs say the same.
+- **A refused account** reads "Silsila is in early access and not open to new accounts yet." (`not_owner` in `features/auth/oidc.ts`), and the security, deployment and Google docs say the same.
 - **Search engines:**
   - `/` has its own metadata: the title, the description, `index`, the canonical `https://usesilsila.me/`, and Open Graph with `/og.png` (1200×630, taken from the landing at that size, the sticky bar hidden).
   - `robots.txt` allows `/`, `/privacy` and `/og.png` and still disallows the rest.

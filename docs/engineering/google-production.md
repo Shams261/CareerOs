@@ -47,7 +47,7 @@ Never set `GOOGLE_OAUTH_AUTH_URL`, `GOOGLE_OAUTH_TOKEN_URL`, `GOOGLE_OAUTH_REVOK
 
 1. Open `https://<host>/today` in a private window → redirected to `/login?next=%2Ftoday`.
 2. **Sign in with Google** → Google shows the account chooser and asks only for email → back on Home.
-3. Sign in with a different Google account → "Silsila is in private beta and not open to new accounts yet."; no data shown (WI-172).
+3. Sign in with a different Google account → "Silsila is in early access and not open to new accounts yet."; no data shown (WI-172).
 4. Settings → Google Calendar → **Connect** → consent lists only "see, create, change and delete events on calendars this app creates" (plus email) → a calendar named **Silsila** appears in Google Calendar with this week's goals that have a time.
 5. Move one event in Google Calendar, then Settings → Google Calendar → **Sync now** → the goal moves in Silsila for that day only.
 6. Settings → Google Calendar reads connected; after the scheduler runs, `/api/health` reads `"jobs":"ok"` (calendar sync counts once it has run).

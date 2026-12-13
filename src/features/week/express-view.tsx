@@ -159,7 +159,8 @@ export function ExpressView({
   total: number;
   /** "7 – 13 Dec 2026" */
   dates: string;
-  zone: string;
+  /** The owner's zone, for the sky's clock; null keeps `time` (the landing page's example). */
+  zone: string | null;
   time: TimeOfDay;
   goalsHref: string;
   defs: ReactNode;
@@ -191,6 +192,7 @@ export function ExpressView({
 
   // The sky follows the owner's clock.
   useEffect(() => {
+    if (!zone) return;
     const id = setInterval(
       () => setTime(timeOfDay(hourIn(zone, new Date()))),
       60_000,
