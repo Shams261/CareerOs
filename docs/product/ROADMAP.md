@@ -4,7 +4,7 @@ What has shipped, what is still open, and what could come next. Nothing here is 
 
 ## Version 2 is live (2026-12-12)
 
-Version 2 is live at <https://usesilsila.me> since 2026-12-12, when WI-168 and its migration reached production. In the CHANGELOG's numbering it is 4.0.0 (version numbers live only in the CHANGELOG). The latest migration in production is `20261212000000_practice_phase_marks`.
+Version 2 is live at <https://usesilsila.me> since 2026-12-12, when WI-168 and its migration reached production. In the CHANGELOG's numbering it is 4.0.0 (version numbers live only in the CHANGELOG). The latest migration in production is `20261213000000_sprints` (WI-169).
 
 ### How it was decided
 
@@ -30,6 +30,19 @@ Version 2 is live at <https://usesilsila.me> since 2026-12-12, when WI-168 and i
 | WI-163                    | The code nothing reached any more is deleted; the database is untouched                                                                                                                   | —                 |
 | WI-164, WI-165            | Settings' bugs; Settings as rows (a name, one fact, one control), one switch, quiet hours the owner sets, "what still rings today"                                                        | ADR-043           |
 | WI-166, WI-167, WI-168    | The final audit: quiet hours hold every reminder but the owner's own, Undo everywhere it was missing and run once, one type scale, Practice's marks per phase, a missing page answers 404 | ADR-038 (amended) |
+
+### After Version 2 (2026-12-12 to 2026-12-13)
+
+The owner's asks once Version 2 was in use, one work item at a time, each live before the next began:
+
+| Work item | What the owner sees                                                                                                                                            | Decision |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| WI-169    | Start fresh (keep the stretch as a sprint or not), a sprint length, saved sprints as bubbles with their report                                                 | ADR-044  |
+| WI-170    | The trail poster look; Goal's week as the Weekly Express and Home's day as the Daily Express                                                                   | ADR-045  |
+| WI-171    | This sprint so far, as bubbles on Progress                                                                                                                     | —        |
+| WI-172    | A public landing page at `/`; anyone but the owner reads that Silsila is in early access                                                                       | —        |
+| WI-173    | The landing page redrawn: the name in dotted letters, the live Weekly Express, one Sign in, a night footer with the name's meaning and the maker's links       | —        |
+| WI-174    | The walk-through's fixes: the day's first action on a laptop's first screen, numbers that agree, the bell's jobs as one row, backlogs show today's three first | —        |
 
 What each part does now and where it lives is in [features](../architecture/features.md); every change is in the [changelog](../../CHANGELOG.md). The last ten handoffs are in `docs/`; older ones are in git history ([HISTORY](../HISTORY.md)).
 
