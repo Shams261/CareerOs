@@ -66,6 +66,19 @@ describe('proxy access control', () => {
     expect(landing.status).toBe(200);
     // It answers by the session, so no cache may keep it for another visitor.
     expect(landing.headers.get('cache-control')).toBe('private, no-store');
+    // WI-175: the proxy alone marks the landing for the layout (drawn without the app's shell);
+    // a visitor's own mark on another page is dropped.
+    expect(landing.headers.get('x-middleware-request-x-silsila-landing')).toBe(
+      '1',
+    );
+    const forged = await proxy(
+      new NextRequest('https://careeros.example.com/login', {
+        headers: { 'x-silsila-landing': '1' },
+      }),
+    );
+    expect(
+      forged.headers.get('x-middleware-request-x-silsila-landing'),
+    ).toBeNull();
     for (const open of [
       '/',
       '/og.png',
