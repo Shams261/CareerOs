@@ -4,7 +4,7 @@
     "tagline": "Plan once. Show up daily.",
     "mantra": "Keep the chain going.",
     "descriptor": "A calm system for daily execution and steady progress.",
-    "philosophy": "Plan → Execute → Record → Review → Continue"
+    "philosophy": "Plan \u2192 Execute \u2192 Record \u2192 Review \u2192 Continue"
   },
   "light": {
     "brand-teal": "#1e6b5b",
@@ -34,7 +34,16 @@
     "danger-soft": "#f7e6e4",
     "info": "#4f7080",
     "info-soft": "#e6eef2",
-    "surface-2": "#fbf9f4"
+    "surface-2": "#fbf9f4",
+    "bubble-goals": "#e4875f",
+    "bubble-days": "#4fae7b",
+    "bubble-streak": "#d9a91f",
+    "bubble-time": "#4c97cf",
+    "bubble-problems": "#8a6fd1",
+    "bubble-lessons": "#d46a8e",
+    "bubble-items": "#3aa7a0",
+    "bubble-apps": "#c08a45",
+    "bubble-rounds": "#5f74cf"
   },
   "dark": {
     "background": "#14130f",
@@ -66,7 +75,16 @@
     "warning-text": "var(--warning)",
     "success-text": "var(--success)",
     "info-text": "var(--info)",
-    "surface-2": "#1a1915"
+    "surface-2": "#1a1915",
+    "bubble-goals": "#ef9f7d",
+    "bubble-days": "#72c597",
+    "bubble-streak": "#e8c14e",
+    "bubble-time": "#73b2e0",
+    "bubble-problems": "#a993e2",
+    "bubble-lessons": "#e38ba9",
+    "bubble-items": "#5fc2bb",
+    "bubble-apps": "#d6a66a",
+    "bubble-rounds": "#8396e0"
   },
   "foundation": {
     "font-ui": "var(--font-inter), Inter, Geist, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",

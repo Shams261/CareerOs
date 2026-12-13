@@ -19,14 +19,15 @@ export async function undoAction(
   payload: unknown,
   seal?: string,
 ) {
-  const claim = claimUndo(kind, payload, seal);
+  const user = await owner();
+  const claim = claimUndo(kind, payload, seal, Date.now(), user.id);
   if (!claim.ok)
     return {
       ok: false,
       message: 'This Undo has expired or was used. Nothing was changed.',
     };
   try {
-    const message = await restore(await owner(), kind, payload);
+    const message = await restore(user, kind, payload);
     forgetAll();
     revalidatePath('/', 'layout');
     return { ok: true, message };

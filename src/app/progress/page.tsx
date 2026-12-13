@@ -24,6 +24,7 @@ import {
   SeasonSection,
 } from '@/features/progress/sections';
 
+import { SprintsSection } from '@/features/sprint/sections';
 export const metadata = { title: 'Progress' };
 
 /**
@@ -33,7 +34,13 @@ export const metadata = { title: 'Progress' };
  * recorded and the way to Goal; the run that ended, in the same card as Home's; earlier weeks
  * with the bests; the season in one line. Every number is counted from the records.
  */
-export default async function Progress() {
+export default async function Progress({
+  searchParams,
+}: {
+  searchParams: Promise<{ sprint?: string }>;
+}) {
+  // WI-169: arrived from Delete sprint.
+  const sprintDeleted = (await searchParams).sprint === 'deleted';
   const user = await owner();
   const now = new Date();
   const v = await progressPage(user, now);
@@ -98,6 +105,9 @@ export default async function Progress() {
 
       <ProgressSection name="Earlier weeks">
         <EarlierWeeks user={user} now={now} />
+      </ProgressSection>
+      <ProgressSection name="Sprints">
+        <SprintsSection user={user} deleted={sprintDeleted} />
       </ProgressSection>
       <ProgressSection name="Your season">
         <SeasonSection user={user} now={now} />

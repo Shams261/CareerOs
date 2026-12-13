@@ -12,13 +12,23 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 // One key and one list per process: the build bundles this module more than once (an action
 // called from a client component sits in another layer than a page's), so they live on
 // `globalThis`, as Rumi's stop registry does (WI-167, T2-3).
+type SealState = {
+  key: Buffer;
+  used: Map<string, number>;
+  fresh?: Map<string, number>;
+};
 const shared = globalThis as typeof globalThis & {
-  [k: symbol]: { key: Buffer; used: Map<string, number> } | undefined;
+  [k: symbol]: SealState | undefined;
 };
 const SLOT = Symbol.for('silsila.undo.seal');
-const state = (shared[SLOT] ??= { key: randomBytes(32), used: new Map() });
+const state: SealState = (shared[SLOT] ??= {
+  key: randomBytes(32),
+  used: new Map(),
+});
 const KEY = state.key;
 const used = state.used;
+/** WI-169: when each owner last pressed Start fresh, in this process. */
+const fresh = (state.fresh ??= new Map<string, number>());
 const TTL_MS = 15 * 60_000;
 
 /** The kinds that create a record again (or add rows) and so must run once only. */
@@ -59,12 +69,19 @@ export function claimUndo(
   payload: unknown,
   seal: string | undefined,
   now = Date.now(),
+  userId?: string,
 ): { ok: true; release: () => void } | { ok: false } {
-  if (!seal) return CREATING_UNDO.has(kind) ? { ok: false } : free;
+  // WI-169: an Undo handed out before the owner's last Start fresh would bring back part of
+  // the stretch that was cleared. A sealed one says when it was handed out; an unsealed one
+  // cannot, so it is refused while any Undo from before the press could still be on screen.
+  const freshAt = userId ? fresh.get(userId) : undefined;
+  const recent = freshAt !== undefined && now - freshAt < TTL_MS;
+  if (!seal) return CREATING_UNDO.has(kind) || recent ? { ok: false } : free;
   const [expText, nonce, given] = seal.split('.');
   const exp = Number(expText);
   if (!nonce || !given || !Number.isFinite(exp) || exp < now)
     return { ok: false };
+  if (freshAt !== undefined && exp - TTL_MS <= freshAt) return { ok: false };
   const want = Buffer.from(mac(kind, payload, exp, nonce));
   const got = Buffer.from(given);
   if (want.length !== got.length || !timingSafeEqual(want, got))
@@ -75,3 +92,8 @@ export function claimUndo(
   return { ok: true, release: () => used.delete(nonce) };
 }
 const free = { ok: true as const, release: () => undefined };
+
+/** WI-169: Start fresh was pressed; every Undo handed out before now is refused. */
+export function markFresh(userId: string, now = Date.now()) {
+  fresh.set(userId, now);
+}

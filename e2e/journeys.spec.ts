@@ -638,6 +638,9 @@ test('Rumi adds an application at once, and Undo removes it', async ({
   await page.goBack();
   await changes.getByRole('button', { name: 'Undo' }).click();
   await expect(changes).toContainText('Undone');
+  // The Rumi page settles its address (`?c=`) after Undo; WebKit raced it with the next goto.
+  await page.waitForURL(/\/rumi\?c=/);
+  await page.waitForLoadState('networkidle');
   await page.goto('/jobs');
   await expect(page.getByText('Litware')).toHaveCount(0);
 });
@@ -2418,10 +2421,52 @@ test('a missing record answers 404, not the not-found page with 200', async ({
     '/dsa/no-such-problem',
     '/dsa/learn/no-such-lesson',
     '/roadmap/no-such-roadmap',
+    '/sprints/no-such-sprint',
   ]) {
     const response = await page.goto(path);
     expect(response?.status(), path).toBe(404);
   }
   // A page that exists still answers 200.
   expect((await page.goto('/today'))?.status()).toBe(200);
+});
+
+test('Start fresh keeps the sprint, clears the activity and counts the next sprint’s days', async ({
+  page,
+}) => {
+  // WI-169 (ADR-044). Last, because it clears what the journeys before it made.
+  await page.goto('/settings#data');
+  await page.getByRole('button', { name: 'Start fresh' }).first().click();
+  const panel = page.getByRole('dialog', { name: 'Start fresh' });
+  await expect(panel.getByTestId('stretch-line')).toContainText('goals');
+  await accessible(page);
+  await panel.getByRole('button', { name: 'Next' }).first().click();
+  await panel.getByLabel('Name').fill('Journeys sprint');
+  await panel.getByLabel('What I learnt (optional)').fill('Mornings work');
+  await panel.getByLabel('7 days').check();
+  await panel.getByRole('button', { name: 'Next' }).last().click();
+  const go = panel.getByRole('button', { name: 'Save and start fresh' });
+  await expect(go).toBeDisabled();
+  await panel.getByLabel('Type RESET to start fresh').fill('RESET');
+  await expect(go).toBeEnabled();
+  await go.click();
+  await expect(page).toHaveURL(/\/today$/);
+  await expect(page.getByTestId('sprint-chip')).toHaveText('Day 1 of 7');
+  await accessible(page);
+  // The kept sprint is on Progress, with its own page and its report.
+  await page.goto('/progress#sprints');
+  await page.getByRole('link', { name: 'Journeys sprint' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Journeys sprint',
+  );
+  await expect(page.getByText('Mornings work')).toBeVisible();
+  await accessible(page);
+  await fitsPhone(page, page.url().replace(/^https?:\/\/[^/]+/, ''));
+  const report = await page.request.get(
+    `${new URL(page.url()).pathname.replace('/sprints/', '/api/sprints/')}/report`,
+  );
+  expect(report.status()).toBe(200);
+  expect(await report.text()).toContain('Journeys sprint');
+  // Jobs and the week's goals are empty again.
+  await page.goto('/jobs');
+  await expect(page.getByText(/Your move/)).toHaveCount(0);
 });

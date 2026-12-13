@@ -46,6 +46,10 @@ $f$;
 UPDATE "User" SET "currentDsaTopicId" = NULL, "currentDsaPhase" = NULL, "currentSubjectId" = NULL, "dayPrint" = NULL;
 
 -- What the owner did.
+-- WI-169: the streak's bridges and the sprints kept at Start fresh are activity too.
+DELETE FROM "StreakRepair";
+DELETE FROM "Sprint";
+UPDATE "User" SET "sprintStartedOn" = NULL, "sprintDays" = NULL;
 DELETE FROM "CalendarSyncConflict";
 DELETE FROM "NotificationLog";
 DELETE FROM "NoticedAnswer";

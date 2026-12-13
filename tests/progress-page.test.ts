@@ -68,6 +68,7 @@ vi.mock('@/features/look-back/service', () => ({
   },
 }));
 import Progress from '../src/app/progress/page';
+import { SprintsSection } from '../src/features/sprint/sections';
 import { progressPage } from '../src/features/progress/page-data';
 import {
   EarlierWeeks,
@@ -109,7 +110,7 @@ describe('Progress is made of parts that fail alone (WI-156)', () => {
   });
 
   it('the page puts the season and the earlier weeks each in a section of their own', async () => {
-    const page = await Progress();
+    const page = await Progress({ searchParams: Promise.resolve({}) });
     const sections = [...walk(page)].filter((e) => e.type === ProgressSection);
     expect(
       sections.map((e) => {
@@ -118,6 +119,8 @@ describe('Progress is made of parts that fail alone (WI-156)', () => {
       }),
     ).toEqual([
       ['Earlier weeks', EarlierWeeks],
+      // WI-169: the sprints kept at Start fresh.
+      ['Sprints', SprintsSection],
       ['Your season', SeasonSection],
       // WI-161: the job search's funnel, moved from Jobs, while Jobs is on.
       ['Job search', FunnelSection],
