@@ -53,6 +53,17 @@ export default async function Login({
         <input type="hidden" name="next" value={safeNext(q.next)} />
         <Button>Continue with Google</Button>
       </form>
+      {/* Where the password goes, said plainly (WI-177): Google's Safe Browsing flagged the
+          site as a deceptive page on 2026-12-14; nothing here asks for a password, and the
+          button only sends you to Google's own sign-in. */}
+      <p className="look:mx-auto look:mt-4 look:mb-0 look:max-w-[340px] look:text-[13px] look:leading-snug look:text-meta">
+        You&rsquo;ll sign in on Google&rsquo;s own page, accounts.google.com.
+        Silsila never asks for or sees your password.
+      </p>
+      <p className="look:mx-auto look:mt-2 look:mb-0 look:max-w-[340px] look:text-[13px] look:leading-snug look:text-meta">
+        Silsila is a personal app in early access: sign-in is for its owner
+        only.
+      </p>
       <p className="look:mx-0 look:mt-5 look:mb-7 look:text-[12px] look:text-primary">
         Keep the chain going.
       </p>

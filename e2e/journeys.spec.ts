@@ -385,6 +385,10 @@ test.describe('the landing page, signed out (WI-172)', () => {
     await fitsPhone(page, '/');
     await page.getByRole('link', { name: 'Sign in' }).click();
     await expect(page).toHaveURL(/\/login$/);
+    // Where the password goes, said plainly (WI-177).
+    await expect(
+      page.getByText('Silsila never asks for or sees your password.'),
+    ).toBeVisible();
     // A private page still asks for sign-in.
     await page.goto('/today');
     await expect(page).toHaveURL(/\/login/);
@@ -1643,6 +1647,10 @@ test('the week draft adds a day and Undo takes it back', async ({ page }) => {
   const prepare = page.getByRole('button', {
     name: 'Prepare next week from my routines',
   });
+  const draft = page.getByRole('button', { name: 'Draft next week with Rumi' });
+  // The page first (WI-177: on a Monday the check ran while Goal was still loading, and read
+  // the missing button as a Sunday's).
+  await expect(prepare.or(draft).first()).toBeVisible();
   if (await prepare.isVisible()) {
     await prepare.click();
     await expect(
@@ -1650,7 +1658,7 @@ test('the week draft adds a day and Undo takes it back', async ({ page }) => {
     ).toBeVisible();
     await page.reload();
   } else expect(weekday).toBe(0);
-  await page.getByRole('button', { name: 'Draft next week with Rumi' }).click();
+  await draft.click();
   await expect(page).toHaveURL(/\/rumi\?c=/, { timeout: 20_000 });
   const card = page.getByRole('group', { name: /^Goals for / }).first();
   await expect(card).toContainText('Graphs: BFS');
