@@ -1,6 +1,6 @@
 # WI-177 handoff: the sign-in page says where the password goes
 
-Branch `feat/wi-177-login-clarity`, 2026-12-14. No migration.
+Branch `feat/wi-177-login-clarity`, 2026-12-14. No migration. **Live:** merged as `466abf8` on 2026-12-14, Render's deploy `success`. The owner requested the review the same day.
 
 ## 1. Why
 
