@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- WI-181 (speed and small fixes, 2026-12-15, no migration):
+  - **Faster:** going back and forth between pages shows them at once for two minutes, and every change you make still refreshes them. Home and Goal wait one database round trip less.
+  - **Big 3:** type a goal straight into an empty Big 3 place.
+  - **Any day:** goals with no day sit under their own band, "Any day this week", with a line saying to do them whenever you have time.
+  - **⋯ menus:** on Goal they float over the list instead of stretching the row.
+  - **Not done:** a routine day marked done by mistake on a later day can be marked Not done.
 - WI-180 (one kind of goal, 2026-12-15, migration `20261216000000_one_goal`): **a routine and a goal you add behave the same, and Done means done.**
   - **Routines:** each is one goal of its week ("DSA practice · 2 of 5 days this week"). Every one of its days has Start, Done and ⋯, with Move this day, Make it a Big 3 and Remove this day. It is done when all its days are.
   - **Done** is offered on a goal's own day, once its time is over or once you started it and worked on it. Before that it reads "Done at 9:00 AM"; a later day's goal has no Done yet.

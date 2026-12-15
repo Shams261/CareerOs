@@ -7,7 +7,10 @@ const config: NextConfig = {
     // WI-061: a page seen in the last 30 s shows at once on Back, Forward or a revisit, then
     // refreshes; a write still clears it (server actions revalidate). Menu links prefetched on
     // intent keep their data no longer than that either.
-    staleTimes: { dynamic: 30, static: 30 },
+    // WI-181 (the owner's "Goal back to Home takes time"): two minutes, so going back and forth
+    // between pages shows them at once; every write still clears it, and Home refreshes itself.
+    // Not longer: a "Done at 9:30 PM" wait or a change from another device shows within two.
+    staleTimes: { dynamic: 120, static: 120 },
   },
   async headers() {
     return [

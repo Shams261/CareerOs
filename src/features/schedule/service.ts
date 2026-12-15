@@ -93,8 +93,12 @@ export async function generatePlan(user: ScheduleUser, day: string) {
 /**
  * Fills today through this week's Sunday. Viewing Today or Plan calls this, so the
  * current week never needs a manual "generate" step; next week is Prepare next week.
+ * True when it planned a day that was not planned yet (WI-181: a caller re-reads then).
  */
-export async function generateThroughSunday(user: ScheduleUser, today: string) {
+export async function generateThroughSunday(
+  user: ScheduleUser,
+  today: string,
+): Promise<boolean> {
   const days = weekDays(today).filter((d) => d >= today);
   // Usually everything is already planned: one count instead of a lock and five upserts.
   const planned = await db().dailyPlan.count({
@@ -104,10 +108,11 @@ export async function generateThroughSunday(user: ScheduleUser, today: string) {
       date: { gte: new Date(days[0]), lte: new Date(days[days.length - 1]) },
     },
   });
-  if (planned === days.length) return;
-  return locked(user.id, async (tx) => {
+  if (planned === days.length) return false;
+  await locked(user.id, async (tx) => {
     for (const day of days) await generateInTransaction(tx, user, day);
   });
+  return true;
 }
 export async function validateGoal(
   tx: Prisma.TransactionClient,

@@ -796,6 +796,45 @@ export async function ensureRoutineGoals(
 }
 
 /**
+ * A goal typed straight into an empty Big 3 place (WI-181, the owner's ask of 2026-12-15): it is
+ * one of the week's goals, for any day, and takes the first free place, in one transaction under
+ * the owner lock. Refused in words when the three are chosen or the week has ended.
+ */
+export async function addBigThree(
+  user: ScheduleUser,
+  raw: unknown,
+  now = new Date(),
+) {
+  const input = z
+    .object({
+      weekStart: z.iso.date(),
+      title: z.string().trim().min(1).max(160),
+    })
+    .parse(raw);
+  return locked(user.id, async (tx) => {
+    if (weekOver(input.weekStart, dayKey(now, user.timezone)))
+      throw new UserError('That week has ended; its Big 3 stay as they were.');
+    const taken = await tx.weekGoal.findMany({
+      where: { ...inWeek(user.id, input.weekStart), bigRank: { not: null } },
+      select: { bigRank: true },
+    });
+    const place = freeBigPlace(taken.map((t) => t.bigRank));
+    if (place == null)
+      throw new UserError('This week’s Big 3 are chosen. Take one off first.');
+    const g = await addOwnGoalIn(
+      tx,
+      user,
+      { title: input.title, weekStart: input.weekStart },
+      now,
+    );
+    return tx.weekGoal.update({
+      where: { id: g.id },
+      data: { bigRank: place },
+    });
+  });
+}
+
+/**
  * Puts a goal among its week's Big 3, or takes it off (WI-179). Three at most a week: a fourth
  * is refused in words. A goal keeps its place when another leaves (places are 1 to 3, the
  * first free one is given). A week that ended is read, not changed; a done goal may still be
@@ -1165,7 +1204,13 @@ export async function reopenFromBlockIn(
       });
   if (other) return 0;
   if (!g || goalKind(g) !== 'own' || g.target || !g.completedAt) return 0;
-  mustChange(g, 'undo', user, now);
+  // A routine's goal is done because all its days were; a day reset reopens it while its week
+  // is on, whatever day it was finished (WI-181 review). Any other goal keeps WI-156's rule.
+  if (g.routineKey) {
+    const week = weekOfRow(g);
+    if (week && weekOver(week, dayKey(now, user.timezone)))
+      throw new UserError('That week has ended; its days stay as they were.');
+  } else mustChange(g, 'undo', user, now);
   await tx.weekGoal.update({
     where: { id: g.id },
     data: { completedAt: null },

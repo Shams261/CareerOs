@@ -214,4 +214,23 @@ describe.skipIf(!url)('one kind of goal (WI-180, PostgreSQL)', () => {
     const [g] = await weekGoals(u, WEEK, MON);
     expect(g).toMatchObject({ routine: true, done: true });
   });
+
+  it('reopens a routine goal when one of its days is reset, on a later day too (WI-181)', async () => {
+    const u = await owner();
+    const r = await routine(u);
+    // Every day marked done on Monday (before WI-180 a later day took Done), then linked.
+    await prisma.timeBlock.updateMany({
+      where: { routineKey: r.id },
+      data: { status: 'COMPLETED', completedAt: MON },
+    });
+    await ensureRoutineGoals(u, WEEK, MON);
+    expect((await weekGoals(u, WEEK, MON))[0].done).toBe(true);
+    const wed = await prisma.timeBlock.findFirstOrThrow({
+      where: { routineKey: r.id, occurrenceDate: new Date('2026-12-02') },
+    });
+    // On Tuesday, Wednesday's day is set back to Not done: the goal opens again.
+    const tue = new Date('2026-12-01T15:00:00Z');
+    await execute(u, wed.id, 'reset', '', tue);
+    expect((await weekGoals(u, WEEK, tue))[0].done).toBe(false);
+  });
 });

@@ -13,6 +13,7 @@ import {
   settleGoal,
   settleWeek,
   setBigThree,
+  addBigThree,
 } from './service';
 import { closeWeekWindow } from './close';
 
@@ -104,5 +105,13 @@ export async function settleAction(_s: ActionState, form: FormData) {
     return decision === 'carry'
       ? `${plural(n, 'goal')} carried to this week.`
       : `${plural(n, 'goal')} dropped.`;
+  });
+}
+
+/** A goal typed into an empty Big 3 place (WI-181). */
+export async function addBigThreeAction(_s: ActionState, form: FormData) {
+  return perform(async () => {
+    const g = await addBigThree(await owner(), Object.fromEntries(form));
+    return `Big 3: ${g.title}.`;
   });
 }
