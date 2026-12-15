@@ -136,9 +136,8 @@ export async function stretchOf(
     kinds.set(k, (kinds.get(k) ?? 0) + m);
   }
   // A carried goal is one goal: the week it went on from is not counted again.
-  const listed = weekGoals.filter(
-    (g) => g.completedAt || (g.listed && !g.carriedTo),
-  );
+  // Every goal is one of its week's since WI-178, older "for one day only" rows too.
+  const listed = weekGoals.filter((g) => g.completedAt || !g.carriedTo);
   const done = weekGoals.filter((g) => g.completedAt);
   const lessons = items.filter(isPracticeLesson).length;
   return {

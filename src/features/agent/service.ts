@@ -4,7 +4,7 @@ import { GROUNDING, groundingNote, listLengths, ungrounded } from './grounding';
 import { activeTarget } from '@/features/goals/service';
 import { streakFacts } from '@/features/streak/domain';
 import { streakFor } from '@/features/streak/service';
-import { weekGoals } from '@/features/week/page-data';
+import { routineGoals, weekGoals } from '@/features/week/page-data';
 import { weekFactsLine } from '@/features/week/domain';
 import { weekOf } from '@/lib/day';
 import type { StreamEvent } from '@/features/ai/stream';
@@ -646,7 +646,13 @@ async function answerMessage(
       // WI-150: the streak and the week travel with every question, as facts.
       streakFor(user, now),
       // WI-152: this week's goals, the same count Today and Goal show.
-      weekGoals(user, weekOf(dayKey(now, user.timezone)), now),
+      weekGoals(user, weekOf(dayKey(now, user.timezone)), now).then(
+        async (goals) => [
+          ...goals,
+          // Each day's routine goal is one of the week's (WI-178).
+          ...(await routineGoals(user.id, weekOf(dayKey(now, user.timezone)))),
+        ],
+      ),
       // WI-162 (audit M): the streak is said once in a conversation; an answer that carried it
       // is marked, and the facts are not sent again.
       db()

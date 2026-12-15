@@ -147,12 +147,12 @@ describe('the week’s one number and its words (decision 1, O, K, UX-13)', () =
     }));
 
   it('says "4 of 6 goals · 5 of 7 days counted", each goal once', () => {
+    // Since WI-178 every goal is one of the week's (no "for one day only"); a routine counts as
+    // one goal, passed in with them.
     const goals = [
       ...Array.from({ length: 4 }, () => ({ listed: true, done: true })),
       { listed: true, done: false },
       { listed: true, done: false },
-      // A goal for one day only is not one of the week's goals.
-      { listed: false, done: true },
     ];
     const w = dots(
       'counted',
@@ -169,7 +169,7 @@ describe('the week’s one number and its words (decision 1, O, K, UX-13)', () =
       line: '4 of 6 goals · 5 of 7 days counted',
     });
     expect(weekNumber([], dots('counted')).line).toBe('1 of 7 days counted');
-    expect(weekNumber([{ listed: true, done: false }], []).line).toBe(
+    expect(weekNumber([{ done: false }], []).line).toBe(
       '0 of 1 goal · 0 of 7 days counted',
     );
   });

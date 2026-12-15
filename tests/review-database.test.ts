@@ -96,8 +96,8 @@ describe.skipIf(!url)('weekly review loop (PostgreSQL)', () => {
     ).toEqual([WEEK]);
   });
 
-  // Since WI-152 a review's priorities are the goals of the week after it: seven at most.
-  it('limits priorities to seven with a dense, owner-scoped order', async () => {
+  // Since WI-152 a review's priorities are the goals of the week after it; no limit since WI-178.
+  it('takes priorities in a dense, owner-scoped order, an eighth too', async () => {
     const week = '2026-09-28';
     const titles = [
       'Sliding Window',
@@ -115,9 +115,10 @@ describe.skipIf(!url)('weekly review loop (PostgreSQL)', () => {
         target: t === 'Gym' ? 4 : '',
         targetUnit: t === 'Gym' ? 'sessions' : '',
       });
-    await expect(
-      addPriority(user, { weekStart: week, title: 'Eighth' }),
-    ).rejects.toThrow('7 goals');
+    await addPriority(user, { weekStart: week, title: 'Eighth' });
+    await prisma.weekGoal.deleteMany({
+      where: { userId: user.id, title: 'Eighth' },
+    });
     await expect(
       addPriority(user, { weekStart: week, title: 'x', goalId: 'not-mine' }),
     ).rejects.toThrow();

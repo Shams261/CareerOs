@@ -278,7 +278,7 @@ exports[`the tool registry (WI-162) > sends the model the same tools array, in i
     "type": "function",
     "function": {
       "name": "add_goal",
-      "description": "Add one goal the owner names, at once, for today or a later day, with a start time only when they said one (without one it waits on its day). Never make up its title or its kind: when the owner gave no title, ask for it first. A full week (seven goals), a clash or a passed day is refused in words: say so and offer a choice.",
+      "description": "Add one goal the owner names, at once, for today or a later day, with a start time only when they said one (without one it waits on its day). Never make up its title or its kind: when the owner gave no title, ask for it first. A clash or a passed day is refused in words: say so and offer a choice.",
       "parameters": {
         "type": "object",
         "additionalProperties": false,
@@ -819,7 +819,7 @@ exports[`the tool registry (WI-162) > sends the model the same tools array, in i
     "type": "function",
     "function": {
       "name": "add_goals",
-      "description": "Card: several goals for this week at once (\\"is hafte ke teen goal set karo: A, B, C\\"), each with a day only if they said one. The week lists seven at most. One press adds them all; one Undo removes them.",
+      "description": "Card: several goals for this week at once (\\"is hafte ke teen goal set karo: A, B, C\\"), each with a day only if they said one. One press adds them all; one Undo removes them.",
       "parameters": {
         "type": "object",
         "additionalProperties": false,

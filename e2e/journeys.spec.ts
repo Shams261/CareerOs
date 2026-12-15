@@ -44,6 +44,17 @@ async function fitsPhone(page: Page, path: string) {
   await page.setViewportSize(size);
 }
 
+/** The week's count is on Goal since WI-178 (Home shows the two goals, not the week): read it
+ * there and come back. */
+async function weekCount(page: Page, text: string | RegExp) {
+  const back = page.url();
+  await page.goto('/calendar');
+  await expect(
+    page.getByRole('region', { name: /This week’s goals/ }),
+  ).toContainText(text);
+  await page.goto(back);
+}
+
 test('a new workspace starts with the welcome and its three steps', async ({
   page,
 }) => {
@@ -122,9 +133,7 @@ test('a student adds a goal with no target or roadmap, logs two of five, moves t
   await expect(
     page.getByRole('region', { name: 'Current focus' }),
   ).toContainText('In session');
-  await expect(
-    page.getByRole('group', { name: 'This week’s goals' }),
-  ).toContainText('0 of 1 goal');
+  await weekCount(page, '0 of 1 done');
   await page.goto(focus);
   await page.getByRole('button', { name: /^Done/ }).click();
   await page.waitForURL(/\/today/);
@@ -163,9 +172,7 @@ test('a student adds a goal with no target or roadmap, logs two of five, moves t
     `Logged: ${goal} · 2 of 5 questions · 3 left`,
   );
   await expect(hero).toContainText('2 of 5 questions');
-  await expect(
-    page.getByRole('group', { name: 'This week’s goals' }),
-  ).toContainText('0 of 1 goal');
+  await weekCount(page, '0 of 1 done');
   // Logged work counts the day.
   await expect(
     page.getByRole('link', { name: /^Streak: day \d+\s*, today counts/ }),
@@ -224,9 +231,7 @@ test('a student adds a goal with no target or roadmap, logs two of five, moves t
   // On a Sunday tomorrow is next week: the goal was carried there, and this week keeps what
   // it recorded.
   if (!sunday) {
-    await expect(
-      page.getByRole('group', { name: 'This week’s goals' }),
-    ).toContainText('1 of 1 goal');
+    await weekCount(page, '1 of 1 done');
     await page.goto('/progress');
     await expect(progress).toContainText(/1 of 1 goal · \d of 7 days counted/);
   }
@@ -238,10 +243,12 @@ test('the first routine fills the week from Goal', async ({ page }) => {
   await expect(
     page.getByRole('heading', { name: 'Goal', level: 1 }),
   ).toBeVisible();
-  // The goals are optional (two since WI-178): the page says so and plans the week without.
-  await expect(page.getByRole('region', { name: 'Your goals' })).toContainText(
-    'None yet',
-  );
+  // The goals are optional (two since WI-178): the page offers them and plans the week without.
+  await expect(
+    page
+      .getByRole('region', { name: 'Your goals' })
+      .getByRole('button', { name: 'Set a long-term goal' }),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Add a routine' }).click();
   const routine = page.getByRole('form', { name: 'Add routine' });
   await routine.getByLabel('Title').fill('Morning DSA');
@@ -1103,7 +1110,7 @@ test('a move card is applied and undone', async ({ page }) => {
   const form = page.getByRole('form', { name: 'Add a goal' });
   await form.getByLabel('What is the goal?').fill('Heaps: top-k practice');
   await form.getByLabel(/^Start time/).fill('00:40');
-  await form.getByText('15 min', { exact: true }).click();
+  // A timed goal takes 25 minutes; Home's form has no length since WI-178.
   await form.getByRole('button', { name: 'Add goal' }).click();
   await expect(
     page.locator('li[data-row]', { hasText: 'Heaps: top-k practice' }),
@@ -1120,7 +1127,7 @@ test('a move card is applied and undone', async ({ page }) => {
   // The chat names its conversation in the URL after the answer; wait for it, so a later
   // page.goto is never cut short by that replace (a WebKit flake seen in WI-145).
   await page.waitForURL(/\/rumi\?c=/);
-  await expect(card).toContainText('From Today · 12:40 AM–12:55 AM');
+  await expect(card).toContainText('From Today · 12:40 AM–1:05 AM');
   await accessible(page);
   await card.getByRole('button', { name: 'Move goal' }).click();
   await expect(card).toContainText('Moved');
@@ -1969,12 +1976,8 @@ test('⌘K opens a place and adds a note', async ({ page }) => {
     .click();
   await expect(bar.getByRole('status')).toHaveText('Saved to Today.');
   await page.keyboard.press('Escape');
-  await page.goto('/today');
-  // Notes are in the line under Home's greeting (WI-170); there is no More menu.
-  await page.getByRole('group', { name: 'Notes' }).getByRole('button').click();
-  await expect(
-    page.getByRole('dialog', { name: /Notes to self/ }),
-  ).toContainText('Call the recruiter back');
+  // Home no longer shows the notes (WI-178, the owner's ask: "Write a note" was not used);
+  // a note is still saved from ⌘K, as said above.
 });
 
 test('Practice holds the DSA curriculum: three phases, lessons, due today and the old links', async ({
@@ -2164,13 +2167,8 @@ test('Practice holds the DSA curriculum: three phases, lessons, due today and th
     page.getByRole('dialog', { name: 'Copy the study prompt' }),
   ).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.goto('/today');
-  // Home's "This week" opens Goal, where the week is (WI-170).
-  await page
-    .getByRole('group', { name: 'This week’s goals' })
-    .getByRole('link')
-    .click();
-  await page.waitForURL(/\/calendar/);
+  // The week is on Goal (Home's "This week" left it in WI-178).
+  await page.goto('/calendar');
   await expect(
     page.getByRole('region', { name: /This week’s goals/ }),
   ).toContainText('Practise two sum');
@@ -2384,10 +2382,12 @@ test('Version 2: one streak on Today, the bell, Progress, the reminders switch a
     page.getByRole('link', { name: /^Streak: day \d+\s*, today counts/ }),
   ).toBeVisible();
   await expect(page.getByRole('link', { name: /^Streak: day/ })).toHaveCount(1);
-  // This week's goals in the line under the greeting, with the same count as Goal.
+  // Home leads with the long-term goal as its heading (WI-178); the week's count is Goal's.
   await expect(
-    page.getByRole('group', { name: 'This week’s goals' }),
-  ).toContainText(/\d of \d goals?/);
+    page.getByRole('group', { name: 'Your goals' }).getByRole('heading', {
+      level: 1,
+    }),
+  ).toBeVisible();
   // The bell is on every page and has two lists (2026-12-04): what was sent, with Mark all
   // read, and what waits to be done, each with Clear. Its number is the unread plus the
   // to-dos.

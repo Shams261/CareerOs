@@ -1,6 +1,6 @@
 # WI-178 handoff: using it: speed, two goals, a shorter form, 12-hour times
 
-Branch `feat/wi-178-use-fixes`, 2026-12-14. Migration `20261214000000_short_goal`. The owner applies it to production before the merge.
+Branch `feat/wi-178-use-fixes`, 2026-12-14. Migration `20261214000000_short_goal`, applied to production by the owner on 2026-12-14 before the merge. **Live:** merged as `115ad50`, Render's deploy `success`.
 
 ## 1. The owner's asks (first day of use, 2026-12-14)
 
@@ -128,3 +128,68 @@ It adds one nullable column and its foreign key; the release before it keeps wor
 
 - The landing still says "Set a Target" in its steps.
 - Rumi is told the long-term goal as its Target. The short-term goal is not in its brief yet.
+
+## 6. Live
+
+Applied and merged on 2026-12-14:
+
+- The owner backed up production, verified the backup and applied the migration.
+- The production URL needed the `aws-1-ca-central-1` pooler (not `aws-0`) and the password as Render holds it.
+- CI was green on `8bc92dd`; it was merged into `main` as `115ad50`, and Render's deployment of it is `success`.
+
+## 7. The clean-up (2026-12-14, after the first merge)
+
+Branch `feat/wi-178-cleanup`, no migration. The owner's asks after using `115ad50`, and their decisions: no limit on a week, and a routine counts as one goal of its week ("1 goal, not 5").
+
+**Home**
+
+- The long-term goal is the page's `h1`, centred (`HomeFacts`). The short-term goal is under it, smaller. The greeting is a smaller line, and the header's "Today" is a `p` on today.
+- This week and Notes left Home. The notes panel stays mounted; a note is still saved from ⌘K.
+- `AddGoalForm` is the title and an optional time (25 minutes when timed). There are no length chips and no listed box.
+
+**One kind of goal** (ADR-036 amendment)
+
+- **No limit:** `MAX_WEEK_GOALS` is gone, and so are `checkRoom`'s `full`, `FULL`, `nextRoom`, `room`, and `add_goals`' cap.
+- **Every goal is listed:** every write sets `listed: true`. The counts (`weekFact`, `weekNumber`, `unsettled`, `lastWeekLine`, `weekFactsLine`) take `{ done }[]` and read no `listed`. Close the week settles every open goal.
+- **Routines:** `routineGoals(userId, weekStart)` (one query) and `routineWeek` (pure) make one `RoutineGoal` per routine, done when all its days are. They are added to the count on Home, Goal (from the rows it already reads), Progress, Rumi's `get_goals` and brief, and the reminders.
+- **The station:** `ExpressStation` lights its share when a week has more than seven goals.
+
+**Goal**
+
+- `TargetLine` is centred, the long-term goal larger.
+- The list is "This week's goals"; today's band is "Today's goals · Mon 14 Dec".
+- **Planned rows:** a routine's row has `GoalRowControls` (Start today, Done, ⋯ with Skip and Remove; a done row has Not done) instead of the › link to Home.
+- **Move to** is a grid of day chips (`DAY_CHIP`, `chipDay`).
+
+**Done looks done**
+
+- `BlockRowShell`, `GoalRow` and `UntimedGoals` strike a done title through.
+- Home's agenda and Goal show no meta under a done row (`rowMeta` is unchanged, so Close the day still shows the recorded minutes), and `UntimedGoals` drops the "done" word (screen readers still hear "(done)").
+
+**The bell**
+
+- With both kinds present, its name carries the badge's total ("Notifications: 5, 2 new, 3 to do"). axe's `label-content-name-mismatch` had failed the docs branch's CI when both were present.
+
+**Tests**
+
+- **The cap's five tests now assert no limit:** `review-database`, `review-security`, `week-goals-database`, `rumi-verbs` and `roadmap-wi159-database`.
+- **The counts' tests count every goal:** `week-goals-domain` and `progress-close`.
+- **Progress's mock** has `routineGoals`.
+- **New:** `routineWeek`, `routineLine`, and four goals from three own and one routine.
+- **Journeys:**
+  - the week's count is read on Goal (`weekCount`);
+  - Home's heading is checked;
+  - the notes step ends at ⌘K's "Saved".
+
+**The review's fixes:**
+
+- Goal mounts a `blocks` outlet, so a routine row's Done, Skip and Remove show their message and Undo there.
+- `weekOutcomes`, `goalsDoneByWeek`, Home's `weekOpen` and the sprint report no longer filter `listed`.
+- `routineGoals` reads through the reminder job's `tx`.
+- The station lights at least one window when one goal is done.
+- The unused `CHIP` is gone.
+- Left as they are:
+  - Earlier weeks, the bests and sprints count goals only, not routines.
+  - The notes panel is still mounted, with nothing on Home that opens it.
+
+Rumi's tool descriptions lost "seven at most", so run the eval (`scripts/rumi-eval.ts`) before the merge.

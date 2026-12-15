@@ -24,14 +24,12 @@ const listed = (words: string[]) =>
 
 /**
  * The week's one number (the owner's decision 1): "4 of 6 goals · 5 of 7 days counted". The
- * goals are this week's listed ones, each once; the days are counted by the streak's own rule.
+ * goals are this week's goals, each once, and each day's routine goal; the days are counted by the streak's own rule.
  * With no goals the days alone.
  */
-export function weekNumber(
-  goals: { listed: boolean; done: boolean }[],
-  week: { dot: Dot }[],
-) {
-  const list = goals.filter((g) => g.listed);
+export function weekNumber(goals: { done: boolean }[], week: { dot: Dot }[]) {
+  // Every goal of the week and each day's routine goal (WI-178), as the caller passes them.
+  const list = goals;
   const done = list.filter((g) => g.done).length;
   const counted = daysCounted(week);
   const days = `${counted} of 7 days counted`;

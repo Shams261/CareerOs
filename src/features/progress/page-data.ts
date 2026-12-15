@@ -3,11 +3,11 @@ import type { ScheduleUser } from '@/server/lock';
 import { areasOf, type AreaFlags } from '@/features/areas/domain';
 import {
   goalsDoneByWeek,
+  routineGoals,
   weekGoals,
   weekOutcomes,
 } from '@/features/week/page-data';
 import { closeWeekState, closeWeekWindow } from '@/features/week/close';
-import { MAX_WEEK_GOALS } from '@/features/week/domain';
 import { streakFor } from '@/features/streak/service';
 import { openDayLine, runHeadline } from '@/features/streak/domain';
 import { reviewOf } from '@/features/review/service';
@@ -51,7 +51,7 @@ export async function progressPage(user: Owner, now: Date) {
       done: closing?.done ?? 0,
       daysCounted: daysIn(s.counted, w.week),
     },
-    thisWeekGoals: goals.filter((g) => g.listed).length,
+    thisWeekGoals: goals.length,
   });
   // The goals the card adds to: the week after the one it closes (this week, or next week on
   // a Sunday evening).
@@ -62,7 +62,11 @@ export async function progressPage(user: Owner, now: Date) {
         : await weekGoals(user, close.next, now)
       : [];
   const { practice } = areasOf(user);
-  const number = weekNumber(goals, s.week);
+  // Each day's routine goal is one of the week's too (WI-178).
+  const number = weekNumber(
+    [...goals, ...(await routineGoals(user.id, w.thisWeek))],
+    s.week,
+  );
   return {
     s,
     today: w.today,
@@ -88,8 +92,7 @@ export async function progressPage(user: Owner, now: Date) {
                   nextWeekChange: review.nextWeekChange,
                 }
               : null,
-            next: next.filter((g) => g.listed),
-            nextRoom: next.filter((g) => g.listed).length < MAX_WEEK_GOALS,
+            next,
           }
         : null,
   };

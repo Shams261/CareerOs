@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  MAX_WEEK_GOALS,
   attemptFulfils,
   daysLeft,
   goalKind,
@@ -11,6 +10,8 @@ import {
   lastWeekLine,
   ownGoalInput,
   progressWords,
+  routineLine,
+  routineWeek,
   unsettled,
   weekFact,
   weekLine,
@@ -20,8 +21,7 @@ import {
 describe('this week’s goals: the rules', () => {
   const WEEK = '2026-11-30';
 
-  it('keeps a week to seven goals, Monday to Sunday', () => {
-    expect(MAX_WEEK_GOALS).toBe(7);
+  it('runs a week Monday to Sunday', () => {
     expect(isWeekStart(WEEK)).toBe(true);
     expect(isWeekStart('2026-12-01')).toBe(false);
     expect(inWeekDays(WEEK, '2026-12-06')).toBe(true);
@@ -99,7 +99,7 @@ describe('this week’s goals: the rules', () => {
     expect(progressWords({ done: 2, target: 5 }, null)).toBe('2 of 5');
   });
 
-  it('counts a week once per listed goal, with the days left', () => {
+  it('counts a week once per goal, with the days left (every goal is the week’s, WI-178)', () => {
     expect(daysLeft(WEEK, '2026-11-30')).toBe(7);
     expect(daysLeft(WEEK, '2026-12-04')).toBe(3);
     expect(daysLeft(WEEK, '2026-12-06')).toBe(1);
@@ -108,21 +108,21 @@ describe('this week’s goals: the rules', () => {
       { listed: true, done: true },
       { listed: true, done: false },
       { listed: true, done: false },
-      // A goal for one day only is not one of the week's.
+      // A goal that was once "for one day only" counts too since WI-178.
       { listed: false, done: true },
     ];
     const f = weekFact(goals, WEEK, '2026-12-04');
-    expect(f).toEqual({ total: 3, done: 1, left: 2, daysLeft: 3 });
-    expect(weekLine(f)).toBe('1 of 3 goals · 3 days left');
+    expect(f).toEqual({ total: 4, done: 2, left: 2, daysLeft: 3 });
+    expect(weekLine(f)).toBe('2 of 4 goals · 3 days left');
     expect(weekLine(weekFact(goals.slice(0, 1), WEEK, '2026-12-04'))).toBe(
       '1 of 1 goal',
     );
     expect(weekLine(weekFact([], WEEK, '2026-12-04'))).toBeNull();
     // A week that is over says its count without days.
-    expect(weekLine(weekFact(goals, WEEK, '2026-12-08'))).toBe('1 of 3 goals');
+    expect(weekLine(weekFact(goals, WEEK, '2026-12-08'))).toBe('2 of 4 goals');
   });
 
-  it('asks Carry or Drop only about listed goals nobody finished or settled', () => {
+  it('asks Carry or Drop about every goal nobody finished or settled (WI-178)', () => {
     const at = new Date('2026-12-07T12:00:00Z');
     const goals = [
       { listed: true, done: true, settledAt: null },
@@ -130,8 +130,27 @@ describe('this week’s goals: the rules', () => {
       { listed: true, done: false, settledAt: at },
       { listed: false, done: false, settledAt: null },
     ];
-    expect(unsettled(goals)).toHaveLength(1);
-    expect(lastWeekLine(goals)).toBe('Last week: 1 of 3 done. 1 left.');
+    expect(unsettled(goals)).toHaveLength(2);
+    expect(lastWeekLine(goals)).toBe('Last week: 1 of 4 done. 2 left.');
     expect(lastWeekLine(goals.slice(0, 1))).toBeNull();
+  });
+
+  it('counts a routine as one goal of its week, done when all its days are (WI-178)', () => {
+    const week = routineWeek([
+      { routineKey: 'dsa', title: 'DSA practice', done: true },
+      { routineKey: 'dsa', title: 'DSA practice', done: true },
+      { routineKey: 'dsa', title: 'DSA practice', done: false },
+      { routineKey: 'read', title: 'Read', done: true },
+    ]);
+    expect(week).toEqual([
+      { title: 'DSA practice', days: 3, doneDays: 2, done: false },
+      { title: 'Read', days: 1, doneDays: 1, done: true },
+    ]);
+    expect(routineLine(week[0])).toBe('DSA practice · 2 of 3 days');
+    // Three own goals and one routine read as four goals.
+    const own = [{ done: true }, { done: false }, { done: false }];
+    expect(weekLine(weekFact([...own, week[0]], WEEK, '2026-12-04'))).toBe(
+      '1 of 4 goals · 3 days left',
+    );
   });
 });

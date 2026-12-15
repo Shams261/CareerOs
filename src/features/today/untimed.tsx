@@ -62,7 +62,8 @@ export function UntimedGoals({
             : !g.done && !here && g.day
               ? `the rest is on ${weekdayDate(g.day)}`
               : null,
-          g.done ? 'done' : !open && here ? 'any time' : null,
+          // A done goal is struck through; no word under it (WI-178).
+          !g.done && !open && here ? 'any time' : null,
         ].filter(Boolean);
         return (
           <li
@@ -89,7 +90,8 @@ export function UntimedGoals({
                 className={cn(
                   'm-0 [overflow-wrap:anywhere]',
                   ROW_TITLE,
-                  g.done && 'font-medium text-meta',
+                  // Done reads as done at a glance, struck through (WI-178).
+                  g.done && 'font-medium text-meta line-through decoration-2',
                 )}
               >
                 {g.href ? (
@@ -99,8 +101,11 @@ export function UntimedGoals({
                 ) : (
                   g.title
                 )}
+                {g.done && <span className="sr-only"> (done)</span>}
               </p>
-              <p className={cn('m-0', ROW_META)}>{facts.join(' · ')}</p>
+              {facts.length > 0 && (
+                <p className={cn('m-0', ROW_META)}>{facts.join(' · ')}</p>
+              )}
               {/* The goal the top of the page offers has its Start, Done and Move there. */}
               {open && g.id !== heroGoalId && (
                 <div className="mt-2 flex flex-wrap items-center gap-2">

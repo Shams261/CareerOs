@@ -78,7 +78,7 @@ describe.skipIf(!url)('weekly review owner scoping', () => {
     expect(await reviewOf(b.id, WEEK)).not.toBeNull();
   });
 
-  it('keeps a week to Monday and seven priorities', async () => {
+  it('keeps a week to Monday, with no limit on its priorities (WI-178)', async () => {
     await expect(
       saveReview(a, { weekStart: '2026-09-22', biggestWin: 'x' }, now),
     ).rejects.toThrow(/Monday/);
@@ -90,7 +90,7 @@ describe.skipIf(!url)('weekly review owner scoping', () => {
       await addPriority(a, { weekStart: WEEK, title: `P${i}` });
     await expect(
       addPriority(a, { weekStart: WEEK, title: 'P8' }),
-    ).rejects.toThrow(/Keep it to 7/);
+    ).resolves.toBeTruthy();
     await expect(
       saveReview(a, { weekStart: WEEK, biggestWin: 'x'.repeat(1001) }, now),
     ).rejects.toThrow();

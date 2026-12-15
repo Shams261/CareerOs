@@ -28,7 +28,7 @@ const STATUS = {
   ARCHIVED: 'Archived',
 } as const;
 
-/** One of the two goals on a line: its horizon, its name, the time left and its button. */
+/** One of the two goals, centred (WI-178): its horizon, its name, the time left and its button. */
 function HorizonRow({
   label,
   goal,
@@ -36,6 +36,7 @@ function HorizonRow({
   panel,
   focus,
   empty,
+  big = false,
 }: {
   label: string;
   goal: Goal | null;
@@ -43,39 +44,50 @@ function HorizonRow({
   panel: string;
   focus?: string;
   empty: string;
+  /** The long-term goal reads larger than the short-term one. */
+  big?: boolean;
 }) {
   return (
-    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-      <span className="w-[6.5rem] shrink-0 text-label font-bold tracking-[0.1em] text-meta uppercase phone:w-auto">
+    <div className="flex flex-col items-center gap-1 text-center">
+      <span className="text-label font-bold tracking-[0.1em] text-meta uppercase">
         {label}
       </span>
-      <span className="min-w-0 font-display text-card-title leading-tight [overflow-wrap:anywhere]">
-        {goal ? goal.title : 'None yet'}
-      </span>
       {goal && (
-        <span className="text-row-2 text-ink-2">
-          <b className="text-ink">{targetLabel(day(goal), today)}</b>
-          {day(goal) && <span> · {longDate(day(goal)!)}</span>}
+        <span
+          className={cn(
+            'min-w-0 font-display leading-tight font-semibold [overflow-wrap:anywhere]',
+            big
+              ? 'text-[30px] phone:text-[25px]'
+              : 'text-[21px] phone:text-[19px]',
+          )}
+        >
+          {goal.title}
         </span>
       )}
-      <PanelButton
-        panel={panel}
-        focus={focus}
-        {...buttonProps(
-          { variant: 'link' },
-          'ml-auto text-small font-semibold',
+      <span className="flex flex-wrap items-baseline justify-center gap-x-2 text-row-2 text-ink-2">
+        {goal && (
+          <span>
+            <b className="text-ink">{targetLabel(day(goal), today)}</b>
+            {day(goal) && <span> · {longDate(day(goal)!)}</span>}
+          </span>
         )}
-      >
-        {goal ? 'Edit' : empty}
-      </PanelButton>
+        <PanelButton
+          panel={panel}
+          focus={focus}
+          {...buttonProps({ variant: 'link' }, 'text-small font-semibold')}
+        >
+          {goal ? 'Edit' : empty}
+        </PanelButton>
+      </span>
     </div>
   );
 }
 
 /**
- * The two goals at the top of Goal (WI-178, the owner's ask of 2026-12-14: "no Target; a
- * long-term goal and a short-term goal, two at a time"): each its name, the time left and Edit.
- * The long-term one is the active Target by the rule Today and Rumi use (`leadGoal`).
+ * The two goals at the top of Goal (WI-178, the owner's asks of 2026-12-14: "no Target; a
+ * long-term goal and a short-term goal", in the middle of the screen, the long-term one
+ * larger): each its name, the time left and Edit. The long-term one is the active Target by
+ * the rule Today and Rumi use (`leadGoal`).
  */
 export function TargetLine({
   lead,
@@ -88,19 +100,20 @@ export function TargetLine({
 }) {
   return (
     <section
-      className="mb-4 flex flex-col gap-1.5 border-b border-divider pb-3"
+      className="mb-4 flex flex-col items-center gap-4 border-b border-divider pb-5"
       aria-label="Your goals"
     >
       <HorizonRow
-        label="Long-term"
+        label="Long-term goal"
         goal={lead}
         today={today}
         panel="goals"
         focus={lead ? `goal-${lead.id}` : undefined}
         empty="Set a long-term goal"
+        big
       />
       <HorizonRow
-        label="Short-term"
+        label="Short-term goal"
         goal={short}
         today={today}
         panel="short-goal"
