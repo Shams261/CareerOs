@@ -6,13 +6,48 @@ import { shiftDay, weekDays, weekOf } from '@/lib/day';
 
 /**
  * This week's goals (WI-152, ADR-036). A week is the owner's Monday to Sunday. A goal is one
- * of three things: a Practice problem, a roadmap item, or the owner's own words. Seven at most
- * are in the week's list; a goal for one day only is not counted in the seven.
+ * of three things: a Practice problem, a roadmap item, or the owner's own words. Since WI-178
+ * (the owner's decisions of 2026-12-14) every goal is one of the week's, with no limit and no
+ * "for one day only", and each day's routine goal counts too (`RoutineGoal`); `listed` stays a
+ * column for older rows and is not read by the counts.
  *
  * Everything here is pure: the rules, the counts and the words. The records are written in
  * `service.ts`.
  */
-export const MAX_WEEK_GOALS = 7;
+/**
+ * A routine in a week, counted as ONE of the week's goals (WI-178, the owner's decision of
+ * 2026-12-14: "DSA practice · 3 of 5 days"); done once every one of its days that week is done.
+ */
+export type RoutineGoal = {
+  title: string;
+  days: number;
+  doneDays: number;
+  done: boolean;
+};
+
+/** A week's routine occurrences as one goal per routine (pure). */
+export function routineWeek(
+  rows: { routineKey: string; title: string; done: boolean }[],
+): RoutineGoal[] {
+  const by = new Map<string, RoutineGoal>();
+  for (const r of rows) {
+    const g = by.get(r.routineKey) ?? {
+      title: r.title,
+      days: 0,
+      doneDays: 0,
+      done: false,
+    };
+    g.days += 1;
+    if (r.done) g.doneDays += 1;
+    g.done = g.doneDays === g.days;
+    by.set(r.routineKey, g);
+  }
+  return [...by.values()];
+}
+
+/** "DSA practice · 3 of 5 days". */
+export const routineLine = (g: RoutineGoal) =>
+  `${g.title} · ${g.doneDays} of ${plural(g.days, 'day')}`;
 
 export type GoalKind = 'problem' | 'item' | 'own';
 export const goalKind = (g: {
@@ -198,20 +233,20 @@ export function keepDoneTimes(
 }
 
 /**
- * The week in two numbers: how many listed goals, how many done. A goal scheduled on three
- * days is one goal, and a goal for one day only is not counted.
+ * The week in two numbers: how many goals, how many done. A goal scheduled on three days is
+ * one goal; each day's routine goal is one (callers pass the week's goals and its
+ * `RoutineGoal`s together, WI-178).
  */
 export function weekFact(
-  goals: { listed: boolean; done: boolean }[],
+  goals: { done: boolean }[],
   weekStart: string,
   today: string,
 ) {
-  const listed = goals.filter((g) => g.listed);
-  const done = listed.filter((g) => g.done).length;
+  const done = goals.filter((g) => g.done).length;
   return {
-    total: listed.length,
+    total: goals.length,
     done,
-    left: listed.length - done,
+    left: goals.length - done,
     daysLeft: daysLeft(weekStart, today),
   };
 }
@@ -226,22 +261,19 @@ export function weekLine(f: WeekFact) {
     : count;
 }
 
-/** What Carry and Drop are asked about: a past week's listed goals nobody finished or settled. */
-export const unsettled = <
-  T extends { listed: boolean; done: boolean; settledAt: Date | null },
->(
+/** What Carry and Drop are asked about: a past week's goals nobody finished or settled. */
+export const unsettled = <T extends { done: boolean; settledAt: Date | null }>(
   goals: T[],
-) => goals.filter((g) => g.listed && !g.done && !g.settledAt);
+) => goals.filter((g) => !g.done && !g.settledAt);
 
 /** "Last week: 3 of 5 done. 2 left." */
 export function lastWeekLine(
-  goals: { listed: boolean; done: boolean; settledAt: Date | null }[],
+  goals: { done: boolean; settledAt: Date | null }[],
 ) {
-  const listed = goals.filter((g) => g.listed);
   const left = unsettled(goals).length;
   if (!left) return null;
-  const done = listed.filter((g) => g.done).length;
-  return `Last week: ${done} of ${listed.length} done. ${left} left.`;
+  const done = goals.filter((g) => g.done).length;
+  return `Last week: ${done} of ${goals.length} done. ${left} left.`;
 }
 
 /**
@@ -249,15 +281,15 @@ export function lastWeekLine(
  * with the open goals by name, so the three never disagree. Null when the week has no goals.
  */
 export function weekFactsLine(
-  goals: { listed: boolean; done: boolean; title: string }[],
+  goals: { done: boolean; title: string }[],
   weekStart: string,
   today: string,
 ) {
   const line = weekLine(weekFact(goals, weekStart, today));
   if (!line) return null;
   const open = goals
-    .filter((g) => g.listed && !g.done)
-    .slice(0, MAX_WEEK_GOALS)
+    .filter((g) => !g.done)
+    .slice(0, 10)
     .map((g) => `“${g.title}”`);
   return `This week’s goals: ${line}.${open.length ? ` Still open: ${open.join(', ')}.` : ''}`;
 }

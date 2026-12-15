@@ -12,15 +12,15 @@ import { owner } from '@/server/db';
 import { clockTime, dayKey } from '@/lib/time';
 import { dateInput } from '@/features/schedule/domain';
 import { weekDays, shiftDay } from '@/lib/day';
-import { RoutineForm, CategoryOptions } from '@/features/schedule/forms';
+import {
+  RoutineForm,
+  CategoryOptions,
+  GoalRowControls,
+} from '@/features/schedule/forms';
 import { deleteRoutineAction } from '@/features/schedule/actions';
 import { ConfirmDelete } from '@/components/confirm-delete';
 import { cn } from '@/lib/utils';
-import {
-  BlockRowShell,
-  BlockRows,
-  ROW_DETAILS,
-} from '@/features/schedule/block-row';
+import { BlockRowShell, BlockRows } from '@/features/schedule/block-row';
 import {
   blockResolution,
   blockTitle,
@@ -51,9 +51,9 @@ import { dayJobSteps } from '@/features/jobs/domain';
 import { GoalAddBar } from '@/features/quicklog/goal-add-bar';
 import { weekGoals } from '@/features/week/page-data';
 import {
-  MAX_WEEK_GOALS,
   lastWeekLine,
   unsettled,
+  routineWeek,
   weekFact,
 } from '@/features/week/domain';
 import { areasOf } from '@/features/areas/domain';
@@ -118,8 +118,6 @@ export default async function Calendar({
     study,
     kinds,
   } = page;
-  const listed = weekRows.filter((g) => g.listed);
-  const fact = weekFact(weekRows, days[0], today);
   const left = unsettled(lastRows);
   const lastLine = lastWeekLine(lastRows);
   // The days a goal of this week can still go on: today to its Sunday.
@@ -144,6 +142,18 @@ export default async function Calendar({
     days[0] === shiftDay(thisWeek[0], 7) &&
     days.every((day) => !!planOf(day)?.generatedAt);
   const weekBlocks = plans.flatMap((p) => p.blocks);
+  // Every goal of the week, and each routine as one goal (WI-178, the owner's decisions of
+  // 2026-12-14), from the rows this page already read.
+  const routineGoals = routineWeek(
+    weekBlocks
+      .filter((b) => b.routineKey && !b.weekGoalId && b.status !== 'CANCELLED')
+      .map((b) => ({
+        routineKey: b.routineKey!,
+        title: b.title,
+        done: b.status === 'COMPLETED',
+      })),
+  );
+  const fact = weekFact([...weekRows, ...routineGoals], days[0], today);
   // A time is on its plan's day, the rule Home and the week's goals read (WI-167, T2-9): after
   // a timezone change a goal near midnight is under one day on both pages, never two.
   const planDay = new Map(
@@ -185,7 +195,13 @@ export default async function Calendar({
     const round = roundOf(b);
     const title = blockTitle(b, round);
     const day = dayOf(b);
-    const meta = `${rowMeta(b, round, now, user.timezone)}${google}`;
+    // A done row says nothing under it (WI-178): its status and struck title say it.
+    const meta = [
+      resolution === 'done' ? '' : rowMeta(b, round, now, user.timezone),
+      google.replace(/^ · /, ''),
+    ]
+      .filter(Boolean)
+      .join(' · ');
     return (
       <BlockRowShell
         key={b.id}
@@ -219,19 +235,15 @@ export default async function Calendar({
             ? ''
             : resolutionText[resolution]
         }
+        // Start, Done and ⋯ here (WI-178): a goal on Goal never sends the owner to Home.
         side={
-          <Link
-            data-part="details"
-            className={cn(
-              ROW_DETAILS,
-              'phone:inline-grid phone:min-h-10 phone:min-w-10 phone:place-items-center',
-            )}
-            href={`/today?date=${day}#block-${b.id}`}
-            aria-label={`Open ${title} on Today, ${dayName(day)}`}
-            prefetch={false}
-          >
-            <ChevronRight size={18} aria-hidden="true" />
-          </Link>
+          day >= today ? (
+            <GoalRowControls
+              block={b}
+              canStart={day === today}
+              canDelete={!b.sessions.length}
+            />
+          ) : null
         }
       />
     );
@@ -240,7 +252,6 @@ export default async function Calendar({
   // (`weekFact`), as on Home, Progress, Rumi and the reminders. A goal for one day only is
   // still in the list under its day; it is that day's, not one of the week's.
   const shown = { total: fact.total, done: fact.done };
-  const leftCount = shown.total - shown.done;
   return (
     <>
       <CategoryOptions kinds={kinds} />
@@ -317,6 +328,8 @@ export default async function Calendar({
         />
       )}
       <FeedbackOutlet channel="week" className="mb-3" />
+      {/* A routine's row answers on "blocks" (Done, Skip, Remove with its Undo; WI-178). */}
+      <FeedbackOutlet channel="blocks" className="mb-3" />
       {/* One card is the week (2026-12-05): what is left, the one way to add, and every goal
           once under its day. */}
       <section
@@ -325,17 +338,15 @@ export default async function Calendar({
         aria-labelledby="week-goals-heading"
       >
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 pt-4 phone:px-4">
+          {/* One name for the list (WI-178, the owner's ask of 2026-12-14): the week's goals,
+              today's among them, the routines too; the count beside it. */}
           <h2 id="week-goals-heading" className={cn('m-0', CARD_TITLE)}>
-            <span className="sr-only">
-              {thisWeekShown ? 'This week’s goals' : 'The week’s goals'}:{' '}
-            </span>
-            {shown.total
-              ? leftCount
-                ? `${plural(leftCount, 'goal')} left`
-                : 'All goals done'
-              : weekOver
-                ? 'No goals were chosen'
-                : 'No goals chosen yet'}
+            {thisWeekShown ? 'This week’s goals' : 'The week’s goals'}
+            {!shown.total && (
+              <span className="font-normal text-meta">
+                {weekOver ? ': none were chosen' : ': none yet'}
+              </span>
+            )}
           </h2>
           {shown.total > 0 && (
             <p className="m-0 text-row-2 text-meta tabular-nums">
@@ -351,7 +362,6 @@ export default async function Calendar({
             <GoalAddBar
               weekStart={days[0]}
               days={openDays}
-              room={listed.length < MAX_WEEK_GOALS}
               week={thisWeekShown ? 'this week' : weekRange(days)}
             />
           </div>

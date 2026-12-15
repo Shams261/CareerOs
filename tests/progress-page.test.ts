@@ -53,6 +53,8 @@ vi.mock('@/features/streak/service', () => ({
 }));
 // One week's outcomes (the week Progress can close) can be read; the history's eight cannot.
 vi.mock('@/features/week/page-data', () => ({
+  // The week's routines count as goals since WI-178; none in this week.
+  routineGoals: async () => [],
   weekGoals: async () => [
     { id: 'g1', listed: true, done: true },
     { id: 'g2', listed: true, done: false },

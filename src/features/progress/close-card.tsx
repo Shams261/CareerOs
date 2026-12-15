@@ -210,7 +210,6 @@ export function CloseWeekCard({
               <GoalAddBar
                 weekStart={close.next}
                 days={days}
-                room={card.nextRoom}
                 week={nextIsThisWeek ? 'this week' : shortWeekLabel(close.next)}
                 quiet
               />

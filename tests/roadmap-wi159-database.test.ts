@@ -352,8 +352,8 @@ describe.skipIf(!url)('the Roadmap redesign (WI-159, PostgreSQL)', () => {
         [queues.id, { label: `This week · ${sun}` }],
       ].sort(),
     );
-    // A full week (seven listed): without a day it is refused; with a day the goal is that
-    // day's alone, as on Goal's add box.
+    // A week with seven goals takes one more (no limit since WI-178), with or without a day,
+    // and it is one of the week's goals.
     const monday = weekDays(today)[0];
     const listed = await prisma.weekGoal.count({
       where: { userId: user.id, weekStart: new Date(monday), listed: true },
@@ -379,18 +379,12 @@ describe.skipIf(!url)('the Roadmap redesign (WI-159, PostgreSQL)', () => {
         { message: '' },
         form({ target: `lesson:${sharding.id}`, day: '', startLocal: '' }),
       ),
-    ).toEqual({ message: 'Keep it to 7 goals a week; remove one first.' });
-    expect(
-      await addToWeekAction(
-        { message: '' },
-        form({ target: `lesson:${sharding.id}`, day: sunday, startLocal: '' }),
-      ),
-    ).toMatchObject({ ok: true });
+    ).toMatchObject({ ok: true, message: 'Added to this week.' });
     expect(
       await prisma.weekGoal.findFirstOrThrow({
         where: { userId: user.id, roadmapItemId: sharding.id },
       }),
-    ).toMatchObject({ listed: false, day: new Date(sunday) });
+    ).toMatchObject({ listed: true, day: null });
     // Another owner's item is never theirs to add.
     signedIn.id = other.id;
     expect(

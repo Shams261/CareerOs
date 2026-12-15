@@ -832,6 +832,12 @@ Persona, banned words, the never-read fields, the write classes and the model ar
 - Public sign-up, onboarding, the Practice and Jobs switches and the wider merge of reminder types are not part of this decision (WI-153 and later).
 - "Offline" in the brief was read as work done away from the app or its timer. The app still needs a connection to record it.
 
+**Amendment (WI-178, the owner's decisions of 2026-12-14).** Three of the rules above changed after the owner's first day of use:
+
+- **No limit.** A week takes any number of goals; "seven at most" is gone from the service, the add boxes, Close the week and Rumi's `add_goals`. The Weekly Express's station keeps seven windows and lights its share when there are more.
+- **Every goal is one of the week's.** A goal added for a day is one of its week's goals; there is no "for one day only" and no box to tick. `WeekGoal.listed` stays a column (older rows keep their value) and is written true; no count reads it.
+- **A routine is one goal of its week.** Its days are the planned rows made from it that are no goal's occurrence and were not cancelled; it is done when all of its days that week are done ("DSA practice · 3 of 5 days"). The week's count everywhere (Home, Goal, Progress, Rumi, the reminders) adds the routines to the goals (`routineGoals` in `week/page-data.ts`, `routineWeek` in `week/domain.ts`). Close the week asks Carry or Drop about goals only; a routine comes back by itself.
+
 ## ADR-037 — Any person: four reminders, Practice and Jobs as areas, a first screen
 
 **Status:** Accepted (2026-12-06, the owner's four choices of that day; WI-153). Amends ADR-035 (Rumi's reminders as one switch) and ADR-036 (thirteen reminder kinds left as they were; the first run of an empty workspace).

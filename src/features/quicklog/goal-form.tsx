@@ -3,33 +3,22 @@ import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
 import { TimeField } from '@/components/time-field';
 import { addGoalAction } from './actions';
-import { ACTIONS, CHECK } from '@/components/ui/classes';
-
-const LENGTHS = [15, 25, 45, 60] as const;
-/** A chip that is a native radio: its look follows `:checked`, so a restored draft shows it. */
-const CHIP =
-  'm-0 flex min-h-10 cursor-pointer items-center rounded-pill border border-border bg-surface px-3.5 text-small font-medium text-ink-2 has-[:checked]:border-primary has-[:checked]:bg-primary-soft has-[:checked]:text-primary has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary';
+import { ACTIONS } from '@/components/ui/classes';
 
 /**
- * "Add a goal" (WI-152, ADR-036). A title is enough: no target, no roadmap, no kind, no
- * number and no time are asked for. Since WI-178 (the owner's ask of 2026-12-14, "the form is
- * too long") there is no More either: no how many, of what or kind, only the goal, its time,
- * its length and whether it is one of the week's. With a time the goal is on the day's plan; without one it
- * waits on that day until it is started or done. "Add and start" begins it at once.
- *
- * Every field is a native control, so a draft restores the title, the kind and the length
- * together (the earlier block form kept its kind and length in component state and lost them).
+ * "Add a goal" (WI-152, ADR-036). Since WI-178 (the owner's asks of 2026-12-14, "the form is
+ * too long") it is the goal and, if wanted, its time: nothing else. Every goal is one of the
+ * week's, so there is no box to tick and no limit; a goal takes 25 minutes when it is given a
+ * time. With a time the goal is on the day's plan; without one it waits on that day until it
+ * is started or done. "Add and start" begins it at once.
  */
 export function AddGoalForm({
   day,
   today,
-  room,
   days,
 }: {
   day: string;
   today: string;
-  /** This week's list still has room (seven at most). */
-  room: boolean;
   /** Goal offers the days left in the week; Today adds to its own day. */
   days?: { day: string; label: string }[];
 }) {
@@ -71,43 +60,12 @@ export function AddGoalForm({
           placeholder="Finish five maths questions, read chapter 4…"
         />
       </label>
-      <div className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] items-start gap-4 phone:grid-cols-1">
-        <label>
-          Start time{' '}
-          {!past && <span className="font-normal text-meta">(optional)</span>}
-          <TimeField name="startLocal" required={past} />
-        </label>
-        <fieldset className="m-0 flex flex-wrap gap-2 border-0 p-0">
-          <legend className="mb-1.5 p-0 text-small text-ink-2">Length</legend>
-          {LENGTHS.map((m) => (
-            <label key={m} className={CHIP}>
-              <input
-                type="radio"
-                className="sr-only"
-                name="durationMinutes"
-                value={m}
-                defaultChecked={m === 25}
-              />
-              {m} min
-            </label>
-          ))}
-        </fieldset>
-      </div>
-      <input type="hidden" name="listed" value="false" />
-      {!past && (
-        <label className={CHECK} data-ui="check">
-          <input
-            type="checkbox"
-            name="listed"
-            value="true"
-            defaultChecked={room}
-            disabled={!room}
-          />
-          {room
-            ? 'One of this week’s goals'
-            : 'This week already has 7 goals: this one is for the day only'}
-        </label>
-      )}
+      <label className="max-w-48">
+        Start time{' '}
+        {!past && <span className="font-normal text-meta">(optional)</span>}
+        <TimeField name="startLocal" required={past} />
+      </label>
+      <input type="hidden" name="durationMinutes" value="25" />
       <div className={ACTIONS} data-ui="actions">
         <Button>Add goal</Button>
         {day === today && (

@@ -21,7 +21,7 @@ import { dsaSnapshot } from '@/features/dsa/service';
 import { areasOf } from '@/features/areas/domain';
 import { isDeleted } from '@/features/deletes/domain';
 import { targets as ownerTargets } from '@/features/goals/service';
-import { weekGoals } from '@/features/week/page-data';
+import { routineGoals, weekGoals } from '@/features/week/page-data';
 import { keepDoneTimes, weekFact, weekOver } from '@/features/week/domain';
 import { blockResolution, recordedMinutes } from '@/features/schedule/row';
 import { doneBanner, forDay, homeHero, untimedGoals } from './home-goals';
@@ -306,7 +306,14 @@ export async function todayPage(
         unfinished,
       })
     : null;
-  const weekNow = isToday ? weekFact(weekRows, weekOf(today), today) : null;
+  // Each day's routine goal is one of the week's too (WI-178).
+  const weekNow = isToday
+    ? weekFact(
+        [...weekRows, ...(await routineGoals(user.id, weekOf(today)))],
+        weekOf(today),
+        today,
+      )
+    : null;
   // The welcome is for a workspace that has never held anything. An owner whose day and week
   // happen to be empty (the last routine deleted, a quiet Saturday) keeps the usual Home; before
   // 2026-12-05 the welcome came back on such a day and went with the first goal. Asked only on

@@ -314,7 +314,8 @@ function BlockRow({
   const upNext =
     launcherBlockId === block.id &&
     (resolution === 'upcoming' || resolution === 'current');
-  const meta = rowMeta(block, round, now, zone);
+  // A done goal says nothing under it on Home (WI-178): its status and struck title say it.
+  const meta = resolution === 'done' ? '' : rowMeta(block, round, now, zone);
   const title = blockTitle(block, round);
   const recorded = block.sessions.reduce(
     (n, s) => n + minutes(s.startedAt, s.endedAt ?? now),

@@ -64,7 +64,7 @@ export function GoalBoard<B>({
 }) {
   const label = (g: BoardGroup<WeekGoalView, B>) =>
     g.kind === 'today'
-      ? `Today · ${weekdayDate(g.day!)}`
+      ? `Today’s goals · ${weekdayDate(g.day!)}`
       : g.kind === 'day'
         ? weekdayDate(g.day!)
         : g.kind === 'any'
@@ -128,6 +128,11 @@ export function GoalBoard<B>({
     </>
   );
 }
+
+/** A day in the Move to grid: "Tue 15" ("Today" stays). */
+const chipDay = (label: string) => label.split(' ').slice(0, 2).join(' ');
+const DAY_CHIP =
+  'w-full cursor-pointer rounded-md border border-border bg-surface px-1.5 py-2 text-center text-small font-semibold whitespace-nowrap text-ink hover:border-primary hover:bg-primary-soft';
 
 function GoalRow<B>({
   goal: g,
@@ -194,7 +199,8 @@ function GoalRow<B>({
           className={cn(
             'm-0 [overflow-wrap:anywhere]',
             ROW_TITLE,
-            g.done && 'font-medium text-meta',
+            // Done reads as done at a glance: struck through (WI-178, the owner's ask).
+            g.done && 'font-medium text-meta line-through decoration-2',
           )}
         >
           {g.href ? (
@@ -251,30 +257,36 @@ function GoalRow<B>({
             {(moveDays.length > 0 || (!timed && group.day)) && (
               <p className={cn('m-0 px-3 pt-2 pb-1', LABEL)}>Move to</p>
             )}
-            {moveDays.map((d) =>
-              timed ? (
-                <ActionForm
-                  key={d.day}
-                  action={moveGoalAction}
-                  broadcast="week"
-                >
-                  <input type="hidden" name="goalId" value={g.id} />
-                  <input type="hidden" name="day" value={d.day} />
-                  <button className={MENU_ITEM}>{d.label}</button>
-                </ActionForm>
-              ) : (
-                <ActionForm
-                  key={d.day}
-                  action={weekGoalAction}
-                  broadcast="week"
-                >
-                  <input type="hidden" name="id" value={g.id} />
-                  <input type="hidden" name="day" value={d.day} />
-                  <button className={MENU_ITEM} name="op" value="day">
-                    {d.label}
-                  </button>
-                </ActionForm>
-              ),
+            {/* The days as small chips, three a line (WI-178, the owner's screenshot of
+                2026-12-14: six days one under another made the menu and its row tall). */}
+            {moveDays.length > 0 && (
+              <div role="none" className="grid grid-cols-3 gap-1 px-2 pb-1">
+                {moveDays.map((d) =>
+                  timed ? (
+                    <ActionForm
+                      key={d.day}
+                      action={moveGoalAction}
+                      broadcast="week"
+                    >
+                      <input type="hidden" name="goalId" value={g.id} />
+                      <input type="hidden" name="day" value={d.day} />
+                      <button className={DAY_CHIP}>{chipDay(d.label)}</button>
+                    </ActionForm>
+                  ) : (
+                    <ActionForm
+                      key={d.day}
+                      action={weekGoalAction}
+                      broadcast="week"
+                    >
+                      <input type="hidden" name="id" value={g.id} />
+                      <input type="hidden" name="day" value={d.day} />
+                      <button className={DAY_CHIP} name="op" value="day">
+                        {chipDay(d.label)}
+                      </button>
+                    </ActionForm>
+                  ),
+                )}
+              </div>
             )}
             {!timed && group.day && (
               <ActionForm action={weekGoalAction} broadcast="week">

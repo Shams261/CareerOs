@@ -234,17 +234,21 @@ describe.skipIf(!url)('Close the week on Progress (WI-157)', () => {
     });
     const goal = await weekGoals(u, '2026-12-07', sunday);
     expect(v.card!.next.map((g) => g.id)).toEqual(goal.map((g) => g.id));
-    expect(v.card!.nextRoom).toBe(true);
+    // A week has no limit since WI-178 (the owner's decision of 2026-12-14): an eighth goal
+    // is taken and listed like the rest.
     for (let i = 0; i < 6; i++)
       await addOwnGoal(
         u,
         { title: `More ${i}`, weekStart: '2026-12-07' },
         sunday,
       );
-    expect((await progressPage(u, sunday)).card!.nextRoom).toBe(false);
-    await expect(
-      addOwnGoal(u, { title: 'An eighth', weekStart: '2026-12-07' }, sunday),
-    ).rejects.toThrow('Keep it to 7 goals a week');
+    const eighth = await addOwnGoal(
+      u,
+      { title: 'An eighth', weekStart: '2026-12-07' },
+      sunday,
+    );
+    expect(eighth.listed).toBe(true);
+    expect((await progressPage(u, sunday)).card!.next).toHaveLength(8);
   });
 
   it('an earlier week is one row with its goals’ outcomes and its days counted', async () => {

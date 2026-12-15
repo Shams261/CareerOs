@@ -410,6 +410,11 @@ export function ExpressStation({
   label?: string;
 }) {
   const xs = windowXs(total);
+  // Seven windows at most; a week of more goals (no limit since WI-178) lights its share.
+  const lit =
+    total > xs.length
+      ? Math.max(done > 0 ? 1 : 0, Math.round((done * xs.length) / total))
+      : done;
   return (
     <g stroke={RAIL} strokeWidth="3">
       <rect x="-103" y="-8" width="206" height="10" rx="3" fill={v('shade')} />
@@ -457,7 +462,7 @@ export function ExpressStation({
         {label}
       </text>
       {xs.map((x, i) => {
-        const on = i < done;
+        const on = i < lit;
         return (
           <g key={i} transform={`translate(${x} -52)`}>
             <g

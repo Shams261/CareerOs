@@ -116,7 +116,7 @@ describe('the bell', () => {
 
   it('says what the number counts: new or to do, never a to-do as new (WI-174)', () => {
     expect(bellLabel(0, 13)).toBe('Notifications: 13 to do');
-    expect(bellLabel(2, 3)).toBe('Notifications: 2 new, 3 to do');
+    expect(bellLabel(2, 3)).toBe('Notifications: 5, 2 new, 3 to do');
     expect(bellLabel(1, 0)).toBe('Notifications: 1 new');
     expect(bellLabel(0, 0)).toBe('Notifications: nothing new');
   });

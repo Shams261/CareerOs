@@ -68,15 +68,15 @@ export function TodayHeader({
           )}
         </nav>
         {/* After the arrows, so they never move as the day changes (2026-12-05). */}
-        <h1
-          className={
-            isToday
-              ? 'sr-only'
-              : 'm-0 ml-2 text-row font-semibold leading-none text-meta phone:hidden'
-          }
-        >
-          {isToday ? 'Today' : day < today ? 'Past day' : 'Upcoming day'}
-        </h1>
+        {/* Today's heading is the long-term goal under the greeting (WI-178, the owner's ask of
+            2026-12-14); another day is named here. */}
+        {isToday ? (
+          <p className="sr-only">Today</p>
+        ) : (
+          <h1 className="m-0 ml-2 text-row font-semibold leading-none text-meta phone:hidden">
+            {day < today ? 'Past day' : 'Upcoming day'}
+          </h1>
+        )}
       </div>
       <FeedbackOutlet channel="review" className="mb-3" />
     </header>

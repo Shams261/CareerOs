@@ -34,7 +34,6 @@ import { UntimedGoals } from '@/features/today/untimed';
 import { JobSteps } from '@/features/jobs/day-steps';
 import { OwnReminders } from '@/features/notifications/own-reminders';
 import { AddGoalForm } from '@/features/quicklog/goal-form';
-import { MAX_WEEK_GOALS } from '@/features/week/domain';
 import { buttonProps } from '@/components/ui/button-class';
 import { FORM_MESSAGE, TODAY_WORKSPACE, ui } from '@/components/ui/classes';
 
@@ -63,7 +62,7 @@ export default async function Today({
       ? (v.week.find((g) => g.id === hero.goalId) ?? null)
       : null;
   // This week's goals that are open and not yet on today's list: they can be chosen for today.
-  const weekOpen = v.week.filter((g) => g.listed && !g.done).length;
+  const weekOpen = v.week.filter((g) => !g.done).length;
   const live =
     state &&
     (state.kind === 'running' ||
@@ -273,13 +272,7 @@ export default async function Today({
                   )}
                 </div>
               }
-              addForm={
-                <AddGoalForm
-                  day={day}
-                  today={today}
-                  room={v.week.filter((g) => g.listed).length < MAX_WEEK_GOALS}
-                />
-              }
+              addForm={<AddGoalForm day={day} today={today} />}
               untimed={
                 <>
                   <UntimedGoals

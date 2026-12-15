@@ -236,6 +236,8 @@ export function BlockRowShell({
               ? '[:where(&_[data-ui~=category-icon])]:text-primary'
               : '[:where(&_[data-ui~=category-icon])]:text-ink-2',
             closed && 'text-ink-2',
+            // Done reads as done at a glance, struck through (WI-178, the owner's ask).
+            resolution === 'done' && 'text-meta line-through decoration-2',
             resolution === 'cancelled' && 'text-meta line-through',
             quiet && 'font-normal text-meta',
           )}

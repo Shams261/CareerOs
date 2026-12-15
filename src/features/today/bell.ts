@@ -99,9 +99,12 @@ export function bellLabel(unread: number, todos: number) {
     unread ? `${unread} new` : '',
     todos ? `${todos} to do` : '',
   ].filter(Boolean);
-  return parts.length
-    ? `Notifications: ${parts.join(', ')}`
-    : 'Notifications: nothing new';
+  if (!parts.length) return 'Notifications: nothing new';
+  // The badge shows the sum; with both kinds the name says it first, so what is seen is what
+  // is read out (axe's label-content-name-mismatch, seen in CI on 2026-12-14).
+  return unread && todos
+    ? `Notifications: ${unread + todos}, ${parts.join(', ')}`
+    : `Notifications: ${parts.join(', ')}`;
 }
 
 export function bellView<T extends { id: string; due: number }>(input: {

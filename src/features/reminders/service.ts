@@ -8,6 +8,7 @@ import { dailyQuote, dayPart } from '@/features/today/daily-line';
 import { isDeleted } from '@/features/deletes/domain';
 import { weekFact } from '@/features/week/domain';
 import { inWeek } from '@/features/week/domain';
+import { routineGoals } from '@/features/week/page-data';
 import { daysCounted, type Dot } from '@/features/streak/domain';
 import {
   momentOn,
@@ -69,11 +70,15 @@ export async function processRumiReminders(
     // This week's goals as counts (WI-152): the plan and the wrap say where the week stands.
     tx.weekGoal.findMany({
       where: inWeek(user.id, weekOf(day)),
-      select: { listed: true, completedAt: true },
+      select: { completedAt: true },
     }),
   ]);
   const week = weekFact(
-    goals.map((g) => ({ listed: g.listed, done: !!g.completedAt })),
+    [
+      ...goals.map((g) => ({ done: !!g.completedAt })),
+      // Each day's routine goal is one of the week's (WI-178).
+      ...(await routineGoals(user.id, weekOf(day), tx)),
+    ],
     weekOf(day),
     day,
   );

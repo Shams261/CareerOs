@@ -318,26 +318,24 @@ describe.skipIf(!url)('this week’s goals (WI-152)', () => {
     ).toBe(false);
   });
 
-  it('keeps the week’s list to seven, and still takes a goal for the day', async () => {
+  it('takes any number of goals, and a goal for the day is one of the week’s (WI-178)', async () => {
     const u = await owner();
     for (let i = 1; i <= 7; i++)
       await addOwnGoal(u, { title: `Goal ${i}`, weekStart: WEEK }, at(0));
-    await expect(
-      addOwnGoal(u, { title: 'Eighth', weekStart: WEEK }, at(0)),
-    ).rejects.toThrow('Keep it to 7 goals a week');
-    // Daily planning still works: a goal for today only is not one of the seven.
+    await addOwnGoal(u, { title: 'Eighth', weekStart: WEEK }, at(0));
+    // A goal added for today is one of the week's goals too, whatever an old form sends.
     const extra = await addDayGoal(
       u,
       { title: 'Buy a notebook', listed: 'false' },
       at(0),
     );
     const week = await weekGoals(u, WEEK, at(1));
-    expect(week).toHaveLength(8);
+    expect(week).toHaveLength(9);
     expect(week.find((g) => g.id === extra.goalId)).toMatchObject({
-      listed: false,
+      listed: true,
       day: FRI,
     });
-    expect(weekFact(week, WEEK, FRI)).toMatchObject({ total: 7, done: 0 });
+    expect(weekFact(week, WEEK, FRI)).toMatchObject({ total: 9, done: 0 });
     // Another week has its own seven.
     await addOwnGoal(u, { title: 'Next week', weekStart: '2026-12-07' }, at(0));
     await expect(

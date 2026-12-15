@@ -231,7 +231,7 @@ export const TOOL_DEFS = [
     args: WRITE_ARGS.add_goal,
     idArgs: [],
     describe:
-      'Add one goal the owner names, at once, for today or a later day, with a start time only when they said one (without one it waits on its day). Never make up its title or its kind: when the owner gave no title, ask for it first. A full week (seven goals), a clash or a passed day is refused in words: say so and offer a choice.',
+      'Add one goal the owner names, at once, for today or a later day, with a start time only when they said one (without one it waits on its day). Never make up its title or its kind: when the owner gave no title, ask for it first. A clash or a passed day is refused in words: say so and offer a choice.',
     hints: {
       title: 'The owner’s words for the goal',
       day: 'YYYY-MM-DD, today or later; leave out for today',
@@ -510,7 +510,7 @@ export const TOOL_DEFS = [
     args: requestArgs.add_goals,
     idArgs: [],
     describe:
-      'Card: several goals for this week at once ("is hafte ke teen goal set karo: A, B, C"), each with a day only if they said one. The week lists seven at most. One press adds them all; one Undo removes them.',
+      'Card: several goals for this week at once ("is hafte ke teen goal set karo: A, B, C"), each with a day only if they said one. One press adds them all; one Undo removes them.',
     hints: {
       'goals[].title': 'The owner’s words for the goal',
       'goals[].day': 'YYYY-MM-DD this week, only if they said a day',

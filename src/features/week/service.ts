@@ -6,7 +6,6 @@ import { UserError } from '@/lib/action-error';
 import { dayKey } from '@/lib/time';
 import { weekOf } from '@/lib/day';
 import {
-  MAX_WEEK_GOALS,
   attemptFulfils,
   goalChangeRefused,
   goalKind,
@@ -69,17 +68,13 @@ function mustChange(g: Row, change: GoalChange, user: ScheduleUser, now: Date) {
   });
   if (refused) throw new UserError(refused);
 }
+/**
+ * Where a new goal goes in its week's order. A week has no limit since WI-178 (the owner's
+ * decision of 2026-12-14): every goal on a day is one of the week's goals, however many.
+ */
 async function checkRoom(tx: Tx, userId: string, week: string) {
-  const rows = await tx.weekGoal.findMany({
-    where: inWeek(userId, week),
-    select: { listed: true },
-  });
-  return {
-    count: rows.length,
-    full: rows.filter((r) => r.listed).length >= MAX_WEEK_GOALS,
-  };
+  return { count: await tx.weekGoal.count({ where: inWeek(userId, week) }) };
 }
-const FULL = `Keep it to ${MAX_WEEK_GOALS} goals a week; remove one first.`;
 
 function weekAndDay(
   input: { weekStart?: string; day?: string },
@@ -116,7 +111,6 @@ export async function addOwnGoalIn(
   )
     throw new Error('Choose a target from your workspace.');
   const room = await checkRoom(tx, user.id, week);
-  if (input.listed && room.full) throw new UserError(FULL);
   return tx.weekGoal.create({
     data: {
       userId: user.id,
@@ -128,7 +122,8 @@ export async function addOwnGoalIn(
       targetUnit: input.target ? (input.targetUnit ?? null) : null,
       durationMinutes: input.durationMinutes ?? null,
       day: input.day ? date(input.day) : null,
-      listed: input.listed,
+      // Every goal is one of the week's since WI-178; the column stays for older rows.
+      listed: true,
       ordering: room.count,
     },
   });
@@ -190,9 +185,6 @@ export async function addLinkedGoal(
     if (same && repeat === 'answer') return { ...same, already: true };
     if (same) throw new UserError('That is already one of this week’s goals.');
     const room = await checkRoom(tx, user.id, week);
-    // As Goal's add box (2026-12-05; WI-159 for an item): when the week's seven are chosen, a
-    // goal for a day is still taken, as that day's alone (not listed).
-    if (room.full && !input.day) throw new UserError(FULL);
     const created = await tx.weekGoal.create({
       data: {
         userId: user.id,
@@ -201,7 +193,7 @@ export async function addLinkedGoal(
         ...link,
         independent: kind === 'problem' && input.independent,
         day: input.day ? date(input.day) : null,
-        listed: !room.full,
+        listed: true,
         ordering: room.count,
       },
     });
@@ -420,7 +412,6 @@ export async function restoreRemovedGoal(user: ScheduleUser, raw: unknown) {
     )
       return 'Already in this week.';
     const room = await checkRoom(tx, user.id, p.weekStart);
-    if (p.listed && room.full) throw new UserError(FULL);
     await tx.weekGoal.updateMany({
       where: {
         AND: [inWeek(user.id, p.weekStart), { ordering: { gte: p.ordering } }],
@@ -720,7 +711,6 @@ async function settleGoalIn(
     return same;
   }
   const room = await checkRoom(tx, user.id, to);
-  if (g.listed && room.full) throw new UserError(FULL);
   const logged =
     (
       await tx.weekGoalEntry.aggregate({
@@ -742,7 +732,7 @@ async function settleGoalIn(
       dsaProblemId: g.dsaProblemId,
       roadmapItemId: g.roadmapItemId,
       independent: g.independent,
-      listed: g.listed,
+      listed: true,
       day: pin,
       ordering: room.count,
       carriedFromId: g.id,
@@ -786,7 +776,7 @@ export async function settleWeek(
       where: {
         AND: [
           inWeek(user.id, weekStart),
-          { listed: true, completedAt: null, settledAt: null },
+          { completedAt: null, settledAt: null },
         ],
       },
       orderBy: { ordering: 'asc' },

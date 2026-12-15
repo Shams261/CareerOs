@@ -31,7 +31,11 @@ import {
 import { FIND_LIMIT } from './write-domain';
 import { revisionIsDue } from '@/features/dsa/domain';
 import { weekOf } from '@/lib/day';
-import { weekGoals, type WeekGoalView } from '@/features/week/page-data';
+import {
+  routineGoals,
+  weekGoals,
+  type WeekGoalView,
+} from '@/features/week/page-data';
 import { untimedGoals } from '@/features/week/day-goals';
 import {
   goalChangeRefused,
@@ -329,7 +333,7 @@ async function getGoals(user: Reader, now: Date) {
   const monday = weekOf(today);
   const sunday = shiftDay(monday, 6);
   const areas = areasFor(user);
-  const [week, streak, plan, running, study, steps, reminders] =
+  const [week, streak, plan, running, study, steps, reminders, routines] =
     await Promise.all([
       weekGoals(user, monday, now),
       streakFor(user, now),
@@ -345,6 +349,7 @@ async function getGoals(user: Reader, now: Date) {
       areas.jobs ? jobSteps(user, sunday) : Promise.resolve([]),
       // WI-162 (Part 8): the owner's reminders still to ring.
       waitingReminders(db(), user.id, now),
+      routineGoals(user.id, monday),
     ]);
   // A goal of an area that is off, or a test record, is left out (WI-153, audit K).
   const shown = (g: WeekGoalView) =>
@@ -365,7 +370,6 @@ async function getGoals(user: Reader, now: Date) {
       goalId: g.id,
       title: g.title,
       kind: g.kind,
-      ...(g.listed ? {} : { oneDayOnly: true }),
       ...(g.day ? { day: g.day } : {}),
       ...(g.durationMinutes ? { minutes: g.durationMinutes } : {}),
       ...(g.occurrences.length
@@ -397,8 +401,9 @@ async function getGoals(user: Reader, now: Date) {
   const lead =
     state.kind === 'current' || state.kind === 'next' ? state.block : null;
   const untimed = untimedGoals(goals, today, zone, true);
-  // Every goal of the week counts, as on Progress, so the line is the same one.
-  const number = weekNumber(week, streak.week);
+  // Every goal of the week counts, as on Progress, so the line is the same one; each day's
+  // routine goal too (WI-178).
+  const number = weekNumber([...week, ...routines], streak.week);
   return {
     today,
     week: {

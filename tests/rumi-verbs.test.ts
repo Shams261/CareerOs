@@ -420,7 +420,7 @@ describe.skipIf(!url)('the daily verbs (WI-162 Part 7, PostgreSQL)', () => {
     expect(await goals()).toHaveLength(3);
     await undoRequest(user, week.id, c.id, (k, p) => restore(user, k, p));
     expect(await goals()).toHaveLength(0);
-    // Eight would not fit in the week's seven.
+    // A week has no limit since WI-178: seven more on one card are all added.
     const many = await ask([
       {
         tools: [
@@ -435,9 +435,8 @@ describe.skipIf(!url)('the daily verbs (WI-162 Part 7, PostgreSQL)', () => {
       { content: 'Card.' },
     ]);
     await addOwnGoal(user, { title: 'Already one' }, now);
-    await expect(
-      applyRequest(user, many.id, many.cards[0].id, now),
-    ).rejects.toThrow(/already lists 7 goals/);
+    await applyRequest(user, many.id, many.cards[0].id, now);
+    expect(await goals()).toHaveLength(8);
   });
 
   it('offers what to start on a card, and starts nothing until it is pressed', async () => {

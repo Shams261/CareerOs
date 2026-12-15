@@ -13,7 +13,6 @@ import { addBoardGoalAction } from './actions';
 export function GoalAddBar({
   weekStart,
   days,
-  room,
   week,
   quiet = false,
 }: {
@@ -22,8 +21,6 @@ export function GoalAddBar({
   weekStart: string;
   /** The days still open in the week shown, with their labels. */
   days: { day: string; label: string }[];
-  /** The week's list still has room (seven at most). */
-  room: boolean;
   /**
    * Add is a secondary button (WI-157): on Progress's Close the week card the page's one
    * primary action is closing the week.
@@ -41,7 +38,6 @@ export function GoalAddBar({
     >
       <input type="hidden" name="weekStart" value={weekStart} />
       <input type="hidden" name="allowOverlap" value="on" />
-      <input type="hidden" name="listed" value={room ? 'true' : 'false'} />
       <div className="flex flex-wrap items-center gap-2">
         <label className="m-0 min-w-0 flex-1 basis-56">
           <span className="sr-only">A goal for {week}</span>
@@ -57,8 +53,7 @@ export function GoalAddBar({
         <label className="m-0">
           <span className="sr-only">Day</span>
           <select name="day" defaultValue="" className="mt-0 min-h-11">
-            {/* With the seven chosen, a new goal is for one day only. */}
-            {room && <option value="">Any day</option>}
+            <option value="">Any day</option>
             {days.map((d) => (
               <option key={d.day} value={d.day}>
                 {d.label}
@@ -68,7 +63,7 @@ export function GoalAddBar({
         </label>
         {/* Where the goal goes, said on the button (WI-178, the owner's ask of 2026-12-14). */}
         <Button variant={quiet ? 'secondary' : 'primary'} className="min-h-11">
-          {room ? 'Add to the week’s goals' : 'Add for the day'}
+          Add to the week’s goals
         </Button>
       </div>
       <FormMore label="Add a time or a count (optional)">

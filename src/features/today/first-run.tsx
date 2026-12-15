@@ -196,7 +196,7 @@ export function FirstRunToday({
       {/* A centred modal with its own scroll (WI-069), the same form as Today's. */}
       {/* The first goal needs only a title (WI-152): no time, no kind and no target. */}
       <SidePanel id="add-block" title="Add a goal" variant="modal">
-        <AddGoalForm day={day} today={day} room />
+        <AddGoalForm day={day} today={day} />
       </SidePanel>
       <SidePanel id="first-goal" title="Your long-term goal" variant="modal">
         <GoalForm compact horizon="long" />

@@ -9,11 +9,48 @@ import {
   goalLabel,
   goalProgress,
   inWeek,
+  routineWeek,
   type GoalKind,
+  type RoutineGoal,
 } from './domain';
 
 const date = (d: string) => new Date(d);
 const key = (d: Date) => d.toISOString().slice(0, 10);
+
+/**
+ * The week's routines, each one of the week's goals (WI-178, the owner's decision of
+ * 2026-12-14: a routine is one goal, "DSA practice · 3 of 5 days"). Its days are the planned
+ * rows made from it that are no week goal's occurrence and were not cancelled; a day is done
+ * when it was marked Done (`COMPLETED`). Callers add these to the week's goals before counting
+ * (`weekFact`, `weekNumber`, `weekFactsLine`). One query.
+ */
+export async function routineGoals(
+  userId: string,
+  weekStart: string,
+  /** The caller's transaction when it reads under the owner lock (the reminder job). */
+  client: Pick<ReturnType<typeof db>, 'timeBlock'> = db(),
+): Promise<RoutineGoal[]> {
+  const rows = await client.timeBlock.findMany({
+    where: {
+      routineKey: { not: null },
+      weekGoalId: null,
+      status: { not: 'CANCELLED' },
+      dailyPlan: {
+        userId,
+        date: { gte: date(weekStart), lte: date(shiftDay(weekStart, 6)) },
+      },
+    },
+    select: { routineKey: true, title: true, status: true },
+    orderBy: { plannedStart: 'asc' },
+  });
+  return routineWeek(
+    rows.map((r) => ({
+      routineKey: r.routineKey!,
+      title: r.title,
+      done: r.status === 'COMPLETED',
+    })),
+  );
+}
 
 /** One occurrence of a goal: a block on a day of its week. */
 type GoalOccurrence = {
@@ -211,10 +248,10 @@ export async function weekOutcomes(
   from: string,
   before: string,
 ) {
+  // Every goal is one of its week's since WI-178, older "for one day only" rows too.
   const rows = await db().weekGoal.findMany({
     where: {
       userId: user.id,
-      listed: true,
       OR: [
         // From the earliest week shown on: the later weeks tell what a goal was carried to.
         { weekStart: { gte: date(from) } },
@@ -329,7 +366,6 @@ export async function goalsDoneByWeek(user: ScheduleUser, since: string) {
   const rows = await db().weekGoal.findMany({
     where: {
       userId: user.id,
-      listed: true,
       completedAt: { not: null },
       OR: [
         { weekStart: { gte: date(weekOf(since)) } },

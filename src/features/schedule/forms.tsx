@@ -534,6 +534,86 @@ export function ExecutionControls({
     </ActionForm>
   );
 }
+/**
+ * A routine's or a planned goal's row on Goal (WI-178, the owner's ask of 2026-12-14: "why does
+ * a goal open Home?"): the same three as every goal there, Start (today), Done and ⋯ (Skip,
+ * Remove), so nothing on Goal sends the owner to another page. A done row keeps Not done in ⋯
+ * unless the server would refuse it (`keepDone`).
+ */
+export function GoalRowControls({
+  block,
+  canStart,
+  canDelete,
+  keepDone = false,
+}: {
+  block: TimeBlock;
+  canStart: boolean;
+  canDelete: boolean;
+  keepDone?: boolean;
+}) {
+  const open = ['PLANNED', 'IN_PROGRESS'].includes(block.status);
+  const running = block.status === 'IN_PROGRESS';
+  const remove = canDelete ? (
+    <Button
+      variant="secondary"
+      tone="danger"
+      size="small"
+      name="action"
+      value="delete"
+    >
+      Remove<span className="sr-only">: {block.title}</span>
+    </Button>
+  ) : null;
+  return (
+    <ActionForm action={executionAction} broadcast="blocks">
+      <input type="hidden" name="id" value={block.id} />
+      <div className="flex items-center gap-2">
+        {open && canStart && !running && (
+          <button
+            {...buttonProps({ size: 'small' })}
+            name="action"
+            value="focus"
+          >
+            Start<span className="sr-only">: {block.title}</span>
+          </button>
+        )}
+        {open && (
+          <button
+            {...buttonProps({ variant: 'secondary', size: 'small' })}
+            name="action"
+            value="complete"
+          >
+            <Check size={14} aria-hidden="true" /> Done
+            <span className="sr-only">: {block.title}</span>
+          </button>
+        )}
+        {open && !running ? (
+          <SecondaryActions title={block.title} always>
+            <SkipStep title={block.title} small />
+            {remove}
+          </SecondaryActions>
+        ) : (
+          !open &&
+          (!keepDone || remove) && (
+            <SecondaryActions title={block.title} always>
+              {!keepDone && (
+                <Button
+                  variant="secondary"
+                  size="small"
+                  name="action"
+                  value="reset"
+                >
+                  Not done<span className="sr-only">: {block.title}</span>
+                </Button>
+              )}
+              {remove}
+            </SecondaryActions>
+          )
+        )}
+      </div>
+    </ActionForm>
+  );
+}
 export function ManualSessionForm({
   block,
   zone,
