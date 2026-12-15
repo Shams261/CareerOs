@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- WI-180 (one kind of goal, 2026-12-15, migration `20261216000000_one_goal`): **a routine and a goal you add behave the same, and Done means done.**
+  - **Routines:** each is one goal of its week ("DSA practice · 2 of 5 days this week"). Every one of its days has Start, Done and ⋯, with Move this day, Make it a Big 3 and Remove this day. It is done when all its days are.
+  - **Done** is offered on a goal's own day, once its time is over or once you started it and worked on it. Before that it reads "Done at 9:00 AM"; a later day's goal has no Done yet.
+  - **Move:** a goal moves to a later day once a week, and says "Moved from Mon". After that, do it or drop it when the week closes.
+  - **Last week's Big 3:** from Monday to Wednesday, Goal shows last week's Big 3 with their stars.
+  - **A finished goal** has a thin green line through it, so its name stays easy to read.
 - WI-179 (the week's Big 3, 2026-12-14, migration `20261215000000_big_three`): **star the three goals that matter most this week.**
   - **Choosing:** on Goal, any goal's ⋯ has "Make it a Big 3". Up to three a week, shown as three tickets above the list.
   - **Home:** names them in one quiet line under your short-term goal.

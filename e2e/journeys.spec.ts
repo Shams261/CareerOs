@@ -206,35 +206,15 @@ test('a student adds a goal with no target or roadmap, logs two of five, moves t
   await page.goto(`/calendar?date=${tomorrow}`);
   const week = page.getByRole('region', { name: /week’s goals/ });
   await expect(week).toContainText('2 of 5 questions');
-  // On a Sunday tomorrow is next week: the goal was carried there, with what was done, and a
-  // week still to come takes no units yet, so it offers no +1 done (2026-12-06).
-  if (sunday) {
-    await expect(week).toContainText('carried');
-    await expect(
-      week.getByRole('button', { name: `+1 done: ${goal}` }),
-    ).toHaveCount(0);
-    await page.goto('/today');
-    await expect(
-      page.getByRole('list', { name: 'Goals for any time' }),
-    ).toContainText('the rest is next week');
-    return;
-  }
-  for (const done of [3, 4, 5]) {
-    await week.getByRole('button', { name: `+1 done: ${goal}` }).click();
-    await expect(week).toContainText(`${done} of 5 questions`);
-  }
-  await expect(week).toContainText('5 of 5 questions');
-  await expect(week).toContainText('1 of 1 done');
+  // On a Sunday tomorrow is next week: the goal was carried there, with what was done.
+  if (sunday) await expect(week).toContainText('carried');
+  // Tomorrow's goal is done tomorrow (WI-180, the owner's rule of 2026-12-15): today it offers
+  // no +1 done, and the week still counts it open.
+  await expect(
+    week.getByRole('button', { name: `+1 done: ${goal}` }),
+  ).toHaveCount(0);
+  await expect(week).toContainText('0 of 1 done');
   await accessible(page);
-  await page.goto('/today');
-  await expect(banner).toContainText(`Goal done: ${goal} · 5 of 5 questions`);
-  // On a Sunday tomorrow is next week: the goal was carried there, and this week keeps what
-  // it recorded.
-  if (!sunday) {
-    await weekCount(page, '1 of 1 done');
-    await page.goto('/progress');
-    await expect(progress).toContainText(/1 of 1 goal · \d of 7 days counted/);
-  }
 });
 
 test('the first routine fills the week from Goal', async ({ page }) => {
@@ -2454,7 +2434,7 @@ test('Version 2: one streak on Today, the bell, Progress, the reminders switch a
   await expect(week.getByRole('heading', { level: 2 })).toContainText(
     /^Day \d+/,
   );
-  await expect(week).toContainText(/\d of \d goals? · \d of 7 days counted/);
+  await expect(week).toContainText(/\d+ of \d+ goals? · \d of 7 days counted/);
   await expect(week).toContainText(/recorded/);
   await expect(page.getByText(/commitment|of \d+ sessions/)).toHaveCount(0);
   await expect(

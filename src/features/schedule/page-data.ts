@@ -1,3 +1,4 @@
+import { ensureRoutineGoals } from '@/features/week/service';
 import 'server-only';
 import { db } from '@/server/db';
 import { memo } from '@/server/memo';
@@ -38,10 +39,13 @@ export async function planPage(
   days: string[],
 ) {
   // Only the week's plans wait for generation; the rest starts at once (WI-061).
-  const generated = generateThroughSunday(user, today).then(
-    () => '',
-    (error) => ownerWords(error) ?? 'Unable to plan this week.',
-  );
+  // Each routine is one goal of its week (WI-180), linked once its days are planned.
+  const generated = generateThroughSunday(user, today)
+    .then(() => ensureRoutineGoals(user, days[0], new Date()))
+    .then(
+      () => '',
+      (error) => ownerWords(error) ?? 'Unable to plan this week.',
+    );
   const [routines, plans, goals, connection, generationError, nudges, own] =
     await Promise.all([
       db().routineBlock.findMany({

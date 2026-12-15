@@ -15,7 +15,7 @@ import { validateGoal, ownedBlock, clearBlockReminders } from './service';
 import { locked, type ScheduleUser } from '@/server/lock';
 import { clockTime, dayKey, weekdayDate } from '@/lib/time';
 import { UserError } from '@/lib/action-error';
-import { followGoalDayIn } from '@/features/week/service';
+import { countMoveIn, followGoalDayIn } from '@/features/week/service';
 export class PreviewRequired extends Error {
   constructor(
     public token: string,
@@ -64,6 +64,8 @@ export async function saveBlockIn(
   raw: unknown,
   allowOverlap: boolean,
   version?: string,
+  /** Close the day's "Tomorrow" closes a day, it is no choice to put off (WI-180 review). */
+  opts: { countMove?: boolean } = {},
 ) {
   const input = blockInput.parse(raw),
     range = interval(
@@ -112,6 +114,15 @@ export async function saveBlockIn(
     isOverride: true,
   };
   if (existing) {
+    // A goal's time moved to a later day is its one move of the week (WI-180).
+    if (existing.weekGoalId && opts.countMove !== false)
+      await countMoveIn(
+        tx,
+        user.id,
+        existing.weekGoalId,
+        existing.dailyPlan.date.toISOString().slice(0, 10),
+        input.day,
+      );
     await tx.timeBlock.update({ where: { id: existing.id }, data });
     await clearBlockReminders(tx, user.id, existing.id);
     await followLinkedInterview(tx, user.id, existing, range);

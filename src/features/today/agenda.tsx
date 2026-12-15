@@ -28,6 +28,7 @@ import { rowMeta } from '@/features/schedule/row';
 import { categoryGroup } from '@/lib/categories';
 import { cn } from '@/lib/utils';
 import { clockTime, dayKey, minutes } from '@/lib/time';
+import { doneRefused } from '@/features/week/domain';
 import type { ReactNode } from 'react';
 import type { ActualSession, TimeBlock } from '@/generated/prisma/client';
 import {
@@ -474,6 +475,18 @@ function BlockRow({
               )}
             <ExecutionControls
               block={block}
+              // Done on its own day, once its time is over or work was recorded (WI-180).
+              doneLocked={
+                !!doneRefused(
+                  {
+                    day,
+                    end: block.plannedEnd,
+                    worked: block.sessions.length > 0,
+                  },
+                  now,
+                  zone,
+                )
+              }
               canStart={day === today}
               hideStart={launcherBlockId === block.id}
               more

@@ -91,7 +91,8 @@ export function UntimedGoals({
                   'm-0 [overflow-wrap:anywhere]',
                   ROW_TITLE,
                   // Done reads as done at a glance, struck through (WI-178).
-                  g.done && 'font-medium text-meta line-through decoration-2',
+                  g.done &&
+                    'font-medium text-ink-2 line-through decoration-success decoration-[1.5px]',
                 )}
               >
                 {g.href ? (

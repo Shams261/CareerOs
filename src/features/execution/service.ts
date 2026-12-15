@@ -10,6 +10,7 @@ import { UserError } from '@/lib/action-error';
 import { hhmm, minutes } from '@/lib/time';
 import { completedLine } from '@/features/schedule/row';
 import { fulfilFromBlockIn, reopenFromBlockIn } from '@/features/week/service';
+import { doneRefused } from '@/features/week/domain';
 import {
   appendNote,
   INTENTION_MAX,
@@ -88,6 +89,20 @@ export async function executeIn(
     const ownSession = running?.taskId === id ? running : null;
     if (action === 'complete' && b.status === 'COMPLETED' && !ownSession)
       return;
+    // Done on its own day, once its time is over or work was recorded on it (WI-180, the
+    // owner's rule of 2026-12-15); a running session is work, and a day gone by takes Done.
+    if (action === 'complete' && !ownSession) {
+      const refused = doneRefused(
+        {
+          day: b.dailyPlan.date.toISOString().slice(0, 10),
+          end: b.plannedEnd,
+          worked: b.sessions.length > 0,
+        },
+        now,
+        user.timezone,
+      );
+      if (refused) throw new UserError(refused);
+    }
     if (['skip', 'cancel', 'reset'].includes(action) && ownSession)
       throw new Error('Pause the running session before changing its status.');
     if (action === 'stop' && !ownSession)

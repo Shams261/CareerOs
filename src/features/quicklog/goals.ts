@@ -9,6 +9,7 @@ import { shiftDay, weekOf } from '@/lib/day';
 import { saveBlockIn } from '@/features/schedule/editing';
 import { executeIn } from '@/features/execution/service';
 import {
+  doneRefused,
   goalChangeRefused,
   goalKind,
   goalWeek,
@@ -135,6 +136,9 @@ export async function startGoalIn(
   const today = dayKey(now, user.timezone);
   const [planned] = await openOccurrences(tx, user.id, g, today);
   let blockId = planned?.id;
+  // A routine starts from its day's row; a day it has none is not its day (WI-180 review).
+  if (!blockId && g.routineKey)
+    throw new UserError('This routine has no day today. Start it on its day.');
   if (!blockId) {
     const start = floorMinute(now);
     const made = await saveBlockIn(
@@ -217,6 +221,55 @@ export async function finishGoalIn(
       zone: user.timezone,
     });
     if (refused) throw new UserError(refused);
+    // A routine is done a day at a time (WI-180): each day's row has its own Done.
+    if (g.routineKey)
+      throw new UserError(
+        'A routine is done a day at a time: press Done on that day’s row.',
+      );
+    // Done on its own day, once its time is over or work was recorded on it (WI-180, the
+    // owner's rule of 2026-12-15). Minutes given with Done are the work.
+    if (!g.target && !input.minutes) {
+      // A goal with only later days' times is for its first such day (WI-180 review).
+      const times = await tx.timeBlock.findMany({
+        where: {
+          weekGoalId: g.id,
+          status: { in: ['PLANNED', 'IN_PROGRESS'] },
+        },
+        include: { dailyPlan: true },
+      });
+      const timeDays = times
+        .map((b) => b.dailyPlan.date.toISOString().slice(0, 10))
+        .sort();
+      const day = g.day
+        ? g.day.toISOString().slice(0, 10)
+        : timeDays.length && timeDays[0] > today
+          ? timeDays[0]
+          : null;
+      const timed = (await openOccurrences(tx, user.id, g, today)).filter(
+        (b) => dayKey(b.plannedStart, user.timezone) === today,
+      );
+      const early = doneRefused(
+        {
+          day: day ?? (timed.length ? today : null),
+          end: timed.length
+            ? new Date(Math.max(...timed.map((b) => +b.plannedEnd)))
+            : null,
+          worked: timed.some((b) => b.sessions.length > 0),
+        },
+        now,
+        user.timezone,
+      );
+      if (early) throw new UserError(early);
+    }
+    // A counted goal for a later day takes its units on that day (WI-180).
+    if (g.target && g.day) {
+      const later = doneRefused(
+        { day: g.day.toISOString().slice(0, 10), end: null, worked: false },
+        now,
+        user.timezone,
+      );
+      if (later) throw new UserError(later);
+    }
     let progress: { done: number; target: number; left: number } | null = null;
     let added = 0;
     if (g.target) {
@@ -316,6 +369,11 @@ export async function moveGoalIn(
   {
     const g = await ownedGoal(tx, user.id, input.goalId);
     if (g.completedAt) throw new UserError('This goal is already done.');
+    // A routine moves a day at a time, from that day's row on Goal (WI-180 review).
+    if (g.routineKey)
+      throw new UserError(
+        'A routine moves a day at a time: use Move this day on Goal.',
+      );
     const from = g.day ? g.day.toISOString().slice(0, 10) : today;
     const before = {
       day: g.day ? g.day.toISOString().slice(0, 10) : null,
@@ -381,6 +439,60 @@ export async function moveGoalIn(
       before,
     };
   }
+}
+
+/**
+ * Moves one day of a routine's goal to a later day of its week, at the same time (WI-180, the
+ * owner's ask: a routine's day moves like any goal). It is the goal's one move of the week
+ * (`countMoveIn`, through `saveBlockIn`). Under the owner lock.
+ */
+export async function moveRoutineDay(
+  user: ScheduleUser,
+  raw: unknown,
+  now = new Date(),
+) {
+  const input = z
+    .object({ blockId: z.string().min(1), day: z.iso.date() })
+    .parse(raw);
+  return locked(user.id, async (tx) => {
+    const b = await tx.timeBlock.findFirst({
+      where: { id: input.blockId, dailyPlan: { userId: user.id } },
+      include: { dailyPlan: true, sessions: { select: { id: true } } },
+    });
+    if (!b || !b.weekGoalId) throw new Error('This day no longer exists.');
+    const from = b.dailyPlan.date.toISOString().slice(0, 10);
+    const today = dayKey(now, user.timezone);
+    if (
+      input.day <= from ||
+      input.day < today ||
+      weekOf(input.day) !== weekOf(from)
+    )
+      throw new UserError('Choose a later day of this week.');
+    if (b.status !== 'PLANNED' || b.sessions.length)
+      throw new UserError('Only a day not started yet moves.');
+    const overnight =
+      dayKey(b.plannedEnd, user.timezone) >
+      dayKey(b.plannedStart, user.timezone);
+    await saveBlockIn(
+      tx,
+      user,
+      {
+        id: b.id,
+        title: b.title,
+        description: b.description ?? '',
+        category: b.category,
+        goalId: b.goalId ?? '',
+        priority: b.priority,
+        day: input.day,
+        startLocal: hhmm(b.plannedStart, user.timezone),
+        endDay: overnight ? shiftDay(input.day, 1) : input.day,
+        endLocal: hhmm(b.plannedEnd, user.timezone),
+      },
+      true,
+      b.updatedAt.toISOString(),
+    );
+    return { day: input.day };
+  });
 }
 
 const dayGoalInput = ownGoalInput.extend({

@@ -2,7 +2,7 @@ import 'server-only';
 import { db, type owner } from '@/server/db';
 import { everUsed } from './reads';
 import { ownerWords } from '@/lib/action-error';
-import { clockTime, dayBounds, dayKey, hhmm } from '@/lib/time';
+import { clockTime, dayBounds, dayKey } from '@/lib/time';
 import { blockDone, trailStops } from './trail-domain';
 import { shiftDay, weekOf } from '@/lib/day';
 import { generateThroughSunday } from '@/features/schedule/service';
@@ -22,6 +22,7 @@ import { areasOf } from '@/features/areas/domain';
 import { isDeleted } from '@/features/deletes/domain';
 import { targets as ownerTargets } from '@/features/goals/service';
 import { routineGoals, weekGoals } from '@/features/week/page-data';
+import { ensureRoutineGoals } from '@/features/week/service';
 import { keepDoneTimes, weekFact, weekOver } from '@/features/week/domain';
 import { blockResolution, recordedMinutes } from '@/features/schedule/row';
 import { doneBanner, forDay, homeHero, untimedGoals } from './home-goals';
@@ -55,6 +56,15 @@ export async function todayPage(
     bounds = dayBounds(day, user.timezone),
     isToday = day === today;
   let generationError = '';
+  // The week's days are planned, then each routine is linked as one goal of its week (WI-180),
+  // before the day and the week are read.
+  const planned = (
+    isToday
+      ? generateThroughSunday(user, today).catch((error) => {
+          generationError = ownerWords(error) ?? 'Unable to plan this week.';
+        })
+      : Promise.resolve()
+  ).then(() => ensureRoutineGoals(user, weekOf(day), now).catch(() => 0));
   // The week so far as facts (WI-059): yesterday's blocks and this week's time, today only.
   const yesterday = shiftDay(today, -1);
   const monday = shiftDay(
@@ -90,12 +100,7 @@ export async function todayPage(
     weekRows,
     ownKindList,
   ] = await Promise.all([
-    (isToday
-      ? generateThroughSunday(user, today).catch((error) => {
-          generationError = ownerWords(error) ?? 'Unable to plan this week.';
-        })
-      : Promise.resolve()
-    ).then(() =>
+    planned.then(() =>
       db().dailyPlan.findUnique({
         where: { userId_date: { userId: user.id, date: new Date(day) } },
         include: {
@@ -159,7 +164,7 @@ export async function todayPage(
         })
       : Promise.resolve([]),
     // The goals of the day's week (WI-152): the week's list and the day's goals without a time.
-    weekGoals(user, weekOf(day), now),
+    planned.then(() => weekGoals(user, weekOf(day), now)),
     // The kinds a goal is offered (WI-153): the owner's own first.
     ownKinds(user),
   ]);
