@@ -64,10 +64,11 @@ export function MoreMenu({
     const alignStart = b.right - width < 8;
     setStart(alignStart);
     const left = alignStart ? b.left : b.right - width;
-    const room = document.documentElement.clientWidth - 8;
+    // The screen's right edge (named apart from the `room` prop it used to hide, WI-178).
+    const edge = document.documentElement.clientWidth - 8;
     setShift(
-      left + width > room
-        ? Math.max(8 - left, room - (left + width))
+      left + width > edge
+        ? Math.max(8 - left, edge - (left + width))
         : left < 8
           ? 8 - left
           : 0,

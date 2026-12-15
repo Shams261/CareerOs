@@ -158,7 +158,7 @@ export function FirstRunToday({
               </div>
             </ActionForm>
           </Step>
-          <Step n={2} title="Your Target" optional>
+          <Step n={2} title="Your long-term goal" optional>
             {target ? (
               <p className="m-0 flex items-center gap-2">
                 <Check
@@ -179,7 +179,7 @@ export function FirstRunToday({
                 panel="first-goal"
                 {...buttonProps({ variant: 'secondary', size: 'small' })}
               >
-                Set a target
+                Set a long-term goal
               </PanelButton>
             )}
           </Step>
@@ -198,8 +198,8 @@ export function FirstRunToday({
       <SidePanel id="add-block" title="Add a goal" variant="modal">
         <AddGoalForm day={day} today={day} room />
       </SidePanel>
-      <SidePanel id="first-goal" title="Your Target" variant="modal">
-        <GoalForm compact />
+      <SidePanel id="first-goal" title="Your long-term goal" variant="modal">
+        <GoalForm compact horizon="long" />
       </SidePanel>
     </>
   );

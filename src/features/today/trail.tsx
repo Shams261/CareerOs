@@ -1,11 +1,7 @@
 'use client';
-import {
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { CableScene } from './cable-scene';
+import { ExpressCableCar, ExpressFront } from '@/features/week/express-scene';
 import { Check, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { buttonProps } from '@/components/ui/button-class';
@@ -29,6 +25,7 @@ import {
   cableStopX,
   stopWords,
   nextStopLine,
+  trailLegs,
   trailLine,
   type Trail,
   type TrailStop,
@@ -57,21 +54,12 @@ export function DayTrail({
   trail,
   zone,
   time: firstTime,
-  scene,
-  car,
-  front,
   className,
 }: {
   trail: Trail;
   zone: string;
   /** The sky when the page was drawn, by the owner's clock. */
   time: TimeOfDay;
-  /** The valley, the cable and the TODAY station, drawn on the server. */
-  scene: ReactNode;
-  /** The cable car, drawn on the server; this view moves it. */
-  car: ReactNode;
-  /** The flowered banks in front. */
-  front: ReactNode;
   /** Above the day's card: wide on a desktop, a short strip on a phone (WI-152's first screen). */
   className?: string;
 }) {
@@ -194,7 +182,8 @@ export function DayTrail({
           strokeLinejoin="round"
           className="pointer-events-none block w-full [&_*]:transition-[fill,stop-color,opacity,transform] [&_*]:duration-700"
         >
-          {scene}
+          {/* Drawn here, in the browser (WI-178), not sent from the server with every view. */}
+          <CableScene done={trailLegs(trail)} total={trail.stops.length} />
           {/* Each stop's place on the cable, dropped to its plate on the meadow. */}
           {trail.stops.map((s, i) => {
             const x = cableStopX(i, n);
@@ -215,9 +204,9 @@ export function DayTrail({
             transform={`translate(${firstTo} ${cableY(firstTo).toFixed(1)})`}
             className="motion-safe:data-[waiting]:invisible"
           >
-            {car}
+            <ExpressCableCar />
           </g>
-          {front}
+          <ExpressFront />
         </svg>
         {trail.stops.map((s, i) => (
           <StopButton

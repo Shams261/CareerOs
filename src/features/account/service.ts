@@ -3,7 +3,7 @@ import { getTimezoneOffset } from 'date-fns-tz';
 import { locked, type ScheduleUser } from '@/server/lock';
 import { UserError } from '@/lib/action-error';
 import { isIanaZone, zoneLabel } from '@/lib/zones';
-import { dayKey, hhmm, weekdayDate } from '@/lib/time';
+import { clockTime, dayKey, weekdayDate } from '@/lib/time';
 import { plural } from '@/lib/copy';
 import { readStreak } from '@/features/streak/service';
 
@@ -45,8 +45,8 @@ export async function zoneChangeLines(
   const today = dayKey(now, zone);
   lines.push(
     today === dayKey(now, user.timezone)
-      ? `It is ${hhmm(now, zone)} there now; today stays ${weekdayDate(today)}.`
-      : `It is ${hhmm(now, zone)} there now, so today becomes ${weekdayDate(today)}.`,
+      ? `It is ${clockTime(now, zone)} there now; today stays ${weekdayDate(today)}.`
+      : `It is ${clockTime(now, zone)} there now, so today becomes ${weekdayDate(today)}.`,
   );
   const moved =
     was.counted.filter((d) => !next.counted.includes(d)).length +

@@ -3,7 +3,13 @@
  * "Tomorrow" puts each of them. Pure; covered by tests/close-day-domain.test.ts.
  */
 import { z } from 'zod';
-import { dayBounds, hhmm, weekdayDate, repeatedInstant } from '@/lib/time';
+import {
+  clockTime,
+  dayBounds,
+  hhmm,
+  repeatedInstant,
+  weekdayDate,
+} from '@/lib/time';
 import { dateInput } from '@/features/schedule/domain';
 import { shiftDay } from '@/lib/day';
 import { blockResolution, type BlockLike } from '@/features/schedule/row';
@@ -115,10 +121,10 @@ export function moveLabel(
 ) {
   if (!slot)
     return `${weekdayDate(target)} has no free time this long. Pick a time from its row.`;
-  const at = `${weekdayDate(target)} · ${hhmm(slot.start, zone)}`;
+  const at = `${weekdayDate(target)} · ${clockTime(slot.start, zone)}`;
   return slot.same
     ? `Moves to ${at}`
-    : `Moves to ${at} (${hhmm(original, zone)} is taken)`;
+    : `Moves to ${at} (${clockTime(original, zone)} is taken)`;
 }
 
 /**

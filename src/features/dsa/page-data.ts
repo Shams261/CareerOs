@@ -6,8 +6,6 @@ import type { ScheduleUser } from '@/server/lock';
 import { DSA_ROADMAP_KEY, HREF_SELECT, itemHref } from '@/lib/item-href';
 import { SESSION_FOR_SELECT } from './domain';
 import { lessonOrder } from './manifest';
-import { nextAction } from './recommend';
-import { dsaSnapshot } from './service';
 
 /** The tab's name for a problem; null when it is not the owner's (WI-090). */
 export const problemName = (user: ScheduleUser, id: string) =>
@@ -124,26 +122,6 @@ export const lessonRows = (
     topicId: l.dsaTopicId,
     ordering: lessonOrder(l.slug, l.ordering),
   }));
-
-/**
- * What Practice offers next without today's goals (ADR-038): due revision, then the current
- * study's next lesson or problem. The Goal page's suggestion reads it.
- */
-export async function practiceNext(user: ScheduleUser, now = new Date()) {
-  const [
-    { problems, topics, currentTopic, currentPhase, completed },
-    curriculum,
-  ] = await Promise.all([dsaSnapshot(user), practiceLessons(user)]);
-  return nextAction({
-    problems,
-    topics,
-    lessons: lessonRows(curriculum),
-    currentTopicId: currentTopic?.id ?? null,
-    currentPhase,
-    completed,
-    day: dayKey(now, user.timezone),
-  });
-}
 
 /**
  * Where a roadmap item lives now (WI-147): a question reference is its canonical problem, a

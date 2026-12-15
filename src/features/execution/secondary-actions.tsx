@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Ellipsis } from 'lucide-react';
-import { opensUp } from '@/components/menu-room';
+import { menuPlacement, menuShift } from '@/components/menu-room';
 import { cn } from '@/lib/utils';
 import { buttonProps } from '@/components/ui/button-class';
 import { ACTIONS, ui } from '@/components/ui/classes';
@@ -45,10 +45,25 @@ export function SecondaryActions({
   const toggle = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const [up, setUp] = useState(false);
-  // Before paint: the menu opens above its button when the card or the screen would cut it off.
+  // Before paint: the menu opens above its button when the card or the screen would cut it off,
+  // and when the card has room on neither side its row grows under the list (WI-178).
   useLayoutEffect(() => {
     if (!open || !always || !toggle.current || !list.current) return;
-    setUp(opensUp(toggle.current, list.current));
+    const menu = list.current;
+    const { up, grow } = menuPlacement(toggle.current, menu);
+    setUp(up);
+    // Sideways too: never past the card's edge (a phone's ⋯ at the start of its line).
+    menu.style.translate = '';
+    const dx = menuShift(toggle.current, menu);
+    if (dx) menu.style.translate = `${dx}px 0`;
+    if (!grow) return;
+    const row = root.current?.closest<HTMLElement>('li') ?? null;
+    if (!row) return;
+    const pad = parseFloat(getComputedStyle(row).paddingBottom) || 0;
+    row.style.paddingBottom = `${pad + grow}px`;
+    return () => {
+      row.style.paddingBottom = '';
+    };
   }, [open, always]);
   useEffect(() => {
     if (!open || !always) return;

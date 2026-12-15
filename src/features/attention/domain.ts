@@ -4,7 +4,7 @@ import { inPractice, itemHref } from '@/lib/item-href';
  * recipe, one vocabulary. Pure; covered by tests/attention-domain.test.ts and, through
  * `attentionItems`, tests/today-domain.test.ts.
  */
-import { dayKey, hhmm, shortDate, weekdayDate } from '@/lib/time';
+import { clockTime, dayKey, shortDate, weekdayDate } from '@/lib/time';
 import { confidenceWord, type ConfidenceValue } from '@/features/dsa/words';
 import type { Attention } from '@/features/jobs/domain';
 import { plural } from '@/lib/copy';
@@ -79,7 +79,7 @@ export function interviewPrepRows(
         source: 'interview-prep' as const,
         label: 'Jobs',
         title: `Prepare ${r.title}`,
-        context: `${r.company} · Today at ${hhmm(r.scheduledStart, zone)} · ${r.openPrep} prep item${r.openPrep === 1 ? '' : 's'} open`,
+        context: `${r.company} · Today at ${clockTime(r.scheduledStart, zone)} · ${r.openPrep} prep item${r.openPrep === 1 ? '' : 's'} open`,
         href: `/jobs/${r.applicationId}#round-${r.id}`,
         tier: 1 as const,
         due: +r.scheduledStart,
@@ -163,7 +163,7 @@ export function jobAttentionRows(
           source: 'job',
           label: 'Jobs',
           title: `Prepare ${reason.round.title}`,
-          context: `${app.company} · ${isToday ? 'Today' : 'Tomorrow'} at ${hhmm(reason.round.scheduledStart, zone)}`,
+          context: `${app.company} · ${isToday ? 'Today' : 'Tomorrow'} at ${clockTime(reason.round.scheduledStart, zone)}`,
           href: `/jobs/${app.id}#round-${reason.round.id}`,
           tier: isToday ? 3 : 4,
           due: +reason.round.scheduledStart,

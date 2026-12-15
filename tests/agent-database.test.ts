@@ -605,7 +605,7 @@ describe.skipIf(!url)('Ask Rumi (PostgreSQL)', () => {
       sendMessage(user, { text: 'One more?' }, now, r.fetcher),
     ).rejects.toThrow(
       new RegExp(
-        `^${AGENT_RATE.hour} messages in the last hour\\. The next one is free at \\d\\d:\\d\\d\\.$`,
+        `^${AGENT_RATE.hour} messages in the last hour\\. The next one is free at \\d{1,2}:\\d\\d [AP]M\\.$`,
       ),
     );
     expect(r.chats()).toHaveLength(0);

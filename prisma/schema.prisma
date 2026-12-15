@@ -181,6 +181,10 @@ model User {
   /// WI-152: the Target the owner chose as active. Null: the nearest upcoming one is used.
   activeGoalId       String?
   activeGoal         Goal?                    @relation("ActiveTarget", fields: [activeGoalId], references: [id], onDelete: SetNull)
+  /// WI-178: the owner's short-term goal, beside the long-term one (the active Target above).
+  /// Two at a time, the owner's choice of 2026-12-14. Null: none set.
+  shortGoalId        String?
+  shortGoal          Goal?                    @relation("ShortTarget", fields: [shortGoalId], references: [id], onDelete: SetNull)
   /// WI-150: Rumi's reminders (the day's plan, before each block, and after a missed start).
   /// Off for a new workspace; the migration turned them on for the owner who asked for them.
   rumiReminders      Boolean                  @default(false)
@@ -305,6 +309,8 @@ model Goal {
   weekGoals   WeekGoal[]
   /// The workspaces whose owner chose this goal as the active Target (WI-152).
   activeFor   User[]            @relation("ActiveTarget")
+  /// The workspaces whose owner set this goal as their short-term goal (WI-178).
+  shortFor    User[]            @relation("ShortTarget")
   roadmaps    Roadmap[]
   subjects    LearningSubject[]
   id          String            @id @default(cuid())

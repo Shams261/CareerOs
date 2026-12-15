@@ -24,7 +24,7 @@ describe('what still rings today (WI-165, the owner’s decision 7)', () => {
 
   it('lists each reminder with the time it would come, by the job’s own leads', () => {
     expect(ringsToday(all)).toBe(
-      'Plan 09:00 · Goal 09:30, 12:30 · Revision 18:00 if something is due · Wrap 21:00 if something is left · Yours 16:05',
+      'Plan 9:00 AM · Goal 9:30 AM, 12:30 PM · Revision 6:00 PM if something is due · Wrap 9:00 PM if something is left · Yours 4:05 PM',
     );
   });
 
@@ -33,11 +33,11 @@ describe('what still rings today (WI-165, the owner’s decision 7)', () => {
     // (12:30 has passed too, so only what is ahead stays).
     const later = { ...all, now: new Date('2026-12-11T17:45:00Z') };
     expect(ringsToday(later)).toBe(
-      'Revision 18:00 if something is due · Wrap 21:00 if something is left · Yours 16:05',
+      'Revision 6:00 PM if something is due · Wrap 9:00 PM if something is left · Yours 4:05 PM',
     );
     expect(
       ringsToday({ ...all, plan: false, goal: false, wrap: false, own: [] }),
-    ).toBe('Revision 18:00 if something is due');
+    ).toBe('Revision 6:00 PM if something is due');
   });
 
   it('says so when nothing more will ring', () => {
@@ -56,7 +56,7 @@ describe('what still rings today (WI-165, the owner’s decision 7)', () => {
         starts: [],
         revision: { on: false, time: '18:00' },
       }),
-    ).toBe('Yours 16:05');
+    ).toBe('Yours 4:05 PM');
   });
 
   it('counts the goals past three instead of listing them', () => {
@@ -75,7 +75,7 @@ describe('what still rings today (WI-165, the owner’s decision 7)', () => {
           at('15:00'),
         ],
       }),
-    ).toBe('Goal 09:30, 10:30, 11:30 and 2 more');
+    ).toBe('Goal 9:30 AM, 10:30 AM, 11:30 AM and 2 more');
   });
 });
 

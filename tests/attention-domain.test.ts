@@ -82,7 +82,7 @@ describe('interview prep rows', () => {
       [
         'prep:r1',
         'Prepare Coding',
-        'Example Labs · Today at 16:00 · 2 prep items open',
+        'Example Labs · Today at 4:00 PM · 2 prep items open',
         1,
       ],
     ]);
@@ -131,7 +131,7 @@ describe('job attention rows', () => {
       [
         'interview:r2',
         'Prepare System design',
-        'Example Labs · Tomorrow at 10:00',
+        'Example Labs · Tomorrow at 10:00 AM',
         4,
       ],
       ['job:a2', 'Decide the next step', 'Acme · No date set', 4],

@@ -27,7 +27,7 @@ import {
 import { rowMeta } from '@/features/schedule/row';
 import { categoryGroup } from '@/lib/categories';
 import { cn } from '@/lib/utils';
-import { dayKey, minutes } from '@/lib/time';
+import { clockTime, dayKey, minutes } from '@/lib/time';
 import type { ReactNode } from 'react';
 import type { ActualSession, TimeBlock } from '@/generated/prisma/client';
 import {
@@ -36,7 +36,6 @@ import {
   earlierFold,
   formatDuration,
   groupAgenda,
-  hhmm,
   resolutionText,
   type AgendaEntry,
   type RoundLike,
@@ -251,7 +250,7 @@ function RoundRow({
     <BlockRowShell
       compact={compact}
       resolution="interview"
-      time={hhmm(round.scheduledStart, zone)}
+      time={clockTime(round.scheduledStart, zone)}
       icon={
         <Briefcase
           size={16}
@@ -269,7 +268,7 @@ function RoundRow({
         <>
           Interview
           {round.scheduledEnd
-            ? ` · Until ${hhmm(round.scheduledEnd, zone)}`
+            ? ` · Until ${clockTime(round.scheduledEnd, zone)}`
             : ''}
           {' · not on your schedule'}
         </>
@@ -356,11 +355,11 @@ function BlockRow({
       }
       time={
         <>
-          {hhmm(block.plannedStart, zone)}
+          {clockTime(block.plannedStart, zone)}
           {dayKey(block.plannedEnd, zone) !== day && (
             <span className="sr-only">
               {' '}
-              to {formatInTimeZone(block.plannedEnd, zone, 'd MMM, HH:mm')}
+              to {formatInTimeZone(block.plannedEnd, zone, 'd MMM, h:mm a')}
             </span>
           )}
         </>
@@ -506,8 +505,8 @@ function BlockRow({
     >
       <SidePanel id={panelId} title={title} variant="modal">
         <p className={MUTED}>
-          {hhmm(block.plannedStart, zone)}–{hhmm(block.plannedEnd, zone)} ·{' '}
-          {panelMeta}
+          {clockTime(block.plannedStart, zone)}–
+          {clockTime(block.plannedEnd, zone)} · {panelMeta}
         </p>
         {target && (
           <p>

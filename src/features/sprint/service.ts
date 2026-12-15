@@ -279,6 +279,7 @@ export async function resetWorkspace(
         currentDsaTopicId: null,
         currentDsaPhase: null,
         activeGoalId: null,
+        shortGoalId: null,
       },
     });
     // Today again from the routines, from the next time on.

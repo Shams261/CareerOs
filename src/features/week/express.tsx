@@ -1,11 +1,4 @@
 import { hourIn, stopLook, timeOfDay, weekDates } from './express-domain';
-import {
-  ExpressBack,
-  ExpressDefs,
-  ExpressFront,
-  ExpressStation,
-  ExpressTrain,
-} from './express-scene';
 import { ExpressView } from './express-view';
 import { pathDayWords, walkedTo, walkerAt, type PathDay } from './path-domain';
 
@@ -67,11 +60,6 @@ export function WeekExpress({
       zone={zone}
       time={timeOfDay(hourIn(zone, now))}
       goalsHref="#week-goals-heading"
-      defs={<ExpressDefs />}
-      back={<ExpressBack />}
-      station={<ExpressStation done={done} total={total} />}
-      train={<ExpressTrain />}
-      front={<ExpressFront />}
     />
   );
 }

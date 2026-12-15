@@ -66,11 +66,12 @@ export function GoalAddBar({
             ))}
           </select>
         </label>
+        {/* Where the goal goes, said on the button (WI-178, the owner's ask of 2026-12-14). */}
         <Button variant={quiet ? 'secondary' : 'primary'} className="min-h-11">
-          Add
+          {room ? 'Add to the week’s goals' : 'Add for the day'}
         </Button>
       </div>
-      <FormMore label="Add a time or a count">
+      <FormMore label="Add a time or a count (optional)">
         <div className="grid grid-cols-3 gap-3 phone:grid-cols-1">
           <label>
             Start time

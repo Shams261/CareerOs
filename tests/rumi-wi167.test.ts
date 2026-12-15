@@ -349,7 +349,7 @@ describe.skipIf(!url)('Rumi after the final audit (WI-167, PostgreSQL)', () => {
       );
       expect(cancel.card?.summary).toEqual([
         'Remove reminder: drink water',
-        'Today · 15:00',
+        'Today · 3:00 PM',
       ]);
     });
 

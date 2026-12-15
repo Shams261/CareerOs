@@ -20,7 +20,7 @@ import {
   type AppLike,
   type Move,
 } from './domain';
-import { dayKey, hhmm, shortDate } from '@/lib/time';
+import { clockTime, dayKey, shortDate } from '@/lib/time';
 import { NextActionBox } from './next-action';
 import { buttonProps } from '@/components/ui/button-class';
 import { cn } from '@/lib/utils';
@@ -120,7 +120,7 @@ function moveWords(
   if (round)
     return {
       text: round.title,
-      when: `${day(round.scheduledStart)}, ${hhmm(round.scheduledStart, zone)}`,
+      when: `${day(round.scheduledStart)}, ${clockTime(round.scheduledStart, zone)}`,
       late: null,
     };
   const late = /^Overdue by (\d+) days?$/.exec(move.detail);

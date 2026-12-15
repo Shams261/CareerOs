@@ -259,7 +259,7 @@ describe.skipIf(!url)('Settings bugs (WI-164)', () => {
       const now = new Date('2026-12-11T02:00:00Z');
       const lines = await zoneChangeLines(user, 'Asia/Kolkata', now);
       expect(lines[0]).toBe(
-        'It is 07:30 there now, so today becomes Fri 11 Dec.',
+        'It is 7:30 AM there now, so today becomes Fri 11 Dec.',
       );
       expect(lines[1]).toContain('2 days counted becomes 1');
       expect(lines[1]).toContain('Earlier weeks on Progress may change.');
@@ -280,7 +280,7 @@ describe.skipIf(!url)('Settings bugs (WI-164)', () => {
         new Date('2026-12-11T15:00:00Z'),
       );
       expect(lines).toEqual([
-        'It is 10:00 there now; today stays Fri 11 Dec.',
+        'It is 10:00 AM there now; today stays Fri 11 Dec.',
         'Your streak and your earlier weeks stay as they are.',
         'Reminder times you set (Revision, job follow-up) keep their clock time in the new zone.',
       ]);

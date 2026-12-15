@@ -78,9 +78,15 @@ export const longDate = (day: string, thisYear = new Date().getUTCFullYear()) =>
     'UTC',
     Number(day.slice(0, 4)) === thisYear ? 'EEE d MMM' : 'EEE d MMM yyyy',
   );
-/** A clock time as the app reads it everywhere since WI-021: "06:00", "19:30". */
+/** A clock time as data, 24-hour ("21:30"): form values, comparisons and what Rumi is sent. */
 export const hhmm = (date: Date, zone: string) =>
   formatInTimeZone(date, zone, 'HH:mm');
+/**
+ * A clock time as the screen shows it, 12-hour ("9:30 PM"): the owner's choice of 2026-12-14
+ * (WI-178). Every time a person reads goes through here; `hhmm` stays for data.
+ */
+export const clockTime = (date: Date, zone: string) =>
+  formatInTimeZone(date, zone, 'h:mm a');
 export function minutes(start: Date, end: Date) {
   return Math.max(0, differenceInMinutes(end, start));
 }

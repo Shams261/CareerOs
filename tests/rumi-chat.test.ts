@@ -48,11 +48,11 @@ describe('the limits say when (WI-162, audit H)', () => {
       at(42 - i * 0.5),
     );
     expect(rateRefusal(hour, 60, zone)).toBe(
-      '60 messages in the last hour. The next one is free at 10:18.',
+      '60 messages in the last hour. The next one is free at 10:18 AM.',
     );
     // More than the limit (the newest 60 are what the server reads): the oldest of them leaves.
     expect(rateRefusal(hour.slice().reverse(), 60, zone)).toBe(
-      '60 messages in the last hour. The next one is free at 10:18.',
+      '60 messages in the last hour. The next one is free at 10:18 AM.',
     );
   });
   it('closes the day at its limit until tomorrow', () => {
@@ -100,10 +100,10 @@ describe('History (WI-162, audit F)', () => {
       zone,
     );
     expect(rows.map((r) => [r.id, r.group, r.when])).toEqual([
-      ['a', 'Today', 'Tue 8 Dec · 15:00'],
-      ['b', 'This week', 'Mon 7 Dec · 21:30'],
-      ['c', 'Earlier', 'Sun 6 Dec · 09:05'],
-      ['d', 'This week', 'Mon 7 Dec · 23:50'],
+      ['a', 'Today', 'Tue 8 Dec · 3:00 PM'],
+      ['b', 'This week', 'Mon 7 Dec · 9:30 PM'],
+      ['c', 'Earlier', 'Sun 6 Dec · 9:05 AM'],
+      ['d', 'This week', 'Mon 7 Dec · 11:50 PM'],
     ]);
   });
   it('searches every typed word, without case or accents', () => {

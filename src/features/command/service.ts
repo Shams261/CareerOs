@@ -1,7 +1,7 @@
 import 'server-only';
 import { itemHref } from '@/lib/item-href';
 import { db } from '@/server/db';
-import { dayKey, hhmm } from '@/lib/time';
+import { clockTime, dayKey } from '@/lib/time';
 import { isTestNamed } from '@/lib/test-data';
 import type { ScheduleUser } from '@/server/lock';
 import { closeDayOpen } from '@/features/close-day/domain';
@@ -91,7 +91,7 @@ export async function todayCommands(
         group: 'Today',
         verb: 'Start focus',
         title: b.title,
-        meta: `${hhmm(b.plannedStart, user.timezone)}–${hhmm(b.plannedEnd, user.timezone)}`,
+        meta: `${clockTime(b.plannedStart, user.timezone)}–${clockTime(b.plannedEnd, user.timezone)}`,
         href: `/focus?block=${b.id}`,
         keywords: 'session timer begin',
       });
@@ -105,7 +105,7 @@ export async function todayCommands(
       group: 'Today',
       verb: 'Log time',
       title: b.title,
-      meta: `${hhmm(b.plannedStart, user.timezone)}–${hhmm(b.plannedEnd, user.timezone)}`,
+      meta: `${clockTime(b.plannedStart, user.timezone)}–${clockTime(b.plannedEnd, user.timezone)}`,
       href: '/today',
       panel: `block:${b.id}`,
       focus: 'log',

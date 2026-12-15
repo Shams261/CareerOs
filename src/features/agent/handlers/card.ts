@@ -6,7 +6,7 @@ import 'server-only';
  * lock against that snapshot, and may refresh the snapshot when an Undo reopens the card.
  */
 import type { Prisma } from '@/generated/prisma/client';
-import { hhmm, weekdayDate } from '@/lib/time';
+import { clockTime, weekdayDate } from '@/lib/time';
 import type { ScheduleUser } from '@/server/lock';
 import { AGENT_NAME } from '@/features/agent/constants';
 import type { ActionCard } from '../request-domain';
@@ -50,7 +50,7 @@ export const refused = (error: string): Prepared => ({
   result: { shown: false, error },
 });
 export const span = (s: Date, e: Date, zone: string) =>
-  `${hhmm(s, zone)}–${hhmm(e, zone)}`;
+  `${clockTime(s, zone)}–${clockTime(e, zone)}`;
 export const dayOf = (d: Date) => d.toISOString().slice(0, 10);
 export const when = (day: string, today: string) =>
   day === today ? 'Today' : weekdayDate(day);

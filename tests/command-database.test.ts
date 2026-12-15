@@ -69,11 +69,11 @@ describe.skipIf(!url)('Command bar (PostgreSQL)', () => {
     const later = await block('Graphs', '18:00', '19:00');
     const today = await todayCommands(user, at('12:00'));
     expect(today.map((c) => `${c.verb}|${c.title}|${c.meta ?? ''}`)).toEqual([
-      'Start focus|Graphs|18:00–19:00',
+      'Start focus|Graphs|6:00 PM–7:00 PM',
       'Review day||',
       'Add a goal||',
       // WI-059: a block that ended without a record, and the everyday adds.
-      'Log time|Earlier drill|07:00–08:00',
+      'Log time|Earlier drill|7:00 AM–8:00 AM',
       // WI-149: work already done is logged from anywhere.
       'Did something else||',
       'Add routine||',

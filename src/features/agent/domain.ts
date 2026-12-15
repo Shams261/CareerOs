@@ -21,7 +21,7 @@ import {
   type ToolName,
 } from './registry';
 import { PAGE, pagesFor } from './words';
-import { hhmm, weekdayDate } from '@/lib/time';
+import { clockTime, weekdayDate } from '@/lib/time';
 
 /** The name the owner sees; code identifiers stay generic (`agent`). */
 
@@ -42,7 +42,7 @@ export function rateRefusal(hour: readonly Date[], day: number, zone: string) {
   if (hour.length < AGENT_RATE.hour) return null;
   const sorted = [...hour].sort((a, b) => +a - +b);
   const leaves = sorted[sorted.length - AGENT_RATE.hour];
-  return `${AGENT_RATE.hour} messages in the last hour. The next one is free at ${hhmm(new Date(+leaves + 3600_000), zone)}.`;
+  return `${AGENT_RATE.hour} messages in the last hour. The next one is free at ${clockTime(new Date(+leaves + 3600_000), zone)}.`;
 }
 
 /** WI-162 (audit H): the line that takes the composer's place at the monthly limit. */

@@ -139,7 +139,7 @@ export function MemorySettings({
               name="text"
               maxLength={MEMORY.text}
               required
-              placeholder="I focus best between 06:00 and 09:00"
+              placeholder="I focus best between 6 and 9 AM"
             />
           </label>
           <label className="m-0">

@@ -1,5 +1,6 @@
 'use server';
 import { weekdayDate } from '@/lib/time';
+import { clockOf } from '@/lib/time-input';
 import { shiftDay } from '@/lib/day';
 import { deleteBlock } from '@/features/deletes/service';
 import { blockUndo } from '@/features/deletes/domain';
@@ -76,7 +77,7 @@ export async function blockAction(_state: ActionState, form: FormData) {
           undo: { kind: 'cancel-block', payload: { id: saved.id } },
         }
       : moved
-        ? `Moved to ${weekdayDate(data.day)} at ${data.startLocal}.`
+        ? `Moved to ${weekdayDate(data.day)} at ${clockOf(data.startLocal)}.`
         : 'Saved for this day.';
   });
 }

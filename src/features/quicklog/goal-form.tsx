@@ -1,11 +1,9 @@
 'use client';
 import { ActionForm } from '@/components/action-form';
-import { FormMore } from '@/components/form-more';
 import { Button } from '@/components/ui/button';
 import { TimeField } from '@/components/time-field';
 import { addGoalAction } from './actions';
 import { ACTIONS, CHECK } from '@/components/ui/classes';
-import { KIND_LIST } from '@/features/schedule/kinds';
 
 const LENGTHS = [15, 25, 45, 60] as const;
 /** A chip that is a native radio: its look follows `:checked`, so a restored draft shows it. */
@@ -14,7 +12,9 @@ const CHIP =
 
 /**
  * "Add a goal" (WI-152, ADR-036). A title is enough: no target, no roadmap, no kind, no
- * number and no time are asked for. With a time the goal is on the day's plan; without one it
+ * number and no time are asked for. Since WI-178 (the owner's ask of 2026-12-14, "the form is
+ * too long") there is no More either: no how many, of what or kind, only the goal, its time,
+ * its length and whether it is one of the week's. With a time the goal is on the day's plan; without one it
  * waits on that day until it is started or done. "Add and start" begins it at once.
  *
  * Every field is a native control, so a draft restores the title, the kind and the length
@@ -93,34 +93,6 @@ export function AddGoalForm({
           ))}
         </fieldset>
       </div>
-      <FormMore label="More: how many, kind">
-        <div className="grid grid-cols-2 gap-3 phone:grid-cols-1">
-          <label>
-            How many? <span className="font-normal text-meta">(optional)</span>
-            <input
-              type="number"
-              name="target"
-              min={1}
-              max={1000}
-              inputMode="numeric"
-              placeholder="5"
-            />
-          </label>
-          <label>
-            Of what
-            <input name="targetUnit" maxLength={40} placeholder="questions" />
-          </label>
-        </div>
-        <label>
-          Kind <span className="font-normal text-meta">(optional)</span>
-          <input
-            name="category"
-            maxLength={60}
-            list={KIND_LIST}
-            placeholder="Study, reading, exercise…"
-          />
-        </label>
-      </FormMore>
       <input type="hidden" name="listed" value="false" />
       {!past && (
         <label className={CHECK} data-ui="check">

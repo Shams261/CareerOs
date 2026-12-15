@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { clockOf, to24 } from '@/lib/time-input';
 import Link from 'next/link';
 import { X } from 'lucide-react';
 import { ActionForm } from '@/components/action-form';
@@ -132,7 +133,8 @@ export function ProposalCard({
           {kept.map(({ b, i }) => (
             <li key={i} className={open ? PLAN_ROW_OPEN : PLAN_ROW}>
               <span className={PLAN_TIME}>
-                {edits[i]?.start ?? b.start}–{edits[i]?.end ?? b.end}
+                {clockOf(edits[i]?.start ?? b.start)}–
+                {clockOf(edits[i]?.end ?? b.end)}
               </span>
               <span className={PLAN_MAIN}>
                 <span>
@@ -192,7 +194,7 @@ export function ProposalCard({
                 <button
                   type="button"
                   className={PLAN_REMOVE}
-                  aria-label={`Leave out ${b.title} ${b.start}–${b.end}`}
+                  aria-label={`Leave out ${b.title} ${clockOf(b.start)}–${clockOf(b.end)}`}
                   onClick={() => setSkip((s) => [...s, i])}
                 >
                   <X size={16} aria-hidden="true" />
@@ -208,7 +210,8 @@ export function ProposalCard({
           <ul className={ui(PLAIN_LIST, 'mt-0.5 gap-0.5')}>
             {leftOut.map(({ b, i }) => (
               <li key={i} className={CARD_REASON}>
-                {b.start}–{b.end} {b.title}: {b.conflict ?? 'you took it out'}
+                {clockOf(b.start)}–{clockOf(b.end)} {b.title}:{' '}
+                {b.conflict ?? 'you took it out'}
                 {!b.conflict && open && (
                   <>
                     {' '}
@@ -231,7 +234,7 @@ export function ProposalCard({
           {extra.map((x, j) => (
             <li key={`extra-${j}`} className={open ? PLAN_ROW_OPEN : PLAN_ROW}>
               <span className={PLAN_TIME}>
-                {x.start}–{x.end}
+                {clockOf(x.start)}–{clockOf(x.end)}
               </span>
               <span className={PLAN_MAIN}>
                 <span>
@@ -243,7 +246,7 @@ export function ProposalCard({
                 <button
                   type="button"
                   className={PLAN_REMOVE}
-                  aria-label={`Take out ${x.title} ${x.start}–${x.end}`}
+                  aria-label={`Take out ${x.title} ${clockOf(x.start)}–${clockOf(x.end)}`}
                   onClick={() => setExtra((e) => e.filter((_, k) => k !== j))}
                 >
                   <X size={16} aria-hidden="true" />
@@ -267,8 +270,9 @@ export function ProposalCard({
                 {
                   title: String(f.get('title') ?? '').trim(),
                   kind: String(f.get('kind') ?? '').trim() || 'Technical',
-                  start: String(f.get('start')),
-                  end: String(f.get('end')),
+                  // The field shows "9:30 PM"; the card's times are "HH:MM" (WI-178).
+                  start: to24(String(f.get('start'))) ?? String(f.get('start')),
+                  end: to24(String(f.get('end'))) ?? String(f.get('end')),
                 },
               ]);
               setAdding(false);

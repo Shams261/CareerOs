@@ -5,7 +5,7 @@ import {
   executionAction,
   stopUnlinkedAction,
 } from '@/features/schedule/actions';
-import { hhmm } from '@/lib/time';
+import { clockTime } from '@/lib/time';
 import { LiveLeft, LiveTimer } from './live';
 import { focusWindow, pausedLeft, recordedBefore } from './focus-domain';
 import { clock } from './ring';
@@ -87,7 +87,7 @@ export async function RunningNow() {
             {left > 0 ? `${clock(left)} left` : 'Time is up'}
             <span className={ui(MUTED, 'look:font-normal')}>
               {' '}
-              · Until {hhmm(paused.plannedEnd, user.timezone)}
+              · Until {clockTime(paused.plannedEnd, user.timezone)}
             </span>
           </p>
           <ActionForm
@@ -127,7 +127,7 @@ export async function RunningNow() {
     title: task?.title ?? categoryGroup(session.category),
     startedAt: (ring?.start ?? session.startedAt).toISOString(),
     target: ring ? ring.target.toISOString() : null,
-    since: `since ${hhmm(session.startedAt, user.timezone)}`,
+    since: `since ${clockTime(session.startedAt, user.timezone)}`,
   };
   return (
     <>

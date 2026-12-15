@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { to24 } from './time-input';
 import { isLocalTime, isTimeZone } from './time';
 
 /** "confidenceAfter" → "Confidence after", "contacts.0.email" → "Contacts email". */
@@ -34,7 +35,14 @@ export const resourceUrl = z.url().refine((v) => {
   const u = new URL(v);
   return ['https:', 'http:'].includes(u.protocol) && !u.username && !u.password;
 }, 'Use an HTTP or HTTPS URL without credentials');
-export const localTime = z.string().refine(isLocalTime);
+/**
+ * A time typed in a form, kept as "HH:MM" (24-hour): the field shows 12-hour times since
+ * WI-178, so "9:30 PM" arrives as typed and is read here ("21:30" still is).
+ */
+export const localTime = z.preprocess(
+  (v) => (typeof v === 'string' ? (to24(v) ?? v) : v),
+  z.string().refine(isLocalTime),
+);
 
 /**
  * An id read from the address (`?c=`, `?block=`, `/jobs/[id]`), or undefined when it cannot be

@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { owner } from '@/server/db';
-import { dayKey, hhmm } from '@/lib/time';
+import { clockTime, dayKey } from '@/lib/time';
 import { FocusView } from '@/features/execution/focus';
 import { categoryGroup } from '@/lib/categories';
 import { recordedBefore } from '@/features/execution/focus-domain';
@@ -71,7 +71,7 @@ export default async function FocusPage({
         id: running.id,
         startedAt: running.startedAt.toISOString(),
         notes: running.notes,
-        since: hhmm(running.startedAt, user.timezone),
+        since: clockTime(running.startedAt, user.timezone),
       }
     : null;
   return (
@@ -84,7 +84,7 @@ export default async function FocusPage({
           category: block.category,
           plannedStart: block.plannedStart.toISOString(),
           plannedEnd: block.plannedEnd.toISOString(),
-          window: `${hhmm(block.plannedStart, user.timezone)}–${hhmm(block.plannedEnd, user.timezone)}`,
+          window: `${clockTime(block.plannedStart, user.timezone)}–${clockTime(block.plannedEnd, user.timezone)}`,
           minutes: target,
           doneBefore: recordedBefore(block.sessions),
           canStart:

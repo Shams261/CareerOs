@@ -10,7 +10,7 @@ import { signOutAction, signOutOthersAction } from '@/features/auth/actions';
 import { deviceLabel } from '@/lib/user-agent';
 import { formatInTimeZone } from 'date-fns-tz';
 import { Row, ROW_BTN, SettingsGroup } from '@/components/settings-rows';
-import { hhmm } from '@/lib/time';
+import { clockTime } from '@/lib/time';
 import { plural } from '@/lib/copy';
 import type { SettingsView } from '../page-data';
 import { MUTED, PLAIN_LIST, pillClass, ui } from '@/components/ui/classes';
@@ -83,7 +83,7 @@ export function AccountGroup({ v }: { v: SettingsView }) {
                     {formatInTimeZone(
                       s.lastSeenAt,
                       user.timezone,
-                      'd MMM, HH:mm',
+                      'd MMM, h:mm a',
                     )}{' '}
                     · signed in{' '}
                     {formatInTimeZone(s.createdAt, user.timezone, 'd MMM')}
@@ -119,7 +119,7 @@ export function AccountGroup({ v }: { v: SettingsView }) {
       </Row>
       <Row
         name="Timezone"
-        fact={`${zoneLabel(user.timezone)} · ${hhmm(now, user.timezone)} now`}
+        fact={`${zoneLabel(user.timezone)} · ${clockTime(now, user.timezone)} now`}
       >
         <PanelButton
           panel="timezone"

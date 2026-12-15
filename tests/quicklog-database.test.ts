@@ -275,7 +275,7 @@ describe.skipIf(!url)('logging in one tap (WI-149)', () => {
         { problemId, requestId: randomUUID(), result: 'NO', minutes: 60 },
         at(230),
       ),
-    ).rejects.toThrow('overlaps time already recorded until 13:20');
+    ).rejects.toThrow('overlaps time already recorded until 1:20 PM');
     expect(await blocks()).toHaveLength(count + 1);
     expect(await prisma.dsaAttempt.count({ where: { userId: user.id } })).toBe(
       attempts,
@@ -384,7 +384,7 @@ describe.skipIf(!url)('logging in one tap (WI-149)', () => {
         { title: 'Same morning', minutes: '30', endLocal: '08:15' },
         at(600),
       ),
-    ).rejects.toThrow('overlaps time already recorded until 08:30');
+    ).rejects.toThrow('overlaps time already recorded until 8:30 AM');
     expect(await blocks(other.id)).toHaveLength(1);
   });
 

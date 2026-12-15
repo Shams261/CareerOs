@@ -1,4 +1,5 @@
-import { hhmm } from '@/lib/time';
+import { clockTime } from '@/lib/time';
+import { clockOf } from '@/lib/time-input';
 
 /**
  * Rumi's reminders (WI-150, ADR-035), by the owner's rules of 2026-12-02: told before, and
@@ -140,7 +141,7 @@ export function wrapText(input: {
       ? `Aaj abhi khula hai: ${Math.min(m, 25)} of 25 minute. Raat 12 baje se pehle 25 minute ya ${one} kar lo, warna Day ${s.current} yahin rukega.`
       : `Aaj kuch record nahi hua: ${Math.min(m, 25)} of 25 minute. Raat 12 baje se pehle 25 minute ya ${one} se streak shuru ho sakta hai.`;
   const tomorrow = input.tomorrowFirst
-    ? ` Kal pehla goal ${input.tomorrowFirst} par hai.`
+    ? ` Kal pehla goal ${clockOf(input.tomorrowFirst)} par hai.`
     : ' Kal ke liye koi goal nahi hai; ek rakh lo.';
   const w = input.week;
   const counted = weekWords(input.goals ?? null, true);
@@ -187,10 +188,10 @@ export function reminderText(
   const tail = `${streakWords(streak, ctx.practice)} ${quoted(quote)}`;
   if (due.kind === 'plan') {
     const list = due.blocks
-      .map((b) => `${hhmm(b.plannedStart, zone)} ${b.title}`)
+      .map((b) => `${clockTime(b.plannedStart, zone)} ${b.title}`)
       .join(' · ');
     const n = due.blocks.length;
-    const first = hhmm(due.first.plannedStart, zone);
+    const first = clockTime(due.first.plannedStart, zone);
     const week = weekWords(ctx.week ?? null);
     const counted = week ? ` ${week}` : '';
     return {
@@ -199,7 +200,7 @@ export function reminderText(
       push: `Aaj ${n} ${n === 1 ? 'goal hai' : 'goals hain'}, pehla ${first} par. Tayyar ho jao.${counted} ${tail}`,
     };
   }
-  const at = hhmm(due.block.plannedStart, zone);
+  const at = clockTime(due.block.plannedStart, zone);
   if (due.kind === 'soon') {
     const left = Math.max(
       1,

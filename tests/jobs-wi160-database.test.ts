@@ -538,7 +538,7 @@ describe.skipIf(!url)(
       expect((await remind()).map((x) => x.type)).toEqual(['JOB_FOLLOW_UP']);
       await processNotifications(new Date(+now + 60000));
       expect((await remind()).filter((x) => x.type === 'INTERVIEW')).toEqual([
-        expect.objectContaining({ title: expect.stringContaining('08:30') }),
+        expect.objectContaining({ title: expect.stringContaining('8:30 AM') }),
       ]);
       await recordRoundResult(
         user,

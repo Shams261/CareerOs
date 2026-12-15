@@ -93,7 +93,7 @@ describe('Settings says what still rings today (T2-7, T1-1)', () => {
           interviews: [at('16:30')],
         },
       }),
-    ).toBe('Job follow-up soon (2) · Interview 16:30');
+    ).toBe('Job follow-up soon (2) · Interview 4:30 PM');
   });
   it('says the revision catch-up until today’s was made', () => {
     const late = {
@@ -119,7 +119,7 @@ describe('Settings says what still rings today (T2-7, T1-1)', () => {
         own: [at('23:00')],
         quiet: { start: '22:00', end: '07:30' },
       }),
-    ).toBe('Yours 23:00 · in quiet hours the rest waits in the bell');
+    ).toBe('Yours 11:00 PM · in quiet hours the rest waits in the bell');
   });
 });
 

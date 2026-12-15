@@ -7,7 +7,7 @@ import 'server-only';
  */
 import { UserError } from '@/lib/action-error';
 import { shownTitle } from '@/lib/item-href';
-import { dayKey, hhmm, weekdayDate } from '@/lib/time';
+import { clockTime, dayKey, weekdayDate } from '@/lib/time';
 import { db } from '@/server/db';
 import type { ScheduleUser } from '@/server/lock';
 import { ownReminderWords } from '@/features/notifications/own-reminder-domain';
@@ -39,7 +39,7 @@ async function named(
     const day = dayKey(row.scheduledFor, ctx.zone);
     return {
       what: ownReminderWords(row.metadata) ?? row.body,
-      when: `${day === ctx.today ? 'Today' : weekdayDate(day)} · ${hhmm(row.scheduledFor, ctx.zone)}`,
+      when: `${day === ctx.today ? 'Today' : weekdayDate(day)} · ${clockTime(row.scheduledFor, ctx.zone)}`,
     };
   }
   const title = (r: { title: string } | null) => r?.title;

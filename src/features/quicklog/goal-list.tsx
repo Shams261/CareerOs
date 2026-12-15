@@ -4,7 +4,7 @@ import { Check } from 'lucide-react';
 import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { hhmm, weekdayDate } from '@/lib/time';
+import { clockTime, weekdayDate } from '@/lib/time';
 import { progressWords } from '@/features/week/domain';
 import type { WeekGoalView } from '@/features/week/page-data';
 import { weekGoalAction } from '@/features/week/actions';
@@ -19,7 +19,7 @@ function goalWhen(g: WeekGoalView, today: string, zone: string) {
   );
   const next = open.find((o) => o.day >= today) ?? null;
   if (next)
-    return `${next.day === today ? 'Today' : weekdayDate(next.day)} ${hhmm(next.start, zone)}`;
+    return `${next.day === today ? 'Today' : weekdayDate(next.day)} ${clockTime(next.start, zone)}`;
   if (g.day) return g.day === today ? 'Today' : weekdayDate(g.day);
   return null;
 }

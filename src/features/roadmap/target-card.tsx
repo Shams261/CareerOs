@@ -28,46 +28,108 @@ const STATUS = {
   ARCHIVED: 'Archived',
 } as const;
 
-/**
- * The Target at the top of Goal, as one line (2026-12-05): its name, the time left and Edit.
- * Home already shows it, and on a phone the week's goals need the room. It is the active one
- * by the same rule Today and Rumi use (`leadGoal`); a Target is optional.
- */
-export function TargetLine({
-  lead,
+/** One of the two goals on a line: its horizon, its name, the time left and its button. */
+function HorizonRow({
+  label,
+  goal,
   today,
+  panel,
+  focus,
+  empty,
 }: {
-  lead: Goal | null;
+  label: string;
+  goal: Goal | null;
   today: string;
+  panel: string;
+  focus?: string;
+  empty: string;
 }) {
   return (
-    <section
-      className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-divider pb-3"
-      aria-label="Your target"
-    >
-      <span className="text-label font-bold tracking-[0.1em] text-meta uppercase">
-        Target
+    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+      <span className="w-[6.5rem] shrink-0 text-label font-bold tracking-[0.1em] text-meta uppercase phone:w-auto">
+        {label}
       </span>
       <span className="min-w-0 font-display text-card-title leading-tight [overflow-wrap:anywhere]">
-        {lead ? lead.title : 'None yet'}
+        {goal ? goal.title : 'None yet'}
       </span>
-      {lead && (
+      {goal && (
         <span className="text-row-2 text-ink-2">
-          <b className="text-ink">{targetLabel(day(lead), today)}</b>
-          {day(lead) && <span> · {longDate(day(lead)!)}</span>}
+          <b className="text-ink">{targetLabel(day(goal), today)}</b>
+          {day(goal) && <span> · {longDate(day(goal)!)}</span>}
         </span>
       )}
       <PanelButton
-        panel="goals"
-        focus={lead ? `goal-${lead.id}` : undefined}
+        panel={panel}
+        focus={focus}
         {...buttonProps(
           { variant: 'link' },
           'ml-auto text-small font-semibold',
         )}
       >
-        {lead ? 'Edit' : 'Set a target'}
+        {goal ? 'Edit' : empty}
       </PanelButton>
+    </div>
+  );
+}
+
+/**
+ * The two goals at the top of Goal (WI-178, the owner's ask of 2026-12-14: "no Target; a
+ * long-term goal and a short-term goal, two at a time"): each its name, the time left and Edit.
+ * The long-term one is the active Target by the rule Today and Rumi use (`leadGoal`).
+ */
+export function TargetLine({
+  lead,
+  short = null,
+  today,
+}: {
+  lead: Goal | null;
+  short?: Goal | null;
+  today: string;
+}) {
+  return (
+    <section
+      className="mb-4 flex flex-col gap-1.5 border-b border-divider pb-3"
+      aria-label="Your goals"
+    >
+      <HorizonRow
+        label="Long-term"
+        goal={lead}
+        today={today}
+        panel="goals"
+        focus={lead ? `goal-${lead.id}` : undefined}
+        empty="Set a long-term goal"
+      />
+      <HorizonRow
+        label="Short-term"
+        goal={short}
+        today={today}
+        panel="short-goal"
+        empty="Set a short-term goal"
+      />
     </section>
+  );
+}
+
+/** The short-term goal's own panel (WI-178): its form, and Delete once it is set. */
+export function ShortGoalPanel({ short }: { short: Goal | null }) {
+  return (
+    <SidePanel
+      id="short-goal"
+      title={short ? 'Short-term goal' : 'Set a short-term goal'}
+      variant="modal"
+    >
+      <GoalForm goal={short ?? undefined} compact={!short} horizon="short" />
+      {short && (
+        <div className={PANEL_DANGER}>
+          <ConfirmDelete
+            action={deleteGoalAction}
+            id={short.id}
+            label="Delete short-term goal"
+            question={`Delete the short-term goal ${short.title}? Its roadmaps, routines and goals stay, no longer linked to it.`}
+          />
+        </div>
+      )}
+    </SidePanel>
   );
 }
 
@@ -76,18 +138,21 @@ export function TargetsPanel({
   goals,
   leadId = null,
   chosenId = null,
+  shortId = null,
 }: {
   goals: Goal[];
   /** The active Target; the others can be made active here. */
   leadId?: string | null;
   chosenId?: string | null;
+  /** The short-term goal (WI-178) has its own panel and is not listed here. */
+  shortId?: string | null;
 }) {
-  const active = goals.filter((g) => g.status === 'ACTIVE');
+  const active = goals.filter((g) => g.status === 'ACTIVE' && g.id !== shortId);
   const rest = goals.filter((g) => g.status !== 'ACTIVE');
   const lead = active.find((g) => g.id === leadId) ?? active[0];
   const others = active.filter((g) => g !== lead);
   return (
-    <SidePanel id="goals" title="Targets">
+    <SidePanel id="goals" title="Long-term goals">
       {/* One Target is the active one and has its form open; the others are one line each
           (2026-12-05: four full forms stood one under another). */}
       {lead && (
@@ -106,7 +171,7 @@ export function TargetsPanel({
               </Button>
             </ActionForm>
           )}
-          <GoalForm goal={lead} />
+          <GoalForm goal={lead} horizon="long" />
           <div className={PANEL_DANGER}>
             <ConfirmDelete
               action={deleteGoalAction}
@@ -119,7 +184,7 @@ export function TargetsPanel({
       )}
       {others.length > 0 && (
         <div className={PANEL_SECTION} data-ui="panel-section">
-          <h3>Your other targets</h3>
+          <h3>Your other long-term goals</h3>
           {others.map((g) => (
             <div
               className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-1 border-t border-divider py-2.5 first-of-type:border-t-0 [&>[data-ui~=disclosure]]:contents [&_[data-ui~=disclosure-panel]]:col-span-full"
@@ -170,16 +235,16 @@ export function TargetsPanel({
       <div className={PANEL_SECTION} data-ui="panel-section">
         <Disclosure
           variant="link"
-          label="Add target"
+          label="Add a long-term goal"
           draft="goal:new"
           defaultOpen={!active.length}
         >
-          <GoalForm compact />
+          <GoalForm compact horizon="long" />
         </Disclosure>
       </div>
       {rest.length > 0 && (
         <div className={PANEL_SECTION} data-ui="panel-section">
-          <h3>Other targets</h3>
+          <h3>Finished and paused goals</h3>
           {rest.map((g) => (
             <div
               className="flex items-start justify-between gap-3 border-t border-divider py-2"

@@ -38,7 +38,9 @@ describe('Pause and Resume (WI-067)', () => {
   it('reads a block with recorded time and an open slot as Paused, with the time so far', () => {
     expect(blockResolution(paused, now)).toBe('paused');
     expect(resolutionText.paused).toBe('Paused');
-    expect(rowMeta(paused, null, now, zone)).toBe('9 min so far · Until 12:30');
+    expect(rowMeta(paused, null, now, zone)).toBe(
+      '9 min so far · Until 12:30 PM',
+    );
     // Once the slot is over it is a past block that needs a decision, as before.
     expect(blockResolution(paused, at('12:31'))).toBe('needs-update');
     // A running session is still In session; a fresh block is still Now.

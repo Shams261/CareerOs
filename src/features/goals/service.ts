@@ -8,7 +8,9 @@ import { leadGoal } from './lead';
 
 /**
  * The owner's Targets and the one that is active (WI-152): the same answer for Today, Goal and
- * Rumi (`leadGoal`). A read-only snapshot; every write drops it.
+ * Rumi (`leadGoal`). Since WI-178 the active one is the long-term goal, and the owner may set a
+ * short-term goal beside it (`shortGoalId`); the short one is never chosen as the long one. A
+ * read-only snapshot; every write drops it.
  */
 export const targets = (user: ScheduleUser, now = new Date()) => {
   const today = dayKey(now, user.timezone);
@@ -16,7 +18,7 @@ export const targets = (user: ScheduleUser, now = new Date()) => {
     const [owner, goals] = await Promise.all([
       db().user.findUnique({
         where: { id: user.id },
-        select: { activeGoalId: true },
+        select: { activeGoalId: true, shortGoalId: true },
       }),
       db().goal.findMany({
         where: { userId: user.id },
@@ -24,7 +26,16 @@ export const targets = (user: ScheduleUser, now = new Date()) => {
       }),
     ]);
     const chosenId = owner?.activeGoalId ?? null;
-    return { goals, chosenId, lead: leadGoal(goals, today, chosenId) };
+    const short =
+      goals.find((g) => g.id === owner?.shortGoalId && g.status === 'ACTIVE') ??
+      null;
+    const long = goals.filter((g) => g.id !== short?.id);
+    return {
+      goals,
+      chosenId,
+      lead: leadGoal(long, today, chosenId),
+      short,
+    };
   });
 };
 

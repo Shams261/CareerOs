@@ -53,6 +53,30 @@ export async function saveGoal(user: ScheduleUser, raw: unknown) {
   const input = goalInput.parse(raw);
   return locked(user.id, (tx) => saveGoalIn(tx, user, input));
 }
+/**
+ * A long-term or short-term goal saved from Home or Goal (WI-178): the goal itself, and a new
+ * one becomes that horizon's goal (`User.activeGoalId` or `shortGoalId`), so there are two at a
+ * time, one of each.
+ */
+export async function saveHorizonGoal(
+  user: ScheduleUser,
+  raw: unknown,
+  horizon: 'long' | 'short',
+) {
+  const input = goalInput.parse(raw);
+  return locked(user.id, async (tx) => {
+    const goal = await saveGoalIn(tx, user, input);
+    if (!input.id)
+      await tx.user.update({
+        where: { id: user.id },
+        data:
+          horizon === 'short'
+            ? { shortGoalId: goal.id }
+            : { activeGoalId: goal.id },
+      });
+    return goal;
+  });
+}
 /** A goal written inside the caller's owner lock (WI-118: Rumi's goal card). */
 export async function saveGoalIn(
   tx: Prisma.TransactionClient,

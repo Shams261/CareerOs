@@ -1,4 +1,5 @@
 'use client';
+import { clockOf } from '@/lib/time-input';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { dollars } from '@/features/ai/domain';
@@ -104,7 +105,7 @@ function InviteSection({
     );
   const when = (r: InviteRound) =>
     r.date
-      ? `${weekdayDate(r.date)}${r.start ? ` · ${r.start}` : ''}${r.minutes ? ` · ${r.minutes} min` : ''}`
+      ? `${weekdayDate(r.date)}${r.start ? ` · ${clockOf(r.start)}` : ''}${r.minutes ? ` · ${r.minutes} min` : ''}`
       : 'No date in the invite';
   return (
     <div className={ui(PANEL_SECTION, 'prep-invite')} data-ui="panel-section">
