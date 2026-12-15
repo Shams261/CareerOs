@@ -103,6 +103,6 @@ describe('"Last sent" (WI-164, review G)', () => {
         [new Date('2026-12-10T13:00:00Z'), new Date('2026-12-11T02:00:00Z')],
         'America/Toronto',
       ),
-    ).toBe(' · Last sent 10 Dec, 21:00');
+    ).toBe(' · Last sent 10 Dec, 9:00 PM');
   });
 });

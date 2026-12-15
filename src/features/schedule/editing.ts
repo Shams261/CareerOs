@@ -1,4 +1,5 @@
 import 'server-only';
+import { clockOf } from '@/lib/time-input';
 import { createHash, randomUUID } from 'node:crypto';
 import { formatInTimeZone } from 'date-fns-tz';
 import type { Prisma } from '@/generated/prisma/client';
@@ -12,7 +13,7 @@ import {
 } from './domain';
 import { validateGoal, ownedBlock, clearBlockReminders } from './service';
 import { locked, type ScheduleUser } from '@/server/lock';
-import { dayKey, hhmm, weekdayDate } from '@/lib/time';
+import { clockTime, dayKey, weekdayDate } from '@/lib/time';
 import { UserError } from '@/lib/action-error';
 import { followGoalDayIn } from '@/features/week/service';
 export class PreviewRequired extends Error {
@@ -91,7 +92,7 @@ export async function saveBlockIn(
   );
   if (collisions.length && !allowOverlap)
     throw new Error(
-      `Overlap: ${collisions.map((b) => `${b.title} (${formatInTimeZone(b.plannedStart, user.timezone, 'd MMM, HH:mm')}–${hhmm(b.plannedEnd, user.timezone)})`).join('; ')}. Check “Allow this overlap” to proceed intentionally.`,
+      `Overlap: ${collisions.map((b) => `${b.title} (${formatInTimeZone(b.plannedStart, user.timezone, 'd MMM, h:mm a')}–${clockTime(b.plannedEnd, user.timezone)})`).join('; ')}. Check “Allow this overlap” to proceed intentionally.`,
     );
   const plan = await tx.dailyPlan.upsert({
     where: { userId_date: { userId: user.id, date: new Date(input.day) } },
@@ -366,7 +367,7 @@ export async function saveRoutineIn(
       const collisions = others.filter((r) => routineOverlaps(candidate, r));
       if (collisions.length)
         throw new Error(
-          `Recurring overlap: ${collisions.map((r) => `${r.title} (${r.startLocal}–${r.endLocal})`).join(', ')}. Check “Allow this overlap” to save intentionally.`,
+          `Recurring overlap: ${collisions.map((r) => `${r.title} (${clockOf(r.startLocal)}–${clockOf(r.endLocal)})`).join(', ')}. Check “Allow this overlap” to save intentionally.`,
         );
     }
     const changes = options.sync
@@ -375,7 +376,7 @@ export async function saveRoutineIn(
     // In the app's words (WI-167, T1-12): "Sat 12 Dec: Night read moves to 21:00–21:30".
     const lines = changes.map((p) => {
       const slot = p.start
-        ? `${hhmm(p.start, user.timezone)}–${hhmm(p.end!, user.timezone)}`
+        ? `${clockTime(p.start, user.timezone)}–${clockTime(p.end!, user.timezone)}`
         : '';
       const what =
         p.kind === 'cancel'

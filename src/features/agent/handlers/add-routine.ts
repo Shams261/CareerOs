@@ -9,6 +9,7 @@ import 'server-only';
  */
 import { db } from '@/server/db';
 import { weekdayDate } from '@/lib/time';
+import { clockOf } from '@/lib/time-input';
 import { saveRoutineIn } from '@/features/schedule/editing';
 import type { ScheduleUser } from '@/server/lock';
 import { REQUEST_UNDO, requestArgs, ROUTINE_DAYS } from '../request-domain';
@@ -83,7 +84,7 @@ export const addRoutine: CardHandler = {
     const skipped = would?.skippedDays ?? [];
     return card(
       [
-        `${daysWords(a.days)} · ${a.start}–${end(a.start, a.minutes)} · ${a.title}`,
+        `${daysWords(a.days)} · ${clockOf(a.start)}–${clockOf(end(a.start, a.minutes))} · ${a.title}`,
         added.length
           ? `Adds ${added.length === 1 ? '1 goal' : `${added.length} goals`} to the days already planned (${weekdayDate(added[0])}${added.length > 1 ? ` to ${weekdayDate(added.at(-1)!)}` : ''}).`
           : 'Adds its goals from the next day that is planned.',

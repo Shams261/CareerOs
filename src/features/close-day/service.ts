@@ -1,7 +1,7 @@
 import 'server-only';
 import { db } from '@/server/db';
 import type { Prisma } from '@/generated/prisma/client';
-import { dayBounds, dayKey, hhmm } from '@/lib/time';
+import { clockTime, dayBounds, dayKey, hhmm } from '@/lib/time';
 import { recordReview } from '@/features/schedule/service';
 import { locked, type ScheduleUser } from '@/server/lock';
 import { saveBlockIn } from '@/features/schedule/editing';
@@ -149,7 +149,7 @@ export async function closeDay(
           taken.some((t) => +start < +t.end && +end > +t.start)
         )
           throw new Error(
-            `${target === today ? 'Today' : 'Tomorrow'} ${Number.isNaN(+start) ? '' : `${hhmm(start, user.timezone)} `}is no longer free for ${b.title}. Nothing was changed.`,
+            `${target === today ? 'Today' : 'Tomorrow'} ${Number.isNaN(+start) ? '' : `${clockTime(start, user.timezone)} `}is no longer free for ${b.title}. Nothing was changed.`,
           );
         await saveBlockIn(
           tx,

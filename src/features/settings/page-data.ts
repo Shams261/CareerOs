@@ -5,7 +5,7 @@ import { savedRumiButton, savedTextSize, savedTheme } from '@/server/theme';
 import { activeSessions, currentSession } from '@/server/session';
 import { healthCheck } from '@/server/health';
 import { pushConfig } from '@/lib/env';
-import { dayKey, hhmm, weekdayDate } from '@/lib/time';
+import { clockTime, dayKey, weekdayDate } from '@/lib/time';
 import { activeDevices } from '@/features/push/service';
 import { aiState, rumiCacheUse } from '@/features/ai/service';
 import { memories } from '@/features/agent/service';
@@ -258,7 +258,7 @@ export async function settingsPage(
       return {
         id: r.id,
         words: ownReminderWords(r.metadata) ?? r.body,
-        when: `${day === today ? 'Today' : weekdayDate(day)} · ${hhmm(r.scheduledFor, user.timezone)}`,
+        when: `${day === today ? 'Today' : weekdayDate(day)} · ${clockTime(r.scheduledFor, user.timezone)}`,
       };
     }),
     theme,

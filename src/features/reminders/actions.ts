@@ -1,5 +1,6 @@
 'use server';
 import { z } from 'zod';
+import { clockOf } from '@/lib/time-input';
 import { runAction } from '@/server/action';
 import { db, owner } from '@/server/db';
 import type { ActionState } from '@/lib/action-state';
@@ -50,7 +51,7 @@ export async function revisionReminderAction(_s: ActionState, form: FormData) {
       }
       const preferredTime = localTime.parse(form.get('preferredTime'));
       await saveLearningReminder(await owner(), { preferredTime });
-      return `Revision reminder at ${preferredTime}.`;
+      return `Revision reminder at ${clockOf(preferredTime)}.`;
     },
     { area: 'reminders' },
   );
@@ -77,7 +78,7 @@ export async function quietHoursAction(_s: ActionState, form: FormData) {
           update: { quietStart, quietEnd },
         }),
       );
-      return `Quiet hours are ${quietStart} to ${quietEnd}.`;
+      return `Quiet hours are ${clockOf(quietStart)} to ${clockOf(quietEnd)}.`;
     },
     { area: 'reminders' },
   );

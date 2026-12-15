@@ -209,8 +209,8 @@ describe.skipIf(!url)('Rumi’s cards (WI-103, PostgreSQL)', () => {
       canUndo: false,
       summary: [
         'Graphs · DSA',
-        'From Today · 18:00–19:00',
-        'To Wed 4 Nov · 07:00–08:00',
+        'From Today · 6:00 PM–7:00 PM',
+        'To Wed 4 Nov · 7:00 AM–8:00 AM',
       ],
     });
     // Nothing moved until the press.

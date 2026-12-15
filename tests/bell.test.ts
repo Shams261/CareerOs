@@ -72,13 +72,13 @@ describe('the bell', () => {
 
   it('says when a notification came: the time today, Yesterday, else the day', () => {
     expect(bellWhen(new Date('2026-12-04T09:12:00-05:00'), now, zone)).toBe(
-      '09:12',
+      '9:12 AM',
     );
     expect(bellWhen(new Date('2026-12-03T21:00:00-05:00'), now, zone)).toBe(
-      'Yesterday 21:00',
+      'Yesterday 9:00 PM',
     );
     expect(bellWhen(new Date('2026-11-30T08:05:00-05:00'), now, zone)).toMatch(
-      /^Mon.*30.*08:05$/,
+      /^Mon.*30.*8:05 AM$/,
     );
   });
 

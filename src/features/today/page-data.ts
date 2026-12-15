@@ -2,7 +2,7 @@ import 'server-only';
 import { db, type owner } from '@/server/db';
 import { everUsed } from './reads';
 import { ownerWords } from '@/lib/action-error';
-import { dayBounds, dayKey, hhmm } from '@/lib/time';
+import { clockTime, dayBounds, dayKey, hhmm } from '@/lib/time';
 import { blockDone, trailStops } from './trail-domain';
 import { shiftDay, weekOf } from '@/lib/day';
 import { generateThroughSunday } from '@/features/schedule/service';
@@ -169,6 +169,8 @@ export async function todayPage(
   // still to come. The same rule as Goal and Rumi (`leadGoal`), so they never disagree.
   const goals = targetSet.goals;
   const nearestGoal = targetSet.lead;
+  // The short-term goal beside it (WI-178).
+  const shortGoal = targetSet.short;
   const facts = isToday
     ? recentFacts({
         past: pastBlocks.map((b) => ({
@@ -265,7 +267,7 @@ export async function todayPage(
     ? (await ownReminders(user, now, bounds.end)).map((r) => ({
         id: r.id,
         words: ownReminderWords(r.metadata) ?? r.body,
-        when: hhmm(r.scheduledFor, user.timezone),
+        when: clockTime(r.scheduledFor, user.timezone),
       }))
     : [];
   // A goal is counted once: by its row on the day's list when it has one, else here. A goal
@@ -293,7 +295,7 @@ export async function todayPage(
         blocks: blocks.map((b) => ({
           id: b.id,
           title: b.title,
-          at: hhmm(b.plannedStart, user.timezone),
+          at: clockTime(b.plannedStart, user.timezone),
           start: b.plannedStart,
           status: b.status,
           weekGoalId: b.weekGoalId,
@@ -381,6 +383,7 @@ export async function todayPage(
     launcherBlocks,
     targets,
     nearestGoal,
+    shortGoal,
     facts,
     rounds,
     entries: agendaEntries(blocks, rounds),

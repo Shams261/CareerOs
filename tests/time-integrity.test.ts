@@ -323,7 +323,7 @@ describe.skipIf(!url)('database time integrity (ADR-009)', () => {
     });
     expect([r.scheduledStart, r.scheduledEnd]).toEqual([JUL, minutes(60, JUL)]);
     expect(interviewTime(r, 'America/Toronto')).toBe(
-      'Wed 15 Jul · 10:00–11:00',
+      'Wed 15 Jul · 10:00 AM–11:00 AM',
     );
     const b = await pinned.timeBlock.findUniqueOrThrow({
       where: { id: block.id },

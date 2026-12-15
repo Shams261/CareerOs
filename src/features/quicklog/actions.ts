@@ -19,6 +19,7 @@ import { addLinkedGoal, addOwnGoal } from '@/features/week/service';
 import { UserError } from '@/lib/action-error';
 import { weekOf } from '@/lib/day';
 import { weekdayDate } from '@/lib/time';
+import { clockOf, to24 } from '@/lib/time-input';
 
 const perform = (work: () => Promise<string>) =>
   runAction(work, {
@@ -157,7 +158,7 @@ export async function scheduleGoalAction(_state: ActionState, form: FormData) {
   return perform(async () => {
     const planned = await scheduleGoal(await owner(), Object.fromEntries(form));
     const at = String(form.get('startLocal') ?? '');
-    return `On ${weekdayDate(planned.day)}${at ? ` at ${at}` : ''}.`;
+    return `On ${weekdayDate(planned.day)}${at ? ` at ${clockOf(to24(at) ?? at)}` : ''}.`;
   });
 }
 
@@ -189,6 +190,6 @@ export async function addToWeekAction(_state: ActionState, form: FormData) {
         allowOverlap: true,
       });
     if (!day) return 'Added to this week.';
-    return `Added to this week, on ${weekdayDate(day)}${at ? ` at ${at}` : ''}.`;
+    return `Added to this week, on ${weekdayDate(day)}${at ? ` at ${clockOf(to24(at) ?? at)}` : ''}.`;
   });
 }

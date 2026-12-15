@@ -200,7 +200,7 @@ describe.skipIf(!url)(
       expect(set.actions[0]).toMatchObject({
         tool: 'set_reminder',
         label: 'Reminder set',
-        detail: '10:20 · Call the recruiter',
+        detail: '10:20 AM · Call the recruiter',
         undo: { kind: 'remove-reminder' },
       });
       const [row] = await rows();
@@ -305,7 +305,7 @@ describe.skipIf(!url)(
       });
       expect(gone.actions[0]).toMatchObject({
         tool: 'cancel_reminder',
-        detail: '11:30 · Water the plants',
+        detail: '11:30 AM · Water the plants',
       });
       expect(await rows()).toEqual([]);
       await undo(gone.id, gone.actions[0].id);
@@ -363,7 +363,7 @@ describe.skipIf(!url)(
       ]);
       const [c] = made.cards;
       expect(c.summary).toEqual([
-        'Every day · 07:00–08:00 · DSA',
+        'Every day · 7:00 AM–8:00 AM · DSA',
         'Adds 3 goals to the days already planned (Wed 4 Nov to Sat 7 Nov).',
         'Thu 5 Nov: skipped, that time is taken.',
       ]);

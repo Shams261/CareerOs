@@ -3,7 +3,7 @@
  * title it shows, its meta line, and the facts of a day or a week. Pure; covered by
  * tests/schedule-row.test.ts and tests/today-domain.test.ts.
  */
-import { hhmm, minutes } from '@/lib/time';
+import { clockTime, minutes } from '@/lib/time';
 import { categoryGroup } from '@/lib/categories';
 
 export type SessionLike = { id: string; startedAt: Date; endedAt: Date | null };
@@ -127,9 +127,9 @@ export function rowMeta(
       return `Skipped${block.skipReason ? `: ${block.skipReason}` : ''}`;
     case 'current':
     case 'in-progress':
-      return context(`Until ${hhmm(block.plannedEnd, zone)}`);
+      return context(`Until ${clockTime(block.plannedEnd, zone)}`);
     case 'paused':
-      return `${sessionLength(recorded, true)} so far · Until ${hhmm(block.plannedEnd, zone)}`;
+      return `${sessionLength(recorded, true)} so far · Until ${clockTime(block.plannedEnd, zone)}`;
     default:
       return context(
         formatDuration(minutes(block.plannedStart, block.plannedEnd)),

@@ -7,8 +7,8 @@ import { MoreMenu } from '@/components/more-menu';
 import { TimeField } from '@/components/time-field';
 import { BlockRows } from '@/features/schedule/block-row';
 import { cn } from '@/lib/utils';
-import { dayKey, hhmm, weekdayDate } from '@/lib/time';
-import { sentenceStart } from '@/lib/copy';
+import { clockTime, dayKey, weekdayDate } from '@/lib/time';
+import { plural, sentenceStart } from '@/lib/copy';
 import { goalChangeRefused, progressWords } from '@/features/week/domain';
 import { weekGoalAction } from '@/features/week/actions';
 import type { BoardGroup } from '@/features/week/board';
@@ -26,6 +26,12 @@ import {
 
 // A day's group inside the week's card: the scale's label (WI-168, UX-8 keeps capitals here).
 const HEAD = cn('m-0 px-5 pt-4 pb-1 phone:px-4', LABEL);
+/**
+ * A day of the week as its own section (WI-178, the owner's ask of 2026-12-14: "Fri 18 Dec, and
+ * its goals under it"): the day's name as a heading on a band, with how many goals it holds.
+ */
+const DAY_HEAD =
+  'm-0 mt-2 flex items-baseline justify-between gap-3 border-y border-divider bg-surface-2 px-5 py-2.5 text-row font-semibold text-ink phone:px-4';
 
 /**
  * The Goal page's one list (2026-12-05): the week's goals grouped by day, each once. A row has
@@ -70,12 +76,21 @@ export function GoalBoard<B>({
     <>
       {groups.map((group) => (
         <section key={group.kind + (group.day ?? '')} aria-label={label(group)}>
-          <h3
-            className={cn(HEAD, group.kind === 'today' && 'text-primary')}
-            id={group.day ? `day-${group.day}` : undefined}
-          >
-            {label(group)}
-          </h3>
+          {group.day ? (
+            <h3
+              className={cn(DAY_HEAD, group.kind === 'today' && 'text-primary')}
+              id={`day-${group.day}`}
+            >
+              <span>{label(group)}</span>
+              {group.rows.length > 0 && (
+                <span className="text-row-2 font-normal text-meta">
+                  {plural(group.rows.length, 'goal')}
+                </span>
+              )}
+            </h3>
+          ) : (
+            <h3 className={HEAD}>{label(group)}</h3>
+          )}
           {!group.rows.length && !(group.day && renderDay?.(group.day)) && (
             <p className="m-0 px-5 pb-3 text-row-2 text-meta phone:px-4">
               Nothing for today yet.
@@ -138,7 +153,7 @@ function GoalRow<B>({
   ahead: boolean;
 }) {
   const facts = [
-    at ? hhmm(at, zone) : null,
+    at ? clockTime(at, zone) : null,
     g.progress ? progressWords(g.progress, g.unit) : null,
     g.source === 'Your own' ? null : g.source,
     was ? `was for ${weekdayDate(was)}` : null,

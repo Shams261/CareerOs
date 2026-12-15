@@ -1,4 +1,5 @@
 import { SidePanel, PanelButton } from '@/components/side-panel';
+import { clockOf } from '@/lib/time-input';
 import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
 import { TimeField } from '@/components/time-field';
@@ -38,7 +39,7 @@ const MOMENTS = [
     which: 'wrap',
     field: 'remindWrap',
     label: 'Wrap',
-    fact: 'From 21:00, when something planned today has nothing recorded',
+    fact: 'From 9:00 PM, when something planned today has nothing recorded',
   },
 ] as const;
 
@@ -145,9 +146,9 @@ export function RemindersGroup({ v }: { v: SettingsView }) {
             <PanelButton
               panel="reminder-revision"
               data-fact-link
-              aria-label={`Revision time: ${revisionTime}. Change`}
+              aria-label={`Revision time: ${clockOf(revisionTime)}. Change`}
             >
-              {revisionTime}
+              {clockOf(revisionTime)}
             </PanelButton>
           </>
         }
@@ -170,7 +171,7 @@ export function RemindersGroup({ v }: { v: SettingsView }) {
       </Row>
       <Row
         name="Quiet hours"
-        fact={`${quiet.start} to ${quiet.end} · only your own reminders ring; the rest wait in the bell`}
+        fact={`${clockOf(quiet.start)} to ${clockOf(quiet.end)} · only your own reminders ring; the rest wait in the bell`}
       >
         <PanelButton
           panel="quiet-hours"

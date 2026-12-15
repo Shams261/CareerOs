@@ -3,13 +3,7 @@ import { Check, Undo2 } from 'lucide-react';
 import { CARD_TITLE, EYEBROW } from '@/components/ui/classes';
 import { cn } from '@/lib/utils';
 import { expressStyle } from '@/features/week/express-palette';
-import {
-  ExpressBack,
-  ExpressDefs,
-  ExpressFront,
-  ExpressStation,
-  ExpressTrain,
-} from '@/features/week/express-scene';
+import { ExpressBack } from '@/features/week/express-scene';
 import { GrowHero } from './grow-hero';
 import { DotDays } from './dot-days';
 import { NightTree } from './night-tree';
@@ -234,11 +228,6 @@ export function Landing({ signedIn = false }: { signedIn?: boolean }) {
           zone={null}
           time="day"
           goalsHref="#how-h"
-          defs={<ExpressDefs />}
-          back={<ExpressBack />}
-          station={<ExpressStation done={4} total={6} />}
-          train={<ExpressTrain />}
-          front={<ExpressFront />}
         />
       </section>
 
@@ -302,7 +291,7 @@ export function Landing({ signedIn = false }: { signedIn?: boolean }) {
           >
             <p className={cn('m-0', EYEBROW)}>The Daily Express</p>
             <p className="m-0 mt-1 font-semibold">
-              Next stop: 16:00 · Two Pointers
+              Next stop: 4:00 PM · Two Pointers
             </p>
             <p className="m-0 mt-3 flex gap-2" aria-hidden="true">
               <span className="rounded-md bg-primary px-3 py-1.5 font-semibold text-on-brand">

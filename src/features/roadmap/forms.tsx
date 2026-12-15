@@ -29,30 +29,48 @@ const GOAL_CATEGORY = 'Personal';
 export function GoalForm({
   goal,
   compact = false,
+  horizon,
 }: {
   goal?: Goal;
   compact?: boolean;
+  /** From Home and Goal (WI-178): the long-term or the short-term goal. */
+  horizon?: 'long' | 'short';
 }) {
   const target = goal?.targetDate?.toISOString().slice(0, 10) ?? '';
+  const name =
+    horizon === 'short'
+      ? 'Short-term goal'
+      : horizon === 'long'
+        ? 'Long-term goal'
+        : 'Target';
   return (
     <ActionForm
       action={goalAction}
-      label={goal ? `Edit target ${goal.title}` : 'Add target'}
+      label={
+        goal
+          ? `Edit ${name.toLowerCase()} ${goal.title}`
+          : `Add ${name.toLowerCase()}`
+      }
       className={DSA_FORM}
       resetOnSuccess={!goal}
       draft={goal ? undefined : 'goal:new'}
     >
       <input type="hidden" name="id" value={goal?.id ?? ''} />
+      {horizon && <input type="hidden" name="horizon" value={horizon} />}
       <div className={FORM_GRID} data-ui="form-grid">
         {/* The goal's own words take the full width (WI-066). */}
         <label className="col-span-full">
-          Target
+          {name}
           <input
             name="title"
             required
             maxLength={160}
             defaultValue={goal?.title}
-            placeholder="Run a half marathon, pass the final exam…"
+            placeholder={
+              horizon === 'short'
+                ? 'Finish arrays and strings, send ten applications…'
+                : 'Run a half marathon, pass the final exam…'
+            }
           />
         </label>
         <TargetDateField defaultValue={target} />
@@ -127,7 +145,13 @@ export function GoalForm({
           <option key={c} value={c} />
         ))}
       </datalist>
-      <Button>{goal ? 'Save target' : 'Add target'}</Button>
+      <Button>
+        {goal
+          ? `Save ${name.toLowerCase()}`
+          : horizon
+            ? `Set ${name.toLowerCase()}`
+            : 'Add target'}
+      </Button>
     </ActionForm>
   );
 }

@@ -1,6 +1,6 @@
 import { LogWorkForm } from '@/features/quicklog/log-form';
 import { FeedbackOutlet } from '@/components/feedback-outlet';
-import { hhmm } from '@/lib/time';
+import { clockTime } from '@/lib/time';
 import { ReviewForm } from '@/features/schedule/forms';
 import { CaptureForm, NoteList } from '@/features/notes/forms';
 import { CloseDayForm } from '@/features/close-day/form';
@@ -208,7 +208,7 @@ export function DayPanels({ v }: { v: TodayView }) {
                 <p className={MUTED}>
                   Reviewed
                   {plan.checkIn.completedAt
-                    ? ` · ${hhmm(plan.checkIn.completedAt, user.timezone)}`
+                    ? ` · ${clockTime(plan.checkIn.completedAt, user.timezone)}`
                     : ''}
                 </p>
               )}

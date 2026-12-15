@@ -77,7 +77,7 @@ describe('rowMeta', () => {
         now,
         zone,
       ),
-    ).toBe('Two pointers · Until 12:30');
+    ).toBe('Two pointers · Until 12:30 PM');
     expect(
       rowMeta(
         block({
@@ -107,7 +107,7 @@ describe('rowMeta', () => {
       sessions: [session('11:40', null)],
     });
     expect(recordedMinutes(running, now)).toBe(20);
-    expect(rowMeta(running, null, now, zone)).toBe('Personal · Until 13:00');
+    expect(rowMeta(running, null, now, zone)).toBe('Personal · Until 1:00 PM');
     expect(
       rowMeta(
         block({ sessions: [session('07:00', '07:00')] }),

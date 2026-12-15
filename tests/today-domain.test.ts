@@ -389,7 +389,7 @@ describe('needs attention', () => {
     expect(items[2].context).toBe('Revision overdue by 1 day · Okay');
     expect(items[4].context).toBe('Revision due today · Backend');
     expect(items[0].context).toBe(
-      'Example Labs · Today at 16:00 · 2 prep items open',
+      'Example Labs · Today at 4:00 PM · 2 prep items open',
     );
   });
   it('merges a reminder into the row keyed on the same entity and keeps its id', () => {
@@ -496,9 +496,9 @@ describe('needs attention', () => {
       ],
     });
     expect(items.map((i) => [i.title, i.context, i.href])).toEqual([
-      ['Cover letter draft', 'Not recorded · 11:00–12:00', '#block-b1'],
+      ['Cover letter draft', 'Not recorded · 11:00 AM–12:00 PM', '#block-b1'],
       ['A block that is no longer on the plan.', 'Today', null],
-      ['Coding', 'Starts at 18:00', '#block-b2'],
+      ['Coding', 'Starts at 6:00 PM', '#block-b2'],
     ]);
     expect(items[0].notificationIds).toEqual(['n1']);
   });

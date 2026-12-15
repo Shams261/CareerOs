@@ -96,10 +96,10 @@ describe('Rumi’s reminders (WI-150): told before, called out after', () => {
     });
     const text = reminderText(plan, { ...ctx, now: t('08:00') });
     expect(text.title).toBe('Aaj ka plan');
-    expect(text.body).toContain('09:00 DSA practice · 14:00 System design');
+    expect(text.body).toContain('9:00 AM DSA practice · 2:00 PM System design');
     expect(text.body).toContain('Streak: Day 6. Aaj ka din abhi khula hai.');
     expect(text.body).toContain('“Well begun is half done.” — Aristotle');
-    expect(text.push).toContain('Aaj 2 goals hain, pehla 09:00 par.');
+    expect(text.push).toContain('Aaj 2 goals hain, pehla 9:00 AM par.');
     expect(text.push).not.toMatch(/DSA practice|System design/);
   });
 
@@ -109,16 +109,16 @@ describe('Rumi’s reminders (WI-150): told before, called out after', () => {
       { ...ctx, now: t('13:35') },
     );
     expect(soon.title).toBe('25 minute mein: System design');
-    expect(soon.push).toMatch(/^14:00 ka goal 25 minute mein shuru hoga\./);
+    expect(soon.push).toMatch(/^2:00 PM ka goal 25 minute mein shuru hoga\./);
     const late = reminderText(
       { kind: 'late', block: day[0] },
       { ...ctx, now: t('09:12'), streak: { current: 0, todayCounts: false } },
     );
     expect(late.body).toContain(
-      'DSA practice 09:00 par shuru hona tha. 12 minute nikal gaye',
+      'DSA practice 9:00 AM par shuru hona tha. 12 minute nikal gaye',
     );
     expect(late.push).toMatch(
-      /^09:00 ka goal shuru nahi hua\. 12 minute nikal gaye\./,
+      /^9:00 AM ka goal shuru nahi hua\. 12 minute nikal gaye\./,
     );
     expect(late.push).toContain('Streak abhi shuru nahi hua');
     for (const x of [soon, late])
@@ -134,7 +134,7 @@ describe('Rumi’s reminders (WI-150): told before, called out after', () => {
     });
     expect(done.title).toBe('Aaj ka saar');
     expect(done.text).toBe(
-      'Aaj ka din gin liya gaya: 50 minute record hue. Streak: Day 6. Kal pehla goal 09:00 par hai.',
+      'Aaj ka din gin liya gaya: 50 minute record hue. Streak: Day 6. Kal pehla goal 9:00 AM par hai.',
     );
     const open = wrapText({
       streak: { current: 6, todayCounts: false },

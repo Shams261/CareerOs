@@ -3,6 +3,7 @@
  * today and the words of a reminder row. Covered by tests/settings-domain.test.ts.
  */
 import { formatInTimeZone } from 'date-fns-tz';
+import { clockOf } from '@/lib/time-input';
 import { inQuietHours } from '@/features/nudges/domain';
 
 /**
@@ -44,13 +45,14 @@ export function ringsToday(input: {
     }
     return true;
   };
-  const when = (d: Date) => (+d <= +input.now ? 'soon' : at(d));
+  // On screen 12-hour (WI-178); `at` stays 24-hour for the quiet-hours checks.
+  const when = (d: Date) => (+d <= +input.now ? 'soon' : clockOf(at(d)));
   const starts = [...input.starts].sort((a, b) => +a - +b);
   const parts: string[] = [];
   const first = starts[0];
   if (input.plan && first) {
     const t = new Date(+first - 60 * 60_000);
-    if (+t > +input.now && rings(at(t))) parts.push(`Plan ${at(t)}`);
+    if (+t > +input.now && rings(at(t))) parts.push(`Plan ${clockOf(at(t))}`);
   }
   if (input.goal) {
     const times = starts
@@ -60,7 +62,7 @@ export function ringsToday(input: {
       .filter(rings);
     if (times.length)
       parts.push(
-        `Goal ${times.slice(0, 3).join(', ')}${times.length > 3 ? ` and ${times.length - 3} more` : ''}`,
+        `Goal ${times.slice(0, 3).map(clockOf).join(', ')}${times.length > 3 ? ` and ${times.length - 3} more` : ''}`,
       );
   }
   if (input.revision.on) {
@@ -72,7 +74,7 @@ export function ringsToday(input: {
           : nowAt;
     if (time && rings(time))
       parts.push(
-        `Revision ${time === nowAt ? 'soon' : time} if something is due`,
+        `Revision ${time === nowAt ? 'soon' : clockOf(time)} if something is due`,
       );
   }
   if (input.jobs) {
@@ -91,12 +93,12 @@ export function ringsToday(input: {
       parts.push(`Interview ${[...new Set(rounds)].join(', ')}`);
   }
   if (input.wrap && starts.length && nowAt < '21:00' && rings('21:00'))
-    parts.push('Wrap 21:00 if something is left');
+    parts.push(`Wrap ${clockOf('21:00')} if something is left`);
   if (input.own.length)
     parts.push(
       `Yours ${[...input.own]
         .sort((a, b) => +a - +b)
-        .map(at)
+        .map((d) => clockOf(at(d)))
         .join(', ')}`,
     );
   const line = parts.length ? parts.join(' · ') : 'Nothing more rings today';
@@ -116,6 +118,6 @@ export const leadWords = (minutes: number) =>
 export function lastSentText(dates: (Date | null)[], zone: string) {
   const latest = dates.filter((d): d is Date => !!d).sort((a, b) => +b - +a)[0];
   return latest
-    ? ` · Last sent ${formatInTimeZone(latest, zone, 'd MMM, HH:mm')}`
+    ? ` · Last sent ${formatInTimeZone(latest, zone, 'd MMM, h:mm a')}`
     : '';
 }

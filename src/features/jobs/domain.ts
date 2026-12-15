@@ -1,12 +1,12 @@
 import { z } from 'zod';
 import { formatInTimeZone } from 'date-fns-tz';
 import {
+  clockTime,
   dayKey,
-  hhmm,
   localInstant,
+  repeatedInstant,
   shortDate,
   weekdayDate,
-  repeatedInstant,
 } from '../../lib/time';
 import { resourceUrl, localTime, timezone } from '../../lib/validation';
 import { dateInput } from '../schedule/domain';
@@ -540,12 +540,12 @@ export function interviewTime(
   r: { scheduledStart: Date; scheduledEnd: Date | null; timezone: string },
   ownerZone: string,
 ) {
-  const local = `${formatInTimeZone(r.scheduledStart, ownerZone, 'EEE d MMM · HH:mm')}${
-    r.scheduledEnd ? `–${hhmm(r.scheduledEnd, ownerZone)}` : ''
+  const local = `${formatInTimeZone(r.scheduledStart, ownerZone, 'EEE d MMM · h:mm a')}${
+    r.scheduledEnd ? `–${clockTime(r.scheduledEnd, ownerZone)}` : ''
   }`;
   return r.timezone === ownerZone
     ? local
-    : `${local} (${hhmm(r.scheduledStart, r.timezone)} ${r.timezone})`;
+    : `${local} (${clockTime(r.scheduledStart, r.timezone)} ${r.timezone})`;
 }
 const lastActivityDays = (last: Date, now: Date, zone: string) =>
   daysBetween(dayKey(last, zone), dayKey(now, zone));
@@ -627,8 +627,8 @@ export function applicationMove(
     const isToday = dayKey(reason.round.scheduledStart, zone) === today;
     return {
       title: `Prepare ${reason.round.title}`,
-      context: `${app.role} · ${isToday ? 'Today' : 'Tomorrow'} at ${hhmm(reason.round.scheduledStart, zone)}`,
-      detail: `${isToday ? 'Today' : 'Tomorrow'} at ${hhmm(reason.round.scheduledStart, zone)}`,
+      context: `${app.role} · ${isToday ? 'Today' : 'Tomorrow'} at ${clockTime(reason.round.scheduledStart, zone)}`,
+      detail: `${isToday ? 'Today' : 'Tomorrow'} at ${clockTime(reason.round.scheduledStart, zone)}`,
       due: +reason.round.scheduledStart,
       urgent: isToday,
       roundId: reason.round.id,
@@ -648,8 +648,8 @@ export function applicationMove(
   if (round)
     return {
       title: `Prepare ${round.title}`,
-      context: `${app.role} · ${weekdayDate(dayKey(round.scheduledStart, zone))} at ${hhmm(round.scheduledStart, zone)}`,
-      detail: `${weekdayDate(dayKey(round.scheduledStart, zone))} at ${hhmm(round.scheduledStart, zone)}`,
+      context: `${app.role} · ${weekdayDate(dayKey(round.scheduledStart, zone))} at ${clockTime(round.scheduledStart, zone)}`,
+      detail: `${weekdayDate(dayKey(round.scheduledStart, zone))} at ${clockTime(round.scheduledStart, zone)}`,
       due: +round.scheduledStart,
       urgent: false,
       roundId: round.id,
@@ -831,7 +831,7 @@ export function activityLine(
   },
   zone: string,
 ) {
-  const at = (d: Date) => formatInTimeZone(d, zone, 'd MMM, HH:mm');
+  const at = (d: Date) => formatInTimeZone(d, zone, 'd MMM, h:mm a');
   switch (a.type) {
     // The five stages' words (WI-161); inside the interviews the stored step is kept.
     case 'CREATED':

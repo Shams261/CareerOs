@@ -79,6 +79,8 @@ export async function exportOwnerData(
         remindOwn: true,
         rumiAsksFirst: true,
         activeGoalId: true,
+        // WI-178: the short-term goal beside it.
+        shortGoalId: true,
         currentDsaTopicId: true,
         // WI-168: the phase of the pattern in study (null: where it is worked).
         currentDsaPhase: true,

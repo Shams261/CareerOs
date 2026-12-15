@@ -39,13 +39,13 @@ const RATES = [
   ['1.15', 'Faster'],
 ] as const;
 
-/** "Nov 2, 18:30" on every device (WI-145): the app's month-day and 24-hour clock. */
+/** "Nov 2, 6:30 PM" on every device (WI-145; 12-hour since WI-178): month-day and clock. */
 const FETCHED = new Intl.DateTimeFormat('en', {
   day: 'numeric',
   month: 'short',
-  hour: '2-digit',
+  hour: 'numeric',
   minute: '2-digit',
-  hourCycle: 'h23',
+  hourCycle: 'h12',
 });
 const fetchedLabel = (iso: string) => FETCHED.format(new Date(iso));
 

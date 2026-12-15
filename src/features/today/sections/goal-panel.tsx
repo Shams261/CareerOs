@@ -5,24 +5,31 @@ import { SidePanel } from '../panels';
 import type { TodayView } from '../page-data';
 import { PANEL_DANGER } from '@/components/ui/classes';
 
-/** The goal on Today (WI-060): set or edit the nearest active goal in a modal. */
+/**
+ * The goals on Today (WI-060; two since WI-178): the long-term goal in a modal, set or edited;
+ * the short-term one has its own panel (`ShortGoalPanel`).
+ */
 export function GoalPanel({ v }: { v: TodayView }) {
   const { nearestGoal } = v;
   return (
     <SidePanel
       id="goal"
-      title={nearestGoal ? 'Edit target' : 'Set a target'}
+      title={nearestGoal ? 'Long-term goal' : 'Set a long-term goal'}
       variant="modal"
     >
       {/* A new goal is the short form; editing shows status, so it can be marked done. */}
-      <GoalForm goal={nearestGoal ?? undefined} compact={!nearestGoal} />
+      <GoalForm
+        goal={nearestGoal ?? undefined}
+        compact={!nearestGoal}
+        horizon="long"
+      />
       {nearestGoal && (
         <div className={PANEL_DANGER}>
           <ConfirmDelete
             action={deleteGoalAction}
             id={nearestGoal.id}
-            label="Delete target"
-            question={`Delete the target ${nearestGoal.title}? Its roadmaps, routines and goals stay, no longer linked to it.`}
+            label="Delete long-term goal"
+            question={`Delete the long-term goal ${nearestGoal.title}? Its roadmaps, routines and goals stay, no longer linked to it.`}
           />
         </div>
       )}

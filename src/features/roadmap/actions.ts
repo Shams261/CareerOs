@@ -12,6 +12,7 @@ import {
   saveItem,
   saveItemAskedNote,
   saveItemNotes,
+  saveHorizonGoal,
   saveRoadmap,
   setItemRevisionStep,
   setRoadmapRevision,
@@ -22,6 +23,13 @@ const perform = (work: () => Promise<Done>) =>
   runAction(work, { area: 'roadmap' });
 export async function goalAction(_s: ActionState, f: FormData) {
   return perform(async () => {
+    // From Home and Goal a goal is long-term or short-term (WI-178); elsewhere it is a Target.
+    const horizon = f.get('horizon');
+    if (horizon === 'long' || horizon === 'short') {
+      await saveHorizonGoal(await owner(), Object.fromEntries(f), horizon);
+      const name = horizon === 'short' ? 'Short-term goal' : 'Long-term goal';
+      return f.get('id') ? `${name} saved.` : `${name} set.`;
+    }
     await saveGoal(await owner(), Object.fromEntries(f));
     return f.get('id') ? 'Target saved.' : 'Target added.';
   });

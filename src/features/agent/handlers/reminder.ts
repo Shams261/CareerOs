@@ -5,7 +5,7 @@ import 'server-only';
  * quiet hours (the answer says so); Undo removes it while it waits. "Cancel that reminder"
  * removes a waiting one (its id from get_goals); Undo puts it back while its time is to come.
  */
-import { dayKey, hhmm, weekdayDate } from '@/lib/time';
+import { clockTime, dayKey, hhmm, weekdayDate } from '@/lib/time';
 import { inQuietHours } from '@/features/nudges/domain';
 import {
   reminderArgs,
@@ -25,8 +25,8 @@ import { action, refused, type WriteHandler } from './write';
 const when = (at: Date, zone: string, today: string) => {
   const day = dayKey(at, zone);
   return day === today
-    ? hhmm(at, zone)
-    : `${weekdayDate(day)} · ${hhmm(at, zone)}`;
+    ? clockTime(at, zone)
+    : `${weekdayDate(day)} · ${clockTime(at, zone)}`;
 };
 
 export const setReminder: WriteHandler = {

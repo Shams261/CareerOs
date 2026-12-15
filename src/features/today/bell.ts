@@ -1,4 +1,4 @@
-import { dayKey, hhmm, weekdayDate } from '@/lib/time';
+import { clockTime, dayKey, weekdayDate } from '@/lib/time';
 import { shiftDay } from '@/lib/day';
 
 /**
@@ -23,7 +23,7 @@ export type BellNote = {
 export function bellWhen(at: Date, now: Date, zone: string) {
   const day = dayKey(at, zone),
     today = dayKey(now, zone),
-    time = hhmm(at, zone);
+    time = clockTime(at, zone);
   if (day === today) return time;
   if (day === shiftDay(today, -1)) return `Yesterday ${time}`;
   return `${weekdayDate(day)} ${time}`;

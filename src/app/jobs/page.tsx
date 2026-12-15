@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { RumiPose } from '@/features/agent/pose';
 import { areaGate } from '@/features/areas/gate';
-import { dayKey, hhmm } from '@/lib/time';
+import { clockTime, dayKey } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import { jobSnapshot } from '@/features/jobs/service';
 import {
@@ -169,7 +169,7 @@ export default async function Jobs({
                 </p>
                 <p className="m-0 text-row-2 text-ink-2 tabular-nums">
                   {roundDay(nextUp.round.scheduledStart, now, zone)},{' '}
-                  {hhmm(nextUp.round.scheduledStart, zone)}
+                  {clockTime(nextUp.round.scheduledStart, zone)}
                 </p>
               </div>
             )}

@@ -3,6 +3,7 @@ import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { db } from '@/server/db';
 import { localInstant } from '@/lib/time';
+import { clockOf } from '@/lib/time-input';
 import { isTestNamed } from '@/lib/test-data';
 import { scheduleRoundIn } from '@/features/jobs/service';
 import { isOpen, roundInput } from '@/features/jobs/domain';
@@ -41,7 +42,7 @@ export const addRound: CardHandler = {
       [
         `${app.company} · ${app.role}`,
         a.title ? `${typeLabel[a.type]} · ${a.title}` : typeLabel[a.type],
-        `${when(a.day, today)} · ${a.start}${a.end ? `–${a.end}` : ''}`,
+        `${when(a.day, today)} · ${clockOf(a.start)}${a.end ? `–${clockOf(a.end)}` : ''}`,
       ],
       { stage: app.stage, requestId: randomUUID() },
     );

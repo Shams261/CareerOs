@@ -102,7 +102,7 @@ export default async function Review({
           )}
           {v.later && (
             <span className="text-ink-2">
-              It closes on Progress from Sunday, 17:00.
+              It closes on Progress from Sunday, 5:00 PM.
             </span>
           )}
         </p>

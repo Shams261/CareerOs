@@ -9,6 +9,13 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  ExpressBack,
+  ExpressDefs,
+  ExpressFront,
+  ExpressStation,
+  ExpressTrain,
+} from './express-scene';
+import {
   CalendarCheck,
   Check,
   Flag,
@@ -144,11 +151,6 @@ export function ExpressView({
   zone,
   time: firstTime,
   goalsHref,
-  defs,
-  back,
-  station,
-  train,
-  front,
 }: {
   stops: ExpressStop[];
   /** The station the train stands at first: today, or the week's last kept day. */
@@ -164,11 +166,6 @@ export function ExpressView({
   zone: string | null;
   time: TimeOfDay;
   goalsHref: string;
-  defs: ReactNode;
-  back: ReactNode;
-  station: ReactNode;
-  train: ReactNode;
-  front: ReactNode;
 }) {
   const phone = usePhone();
   const [time, setTime] = useState(firstTime);
@@ -298,8 +295,10 @@ export function ExpressView({
             strokeLinejoin="round"
             className="block aspect-[1200/470] h-auto w-full overflow-hidden phone:aspect-[800/500] [&_*]:transition-[fill,stop-color,opacity,transform] [&_*]:duration-700"
           >
-            {defs}
-            {back}
+            {/* The picture is drawn here, in the browser (WI-178): the server used to send all of
+                it with every page view of Goal, some 100 KB, on a small server. */}
+            <ExpressDefs />
+            <ExpressBack />
             <g
               key={replays}
               transform="translate(1090 353)"
@@ -307,7 +306,7 @@ export function ExpressView({
               // the attribute; its px are the picture's own units).
               className="phone:[transform:translate(1110px,268px)_scale(.82)]"
             >
-              {station}
+              <ExpressStation done={done} total={total} />
             </g>
             <g
               ref={vehicle}
@@ -315,9 +314,9 @@ export function ExpressView({
               transform={`translate(${trainX(at, false)} 353)`}
               className="motion-safe:data-[waiting]:invisible"
             >
-              {train}
+              <ExpressTrain />
             </g>
-            {front}
+            <ExpressFront />
           </svg>
           {/* The stations are one choice: the arrows move it, one Tab stop for all seven. */}
           <div

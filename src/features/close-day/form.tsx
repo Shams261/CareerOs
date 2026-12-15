@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
-import { hhmm } from '@/lib/time';
+import { clockTime } from '@/lib/time';
 import {
   blockResolution,
   blockTitle,
@@ -82,7 +82,7 @@ export function CloseDayForm({
   const live = blocks.filter((b) => b.status !== 'CANCELLED');
   const left = live.filter((b) => leftKind(b, now));
   const window = (b: Block) =>
-    `${hhmm(b.plannedStart, zone)}–${hhmm(b.plannedEnd, zone)}`;
+    `${clockTime(b.plannedStart, zone)}–${clockTime(b.plannedEnd, zone)}`;
   return (
     <ActionForm
       action={closeDayAction}
@@ -103,7 +103,7 @@ export function CloseDayForm({
               {live.map((b) => (
                 <li key={b.id} className={HAPPENED_ROW}>
                   <span className="text-ink-2 tabular-nums">
-                    {hhmm(b.plannedStart, zone)}
+                    {clockTime(b.plannedStart, zone)}
                   </span>
                   <span className="grid min-w-0 [overflow-wrap:anywhere]">
                     {blockTitle(b, roundOf(b))}

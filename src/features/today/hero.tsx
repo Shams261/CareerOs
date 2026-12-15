@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { Check, Plus } from 'lucide-react';
 import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
-import { hhmm } from '@/lib/time';
+import { clockTime } from '@/lib/time';
 import { plural } from '@/lib/copy';
 import { executionAction } from '@/features/schedule/actions';
 import { letGoDayAction } from './actions';
@@ -57,8 +57,8 @@ export function PassedHero({
     <section className={CARD} aria-label="Planned time has passed">
       <div>
         <p className={ui(EYEBROW, 'm-0 text-ink-2')}>
-          Planned time has passed · {hhmm(block.plannedStart, zone)}–
-          {hhmm(block.plannedEnd, zone)}
+          Planned time has passed · {clockTime(block.plannedStart, zone)}–
+          {clockTime(block.plannedEnd, zone)}
         </p>
         <h2 className={TITLE}>{block.title}</h2>
         <p className="m-0 text-ink-2">

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { clockOf } from '@/lib/time-input';
 import { BAR_TITLE, PAGE_TITLE } from '@/components/bar-title';
 import { isDeleted } from '@/features/deletes/domain';
 import { openTemplates } from '@/features/schedule/templates';
@@ -8,7 +9,7 @@ import { PageShortcuts } from '@/components/shortcuts';
 import { CategoryIcon } from '@/components/category-icon';
 import { blockSyncView } from '@/features/calendar/domain';
 import { owner } from '@/server/db';
-import { dayKey, hhmm } from '@/lib/time';
+import { clockTime, dayKey } from '@/lib/time';
 import { dateInput } from '@/features/schedule/domain';
 import { weekDays, shiftDay } from '@/lib/day';
 import { RoutineForm, CategoryOptions } from '@/features/schedule/forms';
@@ -37,8 +38,11 @@ import { FeedbackOutlet } from '@/components/feedback-outlet';
 import { plural } from '@/lib/copy';
 import { weekdayDate } from '@/lib/time';
 import { targets } from '@/features/goals/service';
-import { roadmapList } from '@/features/roadmap/service';
-import { TargetLine, TargetsPanel } from '@/features/roadmap/target-card';
+import {
+  ShortGoalPanel,
+  TargetLine,
+  TargetsPanel,
+} from '@/features/roadmap/target-card';
 import { weekBoard } from '@/features/week/board';
 import { GoalBoard } from '@/features/quicklog/goal-board';
 import { JobSteps } from '@/features/jobs/day-steps';
@@ -51,12 +55,8 @@ import {
   lastWeekLine,
   unsettled,
   weekFact,
-  weekSuggestions,
 } from '@/features/week/domain';
-import { practiceNext } from '@/features/dsa/page-data';
-import { WeekSuggestions } from '@/features/week/add-form';
 import { areasOf } from '@/features/areas/domain';
-import { DSA_ROADMAP_KEY } from '@/lib/item-href';
 import { LastWeek, LastWeekLink } from '@/features/week/carry';
 import { closeWeekWindow } from '@/features/week/close';
 import { WeekExpress } from '@/features/week/express';
@@ -92,29 +92,19 @@ export default async function Calendar({
     thisWeek = weekDays(today);
   const thisWeekShown = days[0] === thisWeek[0];
   // Goal (WI-152): the Target, the week's goals with what is recorded on them, and for this
-  // week what last week left open and what the roadmaps offer next.
-  // WI-153: with Practice off, the curriculum shown in Practice offers nothing here.
-  const { practice, jobs } = areasOf(user);
+  // week what last week left open. The roadmaps' next items are no longer offered here (WI-178,
+  // the owner's ask: "Next to study" had too many choices), so they are not read.
+  const { jobs } = areasOf(user);
   // The week's job steps (WI-161, decision 4), from today to its Sunday.
   const stepRows =
     jobs && days[6] >= today ? jobSteps(user, days[6]) : Promise.resolve([]);
-  const [
-    page,
-    weekRows,
-    lastRows,
-    targetSet,
-    roadmaps,
-    practiceNextStep,
-    streak,
-  ] = await Promise.all([
+  const [page, weekRows, lastRows, targetSet, streak] = await Promise.all([
     planPage(user, today, days),
     weekGoals(user, days[0], now),
     thisWeekShown
       ? weekGoals(user, shiftDay(thisWeek[0], -7), now)
       : Promise.resolve([]),
     targets(user, now),
-    thisWeekShown ? roadmapList(user, now) : Promise.resolve([]),
-    thisWeekShown && practice ? practiceNext(user, now) : null,
     // WI-170: the week path reads the streak's counted days (the header's own read).
     streakOrNull(user, now),
   ]);
@@ -132,15 +122,6 @@ export default async function Calendar({
   const fact = weekFact(weekRows, days[0], today);
   const left = unsettled(lastRows);
   const lastLine = lastWeekLine(lastRows);
-  const taken = new Set(weekRows.map((g) => g.target));
-  // The DSA curriculum offers Practice's own next action (ADR-038), the others their next item.
-  const suggestions = weekSuggestions({
-    roadmaps,
-    practice: practiceNextStep,
-    practiceOn: practice,
-    dsaKey: DSA_ROADMAP_KEY,
-    taken,
-  });
   // The days a goal of this week can still go on: today to its Sunday.
   const openDays = days
     .filter((d) => d >= today)
@@ -213,7 +194,7 @@ export default async function Calendar({
           resolution === 'not-recorded' || resolution === 'needs-update'
         }
         // A row of an earlier day says which day it was.
-        time={`${withDay ? `${dayName(day)} · ` : ''}${hhmm(b.plannedStart, user.timezone)}`}
+        time={`${withDay ? `${dayName(day)} · ` : ''}${clockTime(b.plannedStart, user.timezone)}`}
         icon={
           round ? (
             <Briefcase
@@ -320,7 +301,7 @@ export default async function Calendar({
           This week could not be planned from your routines: {generationError}
         </p>
       )}
-      <TargetLine lead={targetSet.lead} today={today} />
+      <TargetLine lead={targetSet.lead} short={targetSet.short} today={today} />
       {/* WI-170 (the owner's choice of 2026-12-13): the week as the Weekly Express, the page's one poster. */}
       {/* Only where the streak can say each day: read, and within its 400 days. */}
       {streak && days[0] <= today && days[0] >= shiftDay(today, -400) && (
@@ -373,9 +354,6 @@ export default async function Calendar({
               room={listed.length < MAX_WEEK_GOALS}
               week={thisWeekShown ? 'this week' : weekRange(days)}
             />
-            {thisWeekShown && suggestions.length > 0 && (
-              <WeekSuggestions weekStart={days[0]} suggestions={suggestions} />
-            )}
           </div>
         )}
         {thisWeekShown && lastLine && (
@@ -440,7 +418,7 @@ export default async function Calendar({
                       .map((d) => WEEKDAY[d])
                       .join(
                         ' ',
-                      )} · ${r.startLocal}${r.enabled ? '' : ' · paused'}`,
+                      )} · ${clockOf(r.startLocal)}${r.enabled ? '' : ' · paused'}`,
                 )
                 .join('  ·  ')}
               {routines.length > 3 ? ` · ${routines.length - 3} more` : ''}
@@ -497,7 +475,7 @@ export default async function Calendar({
                   {mondayFirst(r.weekdays)
                     .map((d) => WEEKDAY[d])
                     .join(' ')}{' '}
-                  · {r.startLocal}–{r.endLocal}
+                  · {clockOf(r.startLocal)}–{clockOf(r.endLocal)}
                   {r.enabled ? '' : ' · Paused'}
                 </p>
               </div>
@@ -527,7 +505,9 @@ export default async function Calendar({
         goals={targetSet.goals}
         leadId={targetSet.lead?.id ?? null}
         chosenId={targetSet.chosenId}
+        shortId={targetSet.short?.id ?? null}
       />
+      <ShortGoalPanel short={targetSet.short} />
     </>
   );
 }

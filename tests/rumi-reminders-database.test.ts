@@ -106,11 +106,13 @@ describe.skipIf(!url)('Rumi’s reminders in the reminder job (WI-150)', () => {
     expect(mine.map((r) => [r.type, r.title])).toEqual([
       ['STUDY_MORNING', 'Aaj ka plan'],
     ]);
-    expect(mine[0].body).toContain('09:00 DSA practice · 14:00 System design');
+    expect(mine[0].body).toContain(
+      '9:00 AM DSA practice · 2:00 PM System design',
+    );
     expect(mine[0].body).toContain('Streak abhi shuru nahi hua');
     // The lock screen gets Rumi's line without a block's name.
     const push = JSON.parse(pushPayload(mine[0])).body as string;
-    expect(push).toContain('Aaj 2 goals hain, pehla 09:00 par.');
+    expect(push).toContain('Aaj 2 goals hain, pehla 9:00 AM par.');
     expect(push).not.toMatch(/DSA practice|System design/);
 
     await processNotifications(at('08:35'));

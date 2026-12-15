@@ -16,13 +16,11 @@ import { todayPage } from '@/features/today/page-data';
 import { quietYesterday } from '@/features/today/domain';
 import { TodayHead } from '@/features/today/sections/head';
 import { GoalPanel } from '@/features/today/sections/goal-panel';
+import { ShortGoalPanel } from '@/features/roadmap/target-card';
 import { DayPanels } from '@/features/today/sections/day-panels';
 import { aiConfig } from '@/lib/env';
 import { HomeHello } from '@/features/today/home-card';
 import { DayTrail } from '@/features/today/trail';
-import { CableScene } from '@/features/today/cable-scene';
-import { trailLegs } from '@/features/today/trail-domain';
-import { ExpressCableCar, ExpressFront } from '@/features/week/express-scene';
 import { hourIn, timeOfDay } from '@/features/week/express-domain';
 import { Plus } from 'lucide-react';
 import { DoneBanner } from '@/features/today/done-banner';
@@ -160,6 +158,7 @@ export default async function Today({
         <>
           <TodayHead v={v} />
           {isToday && <GoalPanel v={v} />}
+          {isToday && <ShortGoalPanel short={v.shortGoal} />}
           {v.generationError && (
             <p
               role="alert"
@@ -178,14 +177,6 @@ export default async function Today({
               trail={v.trail}
               zone={user.timezone}
               time={timeOfDay(hourIn(user.timezone, now))}
-              scene={
-                <CableScene
-                  done={trailLegs(v.trail)}
-                  total={v.trail.stops.length}
-                />
-              }
-              car={<ExpressCableCar />}
-              front={<ExpressFront />}
             />
           )}
           {/* The Day Print (WI-033): a closed past day's records as a picture, unless removed. */}

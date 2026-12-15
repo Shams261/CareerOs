@@ -9,7 +9,7 @@ import {
  * with their linked-interview identity, and the "needs attention" queue. No I/O, no
  * component code; everything here is covered by tests/today-domain.test.ts.
  */
-import { dayKey, hhmm, minutes, weekdayDate } from '@/lib/time';
+import { clockTime, dayKey, minutes, weekdayDate } from '@/lib/time';
 import type { Attention } from '@/features/jobs/domain';
 import {
   interviewPrepRows,
@@ -33,7 +33,6 @@ import {
 
 // The block row's pieces live in schedule/row.ts since WI-021 (Plan shares them).
 export {
-  hhmm,
   blockResolution,
   blockTitle,
   formatDuration,
@@ -361,8 +360,8 @@ export function attentionItems(given: AttentionInput): AttentionItem[] {
         title: blockTitle(block, round),
         context:
           n.type === 'OVERDUE_TASK'
-            ? `Not recorded · ${hhmm(block.plannedStart, zone)}–${hhmm(block.plannedEnd, zone)}`
-            : `Starts at ${hhmm(block.plannedStart, zone)}`,
+            ? `Not recorded · ${clockTime(block.plannedStart, zone)}–${clockTime(block.plannedEnd, zone)}`
+            : `Starts at ${clockTime(block.plannedStart, zone)}`,
         href: `#block-${block.id}`,
         tier: 3,
         due: +n.scheduledFor,

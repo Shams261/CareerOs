@@ -304,7 +304,7 @@ describe.skipIf(!url)('the Roadmap redesign (WI-159, PostgreSQL)', () => {
       ),
     ).toMatchObject({
       ok: true,
-      message: `Added to this week, on ${weekdayDate(sunday)} at 23:00.`,
+      message: `Added to this week, on ${weekdayDate(sunday)} at 11:00 PM.`,
     });
     // The timed one is the goal's occurrence on that day, of that length: a block that names
     // the item (ADR-036), and the goal keeps its day.

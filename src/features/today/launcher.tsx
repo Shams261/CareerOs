@@ -1,5 +1,6 @@
 import { BIG_TIMER } from '@/features/execution/timer-class';
 import { cn } from '@/lib/utils';
+import { clockTime } from '@/lib/time';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { ActionForm } from '@/components/action-form';
@@ -19,7 +20,6 @@ import { categoryGroup } from '@/lib/categories';
 import type { TimeBlock } from '@/generated/prisma/client';
 import {
   blockTitle,
-  hhmm,
   type LauncherState,
   type RoundLike,
   startsInLabel,
@@ -92,7 +92,7 @@ export function Launcher({
   if (state.kind === 'running') {
     const block = state.block ? full(state.block.id) : null;
     const round = roundOf(block);
-    eyebrow = `In session · Since ${hhmm(state.session.startedAt, zone)}`;
+    eyebrow = `In session · Since ${clockTime(state.session.startedAt, zone)}`;
     title = block
       ? blockTitle(block, round)
       : (state.session.title ?? categoryGroup(state.session.category));
@@ -155,7 +155,7 @@ export function Launcher({
     );
     const after = found ? full(found.id) : null;
     if (after)
-      next = `Next: ${blockTitle(after, roundOf(after))} · ${hhmm(after.plannedStart, zone)}`;
+      next = `Next: ${blockTitle(after, roundOf(after))} · ${clockTime(after.plannedStart, zone)}`;
   } else if (state.kind === 'current' || state.kind === 'next') {
     const block = full(state.block.id)!;
     const round = roundOf(block);
@@ -164,7 +164,7 @@ export function Launcher({
     const paused = blockResolution(withSessions, now) === 'paused';
     eyebrow = paused
       ? `Paused · ${recordedText(recordedMinutes(withSessions, now))} so far`
-      : `${state.kind === 'current' ? 'Now' : 'Up next'} · ${hhmm(block.plannedStart, zone)}–${hhmm(block.plannedEnd, zone)}`;
+      : `${state.kind === 'current' ? 'Now' : 'Up next'} · ${clockTime(block.plannedStart, zone)}–${clockTime(block.plannedEnd, zone)}`;
     title = blockTitle(block, round);
     // The kind is left out when it only repeats the title ("DSA" under "DSA", WI-058).
     const kind = round
@@ -187,7 +187,7 @@ export function Launcher({
         ? `Starts in ${startsInLabel(block.plannedStart, now)}`
         : null,
       paused || state.kind !== 'next'
-        ? `Until ${hhmm(block.plannedEnd, zone)}`
+        ? `Until ${clockTime(block.plannedEnd, zone)}`
         : null,
     ].filter(Boolean);
     context = (
@@ -250,7 +250,7 @@ export function Launcher({
       );
     }
     if (state.kind === 'current' && state.next)
-      next = `Next: ${state.next.title} · ${hhmm(state.next.plannedStart, zone)}`;
+      next = `Next: ${state.next.title} · ${clockTime(state.next.plannedStart, zone)}`;
   }
   const live = state.kind === 'running';
   return (

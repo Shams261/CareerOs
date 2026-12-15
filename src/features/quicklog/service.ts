@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Prisma } from '@/generated/prisma/client';
 import { locked, type ScheduleUser } from '@/server/lock';
 import {
+  clockTime,
   dayKey,
   hhmm,
   localInstant,
@@ -218,7 +219,7 @@ export async function recordPast(
   if (overlap)
     throw new Error(
       overlap.endedAt
-        ? `That overlaps time already recorded until ${hhmm(overlap.endedAt, user.timezone)}. Choose fewer minutes, or an end time before it began.`
+        ? `That overlaps time already recorded until ${clockTime(overlap.endedAt, user.timezone)}. Choose fewer minutes, or an end time before it began.`
         : 'A session is running. Stop it first, then log this.',
     );
   const made = await saveBlockIn(

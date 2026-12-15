@@ -54,12 +54,16 @@ test('a new workspace starts with the welcome and its three steps', async ({
     name: 'Start small. Build your rhythm.',
   });
   await expect(welcome).toBeVisible();
-  for (const step of ['Your timezone', 'Your Target', 'Your first goal'])
+  for (const step of [
+    'Your timezone',
+    'Your long-term goal',
+    'Your first goal',
+  ])
     await expect(
       welcome.getByRole('heading', { name: new RegExp(`^${step}`) }),
     ).toBeVisible();
   await expect(
-    welcome.getByRole('button', { name: 'Set a target' }),
+    welcome.getByRole('button', { name: 'Set a long-term goal' }),
   ).toBeVisible();
   await expect(
     welcome.getByRole('button', { name: /Add my first goal/ }),
@@ -88,16 +92,24 @@ test('a student adds a goal with no target or roadmap, logs two of five, moves t
   // roadmap, no kind, no time. Today, the week's count and Progress are read at each step.
   const goal = 'Finish five maths questions';
   const sunday = new Date(`${ownerDay(0)}T12:00:00Z`).getUTCDay() === 0;
-  await page.goto('/today');
-  await page.getByRole('button', { name: /Add my first goal/ }).click();
-  const form = page.getByRole('form', { name: 'Add a goal' });
-  await form.getByLabel('What is the goal?').fill(goal);
-  await form.getByRole('button', { name: 'More: how many, kind' }).click();
-  await form.getByLabel(/^How many\?/).fill('5');
-  await form.getByLabel('Of what').fill('questions');
+  // A count is Goal's (WI-178: Home's Add a goal asks only what, when and how long).
+  await page.goto('/calendar');
+  const add = page.getByRole('form', { name: 'Add a goal', exact: true });
+  await add.getByLabel(/^A goal for/).fill(goal);
+  await add.getByLabel('Day').selectOption({ label: 'Today' });
+  await add.getByRole('button', { name: /^Add a time or a count/ }).click();
+  await add.getByLabel(/^How many\?/).fill('5');
+  await add.getByLabel('Of what').fill('questions');
   await accessible(page);
-  // Add and start: the goal, its occurrence for today and its session begin together.
-  await form.getByRole('button', { name: 'Add and start' }).click();
+  await add
+    .getByRole('button', { name: 'Add to the week’s goals', exact: true })
+    .click();
+  await expect(
+    page.getByRole('region', { name: /week’s goals/ }),
+  ).toContainText(goal);
+  // Start on Home: its occurrence for today and its session begin together.
+  await page.goto('/today');
+  await page.getByRole('button', { name: `Start: ${goal}` }).click();
   await page.waitForURL(/\/focus\?block=/);
   await expect(
     page.getByRole('heading', { name: goal, level: 1 }),
@@ -226,8 +238,8 @@ test('the first routine fills the week from Goal', async ({ page }) => {
   await expect(
     page.getByRole('heading', { name: 'Goal', level: 1 }),
   ).toBeVisible();
-  // A Target is optional: the page says so and plans the week without one.
-  await expect(page.getByRole('region', { name: 'Your target' })).toContainText(
+  // The goals are optional (two since WI-178): the page says so and plans the week without.
+  await expect(page.getByRole('region', { name: 'Your goals' })).toContainText(
     'None yet',
   );
   await page.getByRole('button', { name: 'Add a routine' }).click();
@@ -239,7 +251,7 @@ test('the first routine fills the week from Goal', async ({ page }) => {
   await routine.getByRole('button', { name: 'Add routine' }).click();
   // The routine is listed at once; it fills the days still to come, never a time that passed.
   await expect(page.getByRole('dialog', { name: 'Routines' })).toContainText(
-    /Morning DSA.*05:00–05:30/,
+    /Morning DSA.*5:00 AM–5:30 AM/,
   );
   await page.keyboard.press('Escape');
   // Routines are one quiet line at the foot of the week.
@@ -259,11 +271,8 @@ test('a goal for today runs through Focus to Done', async ({ page }) => {
   await page.getByRole('button', { name: 'Add a goal' }).first().click();
   const form = page.getByRole('form', { name: 'Add a goal' });
   await form.getByLabel('What is the goal?').fill('Graphs: BFS practice');
-  // A time is optional; with one the goal is on the day's list at that time. The kind is
-  // optional too: a study kind is what lets Rumi read the goal's title (ADR-024).
+  // A time is optional; with one the goal is on the day's list at that time.
   await form.getByLabel(/^Start time/).fill('00:05');
-  await form.getByRole('button', { name: 'More: how many, kind' }).click();
-  await form.getByLabel(/^Kind/).fill('DSA');
   await form.getByRole('button', { name: 'Add goal' }).click();
   const row = page.locator('li[data-row]', {
     hasText: 'Graphs: BFS practice',
@@ -907,7 +916,7 @@ test('a reminder in the owner’s words waits on Home and in Settings, and a rou
   await drawer.getByRole('button', { name: 'New conversation' }).click();
   await say('set a routine every day at 21 for evening reading');
   const routine = drawer.getByRole('group', { name: 'Routine card' });
-  await expect(routine).toContainText('Every day · 21:00–22:00');
+  await expect(routine).toContainText('Every day · 9:00 PM–10:00 PM');
   await routine.getByRole('button', { name: 'Add routine' }).click();
   await expect(routine).toContainText('Routine added');
   await routine.getByRole('button', { name: 'Undo' }).click();
@@ -1075,7 +1084,7 @@ test('at the hour’s limit the refusal names a time and the question goes back 
     await expect(
       page.locator('[data-ui="form-message"][role="alert"]'),
     ).toHaveText(
-      /^60 messages in the last hour\. The next one is free at \d\d:\d\d\.$/,
+      /^60 messages in the last hour\. The next one is free at \d{1,2}:\d\d [AP]M\.$/,
     );
     await expect(box).toHaveValue('One more question');
     await expect(
@@ -1095,13 +1104,12 @@ test('a move card is applied and undone', async ({ page }) => {
   await form.getByLabel('What is the goal?').fill('Heaps: top-k practice');
   await form.getByLabel(/^Start time/).fill('00:40');
   await form.getByText('15 min', { exact: true }).click();
-  // Rumi reads and moves study and job goals only; any other goal is "busy" to it.
-  await form.getByRole('button', { name: 'More: how many, kind' }).click();
-  await form.getByLabel(/^Kind/).fill('DSA');
   await form.getByRole('button', { name: 'Add goal' }).click();
   await expect(
     page.locator('li[data-row]', { hasText: 'Heaps: top-k practice' }),
   ).toHaveCount(1);
+  // A goal the owner added is Rumi's to read and move by name, kind or none (`goalVisible`;
+  // WI-178: Home's Add a goal no longer asks for a kind).
   await page.goto('/rumi');
   await page
     .getByPlaceholder('Ask Rumi', { exact: true })
@@ -1112,7 +1120,7 @@ test('a move card is applied and undone', async ({ page }) => {
   // The chat names its conversation in the URL after the answer; wait for it, so a later
   // page.goto is never cut short by that replace (a WebKit flake seen in WI-145).
   await page.waitForURL(/\/rumi\?c=/);
-  await expect(card).toContainText('From Today · 00:40–00:55');
+  await expect(card).toContainText('From Today · 12:40 AM–12:55 AM');
   await accessible(page);
   await card.getByRole('button', { name: 'Move goal' }).click();
   await expect(card).toContainText('Moved');
@@ -1130,7 +1138,7 @@ test('a move card is applied and undone', async ({ page }) => {
   }).toPass({ timeout: 10_000 });
   await expect(
     page.locator('li[data-row]', { hasText: 'Heaps: top-k practice' }),
-  ).toContainText('00:40');
+  ).toContainText('12:40 AM');
 });
 
 test('a roadmap item is studied with Rumi: Quiz me as a card, Explain it as a question', async ({
@@ -1455,7 +1463,9 @@ test('Close the week on Progress: carry, drop, two questions, next week’s goal
   await card
     .getByRole('textbox', { name: /^A goal for/ })
     .fill('Finish Sliding Window');
-  await card.getByRole('button', { name: 'Add', exact: true }).click();
+  await card
+    .getByRole('button', { name: 'Add to the week’s goals', exact: true })
+    .click();
   await expect(card).toContainText('Finish Sliding Window');
   // (b) Two questions. What is typed survives the panel closing before it is saved (its draft).
   await card.getByLabel('What went well?').fill('Four mornings');
@@ -1550,11 +1560,11 @@ test('four reminders in Settings, and no retired study line from the scheduler',
   const panel = page.getByRole('dialog', { name: 'Revision time' });
   await panel.getByLabel('Time', { exact: true }).fill('07:15');
   await panel.getByRole('button', { name: 'Save' }).click();
-  await expect(revision).toContainText('07:15');
+  await expect(revision).toContainText('7:15 AM');
   await expect(revisionSwitch).toHaveAttribute('aria-checked', 'false');
   await revisionSwitch.click();
   await expect(revisionSwitch).toHaveAttribute('aria-checked', 'true');
-  await expect(revision).toContainText('07:15');
+  await expect(revision).toContainText('7:15 AM');
   // WI-165: what still rings today is the group's first row, and quiet hours have their own.
   await expect(group.locator('[data-setting-row]').first()).toContainText(
     'Today',
@@ -1563,18 +1573,18 @@ test('four reminders in Settings, and no retired study line from the scheduler',
   const quiet = group.locator('[data-setting-row]', {
     hasText: 'only your own reminders ring',
   });
-  await expect(quiet).toContainText('22:00 to 07:30');
+  await expect(quiet).toContainText('10:00 PM to 7:30 AM');
   await quiet.getByRole('button', { name: 'Change quiet hours' }).click();
   const hours = page.getByRole('dialog', { name: 'Quiet hours' });
   await hours.getByLabel('From', { exact: true }).fill('23:00');
   await hours.getByRole('button', { name: 'Save' }).click();
-  await expect(quiet).toContainText('23:00 to 07:30');
-  await expect(group).toContainText('Quiet hours are 23:00 to 07:30.');
+  await expect(quiet).toContainText('11:00 PM to 7:30 AM');
+  await expect(group).toContainText('Quiet hours are 11:00 PM to 7:30 AM.');
   // Back, for the journeys after this one.
   await quiet.getByRole('button', { name: 'Change quiet hours' }).click();
   await hours.getByLabel('From', { exact: true }).fill('22:00');
   await hours.getByRole('button', { name: 'Save' }).click();
-  await expect(quiet).toContainText('22:00 to 07:30');
+  await expect(quiet).toContainText('10:00 PM to 7:30 AM');
   await accessible(page);
   const run = await page.request.post('/api/notifications/process', {
     headers: { Authorization: `Bearer ${appEnv.CRON_SECRET}` },
@@ -1806,7 +1816,9 @@ test('Goal shows the target, the week’s goals, the days and the routines', asy
   await add
     .getByLabel('A goal for this week')
     .fill('Read two chapters of the networking book');
-  await add.getByRole('button', { name: 'Add', exact: true }).click();
+  await add
+    .getByRole('button', { name: 'Add to the week’s goals', exact: true })
+    .click();
   const any = week.getByRole('region', { name: 'Any day' });
   await expect(any).toContainText('Read two chapters of the networking book');
   // Start is only on today's goals: a goal for any day has Done and one menu.
@@ -1878,14 +1890,27 @@ test('Goal shows the target, the week’s goals, the days and the routines', asy
   await expect(week).not.toContainText('Graphs: BFS practice');
   await page.getByRole('link', { name: 'Previous week' }).click();
   await expect(week).toContainText('Graphs: BFS practice');
-  // The Target is set here and is the one Today shows (WI-152).
-  await page.getByRole('button', { name: 'Set a target' }).click();
-  const target = page.getByRole('form', { name: 'Add target' });
-  await target.getByLabel('Target', { exact: true }).fill('Backend offer');
-  await target.getByRole('button', { name: 'Add target' }).click();
+  // The long-term goal is set here and is the one Today shows (WI-152; named so since WI-178).
+  await page.getByRole('button', { name: 'Set a long-term goal' }).click();
+  const target = page.getByRole('form', { name: 'Add long-term goal' });
+  await target
+    .getByLabel('Long-term goal', { exact: true })
+    .fill('Backend offer');
+  await target.getByRole('button', { name: 'Set long-term goal' }).click();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('region', { name: 'Your target' })).toContainText(
+  await expect(page.getByRole('region', { name: 'Your goals' })).toContainText(
     'Backend offer',
+  );
+  // The short-term goal beside it, from its own panel.
+  await page.getByRole('button', { name: 'Set a short-term goal' }).click();
+  const short = page.getByRole('form', { name: 'Add short-term goal' });
+  await short
+    .getByLabel('Short-term goal', { exact: true })
+    .fill('Finish Sliding Window');
+  await short.getByRole('button', { name: 'Set short-term goal' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('region', { name: 'Your goals' })).toContainText(
+    'Finish Sliding Window',
   );
   await fitsPhone(page, '/calendar');
 });

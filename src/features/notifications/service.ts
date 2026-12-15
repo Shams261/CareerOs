@@ -1,7 +1,13 @@
 import 'server-only';
 import { dueItemWhere } from '@/features/roadmap/ladder';
 import { db } from '@/server/db';
-import { dayKey, hhmm, repeatedInstant, weekdayDate } from '@/lib/time';
+import {
+  clockTime,
+  dayKey,
+  hhmm,
+  repeatedInstant,
+  weekdayDate,
+} from '@/lib/time';
 import { reminderKey } from './domain';
 import { locked } from '@/server/lock';
 import { followUpReminderDue, interviewWindow } from '@/features/jobs/domain';
@@ -118,7 +124,7 @@ export async function processNotifications(now = new Date()) {
             if (!window) continue;
             // Relative words age badly in an inbox: the absolute date always travels with them (B9).
             const startDay = dayKey(r.scheduledStart, user.timezone);
-            const when = `${startDay === dayKey(now, user.timezone) ? 'today' : 'tomorrow'}, ${weekdayDate(startDay)} at ${hhmm(r.scheduledStart, user.timezone)}`;
+            const when = `${startDay === dayKey(now, user.timezone) ? 'today' : 'tomorrow'}, ${weekdayDate(startDay)} at ${clockTime(r.scheduledStart, user.timezone)}`;
             const prep = r.prepItems.length
               ? ` ${r.prepItems.length} prep item${r.prepItems.length === 1 ? '' : 's'} open.`
               : '';

@@ -415,7 +415,7 @@ describe.skipIf(!url)('the week, Home and Goal (WI-167)', () => {
       else throw error;
     }
     expect(preview?.lines).toEqual([
-      'Sat 26 Sep: Night read moves to 21:00–21:30',
+      'Sat 26 Sep: Night read moves to 9:00 PM–9:30 PM',
     ]);
   });
 

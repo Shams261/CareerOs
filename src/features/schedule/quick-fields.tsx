@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/classes';
 import { TimeField } from '@/components/time-field';
 import { categoryKey, categoryLabel } from '@/lib/categories';
-import { TIME_PATTERN } from '@/lib/time-input';
+import { TIME_PATTERN, clockOf, to24 } from '@/lib/time-input';
 import { GENERAL_KINDS } from './kinds';
 
 /** How many suggested kinds a goal offers as chips, before its own. */
@@ -156,7 +156,7 @@ export function QuickBlockFields({
       </label>
       {!editingEnd && (
         <p className={styles['quick-ends']}>
-          Ends {end}
+          Ends {clockOf(end)}
           {' · '}
           <button
             type="button"
@@ -227,8 +227,10 @@ export function LengthFields({
   const fit = (minutes: number) => {
     if (!start.current || !end.current) return;
     // A start still being typed ("9", "14:3") moves nothing until it reads as a time.
-    if (!HHMM.test(start.current.value)) return;
-    end.current.value = toClock(toMinutes(start.current.value) + minutes);
+    // The field shows "9:30 AM" since WI-178: read it as "HH:MM", write the end as it shows.
+    const from = to24(start.current.value);
+    if (!from) return;
+    end.current.value = clockOf(toClock(toMinutes(from) + minutes));
     setLength(minutes);
   };
   return (

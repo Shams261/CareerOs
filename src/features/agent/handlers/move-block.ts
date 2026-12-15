@@ -2,6 +2,7 @@ import 'server-only';
 /** The move card (WI-103): one study or job block to a free time from today to this Sunday. */
 import { db } from '@/server/db';
 import { hhmm, localInstant } from '@/lib/time';
+import { clockOf } from '@/lib/time-input';
 import { generateInTransaction } from '@/features/schedule/service';
 import { saveBlockIn } from '@/features/schedule/editing';
 import { AGENT_NAME } from '@/features/agent/constants';
@@ -63,7 +64,11 @@ export const moveBlock: CardHandler = {
         `${checked.conflict}. No card was made; suggest another time.`,
       );
     return card(
-      [head, `From ${from}`, `To ${when(m.day, today)} · ${m.start}–${m.end}`],
+      [
+        head,
+        `From ${from}`,
+        `To ${when(m.day, today)} · ${clockOf(m.start)}–${clockOf(m.end)}`,
+      ],
       {
         version: b.updatedAt.toISOString(),
         fromDay: dayOf(b.dailyPlan.date),

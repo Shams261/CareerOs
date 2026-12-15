@@ -3,7 +3,7 @@
  * week, Earlier), each with its day and time as the screens write them, and the search's one
  * rule. Pure and client-safe; covered by tests/rumi-chat.test.ts.
  */
-import { dayKey, hhmm, weekdayDate } from '@/lib/time';
+import { clockTime, dayKey, weekdayDate } from '@/lib/time';
 import { weekOf } from '@/lib/day';
 
 export const HISTORY_GROUPS = ['Today', 'This week', 'Earlier'] as const;
@@ -28,7 +28,7 @@ export function historyRows(
     return {
       id: c.id,
       title: c.title,
-      when: `${weekdayDate(day)} · ${hhmm(c.updatedAt, zone)}`,
+      when: `${weekdayDate(day)} · ${clockTime(c.updatedAt, zone)}`,
       group: day === today ? 'Today' : day >= monday ? 'This week' : 'Earlier',
     };
   });
