@@ -1,6 +1,6 @@
 # WI-179 handoff: the week's Big 3 and their tickets
 
-Branch `feat/wi-179-big-three`, 2026-12-14. Migration `20261215000000_big_three`. The owner applies it to production before the merge.
+Branch `feat/wi-179-big-three`, 2026-12-14. Migration `20261215000000_big_three`, applied to production by the owner on 2026-12-15 before the merge. **Live:** merged as `b6f7aca`, Render's deploy `success`.
 
 ## 1. The owner's ask and decisions
 
