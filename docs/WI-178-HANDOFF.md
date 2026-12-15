@@ -1,6 +1,6 @@
 # WI-178 handoff: using it: speed, two goals, a shorter form, 12-hour times
 
-Branch `feat/wi-178-use-fixes`, 2026-12-14. Migration `20261214000000_short_goal`. The owner applies it to production before the merge.
+Branch `feat/wi-178-use-fixes`, 2026-12-14. Migration `20261214000000_short_goal`, applied to production by the owner on 2026-12-14 before the merge. **Live:** merged as `115ad50`, Render's deploy `success`.
 
 ## 1. The owner's asks (first day of use, 2026-12-14)
 
@@ -128,6 +128,14 @@ It adds one nullable column and its foreign key; the release before it keeps wor
 
 - The landing still says "Set a Target" in its steps.
 - Rumi is told the long-term goal as its Target. The short-term goal is not in its brief yet.
+
+## 6. Live
+
+Applied and merged on 2026-12-14:
+
+- The owner backed up production, verified the backup and applied the migration.
+- The production URL needed the `aws-1-ca-central-1` pooler (not `aws-0`) and the password as Render holds it.
+- CI was green on `8bc92dd`; it was merged into `main` as `115ad50`, and Render's deployment of it is `success`.
 
 ## 7. The clean-up (2026-12-14, after the first merge)
 
