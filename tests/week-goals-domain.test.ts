@@ -10,6 +10,8 @@ import {
   lastWeekLine,
   ownGoalInput,
   progressWords,
+  freeBigPlace,
+  ticketFor,
   routineLine,
   routineWeek,
   unsettled,
@@ -152,5 +154,42 @@ describe('this week’s goals: the rules', () => {
     expect(weekLine(weekFact([...own, week[0]], WEEK, '2026-12-04'))).toBe(
       '1 of 4 goals · 3 days left',
     );
+  });
+
+  it('gives the first free place among the Big 3, and a ticket only for the moment (WI-179)', () => {
+    expect(freeBigPlace([])).toBe(1);
+    expect(freeBigPlace([1, 3])).toBe(2);
+    expect(freeBigPlace([2, 1, 3])).toBeNull();
+    const now = new Date('2026-12-04T15:00:00Z');
+    const g = (
+      big: number | null,
+      done: boolean,
+      minutesAgo: number | null,
+    ) => ({
+      id: `g${big}`,
+      title: `Goal ${big}`,
+      big,
+      done,
+      completedAt:
+        minutesAgo == null ? null : new Date(+now - minutesAgo * 60_000),
+    });
+    // A goal that is not one of the Big 3 gives no ticket, however fresh.
+    expect(ticketFor([g(null, true, 0)], now, 'America/Toronto')).toBeNull();
+    // One done a minute ago gives its ticket; one done an hour ago does not.
+    expect(
+      ticketFor([g(1, true, 1), g(2, false, null)], now, 'America/Toronto'),
+    ).toMatchObject({ title: 'Goal 1', done: 1, of: 2, week: false });
+    expect(ticketFor([g(1, true, 60)], now, 'America/Toronto')).toBeNull();
+    // Two of two is not the week's ticket: the week's ticket is all three.
+    expect(
+      ticketFor([g(1, true, 1), g(2, true, 2)], now, 'America/Toronto')!.week,
+    ).toBe(false);
+    expect(
+      ticketFor(
+        [g(1, true, 5), g(2, true, 4), g(3, true, 1)],
+        now,
+        'America/Toronto',
+      ),
+    ).toMatchObject({ title: 'Goal 3', week: true });
   });
 });

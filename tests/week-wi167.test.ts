@@ -94,6 +94,7 @@ describe('a goal belongs to its own day’s count (T1-16)', () => {
     id: 'g1',
     title: 'Midnight crossing',
     kind: 'own',
+    big: null,
     target: null,
     href: null,
     source: 'Your own',

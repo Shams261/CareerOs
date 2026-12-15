@@ -20,6 +20,7 @@ const goal = (over: Partial<WeekGoalView> = {}): WeekGoalView => ({
   id: 'g1',
   title: 'Finish five maths questions',
   kind: 'own',
+  big: null,
   target: null,
   href: null,
   source: 'Your own',

@@ -1,3 +1,6 @@
+import { BigThreeLine } from '@/features/week/big-three';
+import { BigTicket } from '@/features/week/big-ticket';
+import { ticketFor } from '@/features/week/domain';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { targetLabel } from '@/features/roadmap/domain';
@@ -14,7 +17,9 @@ import { buttonProps, linkProps } from '@/components/ui/button-class';
  * panel for "Choose from this week".
  */
 export function HomeFacts({ v }: { v: TodayView }) {
-  const { week, today, user, nearestGoal, shortGoal } = v;
+  const { week, today, user, nearestGoal, shortGoal, now } = v;
+  // A Big 3 finished a moment ago gives its ticket here too (WI-179).
+  const ticket = ticketFor(week, now, user.timezone);
   const listed = week;
   const longDay = nearestGoal?.targetDate?.toISOString().slice(0, 10) ?? null;
   const shortDay = shortGoal?.targetDate?.toISOString().slice(0, 10) ?? null;
@@ -59,7 +64,10 @@ export function HomeFacts({ v }: { v: TodayView }) {
             </span>
           )}
         </p>
+        {/* The week's Big 3 as one quiet line (WI-179, the owner's choice of 2026-12-14). */}
+        <BigThreeLine goals={week} />
       </div>
+      {ticket && <BigTicket ticket={ticket} />}
       <SidePanel id="week-goals" title="This week’s goals">
         {listed.length ? (
           <WeekGoalList

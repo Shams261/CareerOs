@@ -370,6 +370,8 @@ async function getGoals(user: Reader, now: Date) {
       goalId: g.id,
       title: g.title,
       kind: g.kind,
+      // One of the week's Big 3 (WI-179): the owner's three that matter most this week.
+      ...(g.big != null ? { bigThree: true } : {}),
       ...(g.day ? { day: g.day } : {}),
       ...(g.durationMinutes ? { minutes: g.durationMinutes } : {}),
       ...(g.occurrences.length

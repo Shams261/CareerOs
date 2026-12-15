@@ -15,6 +15,10 @@ import { cn } from '@/lib/utils';
 import { plural } from '@/lib/copy';
 import { CARD_TITLE } from '@/components/ui/classes';
 import { progressHistory } from './page-data';
+import { ticketBook } from '@/features/week/page-data';
+import { shiftDay } from '@/lib/day';
+import { shortDate } from '@/lib/time';
+import { Star } from 'lucide-react';
 import { PANEL } from './close-card';
 
 type Owner = ScheduleUser & AreaFlags;
@@ -182,6 +186,76 @@ export async function FunnelSection({ user, now }: { user: Owner; now: Date }) {
           thisMonday={weekOf(dayKey(now, user.timezone))}
         />
       </Disclosure>
+    </section>
+  );
+}
+
+/**
+ * The ticket book (WI-179, the owner's ask of 2026-12-14): the Big 3 of the last eight weeks,
+ * a gold ticket for each one done, the week's line gold when all three were. Facts only.
+ */
+export async function TicketBook({ user, now }: { user: Owner; now: Date }) {
+  const today = dayKey(now, user.timezone);
+  const book = await ticketBook(user, shiftDay(weekOf(today), -7 * 7));
+  if (!book.length) return null;
+  return (
+    <section className={PANEL} aria-labelledby="tickets-h">
+      <h2 id="tickets-h" className={cn('m-0', CARD_TITLE)}>
+        Ticket book
+      </h2>
+      <ul className="m-0 mt-2 grid list-none gap-3 p-0">
+        {book.map(({ week, goals }) => {
+          const done = goals.filter((g) => g.completedAt).length;
+          const all = goals.length === 3 && done === 3;
+          return (
+            <li
+              key={week}
+              className="border-t border-divider pt-2 first:border-t-0 first:pt-0"
+            >
+              <p className="m-0 flex flex-wrap items-baseline justify-between gap-2 text-row">
+                <span className="font-semibold">
+                  {shortDate(week)} – {shortDate(shiftDay(week, 6))}
+                </span>
+                <span
+                  className={cn(
+                    'text-row-2',
+                    all ? 'font-semibold text-ink' : 'text-meta',
+                  )}
+                >
+                  {all ? 'Week complete' : `${done} of ${goals.length} done`}
+                </span>
+              </p>
+              <ul className="m-0 mt-1 flex list-none flex-wrap gap-2 p-0">
+                {goals.map((g) => (
+                  <li
+                    key={g.id}
+                    className={cn(
+                      'inline-flex max-w-full items-center gap-1.5 rounded-md border-2 px-2.5 py-1 text-row-2',
+                      g.completedAt
+                        ? 'border-[var(--gold)] bg-[var(--gold-soft)] text-ink'
+                        : 'border-border text-meta',
+                    )}
+                  >
+                    <Star
+                      size={13}
+                      aria-hidden="true"
+                      className={
+                        g.completedAt
+                          ? 'fill-[var(--gold)] text-warning'
+                          : 'text-meta'
+                      }
+                    />
+                    <span className="truncate">{g.title}</span>
+                    <span className="sr-only">
+                      {g.completedAt ? '(done)' : '(not done)'}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }
