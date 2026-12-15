@@ -1,6 +1,6 @@
 # WI-181 handoff: speed, a typed Big 3, the Any day band, a floating ⋯
 
-Branch `feat/wi-181-speed-and-big3`, 2026-12-15. No migration.
+Branch `feat/wi-181-speed-and-big3`, 2026-12-15. No migration. **Live:** merged as `78cbf94`, Render's deploy `success`.
 
 ## 1. The owner's asks (2026-12-15, night)
 
