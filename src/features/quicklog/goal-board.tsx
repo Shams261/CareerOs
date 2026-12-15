@@ -83,16 +83,16 @@ export function GoalBoard<B>({
         : g.kind === 'any'
           ? over
             ? 'Not finished'
-            : 'Any day'
+            : 'Any day this week'
           : 'Done';
   return (
     <>
       {groups.map((group) => (
         <section key={group.kind + (group.day ?? '')} aria-label={label(group)}>
-          {group.day ? (
+          {group.day || group.kind === 'any' ? (
             <h3
               className={cn(DAY_HEAD, group.kind === 'today' && 'text-primary')}
-              id={`day-${group.day}`}
+              id={group.day ? `day-${group.day}` : 'any-day'}
             >
               <span>{label(group)}</span>
               {group.rows.length > 0 && (
@@ -103,6 +103,12 @@ export function GoalBoard<B>({
             </h3>
           ) : (
             <h3 className={HEAD}>{label(group)}</h3>
+          )}
+          {/* The goals with no day of their own, said plainly (WI-181, the owner's ask). */}
+          {group.kind === 'any' && !over && (
+            <p className="m-0 px-5 pt-2 text-row-2 text-meta phone:px-4">
+              No day set: do these whenever you have time this week.
+            </p>
           )}
           {!group.rows.length && !(group.day && renderDay?.(group.day)) && (
             <p className="m-0 px-5 pb-3 text-row-2 text-meta phone:px-4">
@@ -328,7 +334,7 @@ function GoalRow<B>({
               </Link>
             )
           )}
-          <MoreMenu label={`More for ${g.title}`} room>
+          <MoreMenu label={`More for ${g.title}`}>
             {(moveDays.length > 0 || (!timed && group.day)) && (
               <p className={cn('m-0 px-3 pt-2 pb-1', LABEL)}>Move to</p>
             )}
@@ -462,7 +468,7 @@ function GoalRow<B>({
         !g.progress &&
         !goalChangeRefused(g, 'undo', { over, today, zone }) && (
           <div className="flex flex-none items-center">
-            <MoreMenu label={`More for ${g.title}`} room>
+            <MoreMenu label={`More for ${g.title}`}>
               <ActionForm action={weekGoalAction} broadcast="week">
                 <input type="hidden" name="id" value={g.id} />
                 <button
@@ -629,7 +635,7 @@ function RoutineDayRow<B>({
               </div>
             </ActionForm>
           )}
-          <MoreMenu label={`More for ${g.title}, ${weekdayDate(from)}`} room>
+          <MoreMenu label={`More for ${g.title}, ${weekdayDate(from)}`}>
             {moveDays.length > 0 && (
               <>
                 <p className={cn('m-0 px-3 pt-2 pb-1', LABEL)}>
@@ -663,7 +669,9 @@ function RoutineDayRow<B>({
                 </button>
               </ActionForm>
             )}
-            {dayDone && group.day === today && (
+            {/* Done by mistake on today or a later day (before WI-180 a later day took Done):
+                Not done opens it again (WI-181). */}
+            {dayDone && !!group.day && group.day >= today && (
               <ActionForm action={executionAction} broadcast="week">
                 <input type="hidden" name="id" value={blockId} />
                 <button className={MENU_ITEM} name="action" value="reset">

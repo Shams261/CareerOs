@@ -6,6 +6,7 @@ vi.mock('server-only', () => ({}));
 const { client } = vi.hoisted(() => ({ client: { value: null as unknown } }));
 vi.mock('@/server/db', () => ({ db: () => client.value }));
 import {
+  addBigThree,
   addOwnGoal,
   setBigThree,
   setWeekGoalDone,
@@ -167,5 +168,26 @@ describe.skipIf(!url)('the week’s Big 3 (WI-179, PostgreSQL)', () => {
       (await prisma.weekGoal.findUniqueOrThrow({ where: { id: b.id } }))
         .bigRank,
     ).toBe(2);
+  });
+
+  it('takes a goal typed into an empty place, and refuses a fourth (WI-181)', async () => {
+    const u = await owner();
+    const a = await addBigThree(
+      u,
+      { weekStart: WEEK, title: 'Ship the resume' },
+      now,
+    );
+    expect(a).toMatchObject({
+      title: 'Ship the resume',
+      bigRank: 1,
+      listed: true,
+    });
+    await addBigThree(u, { weekStart: WEEK, title: 'Two mocks' }, now);
+    await addBigThree(u, { weekStart: WEEK, title: 'Apply to 5' }, now);
+    await expect(
+      addBigThree(u, { weekStart: WEEK, title: 'A fourth' }, now),
+    ).rejects.toThrow('This week’s Big 3 are chosen');
+    // The refused one was not added either: one transaction.
+    expect(await weekGoals(u, WEEK, now)).toHaveLength(3);
   });
 });

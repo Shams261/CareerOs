@@ -58,13 +58,22 @@ export async function todayPage(
   let generationError = '';
   // The week's days are planned, then each routine is linked as one goal of its week (WI-180),
   // before the day and the week are read.
-  const planned = (
+  // WI-181 (speed): the two checks run side by side; only when days were planned just now are
+  // their new routine rows linked again, so a usual view waits one round trip, not two.
+  const link = () => ensureRoutineGoals(user, weekOf(day), now).catch(() => 0);
+  const planned = Promise.all([
     isToday
       ? generateThroughSunday(user, today).catch((error) => {
           generationError = ownerWords(error) ?? 'Unable to plan this week.';
+          return false;
         })
-      : Promise.resolve()
-  ).then(() => ensureRoutineGoals(user, weekOf(day), now).catch(() => 0));
+      : Promise.resolve(false),
+    link(),
+  ]).then(([made]) => (made ? link() : 0));
+  // The week's routines counted beside its goals (WI-178), read alongside them.
+  const routinesRead = isToday
+    ? planned.then(() => routineGoals(user.id, weekOf(today)))
+    : Promise.resolve([]);
   // The week so far as facts (WI-059): yesterday's blocks and this week's time, today only.
   const yesterday = shiftDay(today, -1);
   const monday = shiftDay(
@@ -313,11 +322,7 @@ export async function todayPage(
     : null;
   // Each day's routine goal is one of the week's too (WI-178).
   const weekNow = isToday
-    ? weekFact(
-        [...weekRows, ...(await routineGoals(user.id, weekOf(today)))],
-        weekOf(today),
-        today,
-      )
+    ? weekFact([...weekRows, ...(await routinesRead)], weekOf(today), today)
     : null;
   // The welcome is for a workspace that has never held anything. An owner whose day and week
   // happen to be empty (the last routine deleted, a quiet Saturday) keeps the usual Home; before

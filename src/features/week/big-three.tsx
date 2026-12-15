@@ -1,9 +1,11 @@
 import Link from 'next/link';
-import { Star } from 'lucide-react';
+import { Plus, Star } from 'lucide-react';
+import { ActionForm } from '@/components/action-form';
+import { addBigThreeAction } from './actions';
 import { cn } from '@/lib/utils';
 import { dayKey, weekdayDate } from '@/lib/time';
 import { shiftDay } from '@/lib/day';
-import { linkProps } from '@/components/ui/button-class';
+import { buttonProps, linkProps } from '@/components/ui/button-class';
 import { BIG_THREE, bigThree } from './domain';
 
 type BigGoal = {
@@ -25,10 +27,13 @@ export function BigThreeStrip({
   goals,
   zone,
   over,
+  weekStart,
 }: {
   goals: BigGoal[];
   zone: string;
   over: boolean;
+  /** The week shown, so a goal typed into an empty place is its (WI-181). */
+  weekStart: string;
 }) {
   const big = bigThree(goals);
   if (over && !big.length) return null;
@@ -52,9 +57,45 @@ export function BigThreeStrip({
             return (
               <li
                 key={`empty-${i}`}
-                className="flex min-h-16 items-center rounded-md border-2 border-dashed border-border px-3 py-2 text-row-2 text-meta"
+                className="flex min-h-16 items-center rounded-md border-2 border-dashed border-border px-2 py-1.5 text-row-2 text-meta"
               >
-                {over ? 'Not chosen' : 'Star a goal with ⋯'}
+                {over ? (
+                  'Not chosen'
+                ) : (
+                  // Type a Big 3 straight in (WI-181, the owner's ask), or star a goal with ⋯.
+                  <ActionForm
+                    action={addBigThreeAction}
+                    broadcast="week"
+                    resetOnSuccess
+                    label={`Big 3, place ${i + 1}`}
+                    className="w-full"
+                  >
+                    <input type="hidden" name="weekStart" value={weekStart} />
+                    <div className="flex w-full items-center gap-1.5">
+                      <label className="m-0 min-w-0 flex-1">
+                        <span className="sr-only">
+                          A Big 3 goal for this week
+                        </span>
+                        <input
+                          name="title"
+                          required
+                          maxLength={160}
+                          placeholder="Type a Big 3 goal…"
+                          className="mt-0 h-9 min-h-9 w-full rounded-md px-2 text-row-2"
+                        />
+                      </label>
+                      <button
+                        {...buttonProps({
+                          variant: 'secondary',
+                          size: 'small',
+                        })}
+                        aria-label="Add to the Big 3"
+                      >
+                        <Plus size={14} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </ActionForm>
+                )}
               </li>
             );
           return (

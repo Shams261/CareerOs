@@ -107,9 +107,11 @@ export default async function Calendar({
     jobs && days[6] >= today ? jobSteps(user, days[6]) : Promise.resolve([]);
   // The week's days are planned, then each routine is linked as one goal of its week (WI-180),
   // before the week's goals are read.
-  const planned = generateThroughSunday(user, today)
-    .catch(() => undefined)
-    .then(() => ensureRoutineGoals(user, days[0], now).catch(() => 0));
+  const link = () => ensureRoutineGoals(user, days[0], now).catch(() => 0);
+  const planned = Promise.all([
+    generateThroughSunday(user, today).catch(() => false),
+    link(),
+  ]).then(([made]) => (made ? link() : 0));
   const [page, weekRows, lastRows, targetSet, streak] = await Promise.all([
     planPage(user, today, days),
     planned.then(() => weekGoals(user, days[0], now)),
@@ -390,6 +392,7 @@ export default async function Calendar({
             goals={weekRows}
             zone={user.timezone}
             over={weekOver}
+            weekStart={days[0]}
           />
         </div>
         {!weekOver && (
