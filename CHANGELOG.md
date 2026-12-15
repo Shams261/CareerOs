@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- WI-179 (the week's Big 3, 2026-12-14, migration `20261215000000_big_three`): **star the three goals that matter most this week.**
+  - **Choosing:** on Goal, any goal's ⋯ has "Make it a Big 3". Up to three a week, shown as three tickets above the list.
+  - **Home:** names them in one quiet line under your short-term goal.
+  - **Finishing one:** a gold ticket stamps itself in for a few minutes on Home and Goal, with the day and how many of the Big 3 are done. The last of the three gives the week's ticket.
+  - **Ticket book:** Progress keeps the last eight weeks' tickets.
 - WI-178 (using it, 2026-12-14, migration `20261214000000_short_goal`): **faster Home and Goal, two goals, a shorter form, 12-hour times.** Home and Goal open with less to download (the pictures are drawn in your browser now, and Goal no longer reads the roadmaps for suggestions). The Target is now your **Long-term goal**, with a **Short-term goal** beside it, each set and edited on its own. Add a goal asks only what, when and how long. Goal's add box says "Add to the week's goals", without the Next to study chips, and each day of the week is its own section with its goals under it ("Fri 18 Dec · 1 goal"). Every time reads 9:30 AM, and the time boxes take "9:30 pm", "930p" or "21:30". A goal's ⋯ menu on a day with one goal opens whole.
 - WI-178, the clean-up (2026-12-14, no migration): **one kind of goal.**
   - **Home:** your long-term goal is Home's heading, large in the middle, with the short-term goal under it. This week and Write a note left Home; the week is on Goal. Add a goal is the goal and, if you want, a time.

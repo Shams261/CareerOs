@@ -7,6 +7,7 @@ import { dayKey } from '@/lib/time';
 import { weekOf } from '@/lib/day';
 import {
   attemptFulfils,
+  freeBigPlace,
   goalChangeRefused,
   goalKind,
   goalWeek,
@@ -640,6 +641,47 @@ export async function pinGoalDayIn(
 }
 
 /**
+ * Puts a goal among its week's Big 3, or takes it off (WI-179). Three at most a week: a fourth
+ * is refused in words. A goal keeps its place when another leaves (places are 1 to 3, the
+ * first free one is given). A week that ended is read, not changed; a done goal may still be
+ * starred, it counts as done. Under the owner lock.
+ */
+export async function setBigThree(
+  user: ScheduleUser,
+  goalId: string,
+  on: boolean,
+  now = new Date(),
+) {
+  return locked(user.id, async (tx) => {
+    const g = await owned(tx, user.id, goalId);
+    const week = mustWeek(g);
+    if (weekOver(week, dayKey(now, user.timezone)))
+      throw new UserError('That week has ended; its Big 3 stay as they were.');
+    if (!on)
+      return tx.weekGoal.update({
+        where: { id: g.id },
+        data: { bigRank: null },
+      });
+    if (g.settledAt)
+      throw new UserError(
+        'This goal was carried or dropped; star it in the week it is in now.',
+      );
+    if (g.bigRank) return g;
+    const taken = await tx.weekGoal.findMany({
+      where: { ...inWeek(user.id, week), bigRank: { not: null } },
+      select: { bigRank: true },
+    });
+    const place = freeBigPlace(taken.map((t) => t.bigRank));
+    if (place == null)
+      throw new UserError('This week’s Big 3 are chosen. Take one off first.');
+    return tx.weekGoal.update({
+      where: { id: g.id },
+      data: { bigRank: place },
+    });
+  });
+}
+
+/**
  * The week's end for a goal nobody finished. Drop leaves it as it was. Carry continues it in
  * a later week as a new row that starts with what was already done; the earlier week keeps its
  * own row and count, so its recorded outcome never changes.
@@ -679,8 +721,15 @@ async function settleGoalIn(
     }
     throw new UserError('Already dropped, so it is not carried.');
   }
+  // A Big 3 settled while its week still runs gives its place back (WI-179): Done is refused on
+  // it now, so a star kept there could never be earned. At the week's end it keeps its star, so
+  // the ticket book says what that week's Big 3 were.
+  const settled = {
+    settledAt: now,
+    ...(weekOver(week, dayKey(now, user.timezone)) ? {} : { bigRank: null }),
+  };
   if (decision === 'drop')
-    return tx.weekGoal.update({ where: { id }, data: { settledAt: now } });
+    return tx.weekGoal.update({ where: { id }, data: settled });
   // A day past Sunday names its week; otherwise this week, or next week from the goal's own
   // Sunday evening, when Close the week carries it (WI-157).
   const to = day ? weekOf(day) : carryTo(week, now, user.timezone);
@@ -707,7 +756,7 @@ async function settleGoalIn(
           },
         });
   if (same) {
-    await tx.weekGoal.update({ where: { id }, data: { settledAt: now } });
+    await tx.weekGoal.update({ where: { id }, data: settled });
     return same;
   }
   const room = await checkRoom(tx, user.id, to);
@@ -738,7 +787,7 @@ async function settleGoalIn(
       carriedFromId: g.id,
     },
   });
-  await tx.weekGoal.update({ where: { id }, data: { settledAt: now } });
+  await tx.weekGoal.update({ where: { id }, data: settled });
   return made;
 }
 

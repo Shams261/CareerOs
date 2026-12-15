@@ -22,6 +22,7 @@ import {
   EarlierWeeks,
   FunnelSection,
   ProgressSection,
+  TicketBook,
 } from '@/features/progress/sections';
 
 import { SprintSoFarSection, SprintsSection } from '@/features/sprint/sections';
@@ -131,6 +132,10 @@ export default async function Progress({
           here; Look back is in this card). */}
       <ProgressSection name="This sprint so far">
         <SprintSoFarSection user={user} now={now} />
+      </ProgressSection>
+      {/* WI-179: the Big 3 tickets of the last eight weeks. */}
+      <ProgressSection name="Ticket book">
+        <TicketBook user={user} now={now} />
       </ProgressSection>
       <ProgressSection name="Earlier weeks">
         <EarlierWeeks user={user} now={now} />

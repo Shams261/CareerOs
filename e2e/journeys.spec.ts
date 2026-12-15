@@ -882,7 +882,9 @@ test('a reminder in the owner’s words waits on Home and in Settings, and a rou
       timeout: 20_000,
     });
   };
-  await say('remind me in 30 minutes to stretch my back');
+  // Two minutes, so the reminder is today's even when the journey runs just before midnight
+  // (Home lists today's; 30 minutes failed from 23:30).
+  await say('remind me in 2 minutes to stretch my back');
   const receipts = drawer.getByRole('list', { name: 'Changes Rumi made' });
   await expect(receipts).toContainText('Reminder set');
   await expect(receipts).toContainText('stretch my back');
@@ -2643,4 +2645,40 @@ test('Start fresh keeps the sprint, clears the activity and counts the next spri
   // Jobs and the week's goals are empty again.
   await page.goto('/jobs');
   await expect(page.getByText(/Your move/)).toHaveCount(0);
+});
+
+test('a goal made one of the Big 3 gives its ticket when done (WI-179)', async ({
+  page,
+}) => {
+  await page.goto('/calendar');
+  const goal = `Big three ${Date.now()}`;
+  await page.getByLabel(/^A goal for/).fill(goal);
+  await page.getByRole('button', { name: 'Add to the week’s goals' }).click();
+  // The goal's own row on the list (the strip above holds a ticket of it too).
+  const row = page.locator('li[data-menu-room]', { hasText: goal });
+  await expect(row).toBeVisible();
+  // ⋯ → Make it a Big 3: the strip above the list holds it, the row wears a star.
+  await page.getByRole('button', { name: `More for ${goal}` }).click();
+  await page.getByRole('button', { name: 'Make it a Big 3' }).click();
+  const strip = page.getByRole('region', { name: 'This week’s Big 3' });
+  await expect(strip).toContainText(goal);
+  await expect(
+    row.getByRole('img', { name: 'One of this week’s Big 3' }),
+  ).toBeVisible();
+  await accessible(page);
+  // Done gives the ticket, with the facts and a way to close it.
+  await row.getByRole('button', { name: /^Done/ }).first().click();
+  const ticket = page.getByRole('region', { name: 'Big 3 ticket' });
+  await expect(ticket).toContainText(goal);
+  await expect(ticket).toContainText(/Big 3: \d of \d done/);
+  await ticket.getByRole('button', { name: 'Close the ticket' }).click();
+  await expect(ticket).toHaveCount(0);
+  // Home says the Big 3 in one quiet line; Progress keeps the ticket in its book.
+  await page.goto('/today');
+  await expect(page.getByRole('link', { name: 'Big 3' })).toBeVisible();
+  await page.goto('/progress');
+  await expect(page.getByRole('region', { name: 'Ticket book' })).toContainText(
+    goal,
+  );
+  await fitsPhone(page, '/calendar');
 });

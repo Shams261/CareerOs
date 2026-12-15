@@ -74,6 +74,8 @@ export type WeekGoalView = {
   source: string;
   category: string | null;
   listed: boolean;
+  /** Its place among the week's Big 3 (WI-179): 1 to 3, or null. */
+  big: number | null;
   /** The day it is for while it has no time. */
   day: string | null;
   durationMinutes: number | null;
@@ -190,6 +192,7 @@ export async function weekGoals(
             : 'Your own',
       category: g.category,
       listed: g.listed,
+      big: g.bigRank,
       day: g.day ? key(g.day) : null,
       durationMinutes: g.durationMinutes,
       progress,
@@ -387,4 +390,43 @@ export async function goalsDoneByWeek(user: ScheduleUser, since: string) {
     if (week) byWeek[week] = (byWeek[week] ?? 0) + 1;
   }
   return byWeek;
+}
+
+/**
+ * The ticket book (WI-179): every week's Big 3 from `since` on, newest week first, each goal
+ * with whether it was done and when. Read from the records; nothing is stored for a ticket.
+ */
+export async function ticketBook(user: ScheduleUser, since: string) {
+  const rows = await db().weekGoal.findMany({
+    where: {
+      userId: user.id,
+      bigRank: { not: null },
+      weekStart: { gte: date(weekOf(since)) },
+    },
+    orderBy: [{ weekStart: 'desc' }, { bigRank: 'asc' }],
+    select: {
+      id: true,
+      title: true,
+      weekStart: true,
+      completedAt: true,
+      dsaProblem: { select: { title: true } },
+      roadmapItem: { select: { title: true } },
+    },
+  });
+  const weeks = new Map<
+    string,
+    { id: string; title: string; completedAt: Date | null }[]
+  >();
+  for (const r of rows) {
+    const w = key(r.weekStart!);
+    weeks.set(w, [
+      ...(weeks.get(w) ?? []),
+      {
+        id: r.id,
+        title: r.dsaProblem?.title ?? r.roadmapItem?.title ?? r.title,
+        completedAt: r.completedAt,
+      },
+    ]);
+  }
+  return [...weeks].map(([week, goals]) => ({ week, goals }));
 }

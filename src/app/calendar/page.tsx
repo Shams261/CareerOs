@@ -1,3 +1,5 @@
+import { BigThreeStrip } from '@/features/week/big-three';
+import { BigTicket } from '@/features/week/big-ticket';
 import Link from 'next/link';
 import { clockOf } from '@/lib/time-input';
 import { BAR_TITLE, PAGE_TITLE } from '@/components/bar-title';
@@ -55,6 +57,9 @@ import {
   unsettled,
   routineWeek,
   weekFact,
+  bigThree,
+  BIG_THREE,
+  ticketFor,
 } from '@/features/week/domain';
 import { areasOf } from '@/features/areas/domain';
 import { LastWeek, LastWeekLink } from '@/features/week/carry';
@@ -154,6 +159,7 @@ export default async function Calendar({
       })),
   );
   const fact = weekFact([...weekRows, ...routineGoals], days[0], today);
+  const ticket = thisWeekShown ? ticketFor(weekRows, now, user.timezone) : null;
   // A time is on its plan's day, the rule Home and the week's goals read (WI-167, T2-9): after
   // a timezone change a goal near midnight is under one day on both pages, never two.
   const planDay = new Map(
@@ -357,6 +363,20 @@ export default async function Calendar({
             </p>
           )}
         </div>
+        {/* The week's Big 3, three tickets above the list (WI-179). */}
+        {/* A Big 3 finished a moment ago gives its ticket here, where Done was pressed. */}
+        {ticket && (
+          <div className="px-5 phone:px-4">
+            <BigTicket ticket={ticket} />
+          </div>
+        )}
+        <div id="big-three">
+          <BigThreeStrip
+            goals={weekRows}
+            zone={user.timezone}
+            over={weekOver}
+          />
+        </div>
         {!weekOver && (
           <div className="px-5 pt-3 pb-2 phone:px-4">
             <GoalAddBar
@@ -390,6 +410,7 @@ export default async function Calendar({
           openDays={openDays}
           over={weekOver}
           ahead={days[0] > today}
+          bigRoom={bigThree(weekRows).length < BIG_THREE}
           renderBlock={(b) => blockRow(b)}
           renderDay={(d) =>
             stepsOn.has(d) ? (

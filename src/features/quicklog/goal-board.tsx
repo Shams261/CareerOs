@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { Check } from 'lucide-react';
+import { Check, Star } from 'lucide-react';
 import { ActionForm } from '@/components/action-form';
 import { MoreMenu } from '@/components/more-menu';
 import { TimeField } from '@/components/time-field';
@@ -46,6 +46,7 @@ export function GoalBoard<B>({
   openDays,
   over,
   ahead = false,
+  bigRoom = false,
   renderBlock,
   renderDay,
 }: {
@@ -58,6 +59,8 @@ export function GoalBoard<B>({
   over: boolean;
   /** The week has not begun: units are logged on the day they are done, so none yet. */
   ahead?: boolean;
+  /** Fewer than three of the week's Big 3 are chosen (WI-179): a goal can be starred. */
+  bigRoom?: boolean;
   renderBlock: (block: B) => ReactNode;
   /** What else a day shows under its goals (WI-161: the day's job steps), or null. */
   renderDay?: (day: string) => ReactNode;
@@ -118,6 +121,7 @@ export function GoalBoard<B>({
                   openDays={openDays}
                   over={over}
                   ahead={ahead}
+                  bigRoom={bigRoom}
                 />
               ),
             )}
@@ -145,6 +149,7 @@ function GoalRow<B>({
   openDays,
   over,
   ahead,
+  bigRoom,
 }: {
   goal: WeekGoalView;
   at: Date | null;
@@ -156,6 +161,7 @@ function GoalRow<B>({
   openDays: { day: string; label: string }[];
   over: boolean;
   ahead: boolean;
+  bigRoom: boolean;
 }) {
   const facts = [
     at ? clockTime(at, zone) : null,
@@ -203,6 +209,15 @@ function GoalRow<B>({
             g.done && 'font-medium text-meta line-through decoration-2',
           )}
         >
+          {g.big != null && (
+            <span role="img" aria-label="One of this week’s Big 3">
+              <Star
+                size={15}
+                aria-hidden="true"
+                className="mr-1.5 inline align-[-0.12em] fill-[var(--gold)] text-warning"
+              />
+            </span>
+          )}
           {g.href ? (
             <Link {...linkProps()} href={g.href} prefetch={false}>
               {g.title}
@@ -352,6 +367,19 @@ function GoalRow<B>({
                   </button>
                 </ActionForm>
               )}
+            {/* The week's Big 3 (WI-179): a star on, while fewer than three are chosen, or off. */}
+            {(g.big != null || bigRoom) && (
+              <ActionForm action={weekGoalAction} broadcast="week">
+                <input type="hidden" name="id" value={g.id} />
+                <button
+                  className={MENU_ITEM}
+                  name="op"
+                  value={g.big != null ? 'unbig' : 'big'}
+                >
+                  {g.big != null ? 'Take off the Big 3' : 'Make it a Big 3'}
+                </button>
+              </ActionForm>
+            )}
             {/* Always offered (2026-12-05): a goal with work logged answers why it stays. */}
             <ActionForm action={weekGoalAction} broadcast="week">
               <input type="hidden" name="id" value={g.id} />

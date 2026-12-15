@@ -345,3 +345,69 @@ export function weekSuggestions(input: {
     .filter((x) => !input.taken.has(x.target))
     .slice(0, SUGGESTIONS);
 }
+
+/**
+ * The week's Big 3 (WI-179, the owner's ask of 2026-12-14: "top 3 goals of the week, and
+ * something that acknowledges finishing one"). Up to three of a week's goals carry a star and a
+ * place (`bigRank`); finishing one gives a ticket, finishing all three the week's ticket. The
+ * tickets are read from the records (`completedAt`), never stored. Pure.
+ */
+export const BIG_THREE = 3;
+
+/** The week's Big 3 in their order, each with whether it is done. */
+export function bigThree<T extends { big: number | null; done: boolean }>(
+  goals: T[],
+): T[] {
+  return goals
+    .filter((g) => g.big != null)
+    .sort((a, b) => (a.big ?? 0) - (b.big ?? 0));
+}
+
+/** The first free place among the Big 3, or null when all three are taken. */
+export function freeBigPlace(taken: (number | null)[]): number | null {
+  for (let p = 1; p <= BIG_THREE; p++) if (!taken.includes(p)) return p;
+  return null;
+}
+
+/** How long a just-finished Big 3 shows its ticket on Home and Goal. */
+const TICKET_MS = 3 * 60_000;
+
+/**
+ * The ticket for a Big 3 finished a moment ago, or the week's ticket when it was the last of
+ * three; null when nothing was just finished. Its words are facts only: the goal, the day, how
+ * many of the Big 3 are done.
+ */
+export function ticketFor(
+  goals: {
+    id: string;
+    title: string;
+    big: number | null;
+    done: boolean;
+    completedAt: Date | null;
+  }[],
+  now: Date,
+  zone: string,
+) {
+  const big = bigThree(goals);
+  const fresh = big
+    .filter(
+      (g) =>
+        g.done &&
+        g.completedAt &&
+        +now - +g.completedAt >= 0 &&
+        +now - +g.completedAt < TICKET_MS,
+    )
+    .sort((a, b) => +b.completedAt! - +a.completedAt!)[0];
+  if (!fresh) return null;
+  const done = big.filter((g) => g.done).length;
+  const day = weekdayDate(dayKey(fresh.completedAt!, zone));
+  return {
+    goalId: fresh.id,
+    title: fresh.title,
+    day,
+    done,
+    of: big.length,
+    week: big.length === BIG_THREE && done === BIG_THREE,
+  };
+}
+export type Ticket = NonNullable<ReturnType<typeof ticketFor>>;

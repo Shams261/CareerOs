@@ -85,6 +85,7 @@ import {
   FunnelSection,
   ProgressSection,
   SECTION_FAILED,
+  TicketBook,
 } from '../src/features/progress/sections';
 import { QuietBoundary } from '../src/components/quiet-boundary';
 
@@ -130,6 +131,8 @@ describe('Progress is made of parts that fail alone (WI-156)', () => {
     ).toEqual([
       // WI-171: the stretch since the last Start fresh as live bubbles, in the season's place.
       ['This sprint so far', SprintSoFarSection],
+      // WI-179: the Big 3 tickets of the last eight weeks, a part that fails alone too.
+      ['Ticket book', TicketBook],
       ['Earlier weeks', EarlierWeeks],
       // WI-169: the sprints kept at Start fresh.
       ['Sprints', SprintsSection],

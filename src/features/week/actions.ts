@@ -12,6 +12,7 @@ import {
   setWeekGoalDone,
   settleGoal,
   settleWeek,
+  setBigThree,
 } from './service';
 import { closeWeekWindow } from './close';
 
@@ -43,8 +44,15 @@ export async function weekGoalAction(_s: ActionState, form: FormData) {
   return perform(async () => {
     const user = await owner();
     const op = z
-      .enum(['done', 'undo', 'remove', 'day', 'anyday'])
+      .enum(['done', 'undo', 'remove', 'day', 'anyday', 'big', 'unbig'])
       .parse(form.get('op'));
+    // The week's Big 3 (WI-179): a star on, or off.
+    if (op === 'big' || op === 'unbig') {
+      await setBigThree(user, id(form), op === 'big');
+      return op === 'big'
+        ? 'Made one of this week’s Big 3.'
+        : 'Taken off the Big 3.';
+    }
     if (op === 'remove') {
       const g = await removeWeekGoal(user, id(form));
       // WI-167 (T1-9): Goal's Remove has the Undo Home's has.
