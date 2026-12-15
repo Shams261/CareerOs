@@ -838,6 +838,12 @@ Persona, banned words, the never-read fields, the write classes and the model ar
 - **Every goal is one of the week's.** A goal added for a day is one of its week's goals; there is no "for one day only" and no box to tick. `WeekGoal.listed` stays a column (older rows keep their value) and is written true; no count reads it.
 - **A routine is one goal of its week.** Its days are the planned rows made from it that are no goal's occurrence and were not cancelled; it is done when all of its days that week are done ("DSA practice · 3 of 5 days"). The week's count everywhere (Home, Goal, Progress, Rumi, the reminders) adds the routines to the goals (`routineGoals` in `week/page-data.ts`, `routineWeek` in `week/domain.ts`). Close the week asks Carry or Drop about goals only; a routine comes back by itself.
 
+**Amendment (WI-180, the owner's decisions of 2026-12-15).**
+
+- **A routine is a week goal.** A routine with planned rows in a week has one `WeekGoal` (`routineKey`, one a routine a week), and its rows are linked by `weekGoalId` (`ensureRoutineGoals`, idempotent, under the lock, run where the week is read). It is done once every one of its rows that week is completed. It is never carried; Close the week does not ask about it. A routine's goal is done a day at a time, from its rows, not by the goal's own Done.
+- **Done opens at its time.** Done is offered and accepted on the goal's own day, once its time is over or a session ran for it; a day gone by takes Done; a later day's does not (`doneRefused`, `executeIn`, `finishGoalIn`). A counted goal's "+1 done" is held only on a later day.
+- **One move a week.** Moving a goal to a later day is recorded once (`movedFrom`), and another move from a different day is refused in words. Pulling a goal earlier never counts.
+
 ## ADR-037 — Any person: four reminders, Practice and Jobs as areas, a first screen
 
 **Status:** Accepted (2026-12-06, the owner's four choices of that day; WI-153). Amends ADR-035 (Rumi's reminders as one switch) and ADR-036 (thirteen reminder kinds left as they were; the first run of an empty workspace).

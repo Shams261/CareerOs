@@ -43,6 +43,8 @@ export function untimedGoals(
   isToday: boolean,
 ) {
   return week.filter((g) => {
+    // A routine's goal is its days' rows (WI-180), never a goal "for any time" of its own.
+    if (g.routine) return false;
     const onDay = g.occurrences.filter((o) => o.day === day);
     if (g.done)
       return (

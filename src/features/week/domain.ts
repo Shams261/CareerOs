@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Prisma } from '@/generated/prisma/client';
 import { plural } from '@/lib/copy';
+import { formatInTimeZone } from 'date-fns-tz';
 import { dayKey, weekdayDate } from '@/lib/time';
 import { shiftDay, weekDays, weekOf } from '@/lib/day';
 
@@ -261,14 +262,19 @@ export function weekLine(f: WeekFact) {
     : count;
 }
 
-/** What Carry and Drop are asked about: a past week's goals nobody finished or settled. */
-export const unsettled = <T extends { done: boolean; settledAt: Date | null }>(
+/**
+ * What Carry and Drop are asked about: a past week's goals nobody finished or settled. A routine's
+ * goal is never carried (WI-180): next week has its own.
+ */
+export const unsettled = <
+  T extends { done: boolean; settledAt: Date | null; routine?: boolean },
+>(
   goals: T[],
-) => goals.filter((g) => !g.done && !g.settledAt);
+) => goals.filter((g) => !g.done && !g.settledAt && !g.routine);
 
 /** "Last week: 3 of 5 done. 2 left." */
 export function lastWeekLine(
-  goals: { done: boolean; settledAt: Date | null }[],
+  goals: { done: boolean; settledAt: Date | null; routine?: boolean }[],
 ) {
   const left = unsettled(goals).length;
   if (!left) return null;
@@ -411,3 +417,40 @@ export function ticketFor(
   };
 }
 export type Ticket = NonNullable<ReturnType<typeof ticketFor>>;
+
+/**
+ * When Done opens (WI-180, the owner's rule of 2026-12-15): a goal is done on its own day, never
+ * before; one with a time once its time is over, or earlier once a session ran for it (the work
+ * was done). A day already past takes Done, so a late day can still be closed. Null: Done is
+ * open; otherwise the words that say why not, which the server answers with too.
+ */
+export function doneRefused(
+  goal: {
+    /** The day it is for (its occurrence's, or the goal's own), or null for any day. */
+    day: string | null;
+    /** Its occurrence's end, when it has a time. */
+    end: Date | null;
+    /** A session ran for it. */
+    worked: boolean;
+  },
+  now: Date,
+  zone: string,
+): string | null {
+  const today = dayKey(now, zone);
+  if (goal.day && goal.day > today)
+    return `It is for ${weekdayDate(goal.day)}: Done opens on that day.`;
+  if (goal.day && goal.day < today) return null;
+  if (goal.end && +now < +goal.end && !goal.worked)
+    return `Done opens at ${formatInTimeZone(goal.end, zone, 'h:mm a')}, or once you start it.`;
+  return null;
+}
+
+/**
+ * A move that counts (WI-180, the owner's rule of 2026-12-15: "we tend to put things off"): to a
+ * later day than the one it was for. A goal moves so once a week; pulling it earlier, or giving
+ * a goal for any day its day, is planning and never counts.
+ */
+export const movesLater = (from: string | null, to: string) =>
+  from != null && to > from;
+export const MOVED_ONCE =
+  'This goal was moved once already this week. Do it, or drop it when the week closes.';

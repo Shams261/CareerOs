@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Star } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { dayKey, weekdayDate } from '@/lib/time';
+import { shiftDay } from '@/lib/day';
 import { linkProps } from '@/components/ui/button-class';
 import { BIG_THREE, bigThree } from './domain';
 
@@ -75,7 +76,8 @@ export function BigThreeStrip({
                 <span
                   className={cn(
                     'block text-row font-semibold [overflow-wrap:anywhere]',
-                    g.done && 'text-meta line-through decoration-2',
+                    g.done &&
+                      'text-ink-2 line-through decoration-success decoration-[1.5px]',
                   )}
                 >
                   {g.title}
@@ -114,7 +116,9 @@ export function BigThreeLine({ goals }: { goals: BigGoal[] }) {
           <span
             className={cn(
               'max-w-[14rem] truncate',
-              g.done ? 'text-meta line-through decoration-2' : 'text-ink-2',
+              g.done
+                ? 'text-ink-2 line-through decoration-success decoration-[1.5px]'
+                : 'text-ink-2',
             )}
           >
             {g.title}
@@ -123,5 +127,50 @@ export function BigThreeLine({ goals }: { goals: BigGoal[] }) {
         </span>
       ))}
     </p>
+  );
+}
+
+/**
+ * Last week's Big 3, said at the start of this one (WI-180, the owner's ask of 2026-12-15: "when
+ * I open the new week, I should see last week's achievement"): Monday to Wednesday on Goal, the
+ * stars of last week's Big 3, gold for each one done. Facts only.
+ */
+export function LastWeekBigThree({
+  goals,
+  today,
+  weekStart,
+}: {
+  goals: BigGoal[];
+  today: string;
+  weekStart: string;
+}) {
+  const big = bigThree(goals);
+  if (!big.length || today > shiftDay(weekStart, 2)) return null;
+  const done = big.filter((g) => g.done).length;
+  const all = big.length === BIG_THREE && done === BIG_THREE;
+  return (
+    <section
+      aria-label="Last week’s Big 3"
+      className={cn(
+        'mx-5 mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border-2 px-3 py-2 phone:mx-4',
+        all
+          ? 'border-[var(--gold)] bg-[var(--gold-soft)]'
+          : 'border-border bg-surface-2',
+      )}
+    >
+      <span className="inline-flex gap-0.5" aria-hidden="true">
+        {big.map((g) => (
+          <Star key={g.id} size={16} className={g.done ? STAR : 'text-meta'} />
+        ))}
+      </span>
+      <span className="text-row font-semibold">
+        {all
+          ? 'Last week: all three Big 3 done.'
+          : `Last week: ${done} of ${big.length} Big 3 done.`}
+      </span>
+      <span className="text-row-2 text-meta">
+        {big.map((g) => g.title).join(' · ')}
+      </span>
+    </section>
   );
 }

@@ -1,6 +1,7 @@
 import { BIG_TIMER } from '@/features/execution/timer-class';
 import { cn } from '@/lib/utils';
-import { clockTime } from '@/lib/time';
+import { clockTime, dayKey } from '@/lib/time';
+import { doneRefused } from '@/features/week/domain';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { ActionForm } from '@/components/action-form';
@@ -204,6 +205,18 @@ export function Launcher({
           launcher
           primaryOnly
           resume={paused}
+          // Done once its time is over or work was recorded on it (WI-180).
+          doneLocked={
+            !!doneRefused(
+              {
+                day: dayKey(block.plannedStart, zone),
+                end: block.plannedEnd,
+                worked: withSessions.sessions.length > 0,
+              },
+              now,
+              zone,
+            )
+          }
         />
         {/* Start and Move (WI-152): Move opens the goal's day, start and length. An
             interview is moved from its application, where the round is. */}

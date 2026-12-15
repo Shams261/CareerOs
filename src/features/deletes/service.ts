@@ -2,6 +2,7 @@ import 'server-only';
 import { UserError } from '@/lib/action-error';
 import type { Prisma } from '@/generated/prisma/client';
 import { clearBlockReminders } from '@/features/schedule/service';
+import { finishRoutineIfDoneIn } from '@/features/week/service';
 import { locked, type ScheduleUser } from '@/server/lock';
 import { DELETED, RUNNING_ON_INTERVIEW } from './domain';
 
@@ -113,6 +114,8 @@ export async function deleteBlockIn(
         },
       }),
     ]);
+    // A routine's goal whose other days are all done is done now (WI-180 review).
+    if (others) await finishRoutineIfDoneIn(tx, user.id, block.weekGoalId);
     if (!entries && !others)
       await tx.weekGoal.deleteMany({
         where: {

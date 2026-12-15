@@ -5,11 +5,20 @@
  * "Any day"; a finished goal is under "Done". A planned row that is no goal's occurrence (a
  * routine, an interview) is listed under its day too. Pure.
  */
-type Occurrence = { blockId: string; day: string; start: Date; status: string };
+type Occurrence = {
+  blockId: string;
+  day: string;
+  start: Date;
+  end?: Date;
+  status: string;
+  worked?: boolean;
+};
 export type BoardGoal = {
   id: string;
   done: boolean;
   day: string | null;
+  /** A routine's goal (WI-180): one row on each of its days, each with that day's Done. */
+  routine?: boolean;
   occurrences: Occurrence[];
 };
 export type BoardBlock = { id: string; day: string; start: Date };
@@ -23,6 +32,8 @@ type BoardRow<G, B> =
       blockId: string | null;
       /** The earlier day it was for, when that day passed with the goal still open. */
       was: string | null;
+      /** A routine's day (WI-180): that day's row, its own status and end. */
+      day?: { status: string; end: Date | null; worked: boolean };
     }
   | { type: 'block'; block: B; at: Date };
 export type BoardGroup<G, B> = {
@@ -54,6 +65,24 @@ export function weekBoard<G extends BoardGoal, B extends BoardBlock>(input: {
     for (const o of goal.occurrences) taken.add(o.blockId);
     if (goal.done) {
       done.push({ type: 'goal', goal, at: null, blockId: null, was: null });
+      continue;
+    }
+    // A routine's goal is on each of its days still to come, today's even once done.
+    if (goal.routine) {
+      for (const o of goal.occurrences)
+        if (o.day >= today && days.includes(o.day) && o.status !== 'CANCELLED')
+          push(o.day, {
+            type: 'goal',
+            goal,
+            at: o.start,
+            blockId: o.blockId,
+            was: null,
+            day: {
+              status: o.status,
+              end: o.end ?? null,
+              worked: !!o.worked,
+            },
+          });
       continue;
     }
     const next = goal.occurrences

@@ -366,6 +366,7 @@ export function ExecutionControls({
   canDelete = false,
   resume = false,
   keepDone = false,
+  doneLocked = false,
   extra = null,
 }: {
   block: TimeBlock;
@@ -388,6 +389,11 @@ export function ExecutionControls({
   keepDone?: boolean;
   /** More entries for the row's menu (Add time, Details), before its own. */
   extra?: ReactNode;
+  /**
+   * Done is not open yet (WI-180): its time is still to come and no work was recorded on it, or
+   * it is a later day's. The server refuses it too; here it is simply not offered.
+   */
+  doneLocked?: boolean;
 }) {
   const deleteButton = canDelete ? (
     <Button
@@ -465,7 +471,7 @@ export function ExecutionControls({
                     <span className="sr-only">: {block.title}</span>
                   </button>
                   {/* Start, Done, Move in that order on every goal (2026-12-05). */}
-                  {launcher && (
+                  {launcher && !doneLocked && (
                     <button
                       {...buttonProps({ variant: 'secondary' })}
                       name="action"
@@ -490,14 +496,16 @@ export function ExecutionControls({
                     <span className="sr-only">: {block.title}</span>
                   </button>
                 )}
-                <Button
-                  variant="secondary"
-                  size={more ? 'small' : undefined}
-                  name="action"
-                  value="complete"
-                >
-                  Done<span className="sr-only">: {block.title}</span>
-                </Button>
+                {!doneLocked && (
+                  <Button
+                    variant="secondary"
+                    size={more ? 'small' : undefined}
+                    name="action"
+                    value="complete"
+                  >
+                    Done<span className="sr-only">: {block.title}</span>
+                  </Button>
+                )}
                 {!running && (
                   <>
                     <SkipStep title={block.title} small={more} />

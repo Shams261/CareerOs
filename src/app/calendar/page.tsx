@@ -1,4 +1,6 @@
-import { BigThreeStrip } from '@/features/week/big-three';
+import { generateThroughSunday } from '@/features/schedule/service';
+import { ensureRoutineGoals } from '@/features/week/service';
+import { BigThreeStrip, LastWeekBigThree } from '@/features/week/big-three';
 import { BigTicket } from '@/features/week/big-ticket';
 import Link from 'next/link';
 import { clockOf } from '@/lib/time-input';
@@ -103,9 +105,14 @@ export default async function Calendar({
   // The week's job steps (WI-161, decision 4), from today to its Sunday.
   const stepRows =
     jobs && days[6] >= today ? jobSteps(user, days[6]) : Promise.resolve([]);
+  // The week's days are planned, then each routine is linked as one goal of its week (WI-180),
+  // before the week's goals are read.
+  const planned = generateThroughSunday(user, today)
+    .catch(() => undefined)
+    .then(() => ensureRoutineGoals(user, days[0], now).catch(() => 0));
   const [page, weekRows, lastRows, targetSet, streak] = await Promise.all([
     planPage(user, today, days),
-    weekGoals(user, days[0], now),
+    planned.then(() => weekGoals(user, days[0], now)),
     thisWeekShown
       ? weekGoals(user, shiftDay(thisWeek[0], -7), now)
       : Promise.resolve([]),
@@ -369,6 +376,14 @@ export default async function Calendar({
           <div className="px-5 phone:px-4">
             <BigTicket ticket={ticket} />
           </div>
+        )}
+        {/* Last week's Big 3, said at the start of this one (WI-180). */}
+        {thisWeekShown && (
+          <LastWeekBigThree
+            goals={lastRows}
+            today={today}
+            weekStart={days[0]}
+          />
         )}
         <div id="big-three">
           <BigThreeStrip

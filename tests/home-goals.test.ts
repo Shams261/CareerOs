@@ -21,6 +21,8 @@ const goal = (over: Partial<WeekGoalView> = {}): WeekGoalView => ({
   title: 'Finish five maths questions',
   kind: 'own',
   big: null,
+  routine: false,
+  movedFrom: null,
   target: null,
   href: null,
   source: 'Your own',

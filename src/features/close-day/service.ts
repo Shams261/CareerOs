@@ -168,6 +168,8 @@ export async function closeDay(
           },
           false,
           b.updatedAt.toISOString(),
+          // Closing a day sends what is left to tomorrow; it is not the goal's one move.
+          { countMove: false },
         );
         taken.push({ start, end });
       } else {

@@ -59,6 +59,8 @@ type GoalOccurrence = {
   start: Date;
   end: Date;
   status: string;
+  /** A session was recorded on it (WI-180). */
+  worked?: boolean;
 };
 
 /** A goal of a week as the pages read it. */
@@ -76,6 +78,10 @@ export type WeekGoalView = {
   listed: boolean;
   /** Its place among the week's Big 3 (WI-179): 1 to 3, or null. */
   big: number | null;
+  /** It stands for a routine in its week (WI-180): its days are the routine's rows. */
+  routine: boolean;
+  /** The day it was moved off to a later day (WI-180); it moves so once a week. */
+  movedFrom: string | null;
   /** The day it is for while it has no time. */
   day: string | null;
   durationMinutes: number | null;
@@ -157,6 +163,7 @@ export async function weekGoals(
       dsaProblemId: true,
       roadmapItemId: true,
       dailyPlan: { select: { date: true } },
+      _count: { select: { sessions: true } },
     },
   });
   return rows.map((g) => {
@@ -193,6 +200,8 @@ export async function weekGoals(
       category: g.category,
       listed: g.listed,
       big: g.bigRank,
+      routine: g.routineKey != null,
+      movedFrom: g.movedFrom ? key(g.movedFrom) : null,
       day: g.day ? key(g.day) : null,
       durationMinutes: g.durationMinutes,
       progress,
@@ -227,6 +236,8 @@ export async function weekGoals(
           start: b.plannedStart,
           end: b.plannedEnd,
           status: b.status,
+          // Work was recorded on it (WI-180): Done opens before its end.
+          worked: b._count.sessions > 0,
         })),
     };
   });

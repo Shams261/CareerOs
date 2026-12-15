@@ -11,6 +11,7 @@ import {
   addDayGoal,
   finishGoal,
   moveGoal,
+  moveRoutineDay,
   scheduleGoal,
   startGoal,
 } from './goals';
@@ -150,6 +151,17 @@ export async function moveGoalAction(_state: ActionState, form: FormData) {
     return moved.carried
       ? `Carried to next week, on ${weekdayDate(moved.day)}.`
       : `Moved to ${weekdayDate(moved.day)}.`;
+  });
+}
+
+/** One day of a routine's goal to a later day of its week (WI-180). */
+export async function moveRoutineDayAction(
+  _state: ActionState,
+  form: FormData,
+) {
+  return perform(async () => {
+    const moved = await moveRoutineDay(await owner(), Object.fromEntries(form));
+    return `Moved to ${weekdayDate(moved.day)}.`;
   });
 }
 

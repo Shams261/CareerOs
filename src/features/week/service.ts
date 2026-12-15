@@ -4,10 +4,13 @@ import type { Prisma } from '@/generated/prisma/client';
 import { locked, type ScheduleUser } from '@/server/lock';
 import { UserError } from '@/lib/action-error';
 import { dayKey } from '@/lib/time';
-import { weekOf } from '@/lib/day';
+import { shiftDay, weekOf } from '@/lib/day';
+import { db } from '@/server/db';
 import {
   attemptFulfils,
   freeBigPlace,
+  movesLater,
+  MOVED_ONCE,
   goalChangeRefused,
   goalKind,
   goalWeek,
@@ -626,8 +629,26 @@ export async function pinGoalDayIn(
 ) {
   const g = await owned(tx, user.id, goalId);
   if (g.completedAt) throw new UserError('This goal is already done.');
-  if (!day)
+  // Off its day to "any day" puts it off too, so it is the week's one move (WI-180 review).
+  if (!day) {
+    if (g.day)
+      await countMoveIn(
+        tx,
+        user.id,
+        g.id,
+        g.day.toISOString().slice(0, 10),
+        '9999-12-31',
+      );
     return tx.weekGoal.update({ where: { id: g.id }, data: { day: null } });
+  }
+  // To a later day counts as its one move of the week (WI-180).
+  await countMoveIn(
+    tx,
+    user.id,
+    g.id,
+    g.day ? g.day.toISOString().slice(0, 10) : null,
+    day,
+  );
   z.iso.date().parse(day);
   const week = mustWeek(g);
   if (day < week) throw new UserError('That day is before the goal’s week.');
@@ -638,6 +659,140 @@ export async function pinGoalDayIn(
     });
   // Past Sunday: the rest of the goal continues in that day's week.
   return settleGoalIn(tx, user, g.id, 'carry', now, day);
+}
+
+/**
+ * A goal moves to a later day once a week (WI-180, the owner's rule of 2026-12-15: "we tend to
+ * put things off"). The first such move records the day it left (`movedFrom`); another from a
+ * different day is refused in words. The same move touching several of its times at once (one
+ * press) counts once. Pulling a goal earlier, or giving a goal for any day its day, never
+ * counts. Under the caller's owner lock.
+ */
+export async function countMoveIn(
+  tx: Tx,
+  userId: string,
+  weekGoalId: string,
+  from: string | null,
+  to: string,
+) {
+  if (!movesLater(from, to)) return;
+  const g = await tx.weekGoal.findFirst({
+    where: { id: weekGoalId, userId },
+    select: { id: true, movedFrom: true },
+  });
+  if (!g) return;
+  const was = g.movedFrom?.toISOString().slice(0, 10) ?? null;
+  if (was && was !== from) throw new UserError(MOVED_ONCE);
+  if (!was)
+    await tx.weekGoal.update({
+      where: { id: g.id },
+      data: { movedFrom: date(from!) },
+    });
+}
+
+/**
+ * A routine's goal is done once none of its days is left to do (WI-180): every linked row
+ * completed, the removed ones aside, at least one of them done. Recorded at the time of its last
+ * day's Done. Called after linking and after a day is removed; a Done press goes through
+ * `fulfilFromBlockIn`. Under the caller's owner lock.
+ */
+export async function finishRoutineIfDoneIn(
+  tx: Tx,
+  userId: string,
+  weekGoalId: string,
+) {
+  const g = await tx.weekGoal.findFirst({
+    where: { id: weekGoalId, userId, routineKey: { not: null } },
+    select: { id: true, completedAt: true, settledAt: true },
+  });
+  if (!g || g.completedAt || g.settledAt) return 0;
+  const rows = await tx.timeBlock.findMany({
+    where: { weekGoalId, status: { not: 'CANCELLED' } },
+    select: { status: true, completedAt: true },
+  });
+  if (!rows.length || rows.some((r) => r.status !== 'COMPLETED')) return 0;
+  const last = rows
+    .map((r) => r.completedAt)
+    .filter((d): d is Date => !!d)
+    .sort((a, b) => +b - +a)[0];
+  await tx.weekGoal.update({
+    where: { id: g.id },
+    data: { completedAt: last ?? new Date() },
+  });
+  return 1;
+}
+
+/**
+ * A routine is one goal of its week (WI-180, the owner's ask of 2026-12-15: "a routine's goal and
+ * one I add must behave the same"). Each routine with planned rows in the week gets one week
+ * goal (`routineKey`, one a routine a week), and its rows are linked to it by `weekGoalId`, so
+ * Start, Done, Move and the Big 3 work on it as on any goal. Idempotent; usually one count and
+ * nothing else. Called where the week is shown (Home, Goal), after the days are planned.
+ */
+export async function ensureRoutineGoals(
+  user: ScheduleUser,
+  weekStart: string,
+  now = new Date(),
+) {
+  // A week that ended keeps what it recorded (WI-180 review): its routines stay rows, counted
+  // as they were (`routineGoals`), and are never made goals afterwards.
+  if (weekStart < weekOf(dayKey(now, user.timezone))) return 0;
+  const loose = {
+    routineKey: { not: null },
+    weekGoalId: null,
+    status: { not: 'CANCELLED' as const },
+    dailyPlan: {
+      userId: user.id,
+      date: { gte: date(weekStart), lte: date(shiftDay(weekStart, 6)) },
+    },
+  };
+  if (!(await db().timeBlock.count({ where: loose }))) return 0;
+  return locked(user.id, async (tx) => {
+    const rows = await tx.timeBlock.findMany({
+      where: loose,
+      orderBy: { plannedStart: 'asc' },
+      select: {
+        id: true,
+        routineKey: true,
+        title: true,
+        category: true,
+        plannedStart: true,
+        plannedEnd: true,
+      },
+    });
+    let linked = 0;
+    for (const key of new Set(rows.map((r) => r.routineKey!))) {
+      const mine = rows.filter((r) => r.routineKey === key);
+      const first = mine[0];
+      const goal =
+        (await tx.weekGoal.findFirst({
+          where: { ...inWeek(user.id, weekStart), routineKey: key },
+        })) ??
+        (await tx.weekGoal.create({
+          data: {
+            userId: user.id,
+            weekStart: date(weekStart),
+            title: first.title,
+            category: first.category,
+            routineKey: key,
+            durationMinutes: Math.max(
+              1,
+              Math.round((+first.plannedEnd - +first.plannedStart) / 60_000),
+            ),
+            listed: true,
+            ordering: (await checkRoom(tx, user.id, weekStart)).count,
+          },
+        }));
+      const done = await tx.timeBlock.updateMany({
+        where: { id: { in: mine.map((r) => r.id) } },
+        data: { weekGoalId: goal.id },
+      });
+      linked += done.count;
+      // Its days may all be done already (finished before they were linked).
+      await finishRoutineIfDoneIn(tx, user.id, goal.id);
+    }
+    return linked;
+  });
 }
 
 /**
@@ -825,7 +980,8 @@ export async function settleWeek(
       where: {
         AND: [
           inWeek(user.id, weekStart),
-          { completedAt: null, settledAt: null },
+          // A routine's goal is never carried (WI-180): next week has its own.
+          { completedAt: null, settledAt: null, routineKey: null },
         ],
       },
       orderBy: { ordering: 'asc' },
@@ -959,6 +1115,18 @@ export async function fulfilFromBlockIn(
   for (let hops = 0; g?.settledAt && g.carriedTo && hops < 12; hops++)
     g = await read(g.carriedTo.id);
   if (!g || goalKind(g) !== 'own' || g.target || g.completedAt) return 0;
+  // A routine's goal is done once every one of its days that week is (WI-180, the owner's
+  // choice of 2026-12-15).
+  if (
+    g.routineKey &&
+    (await tx.timeBlock.count({
+      where: {
+        weekGoalId: g.id,
+        status: { notIn: ['COMPLETED', 'CANCELLED'] },
+      },
+    }))
+  )
+    return 0;
   const today = dayKey(now, user.timezone);
   const week = weekOfRow(g);
   if (
@@ -985,14 +1153,17 @@ export async function reopenFromBlockIn(
   blockId: string,
   now: Date,
 ) {
-  const other = await tx.timeBlock.count({
-    where: { weekGoalId, status: 'COMPLETED', id: { not: blockId } },
-  });
-  if (other) return 0;
   const g = await tx.weekGoal.findFirst({
     where: { id: weekGoalId, userId: user.id },
     include: WITH_WEEK,
   });
+  // A routine's goal was done because all its days were; any day reset reopens it (WI-180).
+  const other = g?.routineKey
+    ? 0
+    : await tx.timeBlock.count({
+        where: { weekGoalId, status: 'COMPLETED', id: { not: blockId } },
+      });
+  if (other) return 0;
   if (!g || goalKind(g) !== 'own' || g.target || !g.completedAt) return 0;
   mustChange(g, 'undo', user, now);
   await tx.weekGoal.update({

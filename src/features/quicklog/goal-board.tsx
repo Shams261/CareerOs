@@ -9,12 +9,22 @@ import { BlockRows } from '@/features/schedule/block-row';
 import { cn } from '@/lib/utils';
 import { clockTime, dayKey, weekdayDate } from '@/lib/time';
 import { plural, sentenceStart } from '@/lib/copy';
-import { goalChangeRefused, progressWords } from '@/features/week/domain';
+import {
+  doneRefused,
+  goalChangeRefused,
+  progressWords,
+} from '@/features/week/domain';
 import { weekGoalAction } from '@/features/week/actions';
 import type { BoardGroup } from '@/features/week/board';
 import type { WeekGoalView } from '@/features/week/page-data';
 import { FinishGoal, StartGoal } from './goal-controls';
-import { moveGoalAction, scheduleGoalAction, startGoalAction } from './actions';
+import {
+  moveGoalAction,
+  moveRoutineDayAction,
+  scheduleGoalAction,
+  startGoalAction,
+} from './actions';
+import { executionAction } from '@/features/schedule/actions';
 import { buttonProps, linkProps } from '@/components/ui/button-class';
 import {
   LABEL,
@@ -108,9 +118,26 @@ export function GoalBoard<B>({
                 >
                   <BlockRows>{renderBlock(row.block)}</BlockRows>
                 </li>
+              ) : row.day && row.blockId ? (
+                <RoutineDayRow
+                  key={row.blockId}
+                  goal={row.goal}
+                  blockId={row.blockId}
+                  at={row.at}
+                  status={row.day.status}
+                  end={row.day.end}
+                  worked={row.day.worked}
+                  group={group}
+                  today={today}
+                  zone={zone}
+                  openDays={openDays}
+                  over={over}
+                  bigRoom={bigRoom}
+                />
               ) : (
                 <GoalRow
                   key={row.goal.id}
+                  blockId={row.blockId}
                   goal={row.goal}
                   at={row.at}
                   timed={!!row.blockId}
@@ -140,6 +167,7 @@ const DAY_CHIP =
 
 function GoalRow<B>({
   goal: g,
+  blockId,
   at,
   timed,
   was,
@@ -152,6 +180,7 @@ function GoalRow<B>({
   bigRoom,
 }: {
   goal: WeekGoalView;
+  blockId: string | null;
   at: Date | null;
   timed: boolean;
   was: string | null;
@@ -169,6 +198,8 @@ function GoalRow<B>({
     g.source === 'Your own' ? null : g.source,
     was ? `was for ${weekdayDate(was)}` : null,
     g.carried ? 'carried' : null,
+    // Its one move of the week, said where it can be seen (WI-180).
+    g.movedFrom ? `moved from ${weekdayDate(g.movedFrom)}` : null,
     over && !g.done && g.settledAt ? 'not finished' : null,
     // The day it was done (WI-174): a goal of every day ("Read chapter 3") reads as two
     // separate days in Done, not as one listed twice.
@@ -182,9 +213,30 @@ function GoalRow<B>({
     (o) => o.status === 'IN_PROGRESS' && o.day === today,
   );
   // A goal with a time moves with its time, to a later day; one without goes to any open day.
+  // A move to a later day is its one move of the week (WI-180): once it has moved, only an
+  // earlier day is offered, which never counts.
+  const from = group.day ?? today;
   const moveDays = openDays.filter(
-    (d) => d.day !== group.day && (!timed || d.day > today),
+    (d) =>
+      d.day !== group.day &&
+      (!timed || d.day > today) &&
+      (!g.movedFrom || g.movedFrom === from || d.day < from),
   );
+  // Done opens on its own day, once its time is over or work was done on it (WI-180).
+  const occ = blockId ? g.occurrences.find((o) => o.blockId === blockId) : null;
+  const doneLocked = g.progress
+    ? group.day && group.day > today
+      ? 'later'
+      : null
+    : doneRefused(
+        {
+          day: group.day,
+          end: occ?.end ?? null,
+          worked: !!occ?.worked || occ?.status === 'IN_PROGRESS',
+        },
+        new Date(),
+        zone,
+      );
   return (
     // One row shape in the list (WI-168, UX-14): the title wraps, its actions stay at the right,
     // on a phone too, as the job steps' rows do.
@@ -206,7 +258,8 @@ function GoalRow<B>({
             'm-0 [overflow-wrap:anywhere]',
             ROW_TITLE,
             // Done reads as done at a glance: struck through (WI-178, the owner's ask).
-            g.done && 'font-medium text-meta line-through decoration-2',
+            g.done &&
+              'font-medium text-ink-2 line-through decoration-success decoration-[1.5px]',
           )}
         >
           {g.big != null && (
@@ -246,7 +299,14 @@ function GoalRow<B>({
           )}
           {/* A week still to come takes no units yet: "+1 done" would only be refused. */}
           {g.kind === 'own' ? (
-            ahead && g.progress ? null : (
+            ahead && g.progress ? null : doneLocked ? (
+              <DoneLater
+                end={occ?.end ?? null}
+                day={group.day}
+                today={today}
+                zone={zone}
+              />
+            ) : (
               <FinishGoal
                 goalId={g.id}
                 title={g.title}
@@ -417,6 +477,216 @@ function GoalRow<B>({
             </MoreMenu>
           </div>
         )}
+    </li>
+  );
+}
+
+/**
+ * Where Done would be while it is not open (WI-180): today, "Done at 10:00 PM"; a later day says
+ * nothing, its day is the heading above.
+ */
+function DoneLater({
+  end,
+  day,
+  today,
+  zone,
+}: {
+  end: Date | null;
+  day: string | null;
+  today: string;
+  zone: string;
+}) {
+  if (day !== today || !end) return null;
+  return (
+    <span className="text-row-2 whitespace-nowrap text-meta">
+      Done at {clockTime(end, zone)}
+    </span>
+  );
+}
+
+/**
+ * One day of a routine's goal on Goal (WI-180, the owner's ask of 2026-12-15: a routine's day and
+ * a goal they add behave the same). Start today, that day's Done once it opens, and ⋯ with Move
+ * to (its one move of the week), the Big 3 star, and Remove for that day. The goal is done when
+ * every one of its days is.
+ */
+function RoutineDayRow<B>({
+  goal: g,
+  blockId,
+  at,
+  status,
+  end,
+  worked,
+  group,
+  today,
+  zone,
+  openDays,
+  over,
+  bigRoom,
+}: {
+  goal: WeekGoalView;
+  blockId: string;
+  at: Date | null;
+  status: string;
+  end: Date | null;
+  worked: boolean;
+  group: BoardGroup<WeekGoalView, B>;
+  today: string;
+  zone: string;
+  openDays: { day: string; label: string }[];
+  over: boolean;
+  bigRoom: boolean;
+}) {
+  const days = g.occurrences.filter((o) => o.status !== 'CANCELLED');
+  const doneDays = days.filter((o) => o.status === 'COMPLETED').length;
+  const dayDone = status === 'COMPLETED';
+  const open = status === 'PLANNED' || status === 'IN_PROGRESS';
+  const facts = [
+    at ? clockTime(at, zone) : null,
+    `${doneDays} of ${plural(days.length, 'day')} this week`,
+    g.movedFrom ? `moved from ${weekdayDate(g.movedFrom)}` : null,
+  ].filter(Boolean);
+  const locked = doneRefused(
+    { day: group.day, end, worked: worked || status === 'IN_PROGRESS' },
+    new Date(),
+    zone,
+  );
+  const from = group.day ?? today;
+  const moveDays =
+    status === 'PLANNED' && (!g.movedFrom || g.movedFrom === from)
+      ? openDays.filter((d) => d.day > from)
+      : [];
+  return (
+    <li
+      data-menu-room
+      className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-divider px-5 py-3 first:border-t-0 phone:flex-nowrap phone:px-4"
+    >
+      {dayDone && (
+        <span
+          aria-hidden="true"
+          className="grid size-[1.15rem] flex-none place-items-center rounded-full bg-success text-surface"
+        >
+          <Check size={12} strokeWidth={3} />
+        </span>
+      )}
+      <div className="min-w-0 flex-1 basis-48 phone:basis-0">
+        <p
+          className={cn(
+            'm-0 [overflow-wrap:anywhere]',
+            ROW_TITLE,
+            dayDone &&
+              'font-medium text-ink-2 line-through decoration-success decoration-[1.5px]',
+          )}
+        >
+          {g.big != null && (
+            <span role="img" aria-label="One of this week’s Big 3">
+              <Star
+                size={15}
+                aria-hidden="true"
+                className="mr-1.5 inline align-[-0.12em] fill-[var(--gold)] text-warning"
+              />
+            </span>
+          )}
+          {g.title}
+          {dayDone && <span className="sr-only"> (done for this day)</span>}
+        </p>
+        <p className={cn('m-0', ROW_META)}>
+          {sentenceStart(facts.join(' · '))}
+        </p>
+      </div>
+      {!over && (
+        <div className="flex flex-none items-center gap-2">
+          {open && (
+            <ActionForm action={executionAction} broadcast="week">
+              <input type="hidden" name="id" value={blockId} />
+              <div className="flex items-center gap-2">
+                {group.day === today && status === 'PLANNED' && (
+                  <button
+                    {...buttonProps({ size: 'small' })}
+                    name="action"
+                    value="focus"
+                  >
+                    Start<span className="sr-only">: {g.title}</span>
+                  </button>
+                )}
+                {locked ? (
+                  <DoneLater
+                    end={end}
+                    day={group.day}
+                    today={today}
+                    zone={zone}
+                  />
+                ) : (
+                  <button
+                    {...buttonProps({ variant: 'secondary', size: 'small' })}
+                    name="action"
+                    value="complete"
+                  >
+                    <Check size={14} aria-hidden="true" /> Done
+                    <span className="sr-only">: {g.title}</span>
+                  </button>
+                )}
+              </div>
+            </ActionForm>
+          )}
+          <MoreMenu label={`More for ${g.title}, ${weekdayDate(from)}`} room>
+            {moveDays.length > 0 && (
+              <>
+                <p className={cn('m-0 px-3 pt-2 pb-1', LABEL)}>
+                  Move this day to
+                </p>
+                <div role="none" className="grid grid-cols-3 gap-1 px-2 pb-1">
+                  {moveDays.map((d) => (
+                    <ActionForm
+                      key={d.day}
+                      action={moveRoutineDayAction}
+                      broadcast="week"
+                    >
+                      <input type="hidden" name="blockId" value={blockId} />
+                      <input type="hidden" name="day" value={d.day} />
+                      <button className={DAY_CHIP}>{chipDay(d.label)}</button>
+                    </ActionForm>
+                  ))}
+                </div>
+                <div role="none" className="my-1 border-t border-divider" />
+              </>
+            )}
+            {(g.big != null || bigRoom) && (
+              <ActionForm action={weekGoalAction} broadcast="week">
+                <input type="hidden" name="id" value={g.id} />
+                <button
+                  className={MENU_ITEM}
+                  name="op"
+                  value={g.big != null ? 'unbig' : 'big'}
+                >
+                  {g.big != null ? 'Take off the Big 3' : 'Make it a Big 3'}
+                </button>
+              </ActionForm>
+            )}
+            {dayDone && group.day === today && (
+              <ActionForm action={executionAction} broadcast="week">
+                <input type="hidden" name="id" value={blockId} />
+                <button className={MENU_ITEM} name="action" value="reset">
+                  Not done
+                </button>
+              </ActionForm>
+            )}
+            {open && (
+              <ActionForm action={executionAction} broadcast="week">
+                <input type="hidden" name="id" value={blockId} />
+                <button
+                  className={MENU_ITEM_DANGER}
+                  name="action"
+                  value="delete"
+                  aria-label={`Remove ${weekdayDate(from)}: ${g.title}`}
+                >
+                  Remove this day
+                </button>
+              </ActionForm>
+            )}
+          </MoreMenu>
+        </div>
+      )}
     </li>
   );
 }
