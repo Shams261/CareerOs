@@ -33,11 +33,21 @@ const ROW_TIMELINE = cn(
 );
 // Compact (Home today, Goal): no dot, a short time, the meta beside the title.
 const ROW_COMPACT =
-  'grid-cols-[56px_minmax(9rem,1fr)_minmax(0,auto)] gap-x-3.5 gap-y-0 px-3 py-2.5 phone:grid-cols-[56px_minmax(0,1fr)]';
+  'grid-cols-[140px_minmax(9rem,1fr)_minmax(0,auto)] gap-x-3.5 gap-y-0 px-3 py-2.5 phone:grid-cols-[76px_minmax(0,1fr)]';
 // On now or running: the tint (set by Home's workspace) and its edge.
 const ROW_ACTIVE = 'border-l-primary bg-[var(--row-tint)]';
 
 const TIME = 'text-ink-2 tabular-nums whitespace-nowrap max-[861px]:pt-0.5';
+/** A start and end in a row's time column (WI-183): one line, two on a phone. */
+export function TimeRange({ text }: { text: string }) {
+  const [from, to] = text.split(' – ');
+  if (!to) return <>{text}</>;
+  return (
+    <>
+      <span className="phone:block">{from} –</span> {to}
+    </>
+  );
+}
 const TIME_TIMELINE = 'text-right text-[16px] max-[861px]:text-[13px]';
 const TIME_COMPACT = 'text-left text-[14px]';
 
@@ -53,7 +63,7 @@ const TITLE =
   'm-0 font-semibold [overflow-wrap:anywhere] [:where(&_[data-ui~=category-icon])]:mr-1.5 [:where(&_[data-ui~=category-icon])]:align-[-0.15em]';
 const META = 'text-meta [overflow-wrap:anywhere]';
 const META_COMPACT =
-  "m-0 text-[13px] before:content-['·_'] phone:before:content-none";
+  "m-0 text-[13px] before:content-['·_'] empty:hidden phone:before:content-none";
 
 // Status over actions with Details beside both; narrow screens start it under the words.
 const SIDE = cn(

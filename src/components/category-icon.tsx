@@ -1,3 +1,5 @@
+import { cn } from '@/lib/utils';
+import { markClass } from '@/lib/mark';
 import {
   AtSign,
   Boxes,
@@ -29,16 +31,19 @@ const icons = {
 export function CategoryIcon({
   category,
   size = 14,
+  mark,
 }: {
   category: string;
   size?: number;
+  /** The goal's name: its mark takes the goal's own colour (WI-183). */
+  mark?: string;
 }) {
   const Icon = icons[categoryKey(category) as keyof typeof icons] ?? Circle;
   return (
     <Icon
       size={size}
       aria-hidden="true"
-      className={CATEGORY_ICON}
+      className={cn(CATEGORY_ICON, mark && markClass(mark))}
       data-ui="category-icon"
     />
   );

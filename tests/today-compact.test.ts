@@ -59,7 +59,7 @@ describe('Earlier, folded (WI-077)', () => {
     const fold = earlierFold(entries, now);
     expect(fold.folded.map((e) => e.key)).toEqual(['Morning DSA', 'Reading']);
     expect(fold.open.map((e) => e.key)).toEqual(['Not yet decided']);
-    expect(fold.label).toBe('Earlier · 1 done · 1 skipped · 30 min recorded');
+    expect(fold.label).toBe('Completed · 1 done · 1 skipped · 30 min recorded');
   });
   it('has no line when nothing is settled', () => {
     const fold = earlierFold(

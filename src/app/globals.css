@@ -493,6 +493,19 @@
     transform: none;
   }
 }
+/* The streak's flame once today counts (WI-183): a small sway, as a flame has. */
+@keyframes streak-flicker {
+  0%,
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+  30% {
+    transform: scale(1.12, 1.18) rotate(-4deg);
+  }
+  60% {
+    transform: scale(0.96, 1.06) rotate(3deg);
+  }
+}
 @keyframes done-burst {
   0% {
     opacity: 0;

@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react';
 import { LogWorkForm } from '@/features/quicklog/log-form';
 import { FeedbackOutlet } from '@/components/feedback-outlet';
 import { clockTime } from '@/lib/time';
@@ -108,30 +109,80 @@ function DayLists({ v }: { v: TodayView }) {
   ];
   if (!rows.length)
     return <p className="m-0 mb-3 text-ink-2">Nothing was planned today.</p>;
-  const list = (label: string, items: typeof rows) => (
-    <section className="mb-3" aria-label={label}>
-      <h3 className={cn('m-0 mb-1', LABEL)}>
-        {label} · {items.length}
-      </h3>
-      {items.length ? (
-        <ul className="m-0 flex list-none flex-col p-0">
-          {items.map((r) => (
-            <li
-              key={r.key}
-              className="flex items-baseline justify-between gap-3 border-t border-divider py-1.5 first:border-t-0"
-            >
-              <span className="min-w-0 [overflow-wrap:anywhere]">
-                {r.title}
-              </span>
-              <span className="flex-none text-row-2 text-meta">{r.note}</span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="m-0 text-row-2 text-meta">Nothing yet.</p>
-      )}
-    </section>
-  );
+  // Two lists that read apart at a glance (WI-183, the owner's ask of 2026-12-16): what is done
+  // in the route's green with a tick and a struck title, what is left in gold with an open ring.
+  const list = (label: 'Done' | 'Left', items: typeof rows) => {
+    const done = label === 'Done';
+    return (
+      <section
+        className={cn(
+          'mb-3 overflow-hidden rounded-md border',
+          done ? 'border-success/40' : 'border-border',
+        )}
+        aria-label={label}
+      >
+        <h3
+          className={cn(
+            'm-0 flex items-baseline justify-between gap-3 px-3 py-2 font-display text-[19px] leading-none font-semibold',
+            done
+              ? 'bg-success-soft text-success-text'
+              : 'bg-primary-soft text-ink',
+          )}
+        >
+          <span>{label}</span>
+          <span className="font-ui text-row-2 font-semibold tabular-nums">
+            {items.length}
+          </span>
+        </h3>
+        {items.length ? (
+          <ul className="m-0 flex list-none flex-col p-0">
+            {items.map((r) => (
+              <li
+                key={r.key}
+                className="flex items-baseline gap-2.5 border-t border-divider px-3 py-2"
+              >
+                {done ? (
+                  <Check
+                    size={15}
+                    strokeWidth={3}
+                    aria-hidden="true"
+                    className="flex-none translate-y-0.5 text-success"
+                  />
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className="size-[11px] flex-none rounded-full border-2 border-[var(--gold)]"
+                  />
+                )}
+                <span
+                  className={cn(
+                    'min-w-0 flex-1 [overflow-wrap:anywhere]',
+                    done
+                      ? 'text-ink-2 line-through decoration-success decoration-[1.5px]'
+                      : 'font-semibold text-ink',
+                  )}
+                >
+                  {r.title}
+                </span>
+                <span
+                  className={cn(
+                    'flex-none text-row-2 tabular-nums',
+                    done ? 'font-semibold text-success-text' : 'text-meta',
+                  )}
+                >
+                  {r.note}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="m-0 border-t border-divider px-3 py-2 text-row-2 text-meta">
+            {done ? 'Nothing yet.' : 'Nothing left. The day is done.'}
+          </p>
+        )}
+      </section>
+    );
+  };
   return (
     <>
       {list(

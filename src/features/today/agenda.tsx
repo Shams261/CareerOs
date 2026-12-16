@@ -21,6 +21,7 @@ import {
 import {
   BlockRowShell,
   BlockRows,
+  TimeRange,
   ROW_ACTIONS,
   ROW_DETAILS,
   groupLabel,
@@ -28,7 +29,7 @@ import {
 import { rowMeta } from '@/features/schedule/row';
 import { categoryGroup } from '@/lib/categories';
 import { cn } from '@/lib/utils';
-import { clockTime, dayKey, minutes } from '@/lib/time';
+import { clockRange, clockTime, dayKey, minutes } from '@/lib/time';
 import { doneRefused, workedMs } from '@/features/week/domain';
 import type { ReactNode } from 'react';
 import type { ActualSession, TimeBlock } from '@/generated/prisma/client';
@@ -113,14 +114,15 @@ export function Agenda(props: Props) {
   const { entries, day, today, now } = props;
   const isToday = day === today;
   const groups = groupAgenda(entries, now, isToday);
-  // Earlier folds its settled rows into one line (WI-077); open rows stay above it.
+  // The settled rows fold into one line (WI-077), last in the card since WI-183 (the owner's
+  // ask: what is finished goes under what is still to come); rows that still need a decision
+  // stay above, as "Still open".
   const earlier = isToday
     ? earlierFold(groups.earlier, now)
     : { open: groups.earlier, folded: [], label: '' };
   const sections: [string, AgendaEntry[]][] = isToday
     ? [
-        // The folded line already says Earlier; its open rows follow it unlabelled (WI-166).
-        [earlier.folded.length ? '' : 'Earlier', earlier.open],
+        ['Still open', earlier.open],
         ['Now', groups.now],
         ['Later', groups.later],
       ]
@@ -178,13 +180,6 @@ export function Agenda(props: Props) {
         {/* Keyed by the day: an answer given on one day is not shown on another. */}
         <FeedbackOutlet key={day} channel="blocks" className="mx-2 mt-3" />
         <div className="px-2">{props.untimed}</div>
-        {earlier.folded.length > 0 && (
-          <div className="px-2">
-            <EarlierFold label={earlier.label}>
-              <BlockRows>{rows(earlier.folded)}</BlockRows>
-            </EarlierFold>
-          </div>
-        )}
         {!entries.length && !props.untimedCount && !isToday && (
           <p className={ui(EMPTY, 'mx-2 my-3')}>
             {day < today
@@ -218,6 +213,13 @@ export function Agenda(props: Props) {
             ) : null,
           )}
         </ol>
+        {earlier.folded.length > 0 && (
+          <div className="mt-2 border-t border-divider px-2 pt-1">
+            <EarlierFold label={earlier.label}>
+              <BlockRows>{rows(earlier.folded)}</BlockRows>
+            </EarlierFold>
+          </div>
+        )}
         {groups.cancelled.length > 0 && (
           <Disclosure
             variant="link"
@@ -252,7 +254,15 @@ function RoundRow({
     <BlockRowShell
       compact={compact}
       resolution="interview"
-      time={clockTime(round.scheduledStart, zone)}
+      time={
+        <TimeRange
+          text={
+            round.scheduledEnd
+              ? clockRange(round.scheduledStart, round.scheduledEnd, zone)
+              : clockTime(round.scheduledStart, zone)
+          }
+        />
+      }
       icon={
         <Briefcase
           size={16}
@@ -266,15 +276,7 @@ function RoundRow({
           {round.company} — {round.title}
         </>
       }
-      meta={
-        <>
-          Interview
-          {round.scheduledEnd
-            ? ` · Until ${clockTime(round.scheduledEnd, zone)}`
-            : ''}
-          {' · not on your schedule'}
-        </>
-      }
+      meta={<>Interview · not on your schedule</>}
       side={
         <div data-part="actions" className={ROW_ACTIONS}>
           <Link
@@ -372,7 +374,9 @@ function BlockRow({
       }
       time={
         <>
-          {clockTime(block.plannedStart, zone)}
+          <TimeRange
+            text={clockRange(block.plannedStart, block.plannedEnd, zone)}
+          />
           {dayKey(block.plannedEnd, zone) !== day && (
             <span className="sr-only">
               {' '}
@@ -390,7 +394,7 @@ function BlockRow({
             data-ui="category-icon"
           />
         ) : (
-          <CategoryIcon category={block.category} size={16} />
+          <CategoryIcon category={block.category} size={16} mark={title} />
         )
       }
       title={title}

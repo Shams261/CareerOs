@@ -89,7 +89,7 @@ describe('rowMeta', () => {
         now,
         zone,
       ),
-    ).toBe('DSA · 1h');
+    ).toBe('1h');
     expect(
       rowMeta(
         block({ plannedStart: at('17:00'), plannedEnd: at('17:45') }),
@@ -107,7 +107,7 @@ describe('rowMeta', () => {
       sessions: [session('11:40', null)],
     });
     expect(recordedMinutes(running, now)).toBe(20);
-    expect(rowMeta(running, null, now, zone)).toBe('Personal · Until 1:00 PM');
+    expect(rowMeta(running, null, now, zone)).toBe('Until 1:00 PM');
     expect(
       rowMeta(
         block({ sessions: [session('07:00', '07:00')] }),
@@ -123,6 +123,42 @@ describe('rowMeta', () => {
       plannedEnd: at('01:00', '2026-10-23'),
     });
     expect(blockResolution(b, now)).toBe('upcoming');
-    expect(rowMeta(b, null, now, zone)).toBe('Personal · 2h');
+    expect(rowMeta(b, null, now, zone)).toBe('2h');
+  });
+});
+
+describe('WI-183: a goal’s time as a range, and no kind of work on its line', () => {
+  it('says the AM or PM once when start and end share it', async () => {
+    const { clockRange } = await import('../src/lib/time');
+    const zone = 'America/Toronto';
+    const at = (t: string) => new Date(`2026-12-16T${t}:00-05:00`);
+    expect(clockRange(at('19:45'), at('20:15'), zone)).toBe('7:45 – 8:15 PM');
+    expect(clockRange(at('11:30'), at('12:15'), zone)).toBe(
+      '11:30 AM – 12:15 PM',
+    );
+    expect(clockRange(at('09:00'), at('09:00'), zone)).toBe('9:00 AM');
+  });
+  it('keeps the owner’s note and the company, never the category', () => {
+    const zone = 'America/Toronto';
+    const now = new Date('2026-12-16T12:00:00-05:00');
+    const block = {
+      title: 'Behavioural interview',
+      category: 'Other',
+      description: '',
+      status: 'PLANNED',
+      plannedStart: new Date('2026-12-16T19:45:00-05:00'),
+      plannedEnd: new Date('2026-12-16T20:15:00-05:00'),
+      skipReason: null,
+      sessions: [],
+    };
+    expect(rowMeta(block as never, null, now, zone)).toBe('30 min');
+    expect(
+      rowMeta(
+        { ...block, description: 'STAR stories' } as never,
+        null,
+        now,
+        zone,
+      ),
+    ).toBe('STAR stories · 30 min');
   });
 });

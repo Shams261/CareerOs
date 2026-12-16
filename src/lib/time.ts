@@ -87,6 +87,18 @@ export const hhmm = (date: Date, zone: string) =>
  */
 export const clockTime = (date: Date, zone: string) =>
   formatInTimeZone(date, zone, 'h:mm a');
+/**
+ * A goal's time as its start and end (WI-183, the owner's ask of 2026-12-16): "7:45 – 8:15 PM",
+ * the AM or PM said once when both share it, "11:30 AM – 12:15 PM" when they do not.
+ */
+export function clockRange(start: Date, end: Date, zone: string) {
+  const from = clockTime(start, zone);
+  const to = clockTime(end, zone);
+  if (+end <= +start) return from;
+  return from.slice(-2) === to.slice(-2)
+    ? `${from.slice(0, -3)} – ${to}`
+    : `${from} – ${to}`;
+}
 export function minutes(start: Date, end: Date) {
   return Math.max(0, differenceInMinutes(end, start));
 }

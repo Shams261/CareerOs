@@ -2,7 +2,8 @@
  * The Goal page's one list (2026-12-05, after three independent audits found two lists that
  * disagreed): the week's goals grouped by day, each goal once. A goal sits under the day it is
  * for, with or without a time; a goal for no day, or whose day has passed unfinished, is under
- * "Any day"; a finished goal is under "Done". A planned row that is no goal's occurrence (a
+ * "Any day"; a finished goal is under "Completed this week so far", with the earlier days' rows that were
+ * done (WI-183). A planned row that is no goal's occurrence (a
  * routine, an interview) is listed under its day too. Pure.
  */
 type Occurrence = {
@@ -21,7 +22,12 @@ export type BoardGoal = {
   routine?: boolean;
   occurrences: Occurrence[];
 };
-export type BoardBlock = { id: string; day: string; start: Date };
+export type BoardBlock = {
+  id: string;
+  day: string;
+  start: Date;
+  status?: string;
+};
 
 type BoardRow<G, B> =
   | {
@@ -53,7 +59,13 @@ export function weekBoard<G extends BoardGoal, B extends BoardBlock>(input: {
   today: string;
   /** Days that have something else to show (WI-161: a job step), so they get their group. */
   alsoDays?: ReadonlySet<string>;
-}): { groups: BoardGroup<G, B>[]; earlier: B[] } {
+}): {
+  groups: BoardGroup<G, B>[];
+  /** Earlier days' rows that were done (WI-183): listed with the finished goals. */
+  completed: B[];
+  /** Earlier days' rows that were not done. */
+  missed: B[];
+} {
   const { goals, blocks, days, today, alsoDays } = input;
   const byDay = new Map<string, BoardRow<G, B>[]>();
   const any: BoardRow<G, B>[] = [];
@@ -61,9 +73,15 @@ export function weekBoard<G extends BoardGoal, B extends BoardBlock>(input: {
   const push = (day: string, row: BoardRow<G, B>) =>
     byDay.set(day, [...(byDay.get(day) ?? []), row]);
   const taken = new Set<string>();
+  // The done times of a finished goal: its one row under Completed stands for them (a routine
+  // all of whose days are done too), so nothing is listed twice. A time of it that was not
+  // done stays with the rows not done.
+  const settled = new Set<string>();
   for (const goal of goals) {
     for (const o of goal.occurrences) taken.add(o.blockId);
     if (goal.done) {
+      for (const o of goal.occurrences)
+        if (o.status === 'COMPLETED') settled.add(o.blockId);
       done.push({ type: 'goal', goal, at: null, blockId: null, was: null });
       continue;
     }
@@ -124,10 +142,13 @@ export function weekBoard<G extends BoardGoal, B extends BoardBlock>(input: {
   }
   // Planned rows that are nobody's occurrence: today and later under their day, the days
   // already past in one list of their own.
-  const earlier: B[] = [];
+  const completed: B[] = [];
+  const missed: B[] = [];
   for (const block of blocks) {
-    if (block.day < today) earlier.push(block);
-    else if (!taken.has(block.id))
+    if (block.day < today) {
+      if (settled.has(block.id)) continue;
+      (block.status === 'COMPLETED' ? completed : missed).push(block);
+    } else if (!taken.has(block.id))
       push(block.day, { type: 'block', block, at: block.start });
   }
   const sorted = (rows: BoardRow<G, B>[]) =>
@@ -152,6 +173,7 @@ export function weekBoard<G extends BoardGoal, B extends BoardBlock>(input: {
   if (done.length) groups.push({ kind: 'done', day: null, rows: done });
   return {
     groups,
-    earlier: earlier.sort((a, b) => +a.start - +b.start),
+    completed: completed.sort((a, b) => +a.start - +b.start),
+    missed: missed.sort((a, b) => +a.start - +b.start),
   };
 }
