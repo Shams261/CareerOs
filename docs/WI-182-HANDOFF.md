@@ -1,6 +1,6 @@
 # WI-182 handoff: Done only once a goal's time is over, and Adjust time
 
-Branch `feat/wi-182-done-at-end`, 2026-12-16. No migration.
+Live since 2026-12-16: merged as `17943cb`, Render's deploy `success`. Branch `feat/wi-182-done-at-end`. No migration.
 
 ## 1. The owner's report (2026-12-16)
 
