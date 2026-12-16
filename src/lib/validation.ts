@@ -41,7 +41,7 @@ export const resourceUrl = z.url().refine((v) => {
  */
 export const localTime = z.preprocess(
   (v) => (typeof v === 'string' ? (to24(v) ?? v) : v),
-  z.string().refine(isLocalTime),
+  z.string().refine(isLocalTime, 'Type a time such as 9:30 AM.'),
 );
 
 /**

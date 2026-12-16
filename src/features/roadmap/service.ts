@@ -3,6 +3,7 @@ import { memo } from '@/server/memo';
 import { db } from '@/server/db';
 import { Prisma } from '@/generated/prisma/client';
 import { dayKey } from '@/lib/time';
+import { UserError } from '@/lib/action-error';
 import { locked, type ScheduleUser } from '@/server/lock';
 import {
   bulkItemsInput,
@@ -92,13 +93,23 @@ export async function saveGoalIn(
     status: input.status,
     priority: input.priority,
   };
+  // A goal is aimed at a day still to come (WI-182 walk-through: a date years back saved as
+  // "Target passed 2541 days ago"). A goal whose day has since passed keeps it when other
+  // fields are edited.
+  const past = (was: Date | null) =>
+    !!input.targetDate &&
+    input.targetDate < dayKey(new Date(), user.timezone) &&
+    was?.toISOString().slice(0, 10) !== input.targetDate;
+  const PAST = 'Choose a date from today on.';
   if (input.id) {
     const existing = await tx.goal.findFirst({
       where: { id: input.id, userId: user.id },
     });
     if (!existing) throw new Error('Goal no longer exists. Reload the page.');
+    if (past(existing.targetDate)) throw new UserError(PAST);
     return tx.goal.update({ where: { id: existing.id }, data });
   }
+  if (past(null)) throw new UserError(PAST);
   return tx.goal.create({ data: { ...data, userId: user.id } });
 }
 

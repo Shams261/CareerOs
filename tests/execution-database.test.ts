@@ -44,6 +44,15 @@ describe.skipIf(!url)('daily execution persistence', () => {
     await prisma.user.delete({ where: { id: user.id } });
   });
   afterAll(() => prisma.$disconnect());
+  /** The goal's time is over at `at` (WI-182: Done opens only then), as a fixture. */
+  const over = (id: string, at: Date) =>
+    prisma.timeBlock.update({
+      where: { id },
+      data: {
+        plannedStart: new Date(+at - 1000),
+        plannedEnd: at,
+      },
+    });
   async function block(day = '2026-09-23', title = 'DSA') {
     const plan = await prisma.dailyPlan.upsert({
       where: { userId_date: { userId: user.id, date: new Date(day) } },
@@ -70,7 +79,8 @@ describe.skipIf(!url)('daily execution persistence', () => {
     expect(
       await prisma.actualSession.count({ where: { userId: user.id } }),
     ).toBe(1);
-    await execute(user, b.id, 'complete', '', new Date(+now + 69 * 60000));
+    // Its whole ninety minutes worked (WI-182: a started goal is done when its timer ends).
+    await execute(user, b.id, 'complete', '', new Date(+now + 90 * 60000));
     const result = await prisma.timeBlock.findUniqueOrThrow({
       where: { id: b.id },
       include: { sessions: true },
@@ -79,7 +89,7 @@ describe.skipIf(!url)('daily execution persistence', () => {
     expect(result.plannedStart).toEqual(b.plannedStart);
     expect(result.plannedEnd).toEqual(b.plannedEnd);
     expect(+result.sessions[0].endedAt! - +result.sessions[0].startedAt).toBe(
-      69 * 60000,
+      90 * 60000,
     );
   });
   it('allows only one running session across different blocks', async () => {
@@ -110,6 +120,7 @@ describe.skipIf(!url)('daily execution persistence', () => {
       where: { userId: user.id, taskId: b.id },
     });
     expect(started.notes).toBe('Intention: Two problems without hints');
+    await over(b.id, new Date('2026-09-23T12:30Z'));
     await execute(user, b.id, 'complete', '', new Date('2026-09-23T12:30Z'), {
       learned: 'Store indices, not values',
     });
@@ -152,6 +163,7 @@ describe.skipIf(!url)('daily execution persistence', () => {
     );
     // No sound played: no Sound line, as before WI-035.
     await execute(user, b.id, 'start', '', new Date('2026-09-23T12:40Z'));
+    await over(b.id, new Date('2026-09-23T12:50Z'));
     await execute(user, b.id, 'complete', '', new Date('2026-09-23T12:50Z'), {
       sound: '',
     });
@@ -165,6 +177,7 @@ describe.skipIf(!url)('daily execution persistence', () => {
     await execute(user, b.id, 'start', '', now);
     await execute(user, b.id, 'stop', '', new Date(+now + 60000));
     await execute(user, b.id, 'start', '', new Date(+now + 120000));
+    await over(b.id, new Date(+now + 180000));
     await execute(user, b.id, 'complete', '', new Date(+now + 180000));
     expect(await prisma.actualSession.count({ where: { taskId: b.id } })).toBe(
       2,
@@ -196,6 +209,7 @@ describe.skipIf(!url)('daily execution persistence', () => {
     ).toMatchObject({ status: 'PLANNED', completedAt: null });
     await prisma.actualSession.deleteMany({ where: { userId: user.id } });
     const both = await block();
+    await over(both.id, now);
     await logSession(user, { ...input, id: both.id, done: '1' }, now);
     expect(
       await prisma.timeBlock.findUniqueOrThrow({ where: { id: both.id } }),

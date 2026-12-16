@@ -176,11 +176,11 @@ export function TargetsPanel({
           {chosenId === lead.id && (
             <ActionForm
               action={activeTargetAction}
-              label="Use the nearest target"
+              label="Use the nearest goal"
             >
               <input type="hidden" name="id" value="" />
               <Button variant="link">
-                You chose this target. Use the nearest one instead
+                You chose this goal. Use the nearest one instead
               </Button>
             </ActionForm>
           )}
@@ -189,7 +189,7 @@ export function TargetsPanel({
             <ConfirmDelete
               action={deleteGoalAction}
               id={lead.id}
-              label="Delete target"
+              label="Delete goal"
               question={`Delete the target ${lead.title}? Its roadmaps, routines and goals stay, no longer linked to it.`}
             />
           </div>
@@ -236,7 +236,7 @@ export function TargetsPanel({
                   <ConfirmDelete
                     action={deleteGoalAction}
                     id={g.id}
-                    label="Delete target"
+                    label="Delete goal"
                     question={`Delete the target ${g.title}? Its roadmaps, routines and goals stay, no longer linked to it.`}
                   />
                 </div>
@@ -278,7 +278,7 @@ export function TargetsPanel({
                 <ConfirmDelete
                   action={deleteGoalAction}
                   id={g.id}
-                  label="Delete target"
+                  label="Delete goal"
                   question={`Delete the target ${g.title}?`}
                 />
               </Disclosure>

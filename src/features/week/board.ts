@@ -11,7 +11,7 @@ type Occurrence = {
   start: Date;
   end?: Date;
   status: string;
-  worked?: boolean;
+  workedMs?: number;
 };
 export type BoardGoal = {
   id: string;
@@ -33,7 +33,7 @@ type BoardRow<G, B> =
       /** The earlier day it was for, when that day passed with the goal still open. */
       was: string | null;
       /** A routine's day (WI-180): that day's row, its own status and end. */
-      day?: { status: string; end: Date | null; worked: boolean };
+      day?: { status: string; end: Date | null; workedMs: number };
     }
   | { type: 'block'; block: B; at: Date };
 export type BoardGroup<G, B> = {
@@ -80,7 +80,7 @@ export function weekBoard<G extends BoardGoal, B extends BoardBlock>(input: {
             day: {
               status: o.status,
               end: o.end ?? null,
-              worked: !!o.worked,
+              workedMs: o.workedMs ?? 0,
             },
           });
       continue;

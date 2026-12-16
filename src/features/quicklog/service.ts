@@ -1,3 +1,4 @@
+import { EXTRA_WORK } from '@/features/schedule/row';
 import 'server-only';
 import { z } from 'zod';
 import type { Prisma } from '@/generated/prisma/client';
@@ -229,7 +230,8 @@ export async function recordPast(
       title: work.title.slice(0, 160),
       category: work.category,
       priority: 2,
-      description: '',
+      // Free work that was not on the list says so, and is no goal of the day.
+      description: work.target || work.weekGoalId ? '' : EXTRA_WORK,
       ...windowFields(start, end, user.timezone),
       ...(work.target ? { target: work.target } : {}),
     },

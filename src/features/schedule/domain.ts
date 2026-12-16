@@ -33,7 +33,7 @@ export const routineInput = z
     priority: z.coerce.number().int().min(1).max(3),
     weekdays: z
       .array(z.coerce.number().int().min(0).max(6))
-      .min(1)
+      .min(1, 'Choose at least one day.')
       .max(7)
       .transform((v) => [...new Set(v)].sort()),
     startLocal: localTime,

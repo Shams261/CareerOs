@@ -26,10 +26,9 @@ export function soundsLine(value: string | null | undefined) {
 }
 
 /**
- * When the ring closes. The block's planned end while there is still a minute of it left
- * when the session starts; a late start, and an early one (WI-058: a 60-minute block begun
- * three hours ahead is 60 minutes, not 182), instead gets the block's planned length from its
- * own start. A block without a length (or an unlinked session) has no target: the ring is
+ * When the ring closes: the block's planned length from the session's own start, early, on
+ * time or late (WI-058: a 60-minute block begun three hours ahead is 60 minutes, not 182;
+ * WI-182: one begun two minutes late is 60 minutes too, not 58). A block without a length (or an unlinked session) has no target: the ring is
  * untimed.
  */
 export function focusTarget({
@@ -42,15 +41,16 @@ export function focusTarget({
   plannedEnd?: Date | null;
 }): Date | null {
   if (!plannedStart || !plannedEnd) return null;
-  if (startedAt >= plannedStart && +plannedEnd - +startedAt >= 60_000)
-    return plannedEnd;
+  // Its whole length from its own start, whenever that is (WI-182): Done opens when the length
+  // is worked, so a goal for 9:00–10:30 begun at 9:20 runs to 10:50, not to 10:30 where the
+  // timer used to end twenty minutes short of what Done asks.
   const length = +plannedEnd - +plannedStart;
   return length > 0 ? new Date(+startedAt + length) : null;
 }
 
 /**
  * The ring's window, counting time already recorded on the block (WI-068). A first session
- * follows `focusTarget`. A resumed one continues where the last pause left it: the window
+ * runs the block's length from its start (`focusTarget`). A resumed one continues where the last pause left it: the window
  * starts `doneBefore` ms before this session began and lasts the block's planned length, so
  * five minutes done of thirty resume at 25:00 left with the ring a sixth full. A block done
  * past its length reads "Time is up" at once.
@@ -69,9 +69,9 @@ export function focusWindow({
   if (doneBefore <= 0) {
     const target = focusTarget({ startedAt, plannedStart, plannedEnd });
     if (!target) return null;
-    // Begun inside the slot: the window is the slot itself, so a 20-minute block begun forty
-    // seconds in still reads "of 20 min" (WI-069). Begun early: the planned length from now.
-    return { start: target === plannedEnd ? plannedStart! : startedAt, target };
+    // The planned length from its own start, so a 20-minute block reads "of 20 min" (WI-069)
+    // whenever it is begun (WI-182).
+    return { start: startedAt, target };
   }
   if (!plannedStart || !plannedEnd) return null;
   const length = +plannedEnd - +plannedStart;
@@ -128,7 +128,7 @@ export function focusLabel(left: number, total: number) {
  */
 export function appendNote(
   existing: string | null | undefined,
-  label: 'Intention' | 'Learned' | 'Sound',
+  label: 'Intention' | 'Learned' | 'Sound' | 'Time',
   text: string | null | undefined,
 ): string | null {
   const value = (text ?? '').replace(/\s+/g, ' ').trim();

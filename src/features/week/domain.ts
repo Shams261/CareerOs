@@ -419,19 +419,23 @@ export function ticketFor(
 export type Ticket = NonNullable<ReturnType<typeof ticketFor>>;
 
 /**
- * When Done opens (WI-180, the owner's rule of 2026-12-15): a goal is done on its own day, never
- * before; one with a time once its time is over, or earlier once a session ran for it (the work
- * was done). A day already past takes Done, so a late day can still be closed. Null: Done is
+ * When Done opens (WI-180, the owner's rule of 2026-12-15; WI-182, 2026-12-16): a goal is done
+ * on its own day, never before, and one with a time only once its time is done: started, its
+ * whole length recorded in sessions (its timer ended); never started, its planned end passed. A
+ * session merely started does not open it (WI-182: Start then Done ten seconds later finished a ninety-minute goal); the owner
+ * adjusts the goal's length instead (`adjustLength`), which is noted on the session. A day
+ * already past takes Done, so a late day can still be closed. Null: Done is
  * open; otherwise the words that say why not, which the server answers with too.
  */
 export function doneRefused(
   goal: {
     /** The day it is for (its occurrence's, or the goal's own), or null for any day. */
     day: string | null;
-    /** Its occurrence's end, when it has a time. */
+    /** Its occurrence's start and end, when it has a time. */
+    start?: Date | null;
     end: Date | null;
-    /** A session ran for it. */
-    worked: boolean;
+    /** The time recorded on it so far, a running session counted to now, in ms. */
+    workedMs?: number;
   },
   now: Date,
   zone: string,
@@ -439,11 +443,27 @@ export function doneRefused(
   const today = dayKey(now, zone);
   if (goal.day && goal.day > today)
     return `It is for ${weekdayDate(goal.day)}: Done opens on that day.`;
-  if (goal.day && goal.day < today) return null;
-  if (goal.end && +now < +goal.end && !goal.worked)
-    return `Done opens at ${formatInTimeZone(goal.end, zone, 'h:mm a')}, or once you start it.`;
-  return null;
+  // A day gone by is closed late as the owner says it; a goal with no time is done any time.
+  if ((goal.day && goal.day < today) || !goal.end) return null;
+  const worked = goal.workedMs ?? 0;
+  // Its whole length worked opens Done whenever that was (WI-182 review: a goal for 10 PM
+  // started at 7 PM is done at 8, when its timer ends, not at 11).
+  if (goal.start && worked >= +goal.end - +goal.start) return null;
+  // Once started, only its timer opens Done (WI-182, the owner's choice of 2026-12-16): after a
+  // pause the planned end could pass with most of the work undone, and Done opened while the
+  // timer still showed time left. Stopping short is said by adjusting its time.
+  if (worked > 0)
+    return 'Done opens when its timer ends. Stopping here? Adjust its time.';
+  // Never started: its planned time has to be over.
+  if (+now >= +goal.end) return null;
+  return `Done opens at ${formatInTimeZone(goal.end, zone, 'h:mm a')}, when its time is over. Finishing early? Adjust its time.`;
 }
+
+/** The time recorded on a goal's sessions, a running one counted to `now`, in ms. */
+export const workedMs = (
+  sessions: { startedAt: Date; endedAt: Date | null }[],
+  now: Date,
+) => sessions.reduce((n, s) => n + (+(s.endedAt ?? now) - +s.startedAt), 0);
 
 /**
  * A move that counts (WI-180, the owner's rule of 2026-12-15: "we tend to put things off"): to a

@@ -17,6 +17,10 @@ export type TrailStop = {
   /** "07:30", or null for a goal of the day without a time. */
   at: string | null;
   done: boolean;
+  /** Its session is running now (WI-182): the line says "On now", not "Next stop". */
+  on?: boolean;
+  /** Its time has passed and it is not done (WI-182): never the "Next stop". */
+  late?: boolean;
   /** The element on the day's list this stop stands for (`block-…`, `goal-…`). */
   anchor: string;
 };
@@ -39,6 +43,8 @@ export function trailStops(input: {
     title: string;
     at: string;
     start: Date;
+    /** Its time has passed (the caller's clock). */
+    over?: boolean;
     status: string;
     weekGoalId: string | null;
   }[];
@@ -54,6 +60,8 @@ export function trailStops(input: {
       title: b.title,
       at: b.at,
       done: blockDone(b, input.unfinished),
+      on: b.status === 'IN_PROGRESS',
+      late: !!b.over && !blockDone(b, input.unfinished),
       anchor: `block-${b.id}`,
     }));
   const loose = input.untimed.map((g): TrailStop => ({
@@ -104,8 +112,17 @@ export function nextStopLine(t: {
   total: number;
 }) {
   if (!t.total) return 'Add a goal to put a stop on today’s line.';
+  // A goal whose session is running is where the day is, not what comes next (WI-182, the
+  // owner's report of 2026-12-16: "the session has started, why does it say Next stop?").
+  const on = t.stops.find((s) => s.on && !s.done);
+  if (on) return `On now: ${on.at ? `${on.at} · ` : ''}${on.title}`;
+  // What comes next is a stop still ahead; one whose time has passed is still open, not next
+  // (WI-182 walk-through: "Next stop: 4:00 PM" at 5 PM, under a card saying Up next 8 PM).
+  const ahead = t.stops.find((s) => !s.done && !s.late);
+  if (ahead)
+    return `Next stop: ${ahead.at ? `${ahead.at} · ` : ''}${ahead.title}`;
   const s = nextStop(t);
-  if (s) return `Next stop: ${s.at ? `${s.at} · ` : ''}${s.title}`;
+  if (s) return `Still open: ${s.at ? `${s.at} · ` : ''}${s.title}`;
   return t.done === t.total
     ? 'Every stop reached today'
     : `${t.total - t.done} more on the list`;

@@ -12,14 +12,14 @@ import {
 const t = (iso: string) => new Date(`2026-10-27T${iso}:00Z`);
 
 describe('focus target', () => {
-  it('is the planned end while a minute of the block is left', () => {
+  it('is the block’s whole length from its start, begun inside its time too (WI-182)', () => {
     expect(
       focusTarget({
         startedAt: t('09:02'),
         plannedStart: t('09:00'),
         plannedEnd: t('10:00'),
       }),
-    ).toEqual(t('10:00'));
+    ).toEqual(t('10:02'));
   });
   it('gives a late start the block’s planned length from its own start', () => {
     expect(

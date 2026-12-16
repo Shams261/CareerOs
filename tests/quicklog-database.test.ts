@@ -139,6 +139,14 @@ describe.skipIf(!url)('logging in one tap (WI-149)', () => {
 
   it('one tap after the session saves the attempt with the session’s own minutes', async () => {
     const [block] = await blocks();
+    // Its time is over (WI-182: Done opens only then).
+    await prisma.timeBlock.update({
+      where: { id: block.id },
+      data: {
+        plannedStart: new Date(+at(24) - 1000),
+        plannedEnd: at(24),
+      },
+    });
     await execute(user, block.id, 'complete', '', at(24));
     // The card shows the finished session only to its owner and only for its problem.
     expect(await finishedSession(user, block.id, problemId)).toEqual({
@@ -232,6 +240,14 @@ describe.skipIf(!url)('logging in one tap (WI-149)', () => {
       title: 'DSA practice',
       status: 'IN_PROGRESS',
       dsaProblemId: problemId,
+    });
+    // Its time is over (WI-182: Done opens only then).
+    await prisma.timeBlock.update({
+      where: { id: live.id },
+      data: {
+        plannedStart: new Date(+at(100) - 1000),
+        plannedEnd: at(100),
+      },
     });
     await execute(user, live.id, 'complete', '', at(100));
   });
@@ -338,6 +354,14 @@ describe.skipIf(!url)('logging in one tap (WI-149)', () => {
     await expect(
       logWork(user, { title: 'Other', category: 'DSA', minutes: 30 }, at(520)),
     ).rejects.toThrow('A session is running');
+    // Its time is over (WI-182: Done opens only then).
+    await prisma.timeBlock.update({
+      where: { id: live.id },
+      data: {
+        plannedStart: new Date(+at(525) - 1000),
+        plannedEnd: at(525),
+      },
+    });
     await execute(user, live.id, 'complete', '', at(525));
     // Starting a lesson marks nothing on it: done is the owner's own press.
     expect(
@@ -439,6 +463,14 @@ describe.skipIf(!url)('logging in one tap (WI-149)', () => {
     );
     expect(detailed.actualSessionId).toBeNull();
     // Done on A: its "How did it go?" still offers A's own 22 minutes, and one tap takes them.
+    // Its time is over (WI-182: Done opens only then).
+    await prisma.timeBlock.update({
+      where: { id: run.blockId },
+      data: {
+        plannedStart: new Date(+day(22) - 1000),
+        plannedEnd: day(22),
+      },
+    });
     await execute(user, run.blockId, 'complete', '', day(22));
     expect(await finishedSession(user, run.blockId, a.id)).toEqual({
       blockId: run.blockId,
@@ -486,6 +518,14 @@ describe.skipIf(!url)('logging in one tap (WI-149)', () => {
       { target: `problem:${a.id}`, minutes: '25' },
       day(0),
     );
+    // Its time is over (WI-182: Done opens only then).
+    await prisma.timeBlock.update({
+      where: { id: run.blockId },
+      data: {
+        plannedStart: new Date(+day(15) - 1000),
+        plannedEnd: day(15),
+      },
+    });
     await execute(user, run.blockId, 'complete', '', day(15));
     const session = await prisma.actualSession.findFirstOrThrow({
       where: { taskId: run.blockId },

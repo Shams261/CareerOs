@@ -166,7 +166,7 @@ export function FirstRunToday({
                   className="flex-none text-primary"
                   aria-hidden="true"
                 />
-                <span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">
                   <span className="sr-only">Done: </span>
                   {target.title}
                   {targetDay && (

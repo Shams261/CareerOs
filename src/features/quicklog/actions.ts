@@ -1,4 +1,5 @@
 'use server';
+import { overlapNote } from '@/features/schedule/editing';
 import { redirect } from 'next/navigation';
 import { runAction } from '@/server/action';
 import { db, owner } from '@/server/db';
@@ -117,7 +118,7 @@ export async function addBoardGoalAction(_state: ActionState, form: FormData) {
       return `Added: ${g.title}.`;
     }
     const made = await addDayGoal(user, { ...data, day });
-    return `Added: ${made.title}.`;
+    return `Added: ${made.title}.${await overlapNote(user.id, made.blockId, user.timezone)}`;
   });
 }
 
@@ -168,9 +169,10 @@ export async function moveRoutineDayAction(
 /** "Add to a day": with a time it is on that day's plan, without one it waits there. */
 export async function scheduleGoalAction(_state: ActionState, form: FormData) {
   return perform(async () => {
-    const planned = await scheduleGoal(await owner(), Object.fromEntries(form));
+    const user = await owner();
+    const planned = await scheduleGoal(user, Object.fromEntries(form));
     const at = String(form.get('startLocal') ?? '');
-    return `On ${weekdayDate(planned.day)}${at ? ` at ${clockOf(to24(at) ?? at)}` : ''}.`;
+    return `On ${weekdayDate(planned.day)}${at ? ` at ${clockOf(to24(at) ?? at)}` : ''}.${await overlapNote(user.id, planned.blockId, user.timezone)}`;
   });
 }
 

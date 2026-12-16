@@ -132,7 +132,7 @@ export function GoalBoard<B>({
                   at={row.at}
                   status={row.day.status}
                   end={row.day.end}
-                  worked={row.day.worked}
+                  workedMs={row.day.workedMs}
                   group={group}
                   today={today}
                   zone={zone}
@@ -230,25 +230,32 @@ function GoalRow<B>({
   );
   // Done opens on its own day, once its time is over or work was done on it (WI-180).
   const occ = blockId ? g.occurrences.find((o) => o.blockId === blockId) : null;
-  const doneLocked = g.progress
-    ? group.day && group.day > today
-      ? 'later'
-      : null
-    : doneRefused(
-        {
-          day: group.day,
-          end: occ?.end ?? null,
-          worked: !!occ?.worked || occ?.status === 'IN_PROGRESS',
-        },
-        new Date(),
-        zone,
-      );
+  // Its time today was let go: the goal is started again or moved, not ticked (WI-182).
+  const letGo = g.occurrences.some(
+    (o) => o.day === today && o.status === 'SKIPPED',
+  );
+  const doneLocked = letGo
+    ? 'let go'
+    : g.progress
+      ? group.day && group.day > today
+        ? 'later'
+        : null
+      : doneRefused(
+          {
+            day: group.day,
+            start: occ?.start ?? null,
+            end: occ?.end ?? null,
+            workedMs: occ?.workedMs,
+          },
+          new Date(),
+          zone,
+        );
   return (
     // One row shape in the list (WI-168, UX-14): the title wraps, its actions stay at the right,
     // on a phone too, as the job steps' rows do.
     <li
       data-menu-room
-      className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-divider px-5 py-3 first:border-t-0 phone:flex-nowrap phone:px-4"
+      className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-divider px-5 py-3 first:border-t-0 phone:px-4"
     >
       {g.done && (
         <span
@@ -258,7 +265,7 @@ function GoalRow<B>({
           <Check size={12} strokeWidth={3} />
         </span>
       )}
-      <div className="min-w-0 flex-1 basis-48 phone:basis-0">
+      <div className="min-w-0 flex-1 basis-48 phone:basis-full">
         <p
           className={cn(
             'm-0 [overflow-wrap:anywhere]',
@@ -300,13 +307,22 @@ function GoalRow<B>({
               goalId={g.id}
               title={g.title}
               small
-              label={started ? 'Continue' : 'Start'}
+              label={
+                started
+                  ? 'Continue'
+                  : g.occurrences.some(
+                        (o) => o.day === today && (o.workedMs ?? 0) > 0,
+                      )
+                    ? 'Resume'
+                    : 'Start'
+              }
             />
           )}
           {/* A week still to come takes no units yet: "+1 done" would only be refused. */}
           {g.kind === 'own' ? (
             ahead && g.progress ? null : doneLocked ? (
               <DoneLater
+                started={(occ?.workedMs ?? 0) > 0}
                 end={occ?.end ?? null}
                 day={group.day}
                 today={today}
@@ -351,6 +367,11 @@ function GoalRow<B>({
                     >
                       <input type="hidden" name="goalId" value={g.id} />
                       <input type="hidden" name="day" value={d.day} />
+                      <input
+                        type="hidden"
+                        name="from"
+                        value={group.day ?? ''}
+                      />
                       <button className={DAY_CHIP}>{chipDay(d.label)}</button>
                     </ActionForm>
                   ) : (
@@ -434,6 +455,11 @@ function GoalRow<B>({
                 </ActionForm>
               )}
             {/* The week's Big 3 (WI-179): a star on, while fewer than three are chosen, or off. */}
+            {g.big == null && !bigRoom && (
+              <p className="m-0 px-3 py-2 text-row-2 text-meta">
+                This week’s Big 3 are chosen.
+              </p>
+            )}
             {(g.big != null || bigRoom) && (
               <ActionForm action={weekGoalAction} broadcast="week">
                 <input type="hidden" name="id" value={g.id} />
@@ -496,7 +522,10 @@ function DoneLater({
   day,
   today,
   zone,
+  started = false,
 }: {
+  /** Work is recorded on it: only its timer opens Done, whatever its planned end. */
+  started?: boolean;
   end: Date | null;
   day: string | null;
   today: string;
@@ -505,7 +534,7 @@ function DoneLater({
   if (day !== today || !end) return null;
   return (
     <span className="text-row-2 whitespace-nowrap text-meta">
-      Done at {clockTime(end, zone)}
+      {started ? 'Done when its timer ends' : `Done at ${clockTime(end, zone)}`}
     </span>
   );
 }
@@ -522,7 +551,7 @@ function RoutineDayRow<B>({
   at,
   status,
   end,
-  worked,
+  workedMs,
   group,
   today,
   zone,
@@ -535,7 +564,7 @@ function RoutineDayRow<B>({
   at: Date | null;
   status: string;
   end: Date | null;
-  worked: boolean;
+  workedMs: number;
   group: BoardGroup<WeekGoalView, B>;
   today: string;
   zone: string;
@@ -553,7 +582,7 @@ function RoutineDayRow<B>({
     g.movedFrom ? `moved from ${weekdayDate(g.movedFrom)}` : null,
   ].filter(Boolean);
   const locked = doneRefused(
-    { day: group.day, end, worked: worked || status === 'IN_PROGRESS' },
+    { day: group.day, start: at, end, workedMs },
     new Date(),
     zone,
   );
@@ -565,7 +594,7 @@ function RoutineDayRow<B>({
   return (
     <li
       data-menu-room
-      className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-divider px-5 py-3 first:border-t-0 phone:flex-nowrap phone:px-4"
+      className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-divider px-5 py-3 first:border-t-0 phone:px-4"
     >
       {dayDone && (
         <span
@@ -575,7 +604,7 @@ function RoutineDayRow<B>({
           <Check size={12} strokeWidth={3} />
         </span>
       )}
-      <div className="min-w-0 flex-1 basis-48 phone:basis-0">
+      <div className="min-w-0 flex-1 basis-48 phone:basis-full">
         <p
           className={cn(
             'm-0 [overflow-wrap:anywhere]',
@@ -617,6 +646,7 @@ function RoutineDayRow<B>({
                 )}
                 {locked ? (
                   <DoneLater
+                    started={workedMs > 0}
                     end={end}
                     day={group.day}
                     today={today}
@@ -656,6 +686,11 @@ function RoutineDayRow<B>({
                 </div>
                 <div role="none" className="my-1 border-t border-divider" />
               </>
+            )}
+            {g.big == null && !bigRoom && (
+              <p className="m-0 px-3 py-2 text-row-2 text-meta">
+                This week’s Big 3 are chosen.
+              </p>
             )}
             {(g.big != null || bigRoom) && (
               <ActionForm action={weekGoalAction} broadcast="week">

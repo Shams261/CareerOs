@@ -1,3 +1,4 @@
+import { isExtraWork } from '@/features/schedule/row';
 import 'server-only';
 import { db, type owner } from '@/server/db';
 import { everUsed } from './reads';
@@ -295,25 +296,37 @@ export async function todayPage(
   );
   // Done is one rule for the count and the trail (`blockDone`): a completed block of a goal
   // still to finish is not done, and a let-go one was never counted (WI-171).
+  // Work logged with Did something else is on the day, and is no goal of it (WI-182).
+  const extra = blocks.filter(
+    (b) => b.status !== 'CANCELLED' && isExtraWork(b),
+  ).length;
   const goalsToday = {
     planned:
-      summary.planned +
+      summary.planned -
+      extra +
       untimed.filter((g) => !onList(g) && (forDay(g, day) || g.done)).length,
     done:
-      blocks.filter((b) => b.status !== 'CANCELLED' && blockDone(b, unfinished))
-        .length + untimed.filter((g) => g.done && !onList(g)).length,
+      blocks.filter(
+        (b) =>
+          b.status !== 'CANCELLED' &&
+          !isExtraWork(b) &&
+          blockDone(b, unfinished),
+      ).length + untimed.filter((g) => g.done && !onList(g)).length,
   };
   // WI-170 (ADR-045): the same goals as the day's count, as the stops of Home's trail.
   const trail = isToday
     ? trailStops({
-        blocks: blocks.map((b) => ({
-          id: b.id,
-          title: b.title,
-          at: clockTime(b.plannedStart, user.timezone),
-          start: b.plannedStart,
-          status: b.status,
-          weekGoalId: b.weekGoalId,
-        })),
+        blocks: blocks
+          .filter((b) => !isExtraWork(b))
+          .map((b) => ({
+            id: b.id,
+            title: b.title,
+            at: clockTime(b.plannedStart, user.timezone),
+            start: b.plannedStart,
+            over: b.plannedEnd <= now,
+            status: b.status,
+            weekGoalId: b.weekGoalId,
+          })),
         untimed: untimed
           .filter((g) => !onList(g) && (forDay(g, day) || g.done))
           .map((g) => ({ id: g.id, title: g.title, done: g.done })),
@@ -351,14 +364,16 @@ export async function todayPage(
       : null;
   const banner = isToday
     ? doneBanner({
-        blocks: blocks.map((b) => ({
-          id: b.id,
-          title: b.title,
-          status: b.status,
-          completedAt: b.completedAt,
-          weekGoalId: b.weekGoalId,
-          minutes: recordedMinutes(b, now),
-        })),
+        blocks: blocks
+          .filter((b) => !isExtraWork(b))
+          .map((b) => ({
+            id: b.id,
+            title: b.title,
+            status: b.status,
+            completedAt: b.completedAt,
+            weekGoalId: b.weekGoalId,
+            minutes: recordedMinutes(b, now),
+          })),
         goals: weekRows,
         now,
         today: goalsToday,

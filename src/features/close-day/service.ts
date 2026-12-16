@@ -134,7 +134,8 @@ export async function closeDay(
       if (choice === 'letgo') {
         await executeIn(tx, user, b.id, 'skip', 'Let go', now);
       } else if (choice === 'done' && kind === 'recorded') {
-        await executeIn(tx, user, b.id, 'complete', '', now);
+        // The day is being closed: Done is taken as the owner says it (WI-182 review).
+        await executeIn(tx, user, b.id, 'complete', '', now, {}, false);
       } else if (
         choice === 'tomorrow' &&
         kind === 'unrecorded' &&

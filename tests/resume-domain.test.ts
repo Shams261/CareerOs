@@ -40,14 +40,16 @@ describe('Resume continues where the pause left it (WI-068)', () => {
     expect(+ring.target - +at('2026-10-28T22:12:00Z')).toBe(25 * MIN);
   });
 
-  it('runs the slot itself when the first session begins inside it', () => {
-    // Forty seconds in, the window is still the whole 30-minute slot (WI-069).
+  it('runs the whole length from the start when the first session begins inside the slot', () => {
+    // Forty seconds in, the window is the whole 30 minutes from there (WI-182: Done opens when
+    // the length is worked, so the ring ends then; before, it ended at the planned end, forty
+    // seconds short of what Done asks).
     const ring = focusWindow({
       ...slot,
       startedAt: at('2026-10-28T22:00:40Z'),
     })!;
-    expect(ring.start.toISOString()).toBe('2026-10-28T22:00:00.000Z');
-    expect(ring.target.toISOString()).toBe('2026-10-28T22:30:00.000Z');
+    expect(ring.start.toISOString()).toBe('2026-10-28T22:00:40.000Z');
+    expect(ring.target.toISOString()).toBe('2026-10-28T22:30:40.000Z');
     // Begun early, the planned length runs from the start (WI-058).
     const early = focusWindow({
       ...slot,

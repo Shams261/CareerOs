@@ -24,6 +24,17 @@ export type RowBlock = BlockLike & {
 };
 
 /** "59 min", "2h", "2h 15m": minutes as the owner reads them. */
+/**
+ * Work logged with "Did something else" (WI-182 walk-through): it is on the day with its time,
+ * and it is not one of the day's goals, so Home's "2 of 4 done" counts goals only, as Goal and
+ * Progress do. Marked by its note, since it was never planned.
+ */
+export const EXTRA_WORK = 'Did something else';
+export const isExtraWork = (b: {
+  description?: string | null;
+  weekGoalId?: string | null;
+}) => b.description === EXTRA_WORK && !b.weekGoalId;
+
 export function formatDuration(n: number) {
   if (n < 60) return `${n} min`;
   const h = Math.floor(n / 60),

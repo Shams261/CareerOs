@@ -193,9 +193,9 @@ export function RemindersGroup({ v }: { v: SettingsView }) {
                   panel="reminder-jobs"
                   focus="follow-up"
                   data-fact-link
-                  aria-label={`Job follow-up time: ${followUpPref?.preferredTime ?? '09:00'}. Change`}
+                  aria-label={`Job follow-up time: ${clockOf(followUpPref?.preferredTime ?? '09:00')}. Change`}
                 >
-                  {followUpPref?.preferredTime ?? '09:00'}
+                  {clockOf(followUpPref?.preferredTime ?? '09:00')}
                 </PanelButton>
               </>
             }
