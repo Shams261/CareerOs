@@ -115,12 +115,12 @@ export function rowMeta(
 ) {
   const resolution = blockResolution(block, now);
   const recorded = recordedMinutes(block, now);
-  const kind = round
-    ? round.company
-    : block.description?.trim() || categoryGroup(block.category);
-  // A kind that only repeats the title ("DSA · DSA") is left out (WI-058).
+  // The company, or the note the owner wrote; never the kind of work ("Other · 30 min" read as
+  // nothing, WI-183). A note that only repeats the title is left out (WI-058).
+  const kind = round ? round.company : (block.description?.trim() ?? '');
   const repeats =
-    !round && kind.toLowerCase() === block.title.trim().toLowerCase();
+    !kind ||
+    (!round && kind.toLowerCase() === block.title.trim().toLowerCase());
   const context = (rest: string) => (repeats ? rest : `${kind} · ${rest}`);
   switch (resolution) {
     case 'done':

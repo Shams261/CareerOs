@@ -7,7 +7,16 @@ import { MoreMenu } from '@/components/more-menu';
 import { TimeField } from '@/components/time-field';
 import { BlockRows } from '@/features/schedule/block-row';
 import { cn } from '@/lib/utils';
-import { clockTime, dayKey, weekdayDate } from '@/lib/time';
+import { markClass } from '@/lib/mark';
+import {
+  clockRange,
+  clockTime,
+  dayKey,
+  minutes,
+  weekdayDate,
+} from '@/lib/time';
+import { formatDuration } from '@/features/schedule/row';
+import { Disclosure } from '@/components/disclosure';
 import { plural, sentenceStart } from '@/lib/copy';
 import {
   doneRefused,
@@ -40,6 +49,20 @@ const HEAD = cn('m-0 px-5 pt-4 pb-1 phone:px-4', LABEL);
  * A day of the week as its own section (WI-178, the owner's ask of 2026-12-14: "Fri 18 Dec, and
  * its goals under it"): the day's name as a heading on a band, with how many goals it holds.
  */
+// Rows of other days say the day before the time ("Mon 14 · 7:30 – 8:00 AM"): their own room.
+const PAST_ROWS =
+  'px-[17px] phone:px-2.5 [&_[data-row]]:grid-cols-[212px_minmax(9rem,1fr)_minmax(0,auto)] phone:[&_[data-row]]:grid-cols-[92px_minmax(0,1fr)]';
+/** A goal's time on its row (WI-183): "7:00 – 7:30 PM · 30 min", or the start alone. */
+const timeFact = (
+  at: Date | null,
+  end: Date | null | undefined,
+  zone: string,
+) =>
+  !at
+    ? null
+    : end && +end > +at
+      ? `${clockRange(at, end, zone)} · ${formatDuration(minutes(at, end))}`
+      : clockTime(at, zone);
 const DAY_HEAD =
   'm-0 mt-2 flex items-baseline justify-between gap-3 border-y border-divider bg-surface-2 px-5 py-2.5 text-row font-semibold text-ink phone:px-4';
 
@@ -59,7 +82,18 @@ export function GoalBoard<B>({
   bigRoom = false,
   renderBlock,
   renderDay,
+  completed = [],
+  missed = [],
+  renderPast,
+  thisWeek = true,
 }: {
+  /** Earlier days' rows that were done, and those that were not (WI-183). */
+  completed?: B[];
+  missed?: B[];
+  /** An earlier day's row, with its day. */
+  renderPast?: (block: B) => ReactNode;
+  /** The week shown is the one that is on. */
+  thisWeek?: boolean;
   groups: BoardGroup<WeekGoalView, B>[];
   today: string;
   zone: string;
@@ -84,12 +118,49 @@ export function GoalBoard<B>({
           ? over
             ? 'Not finished'
             : 'Any day this week'
-          : 'Done';
+          : thisWeek
+            ? 'Completed this week so far'
+            : 'Completed that week';
+  // What is finished is one section, last (WI-183, the owner's ask of 2026-12-16): the goals
+  // done and the earlier days' rows that were done, where "Done" and "Earlier this week" were
+  // two; the earlier rows that were not done fold under them.
+  const doneGroup = groups.find((g) => g.kind === 'done');
+  // Goals and earlier days' rows are said apart (the card's head counts goals only).
+  const doneGoals = doneGroup?.rows.length ?? 0;
+  const doneWords = [
+    doneGoals ? plural(doneGoals, 'goal') : '',
+    completed.length ? `${completed.length} from earlier days` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const doneLabel = thisWeek
+    ? 'Completed this week so far'
+    : 'Completed that week';
   return (
     <>
-      {groups.map((group) => (
+      {[
+        ...groups.filter((g) => g.kind !== 'done'),
+        ...(doneGroup || completed.length || missed.length
+          ? [doneGroup ?? { kind: 'done' as const, day: null, rows: [] }]
+          : []),
+      ].map((group) => (
         <section key={group.kind + (group.day ?? '')} aria-label={label(group)}>
-          {group.day || group.kind === 'any' ? (
+          {group.kind === 'done' ? (
+            <h3 className={cn(DAY_HEAD, 'mt-4 border-t-2 border-t-success')}>
+              <span className="flex items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className="grid size-[1.15rem] flex-none place-items-center rounded-full bg-success text-surface"
+                >
+                  <Check size={12} strokeWidth={3} />
+                </span>
+                {doneLabel}
+              </span>
+              <span className="text-row-2 font-normal text-meta tabular-nums">
+                {doneWords || 'nothing yet'}
+              </span>
+            </h3>
+          ) : group.day || group.kind === 'any' ? (
             <h3
               className={cn(DAY_HEAD, group.kind === 'today' && 'text-primary')}
               id={group.day ? `day-${group.day}` : 'any-day'}
@@ -110,11 +181,13 @@ export function GoalBoard<B>({
               No day set: do these whenever you have time this week.
             </p>
           )}
-          {!group.rows.length && !(group.day && renderDay?.(group.day)) && (
-            <p className="m-0 px-5 pb-3 text-row-2 text-meta phone:px-4">
-              Nothing for today yet.
-            </p>
-          )}
+          {group.kind !== 'done' &&
+            !group.rows.length &&
+            !(group.day && renderDay?.(group.day)) && (
+              <p className="m-0 px-5 pb-3 text-row-2 text-meta phone:px-4">
+                Nothing for today yet.
+              </p>
+            )}
           <ol className="m-0 list-none p-0">
             {group.rows.map((row) =>
               row.type === 'block' ? (
@@ -160,6 +233,23 @@ export function GoalBoard<B>({
             )}
           </ol>
           {group.day && renderDay?.(group.day)}
+          {group.kind === 'done' && renderPast && completed.length > 0 && (
+            <div className={cn(PAST_ROWS, 'border-t border-divider')}>
+              <BlockRows>{completed.map((b) => renderPast(b))}</BlockRows>
+            </div>
+          )}
+          {group.kind === 'done' && renderPast && missed.length > 0 && (
+            <div className="border-t border-divider px-5 py-2 phone:px-4">
+              <Disclosure
+                variant="link"
+                label={`${thisWeek ? 'Not done earlier this week' : 'Not done that week'} · ${missed.length}`}
+              >
+                <div className={cn(PAST_ROWS, '-mx-5 phone:-mx-4')}>
+                  <BlockRows>{missed.map((b) => renderPast(b))}</BlockRows>
+                </div>
+              </Disclosure>
+            </div>
+          )}
         </section>
       ))}
     </>
@@ -198,8 +288,20 @@ function GoalRow<B>({
   ahead: boolean;
   bigRoom: boolean;
 }) {
+  // A finished goal says the time it was done in (WI-183): its own rows are not listed again.
+  const last = g.done
+    ? g.occurrences
+        .filter((o) => o.status === 'COMPLETED')
+        .sort((a, b) => +b.start - +a.start)[0]
+    : null;
   const facts = [
-    at ? clockTime(at, zone) : null,
+    last
+      ? timeFact(last.start, last.end, zone)
+      : timeFact(
+          at,
+          g.occurrences.find((o) => o.blockId === blockId)?.end,
+          zone,
+        ),
     g.progress ? progressWords(g.progress, g.unit) : null,
     g.source === 'Your own' ? null : g.source,
     was ? `was for ${weekdayDate(was)}` : null,
@@ -275,6 +377,13 @@ function GoalRow<B>({
               'font-medium text-ink-2 line-through decoration-success decoration-[1.5px]',
           )}
         >
+          <span
+            aria-hidden="true"
+            className={cn(
+              'mr-2 inline-block size-2.5 rounded-full bg-current align-[0.05em]',
+              markClass(g.title),
+            )}
+          />
           {g.big != null && (
             <span role="img" aria-label="One of this week’s Big 3">
               <Star
@@ -577,7 +686,7 @@ function RoutineDayRow<B>({
   const dayDone = status === 'COMPLETED';
   const open = status === 'PLANNED' || status === 'IN_PROGRESS';
   const facts = [
-    at ? clockTime(at, zone) : null,
+    timeFact(at, end, zone),
     `${doneDays} of ${plural(days.length, 'day')} this week`,
     g.movedFrom ? `moved from ${weekdayDate(g.movedFrom)}` : null,
   ].filter(Boolean);
@@ -613,6 +722,13 @@ function RoutineDayRow<B>({
               'font-medium text-ink-2 line-through decoration-success decoration-[1.5px]',
           )}
         >
+          <span
+            aria-hidden="true"
+            className={cn(
+              'mr-2 inline-block size-2.5 rounded-full bg-current align-[0.05em]',
+              markClass(g.title),
+            )}
+          />
           {g.big != null && (
             <span role="img" aria-label="One of this week’s Big 3">
               <Star

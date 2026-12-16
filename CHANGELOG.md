@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- WI-183 (Home and Goal by time, 2026-12-16, no migration):
+  - **Times:** a goal says its whole time, "7:45 – 8:15 PM", and its length; the kind of work ("Other") is gone from its line.
+  - **Home:** what is finished is last in the card, as "Completed"; goals whose time passed are "Still open".
+  - **Goal:** one section, "Completed this week so far", where Done and Earlier this week were two; Routines is a button at the top of the week's card.
+  - **See my day** has colour: Done in green, Left in gold.
+  - **The streak:** its flame is lit once today counts, and says so once that day ("3 days in a row. Keep the chain going.").
+  - **A goal's mark** has the goal's own colour.
 - WI-182 (Done at the end, 2026-12-16, no migration):
   - **Done opens when a goal's time is done:** a goal you started, when its timer reaches zero (the timer is the goal's whole length from when you start it); a goal you never started, when its planned time has passed. A session you just started no longer offers Done; Home and Focus say when it opens. Pause works as before.
   - **Also:** a goal moved from a later day really moves; Remove waits for Pause on a goal in session; Home's count is goals only (work logged with Did something else is shown, not counted); a time laid over another goal says so; a goal's target date cannot be in the past; Practice says Pattern; Home says Removed, like Goal.

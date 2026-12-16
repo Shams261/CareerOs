@@ -7,13 +7,13 @@ import { clockOf } from '@/lib/time-input';
 import { BAR_TITLE, PAGE_TITLE } from '@/components/bar-title';
 import { isDeleted } from '@/features/deletes/domain';
 import { openTemplates } from '@/features/schedule/templates';
-import { Briefcase, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Briefcase, ChevronLeft, ChevronRight, Repeat } from 'lucide-react';
 import { Disclosure } from '@/components/disclosure';
 import { PageShortcuts } from '@/components/shortcuts';
 import { CategoryIcon } from '@/components/category-icon';
 import { blockSyncView } from '@/features/calendar/domain';
 import { owner } from '@/server/db';
-import { clockTime, dayKey } from '@/lib/time';
+import { clockRange, clockTime, dayKey } from '@/lib/time';
 import { dateInput } from '@/features/schedule/domain';
 import { weekDays, shiftDay } from '@/lib/day';
 import {
@@ -24,7 +24,7 @@ import {
 import { deleteRoutineAction } from '@/features/schedule/actions';
 import { ConfirmDelete } from '@/components/confirm-delete';
 import { cn } from '@/lib/utils';
-import { BlockRowShell, BlockRows } from '@/features/schedule/block-row';
+import { BlockRowShell, TimeRange } from '@/features/schedule/block-row';
 import {
   blockResolution,
   blockTitle,
@@ -227,7 +227,14 @@ export default async function Calendar({
           resolution === 'not-recorded' || resolution === 'needs-update'
         }
         // A row of an earlier day says which day it was.
-        time={`${withDay ? `${dayName(day)} · ` : ''}${clockTime(b.plannedStart, user.timezone)}`}
+        time={
+          <>
+            {withDay && <span className="phone:block">{dayName(day)} · </span>}
+            <TimeRange
+              text={clockRange(b.plannedStart, b.plannedEnd, user.timezone)}
+            />
+          </>
+        }
         icon={
           round ? (
             <Briefcase
@@ -237,7 +244,7 @@ export default async function Calendar({
               data-ui="category-icon"
             />
           ) : (
-            <CategoryIcon category={b.category} size={16} />
+            <CategoryIcon category={b.category} size={16} mark={title} />
           )
         }
         title={title}
@@ -385,14 +392,28 @@ export default async function Calendar({
               </span>
             )}
           </h2>
-          {shown.total > 0 && (
-            <p className="m-0 text-row-2 text-meta tabular-nums">
-              {shown.done} of {shown.total} done
-              {fact.left > 0 && fact.daysLeft > 0
-                ? ` · ${plural(fact.daysLeft, 'day')} left`
-                : ''}
-            </p>
-          )}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            {shown.total > 0 && (
+              <p className="m-0 text-row-2 text-meta tabular-nums">
+                {shown.done} of {shown.total} done
+                {fact.left > 0 && fact.daysLeft > 0
+                  ? ` · ${plural(fact.daysLeft, 'day')} left`
+                  : ''}
+              </p>
+            )}
+            {/* The routines open from the card's head (WI-183, the owner's ask of 2026-12-16):
+                the line at the card's foot that listed them is gone; the panel lists them. */}
+            <PanelButton
+              panel="routines"
+              {...buttonProps({ variant: 'secondary', size: 'small' })}
+              data-shortcut="routines"
+            >
+              <Repeat size={14} aria-hidden="true" />
+              {routines.length
+                ? `Routines · ${routines.length}`
+                : 'Add a routine'}
+            </PanelButton>
+          </div>
         </div>
         {/* The week's Big 3, three tickets above the list (WI-179). */}
         {/* A Big 3 finished a moment ago gives its ticket here, where Done was pressed. */}
@@ -452,6 +473,10 @@ export default async function Calendar({
           ahead={days[0] > today}
           bigRoom={bigThree(weekRows).length < BIG_THREE}
           renderBlock={(b) => blockRow(b)}
+          completed={board.completed}
+          missed={board.missed}
+          renderPast={(b) => blockRow(b, true)}
+          thisWeek={thisWeekShown}
           renderDay={(d) =>
             stepsOn.has(d) ? (
               <JobSteps
@@ -461,50 +486,6 @@ export default async function Calendar({
             ) : null
           }
         />
-        {board.earlier.length > 0 && (
-          <div className="border-t border-divider px-5 py-2 phone:px-4">
-            <Disclosure
-              variant="link"
-              label={`${thisWeekShown ? 'Earlier this week' : 'Planned that week'} · ${board.earlier.length}`}
-            >
-              {/* Rows of other days say the day before the time: "Mon 30 · 07:30" needs its own room. */}
-              <div className="[&_[data-row]]:grid-cols-[118px_minmax(9rem,1fr)_minmax(0,auto)] phone:[&_[data-row]]:grid-cols-[108px_minmax(0,1fr)]">
-                <BlockRows>
-                  {board.earlier.map((b) => blockRow(b, true))}
-                </BlockRows>
-              </div>
-            </Disclosure>
-          </div>
-        )}
-        {/* Routines, one quiet line: they repeat every week by themselves. */}
-        <p className="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-1 border-t border-divider px-5 py-3 text-small text-meta phone:px-4">
-          <span className="font-semibold text-ink-2">Every week</span>
-          {routines.length ? (
-            <span className="min-w-0 [overflow-wrap:anywhere]">
-              {routines
-                .slice(0, 3)
-                .map(
-                  (r) =>
-                    `${r.title} · ${mondayFirst(r.weekdays)
-                      .map((d) => WEEKDAY[d])
-                      .join(
-                        ' ',
-                      )} · ${clockOf(r.startLocal)}${r.enabled ? '' : ' · paused'}`,
-                )
-                .join('  ·  ')}
-              {routines.length > 3 ? ` · ${routines.length - 3} more` : ''}
-            </span>
-          ) : (
-            <span>nothing repeats yet</span>
-          )}
-          <PanelButton
-            panel="routines"
-            {...buttonProps({ variant: 'link' })}
-            data-shortcut="routines"
-          >
-            {routines.length ? 'Edit routines' : 'Add a routine'}
-          </PanelButton>
-        </p>
       </section>
       {unplanned && (
         <div className="mt-7">

@@ -470,7 +470,7 @@ export const quietYesterday = (f: RecentFacts) =>
 
 /**
  * Earlier, folded (WI-077): the rows already settled (done or skipped) fold into one line,
- * "Earlier · 2 done · 1h 10m recorded", so the day's open rows stay in view; a row that
+ * "Completed · 2 done · 1h 10m recorded", so the day's open rows stay in view; a row that
  * still needs a decision stays open above the fold.
  */
 export function earlierFold(entries: AgendaEntry[], now: Date) {
@@ -486,7 +486,8 @@ export function earlierFold(entries: AgendaEntry[], now: Date) {
   const recorded = blocks.reduce((n, b) => n + recordedMinutes(b, now), 0);
   const label = folded.length
     ? [
-        'Earlier',
+        // Named for what it holds (WI-183): "Earlier" sat between the goals still to come.
+        done ? 'Completed' : 'Let go',
         done ? `${done} done` : '',
         skipped ? `${skipped} skipped` : '',
         recorded ? `${formatDuration(recorded)} recorded` : '',

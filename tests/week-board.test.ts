@@ -101,7 +101,11 @@ describe('the Goal page’s one list', () => {
       ['2026-12-03', '2026-12-04', null],
     );
     // The days already past keep their record, in time order.
-    expect(board.earlier.map((b) => b.id)).toEqual(['b3', 'b2']);
+    // (WI-183: those that were done apart from those that were not.)
+    expect([...board.completed, ...board.missed].map((b) => b.id)).toEqual([
+      'b3',
+      'b2',
+    ]);
   });
 
   it('shows today even when empty, later days only when something is on them', () => {
@@ -154,5 +158,59 @@ describe('the Goal page’s one list', () => {
       ['any', ['left']],
       ['done', ['ok']],
     ]);
+  });
+
+  it('splits the earlier days into done and not done, and lists a finished goal once (WI-183)', () => {
+    const board = weekBoard({
+      goals: [
+        // Finished: Monday's time was missed, Tuesday's done.
+        goal('finished', {
+          done: true,
+          occurrences: [
+            occ('f1', '2026-11-30', '09:00'),
+            occ('f2', '2026-12-01', '09:00', 'COMPLETED'),
+          ],
+        }),
+        // A routine still open: one earlier day done, one not.
+        goal('routine', {
+          routine: true,
+          occurrences: [
+            occ('r1', '2026-11-30', '07:00', 'COMPLETED'),
+            occ('r2', '2026-12-01', '07:00'),
+          ],
+        }),
+      ],
+      blocks: [
+        {
+          id: 'f1',
+          day: '2026-11-30',
+          start: at('2026-11-30', '09:00'),
+          status: 'PLANNED',
+        },
+        {
+          id: 'f2',
+          day: '2026-12-01',
+          start: at('2026-12-01', '09:00'),
+          status: 'COMPLETED',
+        },
+        {
+          id: 'r1',
+          day: '2026-11-30',
+          start: at('2026-11-30', '07:00'),
+          status: 'COMPLETED',
+        },
+        {
+          id: 'r2',
+          day: '2026-12-01',
+          start: at('2026-12-01', '07:00'),
+          status: 'PLANNED',
+        },
+      ],
+      days,
+      today,
+    });
+    expect(board.completed.map((b) => b.id)).toEqual(['r1']);
+    expect(board.missed.map((b) => b.id)).toEqual(['f1', 'r2']);
+    expect(board.groups.at(-1)).toMatchObject({ kind: 'done' });
   });
 });

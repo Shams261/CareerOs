@@ -263,10 +263,12 @@ test('the first routine fills the week from Goal', async ({ page }) => {
     /Morning DSA.*5:00 AM–5:30 AM/,
   );
   await page.keyboard.press('Escape');
-  // Routines are one quiet line at the foot of the week.
+  // Routines open from the head of the week's card, which says how many there are (WI-183).
   await expect(
-    page.getByRole('region', { name: /week’s goals/ }),
-  ).toContainText(/Every week.*Morning DSA/);
+    page
+      .getByRole('region', { name: /week’s goals/ })
+      .getByRole('button', { name: /^Routines · \d+/ }),
+  ).toBeVisible();
   await accessible(page);
   await page.goto('/today');
   await expect(
@@ -1153,7 +1155,7 @@ test('a move card is applied and undone', async ({ page }) => {
   }).toPass({ timeout: 10_000 });
   await expect(
     page.locator('li[data-row]', { hasText: 'Heaps: top-k practice' }),
-  ).toContainText('12:40 AM');
+  ).toContainText('12:40 – 1:05 AM');
 });
 
 test('a roadmap item is studied with Rumi: Quiz me as a card, Explain it as a question', async ({
@@ -1823,9 +1825,9 @@ test('Goal shows the target, the week’s goals, the days and the routines', asy
   // One list (2026-12-05): every goal once, under its day, Any day or Done. The goal of the
   // Focus journey is done.
   const week = page.getByRole('region', { name: /week’s goals/ });
-  await expect(week.getByRole('region', { name: 'Done' })).toContainText(
-    'Graphs: BFS practice',
-  );
+  await expect(
+    week.getByRole('region', { name: 'Completed this week so far' }),
+  ).toContainText('Graphs: BFS practice');
   // A goal for the week in the owner's own words: the page's one add box, "Any day" first.
   const add = week.getByRole('form', { name: 'Add a goal', exact: true });
   await add
@@ -1862,10 +1864,10 @@ test('Goal shows the target, the week’s goals, the days and the routines', asy
       name: 'Done: Read two chapters of the networking book',
     })
     .click();
-  await expect(week.getByRole('region', { name: 'Done' })).toContainText(
-    'Read two chapters of the networking book (done)',
-  );
-  await page.getByRole('button', { name: 'Edit routines' }).click();
+  await expect(
+    week.getByRole('region', { name: 'Completed this week so far' }),
+  ).toContainText('Read two chapters of the networking book (done)');
+  await page.getByRole('button', { name: /^Routines · \d+/ }).click();
   const routines = page.getByRole('dialog', { name: 'Routines' });
   await expect(routines).toContainText('Morning DSA');
   await accessible(page);
@@ -1897,9 +1899,9 @@ test('Goal shows the target, the week’s goals, the days and the routines', asy
   await expect(routines).toContainText('Morning DSA');
   await page.keyboard.press('Escape');
   await expect(routines).toBeHidden();
-  await expect(page.getByText(/Every week.*Morning DSA/)).not.toContainText(
-    'Evening reading',
-  );
+  await expect(
+    page.getByRole('button', { name: /^Routines · \d+/ }),
+  ).toBeVisible();
   await page.getByRole('link', { name: 'Next week' }).click();
   await expect(page).toHaveURL(/date=/);
   await expect(week).not.toContainText('Graphs: BFS practice');
@@ -2209,9 +2211,9 @@ test('Practice holds the DSA curriculum: three phases, lessons, due today and th
   await page.getByRole('button', { name: 'On my own', exact: true }).click();
   await expect(page.getByText(/Saved: on my own/)).toBeVisible();
   // Start used one place on today's list: there is one, and it is done (finished goals fold
-  // into "Earlier").
+  // into "Completed", last in the card since WI-183).
   await page.goto('/today');
-  await page.getByRole('button', { name: /^Earlier · \d+ done/ }).click();
+  await page.getByRole('button', { name: /^Completed · \d+ done/ }).click();
   await expect(
     page.getByRole('button', { name: 'Details: two sum', exact: true }),
   ).toHaveCount(1);
