@@ -1,6 +1,6 @@
 # WI-183 handoff: Home and Goal read by time, what is finished goes last, and the streak cheers
 
-Branch `feat/wi-183-home-goal-polish`, 2026-12-16. No migration.
+Live since 2026-12-16: merged as `f680905`, Render's deploy `success`. Branch `feat/wi-183-home-goal-polish`. No migration.
 
 ## 1. The owner's asks (2026-12-16, using the app)
 
