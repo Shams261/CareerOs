@@ -57,6 +57,8 @@ import { weekGoals } from '@/features/week/page-data';
 import {
   lastWeekLine,
   unsettled,
+  doneRefused,
+  workedMs,
   routineWeek,
   weekFact,
   bigThree,
@@ -257,6 +259,26 @@ export default async function Calendar({
               block={b}
               canStart={day === today}
               canDelete={!b.sessions.length}
+              // Done by the one rule (WI-182): on its day, once its time is done.
+              doneAt={
+                !round &&
+                doneRefused(
+                  {
+                    day,
+                    start: b.plannedStart,
+                    end: b.plannedEnd,
+                    workedMs: workedMs(b.sessions, now),
+                  },
+                  now,
+                  user.timezone,
+                )
+                  ? day !== today
+                    ? `on ${weekdayDate(day)}`
+                    : b.sessions.length
+                      ? 'when its timer ends'
+                      : `at ${clockTime(b.plannedEnd, user.timezone)}`
+                  : null
+              }
             />
           ) : null
         }

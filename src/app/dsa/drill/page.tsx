@@ -61,7 +61,7 @@ export default async function Drill({
           <h2 id="drill-empty">
             Add a few problems to Practice to drill patterns
           </h2>
-          <p>The drill needs at least four problems and four topics.</p>
+          <p>The drill needs at least four problems and four patterns.</p>
           <Link {...buttonProps({})} href="/dsa" prefetch={false}>
             Open Practice
           </Link>

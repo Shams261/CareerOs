@@ -1,3 +1,4 @@
+import { DoneAt } from '@/features/execution/adjust-time';
 import { randomUUID } from 'node:crypto';
 import Link from 'next/link';
 import { FinishGoal } from '@/features/quicklog/goal-controls';
@@ -28,7 +29,7 @@ import { rowMeta } from '@/features/schedule/row';
 import { categoryGroup } from '@/lib/categories';
 import { cn } from '@/lib/utils';
 import { clockTime, dayKey, minutes } from '@/lib/time';
-import { doneRefused } from '@/features/week/domain';
+import { doneRefused, workedMs } from '@/features/week/domain';
 import type { ReactNode } from 'react';
 import type { ActualSession, TimeBlock } from '@/generated/prisma/client';
 import {
@@ -317,6 +318,20 @@ function BlockRow({
     (resolution === 'upcoming' || resolution === 'current');
   // A done goal says nothing under it on Home (WI-178): its status and struck title say it.
   const meta = resolution === 'done' ? '' : rowMeta(block, round, now, zone);
+  // Done by the one rule (WI-180, WI-182): on its day; started, once its timer ends; never
+  // started, once its time is over.
+  const doneLocked =
+    !round &&
+    !!doneRefused(
+      {
+        day,
+        start: block.plannedStart,
+        end: block.plannedEnd,
+        workedMs: workedMs(block.sessions, now),
+      },
+      now,
+      zone,
+    );
   const title = blockTitle(block, round);
   const recorded = block.sessions.reduce(
     (n, s) => n + minutes(s.startedAt, s.endedAt ?? now),
@@ -415,13 +430,15 @@ function BlockRow({
               >
                 <input type="hidden" name="id" value={block.id} />
                 <input type="hidden" name="reason" value="Let go" />
-                <button
-                  {...buttonProps({ variant: 'link' })}
-                  name="action"
-                  value="complete"
-                >
-                  Done<span className="sr-only">: {title}</span>
-                </button>
+                {!doneLocked && (
+                  <button
+                    {...buttonProps({ variant: 'link' })}
+                    name="action"
+                    value="complete"
+                  >
+                    Done<span className="sr-only">: {title}</span>
+                  </button>
+                )}
                 <button
                   {...buttonProps({ variant: 'link' })}
                   name="action"
@@ -430,6 +447,16 @@ function BlockRow({
                   Let go<span className="sr-only">: {title}</span>
                 </button>
               </ActionForm>
+            )}
+            {/* Started and not worked through: its time is adjusted to what was done, and Done
+                opens (WI-182). */}
+            {resolution === 'needs-update' && doneLocked && !round && (
+              <DoneAt
+                blockId={block.id}
+                title={title}
+                line="Done opens when its timer ends."
+                minutes={minutes(block.plannedStart, block.plannedEnd)}
+              />
             )}
             {/* A goal whose time passed has the same two answers here as at the top of the
                 day (2026-12-04): Done and Move. Time for it is added from the menu. */}
@@ -476,17 +503,7 @@ function BlockRow({
             <ExecutionControls
               block={block}
               // Done on its own day, once its time is over or work was recorded (WI-180).
-              doneLocked={
-                !!doneRefused(
-                  {
-                    day,
-                    end: block.plannedEnd,
-                    worked: block.sessions.length > 0,
-                  },
-                  now,
-                  zone,
-                )
-              }
+              doneLocked={doneLocked}
               canStart={day === today}
               hideStart={launcherBlockId === block.id}
               more
@@ -593,8 +610,8 @@ function BlockRow({
               <ConfirmDelete
                 action={deleteBlockAction}
                 id={block.id}
-                label="Delete this goal"
-                question={`Delete ${title} and its ${sessionLength(recorded, true)} recorded?`}
+                label="Remove this goal"
+                question={`Remove ${title} and its ${sessionLength(recorded, true)} recorded?`}
                 broadcast="blocks"
                 closeOnSuccess
               />
@@ -603,11 +620,11 @@ function BlockRow({
                 action={deleteBlockAction}
                 broadcast="blocks"
                 closeOnSuccess
-                label={`Delete ${title}`}
+                label={`Remove ${title}`}
               >
                 <input type="hidden" name="id" value={block.id} />
                 <Button variant="destructive" size="small">
-                  Delete this goal
+                  Remove this goal
                 </Button>
               </ActionForm>
             )}

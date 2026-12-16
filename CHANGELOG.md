@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- WI-182 (Done at the end, 2026-12-16, no migration):
+  - **Done opens when a goal's time is done:** a goal you started, when its timer reaches zero (the timer is the goal's whole length from when you start it); a goal you never started, when its planned time has passed. A session you just started no longer offers Done; Home and Focus say when it opens. Pause works as before.
+  - **Also:** a goal moved from a later day really moves; Remove waits for Pause on a goal in session; Home's count is goals only (work logged with Did something else is shown, not counted); a time laid over another goal says so; a goal's target date cannot be in the past; Practice says Pattern; Home says Removed, like Goal.
+  - **Adjust time:** beside that line, change the goal's length, shorter or longer (not under the time already recorded). Done opens at the new end, and the change is noted on the session ("Time: 1h 30m → 1h").
+  - **The Daily Express** says "On now: …" while a session runs, not "Next stop".
 - WI-181 (speed and small fixes, 2026-12-15, no migration):
   - **Faster:** going back and forth between pages shows them at once for two minutes, and every change you make still refreshes them. Home and Goal wait one database round trip less.
   - **Big 3:** type a goal straight into an empty Big 3 place.

@@ -265,6 +265,26 @@ export async function removeWeekGoalIn(
     const g = await owned(tx, user.id, id);
     const week = mustWeek(g);
     mustChange(g, 'remove', user, now);
+    // A goal in session is paused first, as Move asks (WI-182 walk-through: Remove left the
+    // session running on a row with Done open, and Undo made the goal twice).
+    if (
+      await tx.actualSession.count({
+        where: {
+          userId: user.id,
+          endedAt: null,
+          task: {
+            OR: [
+              { weekGoalId: id },
+              ...(g.dsaProblemId ? [{ dsaProblemId: g.dsaProblemId }] : []),
+              ...(g.roadmapItemId ? [{ roadmapItemId: g.roadmapItemId }] : []),
+            ],
+          },
+        },
+      })
+    )
+      throw new UserError(
+        'Pause the running session before removing the goal.',
+      );
     if (await tx.weekGoalEntry.count({ where: { weekGoalId: id } }))
       throw new UserError(
         'Work is logged on this goal, so it stays. Mark it done, or drop it when the week ends.',

@@ -440,10 +440,18 @@ export function ExecutionControls({
                     >
                       Pause<span className="sr-only">: {block.title}</span>
                     </button>
-                    <button {...buttonProps({})} name="action" value="complete">
-                      <Check size={16} aria-hidden="true" />
-                      Done<span className="sr-only">: {block.title}</span>
-                    </button>
+                    {/* Done once its time is over (WI-182); till then the launcher says when
+                        and offers Adjust time. */}
+                    {!doneLocked && (
+                      <button
+                        {...buttonProps({})}
+                        name="action"
+                        value="complete"
+                      >
+                        <Check size={16} aria-hidden="true" />
+                        Done<span className="sr-only">: {block.title}</span>
+                      </button>
+                    )}
                   </>
                 ) : (
                   <button {...buttonProps({})} name="action" value="stop">
@@ -553,11 +561,14 @@ export function GoalRowControls({
   canStart,
   canDelete,
   keepDone = false,
+  doneAt = null,
 }: {
   block: TimeBlock;
   canStart: boolean;
   canDelete: boolean;
   keepDone?: boolean;
+  /** Done is not open yet (WI-182): when it opens, said in its place ("at 10:40 PM"). */
+  doneAt?: string | null;
 }) {
   const open = ['PLANNED', 'IN_PROGRESS'].includes(block.status);
   const running = block.status === 'IN_PROGRESS';
@@ -585,7 +596,12 @@ export function GoalRowControls({
             Start<span className="sr-only">: {block.title}</span>
           </button>
         )}
-        {open && (
+        {open && doneAt && (
+          <span className="text-row-2 whitespace-nowrap text-meta">
+            Done {doneAt}
+          </span>
+        )}
+        {open && !doneAt && (
           <button
             {...buttonProps({ variant: 'secondary', size: 'small' })}
             name="action"

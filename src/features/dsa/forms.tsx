@@ -33,23 +33,23 @@ export function TopicForm({
 }) {
   if (compact)
     return (
-      <ActionForm action={topicAction} label="Add topic" className={DSA_FORM}>
+      <ActionForm action={topicAction} label="Add pattern" className={DSA_FORM}>
         <input type="hidden" name="id" value="" />
         <input type="hidden" name="description" value="" />
         <input type="hidden" name="status" value="LEARNING" />
         <input type="hidden" name="ordering" value="0" />
         <input type="hidden" name="current" value="on" />
         <label>
-          Topic
+          Pattern
           <input name="name" required maxLength={100} placeholder="Arrays" />
         </label>
-        <Button>Add topic</Button>
+        <Button>Add pattern</Button>
       </ActionForm>
     );
   return (
     <ActionForm
       action={topicAction}
-      label={topic ? `Edit topic ${topic.name}` : 'Add topic'}
+      label={topic ? `Edit pattern ${topic.name}` : 'Add pattern'}
       className={DSA_FORM}
       resetOnSuccess={!topic}
     >
@@ -104,7 +104,7 @@ export function TopicForm({
         />
         Current topic
       </label>
-      <Button>{topic ? 'Save topic' : 'Add topic'}</Button>
+      <Button>{topic ? 'Save pattern' : 'Add pattern'}</Button>
     </ActionForm>
   );
 }

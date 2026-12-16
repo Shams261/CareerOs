@@ -10,6 +10,7 @@ import {
   goalProgress,
   inWeek,
   routineWeek,
+  workedMs,
   type GoalKind,
   type RoutineGoal,
 } from './domain';
@@ -59,8 +60,8 @@ type GoalOccurrence = {
   start: Date;
   end: Date;
   status: string;
-  /** A session was recorded on it (WI-180). */
-  worked?: boolean;
+  /** The time recorded on it, a running session counted to now, in ms (WI-182). */
+  workedMs?: number;
 };
 
 /** A goal of a week as the pages read it. */
@@ -163,7 +164,7 @@ export async function weekGoals(
       dsaProblemId: true,
       roadmapItemId: true,
       dailyPlan: { select: { date: true } },
-      _count: { select: { sessions: true } },
+      sessions: { select: { startedAt: true, endedAt: true } },
     },
   });
   return rows.map((g) => {
@@ -236,8 +237,7 @@ export async function weekGoals(
           start: b.plannedStart,
           end: b.plannedEnd,
           status: b.status,
-          // Work was recorded on it (WI-180): Done opens before its end.
-          worked: b._count.sessions > 0,
+          workedMs: workedMs(b.sessions, now),
         })),
     };
   });

@@ -164,6 +164,30 @@ describe('the next stop', () => {
   it('leaves the time out for a goal of the day without one', () => {
     const t = { stops: [stop('Stretch', null, false)], done: 0, total: 1 };
     expect(nextStopLine(t)).toBe('Next stop: Stretch');
+    // A goal whose session is running is "On now", even when an earlier one is still open
+    // (WI-182).
+    expect(
+      nextStopLine({
+        stops: [
+          stop('Read', '14:00', false),
+          { ...stop('Two Pointers', '17:40', false), on: true },
+        ],
+        done: 0,
+        total: 2,
+      }),
+    ).toBe('On now: 17:40 · Two Pointers');
+    // A stop whose time has passed is still open, never what comes next.
+    const late = { ...stop('Read', '16:00', false), late: true };
+    expect(
+      nextStopLine({
+        stops: [late, stop('Mock', '20:00', false)],
+        done: 0,
+        total: 2,
+      }),
+    ).toBe('Next stop: 20:00 · Mock');
+    expect(nextStopLine({ stops: [late], done: 0, total: 1 })).toBe(
+      'Still open: 16:00 · Read',
+    );
   });
   it('says every stop is reached, or what is left beyond the drawn ones', () => {
     expect(

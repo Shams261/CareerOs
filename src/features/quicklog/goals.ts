@@ -10,6 +10,7 @@ import { saveBlockIn } from '@/features/schedule/editing';
 import { executeIn } from '@/features/execution/service';
 import {
   doneRefused,
+  workedMs,
   goalChangeRefused,
   goalKind,
   goalWeek,
@@ -84,7 +85,7 @@ function openOccurrences(
           : { weekGoalId: g.id }),
     },
     orderBy: { plannedStart: 'asc' },
-    include: { sessions: { select: { endedAt: true } } },
+    include: { sessions: { select: { startedAt: true, endedAt: true } } },
   });
 }
 
@@ -190,6 +191,17 @@ const finishInput = z.object({
  * counted goal stays open until its units are done. Time is logged only when it is given.
  * A problem's or an item's goal is recorded on its problem or topic instead.
  */
+/** A goal's times today as one span: their lengths together, ending at the last end. */
+function timedSpan(timed: { plannedStart: Date; plannedEnd: Date }[]) {
+  if (!timed.length) return { start: null, end: null };
+  const end = Math.max(...timed.map((b) => +b.plannedEnd));
+  const length = timed.reduce(
+    (n, b) => n + (+b.plannedEnd - +b.plannedStart),
+    0,
+  );
+  return { start: new Date(end - length), end: new Date(end) };
+}
+
 export async function finishGoal(
   user: ScheduleUser,
   raw: unknown,
@@ -228,7 +240,7 @@ export async function finishGoalIn(
       );
     // Done on its own day, once its time is over or work was recorded on it (WI-180, the
     // owner's rule of 2026-12-15). Minutes given with Done are the work.
-    if (!g.target && !input.minutes) {
+    if (!g.target) {
       // A goal with only later days' times is for its first such day (WI-180 review).
       const times = await tx.timeBlock.findMany({
         where: {
@@ -245,16 +257,32 @@ export async function finishGoalIn(
         : timeDays.length && timeDays[0] > today
           ? timeDays[0]
           : null;
-      const timed = (await openOccurrences(tx, user.id, g, today)).filter(
-        (b) => dayKey(b.plannedStart, user.timezone) === today,
-      );
+      // Today's times, the ones let go too (WI-182 walk-through: Skip, then Done on the goal,
+      // finished an 11 PM goal in the morning).
+      const timed = await tx.timeBlock.findMany({
+        where: {
+          weekGoalId: g.id,
+          status: { in: ['PLANNED', 'IN_PROGRESS', 'SKIPPED'] },
+          dailyPlan: { userId: user.id, date: new Date(today) },
+        },
+        include: { sessions: { select: { startedAt: true, endedAt: true } } },
+      });
+      if (
+        timed.length &&
+        timed.every((b) => b.status === 'SKIPPED') &&
+        !input.minutes
+      )
+        throw new UserError(
+          'Its time today was let go. Start it again to do it, or move it.',
+        );
       const early = doneRefused(
         {
           day: day ?? (timed.length ? today : null),
-          end: timed.length
-            ? new Date(Math.max(...timed.map((b) => +b.plannedEnd)))
-            : null,
-          worked: timed.some((b) => b.sessions.length > 0),
+          ...timedSpan(timed),
+          // Minutes given with Done are work too.
+          workedMs:
+            timed.reduce((n, b) => n + workedMs(b.sessions, now), 0) +
+            (input.minutes ?? 0) * 60_000,
         },
         now,
         user.timezone,
@@ -264,7 +292,7 @@ export async function finishGoalIn(
     // A counted goal for a later day takes its units on that day (WI-180).
     if (g.target && g.day) {
       const later = doneRefused(
-        { day: g.day.toISOString().slice(0, 10), end: null, worked: false },
+        { day: g.day.toISOString().slice(0, 10), end: null },
         now,
         user.timezone,
       );
@@ -361,7 +389,12 @@ export async function moveGoalIn(
   now: Date,
 ) {
   const input = z
-    .object({ goalId: z.string().min(1), day: z.iso.date() })
+    .object({
+      goalId: z.string().min(1),
+      day: z.iso.date(),
+      /** The day its time is on now, when that is not today (Goal's rows of later days). */
+      from: z.preprocess((v) => v || undefined, z.iso.date().optional()),
+    })
     .parse(raw);
   const today = dayKey(now, user.timezone);
   if (input.day <= today)
@@ -374,7 +407,14 @@ export async function moveGoalIn(
       throw new UserError(
         'A routine moves a day at a time: use Move this day on Goal.',
       );
-    const from = g.day ? g.day.toISOString().slice(0, 10) : today;
+    // A time on a later day moves from that day (WI-182 walk-through: "Moved to Sat" left a
+    // Friday goal on Friday, because only today's times were looked for).
+    const from =
+      input.from && input.from >= today
+        ? input.from
+        : g.day
+          ? g.day.toISOString().slice(0, 10)
+          : today;
     const before = {
       day: g.day ? g.day.toISOString().slice(0, 10) : null,
       moved: [] as {

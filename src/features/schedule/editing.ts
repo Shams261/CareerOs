@@ -1,3 +1,5 @@
+import { isExtraWork } from './row';
+import { db } from '@/server/db';
 import 'server-only';
 import { clockOf } from '@/lib/time-input';
 import { createHash, randomUUID } from 'node:crypto';
@@ -43,6 +45,40 @@ async function conflicts(
     },
     orderBy: { plannedStart: 'asc' },
   });
+}
+/**
+ * What a goal's time now lies over, said after it was saved (WI-182 walk-through: a time added
+ * from Goal's box, or a length adjusted over the next goal, overlapped it without a word). The
+ * owner chose the time, so it is kept; the answer names what it covers. '' when nothing.
+ */
+export async function overlapNote(
+  userId: string,
+  blockId: string | null | undefined,
+  zone: string,
+) {
+  if (!blockId) return '';
+  const b = await db().timeBlock.findFirst({
+    where: { id: blockId, dailyPlan: { userId } },
+    select: { plannedStart: true, plannedEnd: true },
+  });
+  if (!b) return '';
+  const others = await conflicts(
+    db(),
+    userId,
+    b.plannedStart,
+    b.plannedEnd,
+    blockId,
+  );
+  // Only what is still to do: a goal done, let go or logged afterwards is no clash.
+  const open = others.filter(
+    (o) => ['PLANNED', 'IN_PROGRESS'].includes(o.status) && !isExtraWork(o),
+  );
+  if (!open.length) return '';
+  const named = open
+    .slice(0, 2)
+    .map((o) => `${o.title} (${clockTime(o.plannedStart, zone)})`)
+    .join(' and ');
+  return ` It overlaps ${named}${open.length > 2 ? ` and ${open.length - 2} more` : ''}.`;
 }
 export async function saveBlock(
   user: ScheduleUser,
@@ -314,6 +350,16 @@ async function deleteRoutineIn(
         data: { status: 'CANCELLED' },
       });
     await tx.routineBlock.delete({ where: { id: routine.id } });
+    // Its week goals with no day left go with it (WI-182 walk-through: a deleted routine stayed
+    // in the week's count and in Close the week); one with a day done or recorded stays.
+    await tx.weekGoal.deleteMany({
+      where: {
+        userId: user.id,
+        routineKey: routine.id,
+        completedAt: null,
+        blocks: { none: { status: { not: 'CANCELLED' } } },
+      },
+    });
     return { title: routine.title, cancelled: open.length };
   }
 }
@@ -378,7 +424,7 @@ export async function saveRoutineIn(
       const collisions = others.filter((r) => routineOverlaps(candidate, r));
       if (collisions.length)
         throw new Error(
-          `Recurring overlap: ${collisions.map((r) => `${r.title} (${clockOf(r.startLocal)}–${clockOf(r.endLocal)})`).join(', ')}. Check “Allow this overlap” to save intentionally.`,
+          `Recurring overlap: ${collisions.map((r) => `${r.title} (${clockOf(r.startLocal)}–${clockOf(r.endLocal)})`).join(', ')}. To keep both, open More and tick “Allow overlap with other routines or goals”.`,
         );
     }
     const changes = options.sync

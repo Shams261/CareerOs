@@ -102,9 +102,8 @@ export async function RunningNow() {
               <Button name="action" value="start">
                 Resume<span className="sr-only">: {paused.title}</span>
               </Button>
-              <Button variant="secondary" name="action" value="complete">
-                Done<span className="sr-only">: {paused.title}</span>
-              </Button>
+              {/* No Done here (WI-182): this card shows only while the goal's time is not over,
+                  and Done opens when it is. Adjust time is on Home and Focus. */}
             </div>
           </ActionForm>
         </section>

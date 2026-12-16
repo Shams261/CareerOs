@@ -44,6 +44,18 @@ async function fitsPhone(page: Page, path: string) {
   await page.setViewportSize(size);
 }
 
+/**
+ * Done opens only once a goal's time is over (WI-182), and a journey cannot wait for it: the
+ * running goal's time is ended in the journeys' own database, and the page read again.
+ */
+async function timeOver(page: Page) {
+  execFileSync('pnpm', ['exec', 'tsx', 'scripts/e2e-time-over.ts'], {
+    encoding: 'utf8',
+    env: { ...process.env, E2E_DATABASE_URL: appEnv.DATABASE_URL },
+  });
+  await page.reload();
+}
+
 /** The week's count is on Goal since WI-178 (Home shows the two goals, not the week): read it
  * there and come back. */
 async function weekCount(page: Page, text: string | RegExp) {
@@ -135,6 +147,16 @@ test('a student adds a goal with no target or roadmap, logs two of five, moves t
   ).toContainText('In session');
   await weekCount(page, '0 of 1 done');
   await page.goto(focus);
+  // Done opens once the goal's time is over (WI-182, the owner's rule of 2026-12-16): a session
+  // just started offers no Done, says when it opens, and offers Adjust time.
+  await expect(page.getByRole('button', { name: /^Done/ })).toHaveCount(0);
+  await expect(
+    page.getByText(/^Done opens when this goal’s timer ends/),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: /^Adjust time/ }),
+  ).toBeVisible();
+  await timeOver(page);
   await page.getByRole('button', { name: /^Done/ }).click();
   await page.waitForURL(/\/today/);
 
@@ -274,8 +296,9 @@ test('a goal for today runs through Focus to Done', async ({ page }) => {
     .getByLabel('Intention (optional)')
     .fill('Level-order with a queue');
   await page.getByRole('button', { name: /^Begin/ }).click();
-  await expect(page.getByRole('button', { name: /^Done/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Pause/ })).toBeVisible();
   await accessible(page);
+  await timeOver(page);
   await page.getByRole('button', { name: /^Done/ }).click();
   await page.waitForURL(/\/today/);
   await expect(
@@ -301,7 +324,9 @@ test('Home’s trail: the day’s goals are its stops, and a stop leads to its r
   await expect(
     trail.getByRole('heading', { name: 'The Daily Express' }),
   ).toBeVisible();
-  await expect(trail).toContainText(/Next stop: |Every stop reached today/);
+  await expect(trail).toContainText(
+    /Next stop: |Still open: |On now: |Every stop reached today/,
+  );
   await stops.first().click();
   const card = trail.getByRole('dialog');
   await expect(card).toBeVisible();
@@ -358,7 +383,7 @@ test.describe('the landing page, signed out (WI-172)', () => {
     ).toBeVisible();
     // The three steps.
     for (const step of [
-      'Set a Target',
+      'Set a long-term goal',
       'Choose this week’s goals',
       'Show up daily, one tap',
     ])
@@ -489,10 +514,10 @@ test('a problem is added without a link and an attempt is recorded', async ({
   await page.goto('/dsa');
   // An empty workspace starts with its first topic.
   await page
-    .getByRole('form', { name: 'Add topic' })
-    .getByLabel('Topic')
+    .getByRole('form', { name: 'Add pattern' })
+    .getByLabel('Pattern')
     .fill('Arrays');
-  await page.getByRole('button', { name: 'Add topic' }).click();
+  await page.getByRole('button', { name: 'Add pattern' }).click();
   await expect(
     page.getByRole('heading', { name: 'Practice', level: 1 }),
   ).toBeVisible();
@@ -561,6 +586,7 @@ test('a problem is added without a link and an attempt is recorded', async ({
   await expect(
     page.getByRole('heading', { name: 'Two Sum', level: 1 }),
   ).toBeVisible();
+  await timeOver(page);
   await page.getByRole('button', { name: /^Done/ }).click();
   await page.waitForURL(/\/dsa\/[a-z0-9]+\?block=/);
   await expect(page.getByText('recorded just now')).toBeVisible();
@@ -2177,6 +2203,7 @@ test('Practice holds the DSA curriculum: three phases, lessons, due today and th
   await expect(rec.getByRole('button', { name: 'Start' })).toHaveCount(0);
   await rec.getByRole('link', { name: 'Resume' }).click();
   await page.waitForURL(/\/focus\?block=/);
+  await timeOver(page);
   await pausedCard.getByRole('button', { name: /^Done/ }).click();
   await page.waitForURL(/\/dsa\/[a-z0-9]+\?block=/);
   await page.getByRole('button', { name: 'On my own', exact: true }).click();
@@ -2290,7 +2317,10 @@ test('a practical engineering item: copy the exercise prompt, add it to this wee
   await row.getByRole('button', { name: 'Add to this week' }).click();
   const week = page.getByRole('dialog', { name: 'Add to this week' });
   await week.getByLabel('Day').selectOption({ index: 1 });
-  await week.getByLabel('Time (optional)').fill('06:30');
+  // Early enough to be past whenever the journey runs (at 06:30 a run before that hour made it
+  // Home's Up next, off its row; seen 2026-12-16), and after the 00:40 goal of an earlier
+  // journey, which stays the one Home leads with.
+  await week.getByLabel('Time (optional)').fill('00:50');
   await week
     .getByRole('button', { name: 'Add to this week', exact: true })
     .click();
@@ -2334,6 +2364,7 @@ test('a practical engineering item: copy the exercise prompt, add it to this wee
   await expect(open.getByLabel('Session length')).toHaveValue('90');
   await open.getByRole('button', { name: 'Start', exact: true }).click();
   await page.waitForURL(/\/focus\?block=/);
+  await timeOver(page);
   await page
     .getByRole('region', { name: 'Focus session', exact: true })
     .getByRole('button', { name: /^Done/ })

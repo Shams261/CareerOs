@@ -87,6 +87,7 @@ export default async function FocusPage({
           window: `${clockTime(block.plannedStart, user.timezone)}–${clockTime(block.plannedEnd, user.timezone)}`,
           minutes: target,
           doneBefore: recordedBefore(block.sessions),
+          interview: !!block.interviewRoundId,
           canStart:
             ['PLANNED', 'IN_PROGRESS'].includes(block.status) &&
             block.dailyPlan.date.toISOString().slice(0, 10) ===

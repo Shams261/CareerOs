@@ -1,7 +1,8 @@
 import { BIG_TIMER } from '@/features/execution/timer-class';
 import { cn } from '@/lib/utils';
-import { clockTime, dayKey } from '@/lib/time';
-import { doneRefused } from '@/features/week/domain';
+import { clockTime, dayKey, minutes } from '@/lib/time';
+import { DoneAt } from '@/features/execution/adjust-time';
+import { doneRefused, workedMs } from '@/features/week/domain';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { ActionForm } from '@/components/action-form';
@@ -135,13 +136,42 @@ export function Launcher({
         className={BIG_TIMER}
       />
     );
+    // Done once the goal's time is over (WI-182, the owner's rule of 2026-12-16): a running
+    // session does not open it; till then the card says when, with Adjust time.
+    const locked =
+      !!block &&
+      !round &&
+      !!doneRefused(
+        {
+          day: dayKey(block.plannedStart, zone),
+          start: block.plannedStart,
+          end: block.plannedEnd,
+          workedMs: workedMs((block as unknown as BlockLike).sessions, now),
+        },
+        now,
+        zone,
+      );
+    // When it opens: the timer's end, its whole length worked.
+    const opensAt = ring?.target ?? block?.plannedEnd;
     action = block ? (
-      <ExecutionControls
-        block={{ ...block, status: 'IN_PROGRESS' }}
-        current
-        launcher
-        primaryOnly
-      />
+      <>
+        <ExecutionControls
+          block={{ ...block, status: 'IN_PROGRESS' }}
+          current
+          launcher
+          primaryOnly
+          doneLocked={locked}
+        />
+        {locked && !round && (
+          <DoneAt
+            blockId={block.id}
+            title={title}
+            line={`Done opens at ${clockTime(opensAt!, zone)}, when its timer ends.`}
+            minutes={minutes(block.plannedStart, block.plannedEnd)}
+            className="w-full basis-full [grid-column:1/-1]"
+          />
+        )}
+      </>
     ) : (
       <ActionForm action={stopUnlinkedAction} toast>
         <input type="hidden" name="id" value={state.session.id} />
@@ -197,6 +227,18 @@ export function Launcher({
         {round && <> · {prepLink(round)}</>}
       </>
     );
+    const lockedNext =
+      !round &&
+      !!doneRefused(
+        {
+          day: dayKey(block.plannedStart, zone),
+          start: block.plannedStart,
+          end: block.plannedEnd,
+          workedMs: workedMs(withSessions.sessions, now),
+        },
+        now,
+        zone,
+      );
     action = (
       <>
         <ExecutionControls
@@ -206,18 +248,22 @@ export function Launcher({
           primaryOnly
           resume={paused}
           // Done once its time is over or work was recorded on it (WI-180).
-          doneLocked={
-            !!doneRefused(
-              {
-                day: dayKey(block.plannedStart, zone),
-                end: block.plannedEnd,
-                worked: withSessions.sessions.length > 0,
-              },
-              now,
-              zone,
-            )
-          }
+          doneLocked={lockedNext}
         />
+        {/* On now and not done yet: when Done opens, and Adjust time (WI-182). */}
+        {lockedNext && (state.kind === 'current' || paused) && !round && (
+          <DoneAt
+            blockId={block.id}
+            title={title}
+            line={
+              paused
+                ? 'Done opens when its timer ends.'
+                : `Done opens at ${clockTime(block.plannedEnd, zone)}, when its time is over.`
+            }
+            minutes={minutes(block.plannedStart, block.plannedEnd)}
+            className="order-last w-full basis-full [grid-column:1/-1]"
+          />
+        )}
         {/* Start and Move (WI-152): Move opens the goal's day, start and length. An
             interview is moved from its application, where the round is. */}
         {!round && (

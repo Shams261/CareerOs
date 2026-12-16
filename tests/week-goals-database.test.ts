@@ -478,6 +478,11 @@ describe.skipIf(!url)('this week’s goals (WI-152)', () => {
     expect(blocks).toHaveLength(3);
     expect(blocks[0].id).toBe(first.blockId);
     expect(blocks.flatMap((b) => b.sessions)).toHaveLength(1);
+    // Its time is over (WI-182: Done opens only then).
+    await prisma.timeBlock.update({
+      where: { id: first.blockId },
+      data: { plannedStart: at(2), plannedEnd: at(40) },
+    });
     await execute(eng, first.blockId, 'complete', '', at(40));
     // A finished session is not a finished topic: the item's own mark fulfils the goal.
     expect((await weekGoals(eng, WEEK, at(41)))[0].done).toBe(false);

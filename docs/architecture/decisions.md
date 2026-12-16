@@ -844,6 +844,8 @@ Persona, banned words, the never-read fields, the write classes and the model ar
 - **Done opens at its time.** Done is offered and accepted on the goal's own day, once its time is over or a session ran for it; a day gone by takes Done; a later day's does not (`doneRefused`, `executeIn`, `finishGoalIn`). A counted goal's "+1 done" is held only on a later day.
 - **One move a week.** Moving a goal to a later day is recorded once (`movedFrom`), and another move from a different day is refused in words. Pulling a goal earlier never counts.
 
+**Amendment (WI-182, the owner's rule of 2026-12-16).** A session running or recorded no longer opens Done before the goal's end: Start then Done finished a ninety-minute goal in seconds. Done is accepted once the goal's time is done: started, its whole length recorded in sessions (its timer ended); never started, its planned end passed (a day gone by still takes it; Close the day is exempt). A goal that must end sooner, or needs longer, has its length adjusted (`adjustLength`: never under the time recorded, a minute at least), and the change is noted on its session.
+
 ## ADR-037 — Any person: four reminders, Practice and Jobs as areas, a first screen
 
 **Status:** Accepted (2026-12-06, the owner's four choices of that day; WI-153). Amends ADR-035 (Rumi's reminders as one switch) and ADR-036 (thirteen reminder kinds left as they were; the first run of an empty workspace).

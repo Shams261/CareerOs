@@ -7,10 +7,10 @@ import { interval, dateInput } from '@/features/schedule/domain';
 import { localTime } from '@/lib/validation';
 import { db } from '@/server/db';
 import { UserError } from '@/lib/action-error';
-import { hhmm, minutes } from '@/lib/time';
-import { completedLine } from '@/features/schedule/row';
+import { clockTime, minutes } from '@/lib/time';
+import { completedLine, formatDuration } from '@/features/schedule/row';
 import { fulfilFromBlockIn, reopenFromBlockIn } from '@/features/week/service';
-import { doneRefused } from '@/features/week/domain';
+import { doneRefused, workedMs } from '@/features/week/domain';
 import {
   appendNote,
   INTENTION_MAX,
@@ -49,6 +49,8 @@ export async function executeIn(
   reason = '',
   now = new Date(),
   lines: FocusLines = {},
+  /** Close the day settles a day that is ending: its Done is not held for the goal's time. */
+  gate = true,
 ) {
   const { intention, learned, sound } = focusLines.parse(lines);
   const b = await ownedBlock(tx, user.id, id);
@@ -89,14 +91,16 @@ export async function executeIn(
     const ownSession = running?.taskId === id ? running : null;
     if (action === 'complete' && b.status === 'COMPLETED' && !ownSession)
       return;
-    // Done on its own day, once its time is over or work was recorded on it (WI-180, the
-    // owner's rule of 2026-12-15); a running session is work, and a day gone by takes Done.
-    if (action === 'complete' && !ownSession) {
+    // Done on its own day, once its time is over (WI-180; WI-182: a running session does not
+    // open it either, the owner adjusts the time instead); a day gone by takes Done.
+    // An interview ends when it ends: its goal is not held for its length (WI-182 review).
+    if (action === 'complete' && gate && !b.interviewRoundId) {
       const refused = doneRefused(
         {
           day: b.dailyPlan.date.toISOString().slice(0, 10),
+          start: b.plannedStart,
           end: b.plannedEnd,
-          worked: b.sessions.length > 0,
+          workedMs: workedMs(b.sessions, now),
         },
         now,
         user.timezone,
@@ -259,8 +263,10 @@ export async function logSession(
       data: { isOverride: true },
     });
     await clearBlockReminders(tx, user.id, b.id);
+    // The owner says this logged time finished it: Done is taken with it (WI-182 review: held
+    // for the goal's length, it refused and took the logged time back with it).
     if (input.done && b.status === 'PLANNED')
-      await executeIn(tx, user, b.id, 'complete', '', now);
+      await executeIn(tx, user, b.id, 'complete', '', now, {}, false);
   });
 }
 export async function stopUnlinkedSession(
@@ -313,11 +319,73 @@ export async function completedMessage(
     message: completedLine(
       recorded,
       next
-        ? { title: next.title, at: hhmm(next.plannedStart, user.timezone) }
+        ? { title: next.title, at: clockTime(next.plannedStart, user.timezone) }
         : null,
     ),
     link: next
       ? { href: `/focus?block=${next.id}`, label: 'Start' }
       : undefined,
   };
+}
+
+/**
+ * Adjusts a goal's length while it is open (WI-182, the owner's ask of 2026-12-16: "ninety minutes
+ * planned, an hour to give: let me adjust the session"): its end becomes its start plus the new
+ * length, shorter or longer. Never shorter than the time already recorded on it, a minute at
+ * least. The change is written on its latest session ("Time: 1h 30m → 1h"), so it is seen, and
+ * Done opens at the new end. Under the owner lock.
+ */
+export async function adjustLength(
+  user: ScheduleUser,
+  raw: unknown,
+  now = new Date(),
+) {
+  const input = z
+    .object({
+      id: z.string().min(1),
+      minutes: z.coerce.number().int().min(1).max(600),
+    })
+    .parse(raw);
+  return locked(user.id, async (tx) => {
+    const b = await ownedBlock(tx, user.id, input.id);
+    if (!['PLANNED', 'IN_PROGRESS'].includes(b.status))
+      throw new UserError('Only a goal still open has its time adjusted.');
+    // An interview's time is its round's, set on its application.
+    if (b.interviewRoundId)
+      throw new UserError('An interview’s time is changed on its application.');
+    // Whole minutes recorded, rounded down: a length of exactly that is worked through, so
+    // Done opens (20m30s recorded: 20 is allowed and done; 21 would wait thirty seconds).
+    const recorded = Math.max(
+      1,
+      Math.floor(workedMs(b.sessions, now) / 60_000),
+    );
+    if (input.minutes < recorded)
+      throw new UserError(
+        `${recorded} min are already recorded on it; it cannot be shorter than that.`,
+      );
+    const before = minutes(b.plannedStart, b.plannedEnd);
+    if (before === input.minutes)
+      return { title: b.title, minutes: before, id: b.id };
+    await tx.timeBlock.update({
+      where: { id: b.id },
+      data: {
+        plannedEnd: new Date(+b.plannedStart + input.minutes * 60_000),
+        isOverride: true,
+      },
+    });
+    await clearBlockReminders(tx, user.id, b.id);
+    const last = b.sessions.at(-1);
+    if (last)
+      await tx.actualSession.update({
+        where: { id: last.id },
+        data: {
+          notes: appendNote(
+            last.notes,
+            'Time',
+            `${formatDuration(before)} → ${formatDuration(input.minutes)}`,
+          ),
+        },
+      });
+    return { title: b.title, minutes: input.minutes, id: b.id };
+  });
 }

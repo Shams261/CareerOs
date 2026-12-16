@@ -1,4 +1,5 @@
 'use client';
+import { DoneAt } from './adjust-time';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { PAGE_TITLE_LONG } from '@/components/bar-title';
 import Link from 'next/link';
@@ -66,6 +67,8 @@ export type FocusBlock = {
   minutes?: number | null;
   /** Time recorded on the block before this session, in ms (WI-068). */
   doneBefore?: number;
+  /** An interview's goal: it ends when it ends, so Done is never held (WI-182). */
+  interview?: boolean;
 };
 export type FocusSession = {
   id: string;
@@ -307,15 +310,51 @@ export function FocusView({
           after={after}
         />
       ) : block ? (
-        <Begin block={block} after={after} />
+        <Begin block={block} after={after} renderedAt={renderedAt} />
       ) : null}
     </div>
   );
 }
 
-function Begin({ block, after }: { block: FocusBlock; after: string }) {
+/** What the Done-at line needs from a Focus block: its end as the window says it, its length. */
+const doneAtProps = (block: FocusBlock) => {
+  const minutes = Math.max(
+    1,
+    Math.round(
+      (+new Date(block.plannedEnd) - +new Date(block.plannedStart)) / 60_000,
+    ),
+  );
+  return {
+    blockId: block.id,
+    title: block.title,
+    broadcast: false,
+    // A shorter session's ring ends before the goal's time does: say which one opens Done.
+    line:
+      block.minutes && block.minutes < minutes
+        ? `Done opens when the goal’s whole ${minutes} min are worked. Stopping sooner? Adjust its time.`
+        : 'Done opens when this goal’s timer ends.',
+    minutes,
+  };
+};
+
+function Begin({
+  block,
+  after,
+  renderedAt,
+}: {
+  block: FocusBlock;
+  after: string;
+  renderedAt: string;
+}) {
   const router = useRouter();
   const pressed = useRef('');
+  // Done once the goal's time is over (WI-182); till then, when it opens and Adjust time.
+  // Started, it is done once its whole length is worked; never started, once its time is over.
+  const length = +new Date(block.plannedEnd) - +new Date(block.plannedStart);
+  const over = useNow(renderedAt) >= +new Date(block.plannedEnd);
+  const open =
+    block.interview ||
+    ((block.doneBefore ?? 0) > 0 ? block.doneBefore! >= length : over);
   if (!block.canStart)
     return (
       <section className={CARD} data-ui="focus-card">
@@ -374,11 +413,14 @@ function Begin({ block, after }: { block: FocusBlock; after: string }) {
             <Button name="action" value="start">
               Resume<span className="sr-only">: {block.title}</span>
             </Button>
-            <Button variant="secondary" name="action" value="complete">
-              Done<span className="sr-only">: {block.title}</span>
-            </Button>
+            {open && (
+              <Button variant="secondary" name="action" value="complete">
+                Done<span className="sr-only">: {block.title}</span>
+              </Button>
+            )}
           </div>
         </ActionForm>
+        {!open && <DoneAt {...doneAtProps(block)} />}
       </section>
     );
   }
@@ -451,6 +493,13 @@ function Running({
   const left = target ? minutesLeft(target, at) : null;
   const total = target ? targetMinutes(started, target) : null;
   const done = target ? +at >= +target : false;
+  // Done is offered once the goal's own time is over, as the server takes it (WI-182).
+  // (its whole length worked, this session counted: the timer's end).
+  const doneOpen =
+    block && !block.interview
+      ? (block.doneBefore ?? 0) + (+at - +new Date(session.startedAt)) >=
+        +new Date(block.plannedEnd) - +new Date(block.plannedStart)
+      : true;
   const intention = intentionOf(session.notes);
   const chime = chimeChoice.useValue() === 'on';
   const sound = soundChoice.useValue();
@@ -596,64 +645,74 @@ function Running({
         </label>
       </div>
       {block ? (
-        <ActionForm
-          action={executionAction}
-          label={`Finish ${block.title}`}
-          className={FORM}
-          broadcast="blocks"
-          onPending={(form) => {
-            submitted.current = String(form.get('action') ?? '');
-            form.set('sound', playedSounds(session.id).read());
-            if (submitted.current === 'complete') setFinishing(true);
-          }}
-          onSettled={(result) => {
-            if (!result.ok || !submitted.current) {
-              setFinishing(false);
-              return;
-            }
-            // Pause stays here with the ring held (WI-069); Complete goes to Today after
-            // the ring has filled (WI-071).
-            if (submitted.current === 'stop')
-              router.replace(`/focus?block=${block.id}`);
-            else
-              setTimeout(
-                () => router.push(after),
-                matchMedia('(prefers-reduced-motion: reduce)').matches
-                  ? 0
-                  : 700,
-              );
-          }}
-        >
-          <input type="hidden" name="id" value={block.id} />
-          {learnedOpen ? (
-            <label className={FIELD}>
-              <span>What did you learn? (optional)</span>
-              <input
-                name="learned"
-                maxLength={LEARNED_MAX}
-                autoComplete="off"
-                autoFocus={done}
-              />
-            </label>
-          ) : (
-            <button
-              type="button"
-              {...buttonProps({ variant: 'link' }, 'look:justify-self-center')}
-              onClick={() => setShowLearned(true)}
-            >
-              Add what you learned
-            </button>
-          )}
-          {/* Complete comes first so Enter in the learned line completes; CSS shows it last. */}
-          <div className={`${FOCUS_ACTIONS} flex-row-reverse`}>
-            <Button name="action" value="complete">
-              Done<span className="sr-only">: {block.title}</span>
-            </Button>
-            <Button variant="secondary" name="action" value="stop">
-              Pause<span className="sr-only">: {block.title}</span>
-            </Button>
-          </div>
-        </ActionForm>
+        <>
+          <ActionForm
+            action={executionAction}
+            label={`Finish ${block.title}`}
+            className={FORM}
+            broadcast="blocks"
+            onPending={(form) => {
+              submitted.current = String(form.get('action') ?? '');
+              form.set('sound', playedSounds(session.id).read());
+              if (submitted.current === 'complete') setFinishing(true);
+            }}
+            onSettled={(result) => {
+              if (!result.ok || !submitted.current) {
+                setFinishing(false);
+                return;
+              }
+              // Pause stays here with the ring held (WI-069); Complete goes to Today after
+              // the ring has filled (WI-071).
+              if (submitted.current === 'stop')
+                router.replace(`/focus?block=${block.id}`);
+              else
+                setTimeout(
+                  () => router.push(after),
+                  matchMedia('(prefers-reduced-motion: reduce)').matches
+                    ? 0
+                    : 700,
+                );
+            }}
+          >
+            <input type="hidden" name="id" value={block.id} />
+            {learnedOpen ? (
+              <label className={FIELD}>
+                <span>What did you learn? (optional)</span>
+                <input
+                  name="learned"
+                  maxLength={LEARNED_MAX}
+                  autoComplete="off"
+                  autoFocus={done}
+                />
+              </label>
+            ) : (
+              <button
+                type="button"
+                {...buttonProps(
+                  { variant: 'link' },
+                  'look:justify-self-center',
+                )}
+                onClick={() => setShowLearned(true)}
+              >
+                Add what you learned
+              </button>
+            )}
+            {/* Complete comes first so Enter in the learned line completes; CSS shows it last.
+              It is there once the goal's time is over (WI-182, the owner's rule of
+              2026-12-16): a session just started does not finish a goal. */}
+            <div className={`${FOCUS_ACTIONS} flex-row-reverse`}>
+              {doneOpen && (
+                <Button name="action" value="complete">
+                  Done<span className="sr-only">: {block.title}</span>
+                </Button>
+              )}
+              <Button variant="secondary" name="action" value="stop">
+                Pause<span className="sr-only">: {block.title}</span>
+              </Button>
+            </div>
+          </ActionForm>
+          {!doneOpen && <DoneAt {...doneAtProps(block)} />}
+        </>
       ) : (
         <ActionForm
           action={stopUnlinkedAction}

@@ -197,9 +197,9 @@ export function Landing({ signedIn = false }: { signedIn?: boolean }) {
         </p>
         <p className="mx-auto mt-4 mb-0 max-w-[58ch] text-body text-ink-2">
           Silsila turns the routines you set once into a plan for each day,
-          records what you actually did, and keeps one honest streak. A Target,
-          this week&rsquo;s goals and today&rsquo;s goals; Practice and Jobs are
-          there when you switch them on.
+          records what you actually did, and keeps one honest streak. A
+          long-term goal, this week&rsquo;s goals and today&rsquo;s goals;
+          Practice and Jobs are there when you switch them on.
         </p>
       </section>
 
@@ -243,10 +243,10 @@ export function Landing({ signedIn = false }: { signedIn?: boolean }) {
         <ol className="m-0 grid list-none grid-cols-3 gap-5 p-0 phone:grid-cols-1">
           <Step
             n={1}
-            title="Set a Target"
+            title="Set a long-term goal"
             text="The one thing these weeks are for, with a date if it has one."
           >
-            <p className={cn('m-0', EYEBROW)}>Target</p>
+            <p className={cn('m-0', EYEBROW)}>Long-term goal</p>
             <p className="m-0 mt-1 font-display text-[22px] leading-tight">
               Land a backend engineer role
             </p>
@@ -255,7 +255,7 @@ export function Landing({ signedIn = false }: { signedIn?: boolean }) {
           <Step
             n={2}
             title="Choose this week’s goals"
-            text="Seven at most: a problem, a roadmap item or your own words."
+            text="A problem, a roadmap item or your own words, with three of them as the week’s Big 3."
           >
             <ul className="m-0 flex list-none flex-col gap-2 p-0">
               {[
@@ -413,9 +413,9 @@ export function Landing({ signedIn = false }: { signedIn?: boolean }) {
           <p className="m-0 mx-auto max-w-[70ch] text-center text-row-2 text-ink-2">
             Set a length of 7, 14 or 30 days, or none. When you start fresh,
             keep the stretch as a sprint, with its report and its data. The
-            Target, the goals, job applications and everything recorded start
-            again; your routines and settings stay, and your roadmaps keep their
-            items, back at zero.
+            long-term goal, the goals, job applications and everything recorded
+            start again; your routines and settings stay, and your roadmaps keep
+            their items, back at zero.
           </p>
           <Example>
             <SprintBubbles bubbles={SAMPLE_BUBBLES} />

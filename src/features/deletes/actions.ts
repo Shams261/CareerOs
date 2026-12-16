@@ -51,7 +51,7 @@ export async function deleteBlockAction(
     syncSoon(user);
     return sealed({
       ok: true,
-      message: `Deleted ${gone.title}.`,
+      message: `Removed ${gone.title}.`,
       undo: blockUndo(blockId, gone),
     });
   } catch (error) {

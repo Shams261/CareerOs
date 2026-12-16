@@ -269,7 +269,7 @@ export default async function Dsa({
                 </Link>
               )}
               <PanelButton panel="topics" className={MENU_ITEM}>
-                Topics
+                Patterns
               </PanelButton>
             </MoreMenu>
           </div>
@@ -312,9 +312,9 @@ export default async function Dsa({
         <section className={SETUP_CARD} aria-labelledby="setup-heading">
           <RumiPose pose="thinking" size={104} className="mb-3.5 block" />
           <p className={EYEBROW}>Start here</p>
-          <h2 id="setup-heading">Practice is organised by topic.</h2>
+          <h2 id="setup-heading">Practice is organised by pattern.</h2>
           <p>
-            Add the topic you are working on now. Problems and revisions hang
+            Add the pattern you are working on now. Problems and revisions hang
             off it.
           </p>
           <TopicForm compact />
@@ -531,10 +531,10 @@ export default async function Dsa({
               />
             </section>
           )}
-          <SidePanel id="topics" title="Topics">
+          <SidePanel id="topics" title="Patterns">
             {/* The curriculum's patterns are the list on the page; here are the owner's own
                 topics, to add or rename (PM-8). Start is on each pattern. */}
-            <Disclosure variant="link" label="Add a topic">
+            <Disclosure variant="link" label="Add a pattern">
               <TopicForm />
             </Disclosure>
             {ownTopics.length > 0 && (
@@ -556,7 +556,7 @@ export default async function Dsa({
                       <Disclosure
                         variant="link"
                         label="Edit"
-                        srLabel={`Edit topic ${t.name}`}
+                        srLabel={`Edit pattern ${t.name}`}
                       >
                         <TopicForm topic={t} currentId={currentTopic?.id} />
                       </Disclosure>

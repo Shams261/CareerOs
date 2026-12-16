@@ -11,18 +11,19 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { db, owner } from '@/server/db';
 import { minutes } from '@/lib/time';
-import { recordedText } from './row';
+import { formatDuration, recordedText } from './row';
 import { syncSoon } from '@/features/calendar/background';
 import {
   saveBlock,
   saveRoutine,
   deleteRoutine,
   PreviewRequired,
+  overlapNote,
 } from './editing';
 import { dateInput } from './domain';
 import { recordReview } from './service';
 import { locked } from '@/server/lock';
-import { completedMessage } from '@/features/execution/service';
+import { adjustLength, completedMessage } from '@/features/execution/service';
 import {
   execute,
   logSession,
@@ -135,7 +136,7 @@ export async function executionAction(_state: ActionState, form: FormData) {
     if (action === 'delete') {
       const id = z.string().min(1).parse(form.get('id'));
       const gone = await deleteBlock(await owner(), id);
-      return { message: `Deleted ${gone.title}.`, undo: blockUndo(id, gone) };
+      return { message: `Removed ${gone.title}.`, undo: blockUndo(id, gone) };
     }
     await execute(
       await owner(),
@@ -160,6 +161,14 @@ export async function executionAction(_state: ActionState, form: FormData) {
     return action === 'complete'
       ? completedMessage(await owner(), id, new Date())
       : 'Saved.';
+  });
+}
+/** A goal's length, shorter or longer, while it is open (WI-182); Done opens at its new end. */
+export async function adjustTimeAction(_state: ActionState, form: FormData) {
+  return perform(async () => {
+    const user = await owner();
+    const done = await adjustLength(user, Object.fromEntries(form));
+    return `${done.title} is ${formatDuration(done.minutes)} now.${await overlapNote(user.id, done.id, user.timezone)}`;
   });
 }
 /** Pause says where the block stands (WI-067): "Paused · 12 min so far. Resume when you are ready." */
