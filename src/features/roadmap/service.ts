@@ -13,6 +13,7 @@ import {
   nextStatus,
   nextItem,
   parseBulkLines,
+  partKey,
   practiceItemOps,
   revisable,
   revisionQueue,
@@ -161,6 +162,88 @@ export async function saveRoadmap(user: ScheduleUser, raw: unknown) {
   });
 }
 
+/**
+ * The owner's marks on Roadmap (WI-184): the parts marked done, and the part Start was pressed
+ * on. As on Practice (ADR-038), a mark is the owner's word about a part and changes no item.
+ */
+export async function partMarks(user: ScheduleUser) {
+  const [marks, own] = await Promise.all([
+    db().roadmapPartCompletion.findMany({
+      where: { userId: user.id },
+      select: { roadmapId: true, section: true },
+    }),
+    db().user.findUniqueOrThrow({
+      where: { id: user.id },
+      select: { currentRoadmapId: true, currentRoadmapPart: true },
+    }),
+  ]);
+  return {
+    marked: new Set(marks.map((m) => partKey(m.roadmapId, m.section))),
+    current:
+      own.currentRoadmapId && own.currentRoadmapPart
+        ? { roadmapId: own.currentRoadmapId, part: own.currentRoadmapPart }
+        : null,
+  };
+}
+const partInput = z.object({
+  id: z.string().min(1),
+  part: z.string().min(1).max(300),
+});
+/** The owner's roadmap, and proof that the part is one of its parts. */
+async function ownPart(
+  tx: Prisma.TransactionClient,
+  user: ScheduleUser,
+  input: z.infer<typeof partInput>,
+) {
+  const roadmap = await tx.roadmap.findFirst({
+    where: { id: input.id, userId: user.id },
+    select: { id: true, title: true },
+  });
+  if (!roadmap) throw new Error('Roadmap no longer exists. Reload the page.');
+  const item = await tx.roadmapItem.findFirst({
+    where: { roadmapId: roadmap.id, section: input.part },
+    select: { id: true },
+  });
+  if (!item) throw new Error('That part no longer exists. Reload the page.');
+  return roadmap;
+}
+/** Start on a part (WI-184): it becomes the current study on Roadmap; no timer starts. */
+export async function startPart(user: ScheduleUser, raw: unknown) {
+  const input = partInput.parse(raw);
+  return locked(user.id, async (tx) => {
+    await ownPart(tx, user, input);
+    await tx.user.update({
+      where: { id: user.id },
+      data: { currentRoadmapId: input.id, currentRoadmapPart: input.part },
+    });
+    return input.part;
+  });
+}
+/** Mark a part done, or not done again (WI-184): the owner's mark only. */
+export async function setPartComplete(user: ScheduleUser, raw: unknown) {
+  const input = partInput.extend({ complete: z.boolean() }).parse(raw);
+  return locked(user.id, async (tx) => {
+    await ownPart(tx, user, input);
+    const key = { userId: user.id, roadmapId: input.id, section: input.part };
+    if (input.complete) {
+      await tx.roadmapPartCompletion.upsert({
+        where: { userId_roadmapId_section: key },
+        create: key,
+        update: {},
+      });
+      // A part marked done is no longer the one in study: the next one is.
+      await tx.user.updateMany({
+        where: {
+          id: user.id,
+          currentRoadmapId: input.id,
+          currentRoadmapPart: input.part,
+        },
+        data: { currentRoadmapId: null, currentRoadmapPart: null },
+      });
+    } else await tx.roadmapPartCompletion.deleteMany({ where: key });
+    return input.part;
+  });
+}
 /**
  * "Revise items after Done" (WI-159, ADR-040), from the roadmap's Edit form or its ⋯. Turned
  * on, every done item without a ladder gets one from the day it was done; a step already past

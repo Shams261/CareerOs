@@ -3,7 +3,7 @@ import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
 import { plural } from '@/lib/copy';
 import { weekdayDate } from '@/lib/time';
-import { bridgeQuestion, bridgeWaiting, brokeFact } from './domain';
+import { MAX_POINTS, bridgeQuestion, bridgeWaiting, brokeFact } from './domain';
 import type { readStreak } from './service';
 import { BridgeForm } from './bridge-form';
 import { seenBrokeAction } from './actions';
@@ -20,19 +20,25 @@ const CARD =
 
 /**
  * The run that ended yesterday, and the one way to bring it back (ADR-035), the same on Home
- * and on Progress (WI-157): what the day held, the question, and Bring it back, disabled with
- * its reason until today counts; "Start again from today" puts it away for this gap. Once a
- * point brought it back, one line stays for the rest of the day. Bridges are append-only, so
- * there is no Undo.
+ * and on Progress (WI-157). Since WI-184 it has three states: the question with Bring it back,
+ * pressable at once; the run held with a point, waiting for today to count; and, once it has,
+ * one line for the rest of the day. "Let it go" puts the card away on Home for this gap;
+ * Progress (`always`) keeps the way back all day. Bridges are append-only, so there is no Undo.
  */
 export async function StreakBreak({
   s,
   said = false,
+  always = false,
+  practice = false,
   className,
 }: {
   s: Streak;
   /** The page's heading already says the run ended: the card gives the day only. */
   said?: boolean;
+  /** Shown even after "Let it go" (Progress): the way back stays till the day ends. */
+  always?: boolean;
+  /** Practice is on: what counts a day names a problem or a lesson too. */
+  practice?: boolean;
   className?: string;
 }) {
   if (s.bridgedYesterday)
@@ -43,8 +49,23 @@ export async function StreakBreak({
         </span>
       </p>
     );
+  if (!s.broke) return null;
+  // Asked for: nothing more to press, only today's work to do.
+  if (s.asked)
+    return (
+      <p role="status" className={`${CARD} m-0 text-ink ${className ?? ''}`}>
+        <span>
+          <b>
+            Your {plural(s.broke.was, 'day')} in a row are held with 1 point.
+          </b>{' '}
+          They come back once today counts: {bridgeWaiting(s, practice)}.
+        </span>
+      </p>
+    );
   const seen = (await cookies()).get(BROKE_SEEN_COOKIE)?.value;
-  const broke = s.broke && seen !== s.broke.day ? s.broke : null;
+  const can = s.pointsAtGap > 0;
+  // Progress keeps the way back all day; with no point saved there is none to keep.
+  const broke = (always && can) || seen !== s.broke.day ? s.broke : null;
   if (!broke) return null;
   return (
     <section
@@ -58,26 +79,23 @@ export async function StreakBreak({
             ? `It ended on ${weekdayDate(broke.day)}.`
             : `Your ${plural(broke.was, 'day')} in a row ended on ${weekdayDate(broke.day)}.`}
         </b>{' '}
-        {s.points > 0
-          ? s.todayCounts
-            ? 'One saved point brings it back today. After today it is gone.'
-            : 'One saved point brings it back today, once today counts. After today it is gone.'
+        {can
+          ? `One saved point brings it back, today only (${s.pointsAtGap} of ${MAX_POINTS} saved).${
+              s.todayCounts ? '' : ' It holds once today counts.'
+            }`
           : `${brokeFact(broke.day, s.brokeMinutes)}. No point is saved, so it starts again from today.`}
       </p>
-      <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
-        {s.points > 0 && (
-          <BridgeForm
-            question={bridgeQuestion(broke.day, s.brokeMinutes)}
-            waiting={bridgeWaiting(s)}
-          />
-        )}
-        <ActionForm action={seenBrokeAction} label="Start again">
+      {can && (
+        <BridgeForm question={bridgeQuestion(broke.day, s.brokeMinutes)} />
+      )}
+      {!(always && can) && (
+        <ActionForm action={seenBrokeAction} label="Let the run go">
           <input type="hidden" name="day" value={broke.day} />
-          <Button variant="link" className="min-h-11">
-            Start again from today
+          <Button variant="link" className="min-h-9">
+            {can ? 'Let it go and start again' : 'Start again from today'}
           </Button>
         </ActionForm>
-      </div>
+      )}
     </section>
   );
 }

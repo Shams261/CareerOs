@@ -26,7 +26,8 @@ export async function StreakChip() {
         `. ${dayRule(areasOf(user).practice)} starts it`;
   return (
     <>
-      {s.todayCounts && s.current > 0 && (
+      {/* Not while yesterday's run can still come back: "Day 1" beside that offer misled. */}
+      {s.todayCounts && s.current > 0 && !s.canBridge && !s.asked && (
         <StreakCheer
           day={dayKey(new Date(), user.timezone)}
           run={s.current}
@@ -53,8 +54,11 @@ export async function StreakChip() {
           )}
         />
         <span className="sr-only">Streak: day </span>
-        {s.current}
-        <span className="sr-only">{after}</span>
+        {/* A run asked back shows its days, unlit, till today counts (WI-184). */}
+        {s.asked && s.broke ? s.broke.was : s.current}
+        <span className="sr-only">
+          {s.asked ? ', held with a point till today counts' : after}
+        </span>
         {/* The week at a glance, Monday to Sunday; the words are on Progress. */}
         <span
           className="ml-1 flex items-center gap-[3px] phone:hidden"

@@ -28,8 +28,9 @@ const items = [
   ['/today', 'Home', House],
   ['/calendar', 'Goal', Target],
   ['/dsa', 'Practice', Code2],
-  ['/progress', 'Progress', TrendingUp],
+  // Roadmap under Practice, Progress under both (WI-184, the owner's order of 2026-12-20).
   ['/roadmap', 'Roadmap', Route],
+  ['/progress', 'Progress', TrendingUp],
   ['/jobs', 'Jobs', Briefcase],
   // WI-162 (audit F): the menu says Rumi; "Ask Rumi" stays the words of a hand-over.
   ['/rumi', 'Rumi', RumiNavMark],

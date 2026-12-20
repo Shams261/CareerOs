@@ -18,7 +18,9 @@ export async function bridgeStreakAction(_s: ActionState, form: FormData) {
       const done = await bridgeStreak(await owner(), {
         reason: picked === 'Other' ? other : picked,
       });
-      return `Brought back with 1 point · Day ${done.was + 1}.`;
+      return done.holds
+        ? `Brought back with 1 point · Day ${done.was + 1}.`
+        : `Held with 1 point. Your ${plural(done.was, 'day')} come back once today counts: ${done.waiting}.`;
     },
     { area: 'streak' },
   );
@@ -32,7 +34,7 @@ export async function seenBrokeAction(_s: ActionState, form: FormData) {
       const day = String(form.get('day') ?? '');
       if (/^\d{4}-\d{2}-\d{2}$/.test(day))
         (await cookies()).set(BROKE_SEEN_COOKIE, day, browserCookie(30));
-      return 'Started again from today.';
+      return 'Let go. A new run starts today.';
     },
     { area: 'streak' },
   );

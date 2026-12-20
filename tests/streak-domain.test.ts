@@ -52,9 +52,40 @@ describe('the streak (WI-150, ADR-035)', () => {
     const s = state(days(2, 3, 4, 5));
     expect(s.current).toBe(0);
     expect(s.broke).toEqual({ day: shiftDay(TODAY, -1), was: 4 });
-    expect(s.canBridge).toBe(false); // today does not count yet
+    // It can be asked for at once (WI-184); it holds when today counts.
+    expect(s).toMatchObject({ canBridge: true, asked: false, pointsAtGap: 1 });
     // Two empty days: nothing to bring back.
     expect(state(days(3, 4, 5)).broke).toBeNull();
+  });
+
+  it('holds a run asked back until today counts, and leaves it ended when today never does (WI-184)', () => {
+    const yesterday = shiftDay(TODAY, -1);
+    // Asked this morning, nothing done yet: held, the point still saved, the dot not bridged.
+    const held = state(days(2, 3, 4, 5), [yesterday]);
+    expect(held).toMatchObject({
+      current: 0,
+      asked: true,
+      canBridge: false,
+      points: 1,
+      bridgedYesterday: false,
+      broke: { day: yesterday, was: 4 },
+    });
+    expect(held.week.find((d) => d.day === yesterday)?.dot).toBe('none');
+    expect(held.bridged).toEqual([]);
+    // Today counts: it holds, and the point is spent.
+    expect(state(days(0, 2, 3, 4, 5), [yesterday])).toMatchObject({
+      current: 5,
+      asked: false,
+      points: 0,
+      bridgedYesterday: true,
+      broke: null,
+    });
+    // Today never counted: seen from tomorrow the run ended, and the point was never spent.
+    const tomorrow = shiftDay(TODAY, 1);
+    const lost = state(days(2, 3, 4, 5), [yesterday], tomorrow);
+    expect(lost).toMatchObject({ current: 0, points: 1, broke: null });
+    expect(lost.bridged).toEqual([]);
+    expect(lost.runs.at(-1)).toBe(4);
   });
 
   it('brings a run back with a point once today counts, and the point is spent', () => {

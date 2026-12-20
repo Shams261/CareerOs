@@ -126,7 +126,14 @@ export default async function Progress({
       </section>
 
       {/* The run that ended yesterday, the same card as Home's (S). */}
-      <StreakBreak s={s} said={v.brokeSaid} className="mb-4" />
+      {/* Progress keeps the way back all day, after "Let it go" on Home too (WI-184). */}
+      <StreakBreak
+        s={s}
+        said={v.brokeSaid}
+        always
+        practice={v.practice}
+        className="mb-4"
+      />
 
       {/* WI-171: the stretch since the last Start fresh as live bubbles (the season's line was
           here; Look back is in this card). */}

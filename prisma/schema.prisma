@@ -237,6 +237,10 @@ model User {
   /// WI-168: the phase of the pattern the owner pressed Start on. Null with a current pattern:
   /// the phase where that pattern is worked (its first phase with something left).
   currentDsaPhase    DsaPhase?
+  /// WI-184: the roadmap part the owner pressed Start on (the current study on Roadmap); a
+  /// plain id and the part's name, read only while both still name something to do.
+  currentRoadmapId   String?
+  currentRoadmapPart String?
   routines           RoutineBlock[]
   studyNudges        StudyNudgeSetting?
   aiSetting          AiSetting?
@@ -250,6 +254,7 @@ model User {
   noticedAnswers     NoticedAnswer[]
   streakRepairs      StreakRepair[]
   patternCompletions PatternCompletion[]
+  roadmapPartMarks   RoadmapPartCompletion[]
   sprints            Sprint[]
 }
 
@@ -292,6 +297,19 @@ model PatternCompletion {
   completedAt DateTime @default(now()) @db.Timestamptz(3)
 
   @@id([userId, topicId, phase])
+}
+
+/// WI-184: a roadmap part the owner marked done. The owner's mark only, as PatternCompletion
+/// is for a Practice pattern (ADR-038): it changes no item.
+model RoadmapPartCompletion {
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  roadmapId   String
+  roadmap     Roadmap  @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
+  section     String
+  completedAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@id([userId, roadmapId, section])
 }
 
 model StreakRepair {
@@ -1108,33 +1126,34 @@ model JobRun {
 /// WI-009: an interview roadmap is a planning layer. Items may point at a Learn topic or a
 /// Practice problem/topic but never change mastery, attempts or revision dates.
 model Roadmap {
-  id             String         @id @default(cuid())
+  id             String                  @id @default(cuid())
   userId         String
-  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user           User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
   title          String
   description    String?
   goalId         String?
-  goal           Goal?          @relation(fields: [goalId], references: [id], onDelete: SetNull)
-  ordering       Int            @default(0)
-  archivedAt     DateTime?      @db.Timestamptz(3)
+  goal           Goal?                   @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  ordering       Int                     @default(0)
+  archivedAt     DateTime?               @db.Timestamptz(3)
   /// Study prompt template; `{{topic}} {{section}} {{scope}} {{checkpoint}} {{priority}} {{references}} {{scenario}} {{extra}}`.
-  promptTemplate String?        @db.Text
+  promptTemplate String?                 @db.Text
   /// Prompt scenarios `[{ id, name, intro }]` offered when copying a study prompt.
   scenarios      Json?
   /// Grill Me may send this roadmap's items (WI-031): off for owner-made roadmaps and the behavioural one.
-  studyAi        Boolean        @default(false)
+  studyAi        Boolean                 @default(false)
   /// Part of the default curriculum (WI-064): copied into every workspace, archived but never deleted.
-  curriculum     Boolean        @default(false)
+  curriculum     Boolean                 @default(false)
   /// WI-147: a stable identity for a default roadmap ("dsa-patterns"); a title alone is not one.
   key            String?
   /// WI-147: PRACTICE presents this roadmap's items inside Practice and hides it from Roadmap.
-  surface        RoadmapSurface @default(ROADMAP)
+  surface        RoadmapSurface          @default(ROADMAP)
   /// WI-159 (ADR-040): the owner's switch "Revise items after Done". Off: nothing on this
   /// roadmap is due anywhere. On: Done starts the ladder of +3, +7 and +14 days.
-  revisionOn     Boolean        @default(false)
-  createdAt      DateTime       @default(now()) @db.Timestamptz(3)
-  updatedAt      DateTime       @updatedAt @db.Timestamptz(3)
+  revisionOn     Boolean                 @default(false)
+  createdAt      DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime                @updatedAt @db.Timestamptz(3)
   items          RoadmapItem[]
+  partMarks      RoadmapPartCompletion[]
 
   @@unique([userId, key])
   @@index([userId, ordering])

@@ -5,7 +5,11 @@ import { createPgAdapter } from '../src/lib/database';
 vi.mock('server-only', () => ({}));
 const { client } = vi.hoisted(() => ({ client: { value: null as unknown } }));
 vi.mock('@/server/db', () => ({ db: () => client.value }));
-import { bridgeStreak, streakFor } from '../src/features/streak/service';
+import {
+  bridgeStreak,
+  streakFor,
+  ROUTINE_DAYS_FROM,
+} from '../src/features/streak/service';
 import { daysCounted, streakFacts } from '../src/features/streak/domain';
 import { restart } from '../src/features/streak/restart';
 
@@ -95,39 +99,53 @@ describe.skipIf(!url)('the streak from the records (WI-150)', () => {
     expect((await streakFor(other, at('2026-12-10'))).current).toBe(0);
   });
 
-  it('refuses a bridge until there is a gap, today counts and a point is saved', async () => {
+  it('takes a bridge at once on the day after a gap; it holds, and spends its point, once today counts (WI-184)', async () => {
     await expect(
       bridgeStreak(user, { reason: 'Sick' }, at('2026-12-10', 40)),
     ).rejects.toThrow('no gap');
     // Thu 10 stays at 24 minutes: the run of three ended there. On Fri 11:
-    await expect(
-      bridgeStreak(user, { reason: 'Sick' }, at('2026-12-11')),
-    ).rejects.toThrow('Do today’s work first');
-    await session('2026-12-11', 25);
-    const before = await streakFor(user, at('2026-12-11', 30));
-    expect(before).toMatchObject({
-      current: 1,
+    expect(await streakFor(user, at('2026-12-11'))).toMatchObject({
+      current: 0,
       canBridge: true,
+      asked: false,
       broke: { day: '2026-12-10', was: 3 },
     });
     await expect(
-      bridgeStreak(user, { reason: ' ' }, at('2026-12-11', 30)),
+      bridgeStreak(user, { reason: ' ' }, at('2026-12-11')),
     ).rejects.toThrow();
-    const done = await bridgeStreak(
-      user,
-      { reason: 'Sick' },
-      at('2026-12-11', 30),
-    );
-    expect(done).toEqual({ day: '2026-12-10', was: 3 });
+    // Asked before today counts (the owner's report of 2026-12-20: the button was disabled and
+    // Enter did nothing): taken, the run held, no point spent yet.
+    expect(
+      await bridgeStreak(user, { reason: 'Sick' }, at('2026-12-11')),
+    ).toMatchObject({ was: 3, holds: false });
+    expect(await streakFor(user, at('2026-12-11', 1))).toMatchObject({
+      current: 0,
+      asked: true,
+      canBridge: false,
+      points: 1,
+      bridgedYesterday: false,
+      broke: { day: '2026-12-10', was: 3 },
+    });
+    // A second press is told the same and writes nothing more.
+    expect(
+      await bridgeStreak(user, { reason: 'Again' }, at('2026-12-11', 2)),
+    ).toMatchObject({ was: 3, holds: false });
+    // Today counts: the run is back and the point is spent.
+    await session('2026-12-11', 25);
     const after = await streakFor(user, at('2026-12-11', 31));
-    expect(after).toMatchObject({ current: 4, points: 0, broke: null });
+    expect(after).toMatchObject({
+      current: 4,
+      points: 0,
+      broke: null,
+      asked: false,
+      bridgedYesterday: true,
+    });
     expect(
       await prisma.streakRepair.findMany({ where: { userId: user.id } }),
     ).toMatchObject([{ reason: 'Sick' }]);
-    // A second press changes nothing: there is no gap left.
-    await expect(
-      bridgeStreak(user, { reason: 'Again' }, at('2026-12-11', 32)),
-    ).rejects.toThrow('no gap');
+    expect(
+      await bridgeStreak(user, { reason: 'Again' }, at('2026-12-11', 32)),
+    ).toMatchObject({ was: 3, holds: true });
     // The next gap has no point behind it.
     await session('2026-12-13', 25);
     await expect(
@@ -283,5 +301,68 @@ describe.skipIf(!url)('the streak from the records (WI-150)', () => {
     // The day still counts for the streak, from any item done.
     expect(s.week.find((d) => d.day === '2027-01-05')?.dot).toBe('counted');
     await prisma.dsaProblem.delete({ where: { id: problem.id } });
+  });
+
+  it('counts a routine’s day marked Done with no session, on the day it was done (WI-184)', async () => {
+    // Its week goal is complete only once every day is, so Monday's Done counted for nothing
+    // until Friday's: a routine done after its time, without a timer, left the day empty.
+    const day = '2027-02-01';
+    const plan = await prisma.dailyPlan.create({
+      data: { userId: other.id, date: new Date(day) },
+    });
+    const block = await prisma.timeBlock.create({
+      data: {
+        dailyPlanId: plan.id,
+        title: 'DSA practice',
+        category: 'DSA',
+        routineKey: 'routine-wi184',
+        occurrenceDate: new Date(day),
+        plannedStart: new Date(`${day}T12:30:00Z`),
+        plannedEnd: new Date(`${day}T14:00:00Z`),
+        status: 'PLANNED',
+      },
+    });
+    const noon = new Date(`${day}T20:00:00Z`);
+    expect((await streakFor(other, noon)).todayCounts).toBe(false);
+    await prisma.timeBlock.update({
+      where: { id: block.id },
+      data: { status: 'COMPLETED', completedAt: new Date(`${day}T19:00:00Z`) },
+    });
+    expect((await streakFor(other, new Date(+noon + 1000))).todayCounts).toBe(
+      true,
+    );
+    // The same row ticked a day later counts neither day (it would have brought the earlier
+    // day back with no bridge, or counted the later one with no work on it).
+    await prisma.timeBlock.update({
+      where: { id: block.id },
+      data: { completedAt: new Date('2027-02-02T19:00:00Z') },
+    });
+    const next = await streakFor(other, new Date('2027-02-02T20:00:00Z'));
+    expect(next.todayCounts).toBe(false);
+    expect(next.counted).not.toContain(day);
+    // Days before the rule began are counted as they always were: no past run changes.
+    const old = '2026-12-15';
+    expect(old < ROUTINE_DAYS_FROM).toBe(true);
+    const before = await prisma.dailyPlan.create({
+      data: { userId: other.id, date: new Date(old) },
+    });
+    await prisma.timeBlock.create({
+      data: {
+        dailyPlanId: before.id,
+        title: 'DSA practice',
+        category: 'DSA',
+        routineKey: 'routine-wi184',
+        occurrenceDate: new Date(old),
+        plannedStart: new Date(`${old}T12:30:00Z`),
+        plannedEnd: new Date(`${old}T14:00:00Z`),
+        status: 'COMPLETED',
+        completedAt: new Date(`${old}T19:00:00Z`),
+      },
+    });
+    expect(
+      (await streakFor(other, new Date(`${old}T20:00:00Z`))).todayCounts,
+    ).toBe(false);
+    await prisma.dailyPlan.delete({ where: { id: before.id } });
+    await prisma.dailyPlan.delete({ where: { id: plan.id } });
   });
 });

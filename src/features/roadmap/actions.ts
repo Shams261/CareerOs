@@ -15,8 +15,11 @@ import {
   saveHorizonGoal,
   saveRoadmap,
   setItemRevisionStep,
+  setPartComplete,
   setRoadmapRevision,
+  startPart,
 } from './service';
+import { partName } from './week-items-domain';
 
 type Done = string | { message: string; undo?: ActionState['undo'] };
 const perform = (work: () => Promise<Done>) =>
@@ -155,5 +158,30 @@ export async function itemOpAction(_s: ActionState, f: FormData) {
         : op === 'start'
           ? 'Started.'
           : 'Saved.';
+  });
+}
+
+/** Start on a part (WI-184): it becomes Roadmap's current study; no timer starts. */
+export async function startPartAction(_s: ActionState, f: FormData) {
+  return perform(async () => {
+    const part = await startPart(await owner(), {
+      id: f.get('id'),
+      part: f.get('part'),
+    });
+    return `Studying ${partName(part)} now.`;
+  });
+}
+/** Mark a part done, or Not done again (WI-184): the owner's mark on the part only. */
+export async function partCompleteAction(_s: ActionState, f: FormData) {
+  return perform(async () => {
+    const complete = f.get('complete') === 'true';
+    const part = await setPartComplete(await owner(), {
+      id: f.get('id'),
+      part: f.get('part'),
+      complete,
+    });
+    return complete
+      ? `${partName(part)} marked done.`
+      : `${partName(part)} is not done.`;
   });
 }

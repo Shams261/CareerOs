@@ -53,8 +53,9 @@ const MENU = [
   '/today',
   '/calendar',
   '/dsa',
-  '/progress',
+  // Roadmap under Practice, Progress under both (WI-184, the owner's order of 2026-12-20).
   '/roadmap',
+  '/progress',
   '/jobs',
   '/rumi',
   '/settings',

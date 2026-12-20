@@ -253,6 +253,9 @@ export function targetLabel(target: string | null, today: string) {
   return `${Math.round(days / 7)} weeks left`;
 }
 
+/** One part of one roadmap, as a key for the owner's marks (WI-184). */
+export const partKey = (roadmapId: string, section: string) =>
+  `${roadmapId}\n${section}`;
 export type SummaryItem = {
   id: string;
   title: string;
@@ -407,6 +410,28 @@ export function continueTarget<
 }
 
 /**
+ * The part in study on one roadmap (WI-184), by the rule of `currentStudy`: the part the owner
+ * pressed Start on while it has something left and is not marked done, else the part of the
+ * next item, passing over a part marked done.
+ */
+export function studyPart(
+  roadmapId: string,
+  sections: { name: string; total: number; done: number }[],
+  next: string | null,
+  marks: {
+    marked: ReadonlySet<string>;
+    current: { roadmapId: string; part: string } | null;
+  },
+) {
+  const marked = (name: string) => marks.marked.has(partKey(roadmapId, name));
+  const open = (name: string) =>
+    !marked(name) && sections.some((s) => s.name === name && s.done < s.total);
+  if (marks.current?.roadmapId === roadmapId && open(marks.current.part))
+    return marks.current.part;
+  if (!next || !marked(next)) return next;
+  return sections.find((s) => open(s.name))?.name ?? next;
+}
+/**
  * The Current study banner on /roadmap (WI-159, S): the roadmap in use (`continueTarget`, the
  * latest activity), the part holding its next item with that part's count, and the item. Null
  * when no live roadmap has anything left.
@@ -416,21 +441,57 @@ export function currentStudy<
     title: string;
     sections: { name: string; total: number; done: number }[];
   },
->(roadmaps: T[], activity: ReadonlyMap<string, Date> = new Map()) {
-  const c = continueTarget(roadmaps, activity);
-  const r = c && roadmaps.find((x) => x.id === c.roadmapId);
-  if (!c || !r?.next) return null;
-  const at = r.sections.findIndex((s) => s.name === r.next!.section);
+>(
+  roadmaps: T[],
+  activity: ReadonlyMap<string, Date> = new Map(),
+  /** The owner's marks (WI-184): the part Start was pressed on, and the parts marked done. */
+  marks: {
+    marked: ReadonlySet<string>;
+    current: { roadmapId: string; part: string } | null;
+  } = { marked: new Set(), current: null },
+) {
+  type Next = { id: string; title: string; section: string };
+  const open = (r: T, section: string): Next | null =>
+    marks.marked.has(partKey(r.id, section))
+      ? null
+      : nextItem(
+          ((r.items ?? []) as Partial<SummaryItem>[]).filter(
+            (i): i is SummaryItem => i.section === section,
+          ),
+        );
+  // The part the owner chose, while it still has something to do; else the roadmap in use, at
+  // its next item, passing over a part marked done.
+  const chosen = roadmaps.find(
+    (r) => r.id === marks.current?.roadmapId && !r.archivedAt,
+  );
+  let r = chosen;
+  let next: Next | null = chosen ? open(chosen, marks.current!.part) : null;
+  if (!next) {
+    const c = continueTarget(roadmaps, activity);
+    r = c ? roadmaps.find((x) => x.id === c.roadmapId) : undefined;
+    if (!r?.next) return null;
+    next = open(r, r.next.section);
+    for (const s of r.sections) next ??= open(r, s.name);
+    // Every part with something left is marked done: the next item stands.
+    next ??= r.next;
+  }
+  if (!r || !next) return null;
+  const at = r.sections.findIndex((s) => s.name === next.section);
   const part = r.sections[at];
   return {
     roadmapId: r.id,
     roadmap: r.title,
-    part: part?.name ?? r.next.section,
+    part: part?.name ?? next.section,
     partIndex: Math.max(at, 0),
     done: part?.done ?? 0,
     total: part?.total ?? 0,
-    next: { id: r.next.id, title: r.next.title },
-    href: c.href,
+    next: { id: next.id, title: next.title },
+    href: itemHref({
+      id: next.id,
+      roadmapId: r.id,
+      section: next.section,
+      roadmap: { key: r.key, surface: r.surface },
+    }),
   };
 }
 

@@ -22,7 +22,8 @@ BEGIN
 END $$;
 
 -- References from the kept row to rows that are about to go.
-UPDATE "User" SET "currentDsaTopicId" = NULL, "currentDsaPhase" = NULL, "currentSubjectId" = NULL;
+UPDATE "User" SET "currentDsaTopicId" = NULL, "currentDsaPhase" = NULL, "currentSubjectId" = NULL,
+  "currentRoadmapId" = NULL, "currentRoadmapPart" = NULL;
 
 -- Leaf tables first; every one of these cascades from User, so the order only matters for the
 -- two RESTRICT relations (LearningTopic -> LearningSubject, DsaProblem -> DsaTopic).
@@ -41,6 +42,7 @@ DELETE FROM "Roadmap";
 DELETE FROM "InterviewPrepItem";
 DELETE FROM "Resource";
 DELETE FROM "PatternCompletion";
+DELETE FROM "RoadmapPartCompletion";
 DELETE FROM "DsaAttempt";
 DELETE FROM "LearningActivity";
 DELETE FROM "JobActivity";
@@ -73,6 +75,7 @@ FROM (
   SELECT 'InterviewPrepItem', count(*) FROM "InterviewPrepItem" UNION ALL
   SELECT 'Resource', count(*) FROM "Resource" UNION ALL
   SELECT 'PatternCompletion', count(*) FROM "PatternCompletion" UNION ALL
+  SELECT 'RoadmapPartCompletion', count(*) FROM "RoadmapPartCompletion" UNION ALL
   SELECT 'DsaAttempt', count(*) FROM "DsaAttempt" UNION ALL
   SELECT 'LearningActivity', count(*) FROM "LearningActivity" UNION ALL
   SELECT 'JobActivity', count(*) FROM "JobActivity" UNION ALL

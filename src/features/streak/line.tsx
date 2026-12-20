@@ -25,7 +25,7 @@ export async function StreakNotes({
   if (!s) return null;
   const jar = await cookies();
   const seen = jar.get(BROKE_SEEN_COOKIE)?.value;
-  const broke = s.broke && seen !== s.broke.day ? s.broke : null;
+  const broke = s.broke && (s.asked || seen !== s.broke.day) ? s.broke : null;
   // Restart was pressed after the last day that counted: the offer is done for this gap.
   const pressed = jar.get(RESTARTED_COOKIE)?.value;
   const restarted = !!pressed && !!s.lastCounted && pressed > s.lastCounted;

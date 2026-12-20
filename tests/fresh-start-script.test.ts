@@ -39,6 +39,8 @@ const fixture = `
   INSERT INTO "JobActivity" (id,"userId","applicationId",type,"occurredAt") VALUES ('jac','u','ja','CREATED',now());
   INSERT INTO "InterviewPrepDoc" (id,"userId","applicationId",company,role,queries,content,sources) VALUES ('pd','u','ja','TEST','E',ARRAY['q'],'{}','[]');
   INSERT INTO "Roadmap" (id,"userId",title,"goalId","studyAi","updatedAt") VALUES ('rm','u','DSA patterns','g',true,now()), ('rmt','u','UAT Test – Roadmap 01 – 2026-10-22','g',false,now());
+  INSERT INTO "RoadmapPartCompletion" ("userId","roadmapId",section) VALUES ('u','rm','01 · Arrays');
+  UPDATE "User" SET "currentRoadmapId" = 'rm', "currentRoadmapPart" = '01 · Arrays' WHERE id = 'u';
   INSERT INTO "RoadmapItem" (id,"userId","roadmapId",section,title,status,"completedAt","nextRevisionAt","revisionStage","askedInInterview","askedNote",notes,scope,checkpoint,slug,"revisionStartedOn","revisionOutcomes","updatedAt")
     VALUES ('ri','u','rm','Arrays & Hashing','1. Two Sum','DONE',now(),'2026-10-30',1,true,'Northwind','my note','Easy · pattern','Solved on my own','two-sum','2026-10-27','{done,"",""}',now()),
            ('rit','u','rm','Arrays & Hashing','TEST item','NOT_STARTED',null,null,0,false,null,null,null,null,null,null,'{}',now()),
@@ -104,6 +106,7 @@ describe.skipIf(!url)('scripts/fresh-start.sql', () => {
         'InterviewPrepDoc',
         'DsaAttempt',
         'PatternCompletion',
+        'RoadmapPartCompletion',
         'LearningActivity',
         'RevisionCard',
         'QuickNote',

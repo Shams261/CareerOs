@@ -18,6 +18,7 @@ const domainTables = [
   'InterviewPrepItem',
   'Resource',
   'PatternCompletion',
+  'RoadmapPartCompletion',
   'DsaAttempt',
   'LearningActivity',
   'JobActivity',
@@ -71,6 +72,8 @@ const fixture = `
   INSERT INTO "JobActivity" (id,"userId","applicationId",type,"occurredAt") VALUES ('jac','u','ja','CREATED',now());
   INSERT INTO "Resource" (id,"userId",title,url,"jobApplicationId","updatedAt") VALUES ('re','u','Posting','https://example.com/job','ja',now());
   INSERT INTO "Roadmap" (id,"userId",title,"goalId","updatedAt") VALUES ('rm','u','DSA patterns','g',now());
+  INSERT INTO "RoadmapPartCompletion" ("userId","roadmapId",section) VALUES ('u','rm','01 · Arrays');
+  UPDATE "User" SET "currentRoadmapId" = 'rm', "currentRoadmapPart" = '01 · Arrays' WHERE id = 'u';
   INSERT INTO "RoadmapItem" (id,"userId","roadmapId",section,title,"dsaTopicId","updatedAt") VALUES ('ri','u','rm','Patterns','Sliding window','t',now());
   INSERT INTO "QuickNote" (id,"userId",body) VALUES ('qn','u','Call back');
   INSERT INTO "WeeklyReview" (id,"userId","weekStart","updatedAt") VALUES ('wr','u','2026-10-19',now());
