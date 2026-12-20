@@ -1,6 +1,6 @@
 # WI-184 handoff: the streak comes back when asked, Roadmap's parts like Practice's patterns
 
-Branch `feat/wi-184-streak-restore`, 2026-12-20. Migration `20261220000000_roadmap_part_marks` (additive; applied to production by the owner before the merge).
+Live since 2026-12-20: merged as `6575d3d`, Render's deploy `success`. Branch `feat/wi-184-streak-restore`. Migration `20261220000000_roadmap_part_marks` (additive; applied to production by the owner on 2026-12-20, before the merge).
 
 ## 1. The owner's report (2026-12-20, after a week of daily use)
 
@@ -52,6 +52,6 @@ Reproduced on Asha's test data (a seven-day run, nothing on the 19th): the reaso
 
 ## 6. For the owner
 
-- **Apply the migration to production before the merge** (after a verified backup, the usual checklist): `20261220000000_roadmap_part_marks`. Render's deploy fails its health check until it is there.
+- The migration `20261220000000_roadmap_part_marks` was applied to production by the owner on 2026-12-20, after a verified backup, before the merge.
 - "A routine's day done counts" begins on 2026-12-20 (`ROUTINE_DAYS_FROM`, the owner's word the same day): the days before it are counted as they always were, so no past run or best changes.
 - The run that ended on 19 Dec cannot be brought back after the 20th: a bridge is for the day after the gap only (unchanged).
