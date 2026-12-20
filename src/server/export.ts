@@ -32,6 +32,7 @@ export async function exportOwnerData(
     problems,
     attempts,
     patternCompletions,
+    roadmapPartMarks,
     subjects,
     topics,
     activities,
@@ -84,6 +85,9 @@ export async function exportOwnerData(
         currentDsaTopicId: true,
         // WI-168: the phase of the pattern in study (null: where it is worked).
         currentDsaPhase: true,
+        // WI-184: the roadmap part in study.
+        currentRoadmapId: true,
+        currentRoadmapPart: true,
         // WI-169: the sprint in progress (its first day and its length, when one was chosen).
         sprintStartedOn: true,
         sprintDays: true,
@@ -105,6 +109,8 @@ export async function exportOwnerData(
     client.dsaAttempt.findMany(own),
     // WI-155: the patterns the owner marked complete.
     client.patternCompletion.findMany(own),
+    // WI-184: the roadmap parts the owner marked done.
+    client.roadmapPartCompletion.findMany(own),
     client.learningSubject.findMany(own),
     client.learningTopic.findMany(own),
     client.learningActivity.findMany(own),
@@ -199,6 +205,7 @@ export async function exportOwnerData(
     actualSessions: sessions,
     dailyCheckIns: checkIns,
     dsa: { problems, attempts, patternCompletions },
+    roadmapPartMarks,
     learning: {
       subjects,
       topics,

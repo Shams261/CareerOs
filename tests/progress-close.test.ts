@@ -190,12 +190,12 @@ describe('the week’s one number and its words (decision 1, O, K, UX-13)', () =
     expect(dotWords(dots('counted', 'counted', 'open', 'ahead'))).toBeNull();
   });
 
-  it('keeps Bring it back disabled with its reason until today counts', () => {
+  it('says what a run asked back still waits for, until today counts (WI-184)', () => {
     expect(bridgeWaiting({ todayCounts: false, todayMinutes: 0 })).toBe(
-      'Available once today counts: 0 of 25 min',
+      '0 of 25 min so far, or one goal done or logged',
     );
-    expect(bridgeWaiting({ todayCounts: false, todayMinutes: 40 })).toBe(
-      'Available once today counts: 25 of 25 min',
+    expect(bridgeWaiting({ todayCounts: false, todayMinutes: 12 }, true)).toBe(
+      '12 of 25 min so far, or one goal, problem or lesson done or logged',
     );
     expect(bridgeWaiting({ todayCounts: true, todayMinutes: 30 })).toBeNull();
   });

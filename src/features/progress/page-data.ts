@@ -71,6 +71,7 @@ export async function progressPage(user: Owner, now: Date) {
     s,
     today: w.today,
     thisWeek: w.thisWeek,
+    practice,
     /** "Day 6", or the run that ended, said once (ARCH-12). */
     headline: runHeadline(s),
     openLine: openDayLine(s, practice, now),

@@ -262,10 +262,17 @@ describe('UX-11 and UX-13: the words and the count', () => {
     expect(ladder).not.toMatch(/>\s*(Not )?[Cc]ompleted\s*</);
   });
   it('keeps "3 of 4 done" on one line in both banners', () => {
-    for (const file of ['src/app/roadmap/page.tsx', 'src/app/dsa/page.tsx'])
-      expect(readFileSync(file, 'utf8')).toMatch(
-        /whitespace-nowrap[^"]*">\s*· \{study\.done\} of \{study\.total\}/,
-      );
+    expect(readFileSync('src/app/dsa/page.tsx', 'utf8')).toMatch(
+      /whitespace-nowrap[^"]*">\s*· \{study\.done\} of \{study\.total\}/,
+    );
+    // Roadmap's count is the shared Tally since WI-184 (bold number), still inside the
+    // no-wrap span and itself no-wrap.
+    expect(readFileSync('src/app/roadmap/page.tsx', 'utf8')).toMatch(
+      /whitespace-nowrap[^"]*">\s*· <Tally done=\{study\.done\} total=\{study\.total\}/,
+    );
+    expect(readFileSync('src/components/tally.tsx', 'utf8')).toContain(
+      'whitespace-nowrap',
+    );
   });
 });
 

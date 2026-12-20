@@ -10,6 +10,7 @@ import { PageShortcuts } from '@/components/shortcuts';
 import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
 import { FeedbackOutlet } from '@/components/feedback-outlet';
+import { Tally } from '@/components/tally';
 import { PanelButton, SidePanel } from '@/components/side-panel';
 import { buttonProps, linkProps } from '@/components/ui/button-class';
 import { StudyBanner, StudyLink } from '@/features/dsa/study-banner';
@@ -19,6 +20,7 @@ import { RoadmapForm } from '@/features/roadmap/forms';
 import { RoadmapSections } from '@/features/roadmap/sections';
 import { DueList } from '@/features/roadmap/due-list';
 import {
+  partMarks,
   revisionDue,
   roadmapActivity,
   roadmapList,
@@ -28,6 +30,7 @@ import { grillState } from '@/features/roadmap/page-data';
 import { targets } from '@/features/goals/service';
 import {
   currentStudy,
+  partKey,
   revisionDay,
   revisionQueue,
 } from '@/features/roadmap/domain';
@@ -62,24 +65,34 @@ export default async function RoadmapPage({
   const q = withoutNul(typeof asked === 'string' ? asked : '')
     .trim()
     .slice(0, 80);
-  const [{ goals }, every, allDue, activity, ready, running, grill, found] =
-    await Promise.all([
-      targets(user, now),
-      roadmapList(user, now),
-      revisionDue(user, now),
-      roadmapActivity(user, now),
-      readyRoadmaps(user),
-      runningSession(user),
-      grillState(user, true),
-      q ? findItems(user, q) : Promise.resolve([]),
-    ]);
+  const [
+    { goals },
+    every,
+    allDue,
+    activity,
+    ready,
+    running,
+    grill,
+    found,
+    marks,
+  ] = await Promise.all([
+    targets(user, now),
+    roadmapList(user, now),
+    revisionDue(user, now),
+    roadmapActivity(user, now),
+    readyRoadmaps(user),
+    runningSession(user),
+    grillState(user, true),
+    q ? findItems(user, q) : Promise.resolve([]),
+    partMarks(user),
+  ]);
   // WI-147: a roadmap presented in Practice is not listed here, and its revisions are due
   // there. Every other roadmap, the owner's own and the archived ones are untouched.
   const roadmaps = every.filter((r) => r.surface !== 'PRACTICE');
   const live = roadmaps.filter((r) => !r.archivedAt),
     archived = roadmaps.filter((r) => r.archivedAt);
   const due = allDue.filter((i) => !inPractice(i));
-  const study = currentStudy(live, activity);
+  const study = currentStudy(live, activity, marks);
   const sections = live.map((r) => {
     const dueBySection = new Map<string, number>();
     for (const item of revisionQueue(
@@ -93,10 +106,14 @@ export default async function RoadmapPage({
       done: r.progress.done,
       total: r.progress.total,
       due: r.due,
-      current: r.next?.section ?? null,
-      nextTitle: r.next ? shownTitle(r.next.title) : null,
+      // One part is in study (WI-184): the banner's, on its roadmap only.
+      current: study?.roadmapId === r.id ? study.part : null,
+      nextTitle:
+        study?.roadmapId === r.id ? shownTitle(study.next.title) : null,
       parts: r.sections.map((s, i) => ({
         name: partName(s.name),
+        section: s.name,
+        marked: marks.marked.has(partKey(r.id, s.name)),
         label: partLabel(i),
         total: s.total,
         done: s.done,
@@ -172,7 +189,7 @@ export default async function RoadmapPage({
                     with its dot (WI-174): a no-break space ties it to the name's last word. */}
                 {'\u00a0'}
                 <span className="text-[15px] font-normal tracking-normal whitespace-nowrap text-ink-2">
-                  · {study.done} of {study.total} done
+                  · <Tally done={study.done} total={study.total} />
                 </span>
               </>
             }

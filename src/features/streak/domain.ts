@@ -51,7 +51,10 @@ export type Dot = 'counted' | 'bridged' | 'none' | 'open' | 'ahead';
 export function streakState(input: {
   /** Per owner-calendar day: recorded minutes and things logged. */
   facts: ReadonlyMap<string, DayFact>;
-  /** Bridged days. */
+  /**
+   * Days the owner asked to bring back. Since WI-184 one holds, and spends its point, only when
+   * the day after it counts: asked on the day after a gap, it waits for that day's work.
+   */
   repairs: ReadonlySet<string>;
   today: string;
 }) {
@@ -78,7 +81,11 @@ export function streakState(input: {
       if (counts(facts.get(d))) {
         bump();
         broke = null;
-      } else if (repairs.has(d) && run > 0) {
+      } else if (
+        repairs.has(d) &&
+        run > 0 &&
+        counts(facts.get(shiftDay(d, 1)))
+      ) {
         points = Math.max(0, points - 1);
         bridged.push(d);
       } else {
@@ -91,7 +98,13 @@ export function streakState(input: {
   const yesterday = shiftDay(today, -1);
   // Only yesterday can still be bridged: a run that ended earlier is gone.
   const open = broke && broke.day === yesterday ? broke : null;
+  // The points a bridge for yesterday can spend: saved before today, never one today earns.
+  const pointsAtGap = points;
+  // Asked for, and waiting for today to count (WI-184): the run is held, no point spent yet.
+  const asked = !!open && repairs.has(open.day);
+  if (asked) runs.pop();
   if (todayCounts) bump();
+  const held = new Set(bridged);
   const week = weekDays(today).map((day): { day: string; dot: Dot } => ({
     day,
     dot:
@@ -102,7 +115,7 @@ export function streakState(input: {
           : 'ahead'
         : counts(facts.get(day))
           ? 'counted'
-          : repairs.has(day)
+          : held.has(day)
             ? 'bridged'
             : day === today
               ? 'open'
@@ -126,8 +139,12 @@ export function streakState(input: {
     brokeMinutes: open ? (facts.get(open.day)?.minutes ?? 0) : 0,
     /** The first day with anything recorded in the window: what the bests cover. */
     since: [...facts.keys()].sort()[0] ?? null,
-    /** The bridge can be made now: today counts and a point is saved. */
-    canBridge: !!open && todayCounts && points > 0,
+    /** The owner asked to bring that run back; it holds once today counts (WI-184). */
+    asked,
+    /** Saved points a bridge for yesterday can spend (none that today earns). */
+    pointsAtGap,
+    /** The bridge can be asked for now: a run ended yesterday and a point was saved. */
+    canBridge: !!open && !asked && pointsAtGap > 0,
     /** Yesterday was brought back with a point (WI-157): the bridge's card says so today. */
     bridgedYesterday: bridged.at(-1) === yesterday,
     /** Runs that ended, oldest first; the current one is `current`. */
@@ -164,7 +181,9 @@ export function streakFacts(s: StreakState) {
   const day = s.current
     ? `Day ${s.current}`
     : s.broke
-      ? `The run of ${s.broke.was} ended yesterday`
+      ? s.asked
+        ? `The run of ${s.broke.was} is held with a point and comes back once today counts`
+        : `The run of ${s.broke.was} ended yesterday`
       : 'No streak yet';
   const today = s.todayCounts
     ? 'today counts'
@@ -181,17 +200,21 @@ export function brokeFact(day: string, minutes: number) {
     ? `${weekdayDate(day)} had ${Math.min(minutes, DAY_MINUTES)} of ${DAY_MINUTES} min`
     : `Nothing was recorded on ${weekdayDate(day)}`;
 }
+/** What counts a day besides its minutes, in words. */
+const oneOf = (practice: boolean) =>
+  `one ${practice ? 'goal, problem or lesson' : 'goal'} done or logged`;
 /**
- * Why Bring it back cannot be pressed yet (WI-157, S): said beside the disabled button, from
- * today's minutes. Null once today counts.
+ * What a run brought back still waits for (WI-184): today's work, in today's minutes. Null once
+ * today counts. Until WI-184 this was why the button could not be pressed; now the owner asks
+ * at once and the bridge holds when today counts.
  */
-export const bridgeWaiting = (s: {
-  todayCounts: boolean;
-  todayMinutes: number;
-}) =>
+export const bridgeWaiting = (
+  s: { todayCounts: boolean; todayMinutes: number },
+  practice = false,
+) =>
   s.todayCounts
     ? null
-    : `Available once today counts: ${Math.min(s.todayMinutes, DAY_MINUTES)} of ${DAY_MINUTES} min`;
+    : `${Math.min(s.todayMinutes, DAY_MINUTES)} of ${DAY_MINUTES} min so far, or ${oneOf(practice)}`;
 
 /** The bridge's question, from the records (WI-156): never "Why was yesterday empty?". */
 export const bridgeQuestion = (day: string, minutes: number) =>
@@ -201,8 +224,6 @@ export const bridgeQuestion = (day: string, minutes: number) =>
  * The written rule (WI-156, PM-10): a goal done or logged counts (ADR-036); a problem or a
  * lesson is named only while Practice is on.
  */
-const oneOf = (practice: boolean) =>
-  `one ${practice ? 'goal, problem or lesson' : 'goal'} done or logged`;
 export const dayRule = (practice: boolean) =>
   `${DAY_MINUTES} minutes, or ${oneOf(practice)}`;
 
@@ -214,8 +235,12 @@ export function runHeadline(s: {
   current: number;
   broke: { was: number } | null;
   lastCounted: string | null;
+  asked?: boolean;
 }) {
   if (s.current) return `Day ${s.current}`;
+  // Asked back and waiting for today (WI-184): held, not ended.
+  if (s.broke && s.asked)
+    return `Your ${plural(s.broke.was, 'day')} in a row are held`;
   if (s.broke) return `Your ${plural(s.broke.was, 'day')} in a row ended`;
   return s.lastCounted ? 'A new run starts today' : 'No streak yet';
 }

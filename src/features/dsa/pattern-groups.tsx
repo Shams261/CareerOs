@@ -4,6 +4,7 @@ import { sentenceStart } from '@/lib/copy';
 import { useState } from 'react';
 import { ArrowUpRight, Check, ChevronDown, Circle } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Tally } from '@/components/tally';
 import { ActionForm } from '@/components/action-form';
 import { Button } from '@/components/ui/button';
 import { makeCurrentAction, patternCompleteAction } from './actions';
@@ -136,15 +137,19 @@ export function PatternGroups({
                     <span className="sr-only"> (current)</span>
                   )}
                 </span>
-                <span className={cn(COUNT, g.complete && 'text-success-text')}>
-                  {g.complete ? (
-                    <>
-                      Done <span aria-hidden="true">✓</span>
-                    </>
-                  ) : (
-                    `${g.done} of ${g.total} ${g.kind === 'lessons' ? 'done' : 'solved'}`
-                  )}
-                </span>
+                {g.complete ? (
+                  <span
+                    className={cn(COUNT, 'font-semibold text-success-text')}
+                  >
+                    Done <span aria-hidden="true">✓</span>
+                  </span>
+                ) : (
+                  <Tally
+                    done={g.done}
+                    total={g.total}
+                    word={g.kind === 'lessons' ? 'done' : 'solved'}
+                  />
+                )}
               </button>
             </h3>
             {g.workable && <PatternControls g={g} />}

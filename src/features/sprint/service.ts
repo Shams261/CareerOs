@@ -277,6 +277,8 @@ export async function resetWorkspace(
         freshOn: new Date(today),
         currentDsaTopicId: null,
         currentDsaPhase: null,
+        currentRoadmapId: null,
+        currentRoadmapPart: null,
         activeGoalId: null,
         shortGoalId: null,
       },
@@ -310,6 +312,7 @@ async function wipeActivity(
   await tx.noticedAnswer.deleteMany(own);
   await tx.agentConversation.deleteMany(own);
   await tx.patternCompletion.deleteMany(own);
+  await tx.roadmapPartCompletion.deleteMany(own);
   await tx.dsaAttempt.deleteMany(own);
   await tx.learningActivity.deleteMany(own);
   await tx.streakRepair.deleteMany(own);

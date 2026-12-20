@@ -43,7 +43,8 @@ CREATE OR REPLACE FUNCTION pg_temp.is_test(name text) RETURNS boolean LANGUAGE s
   )
 $f$;
 
-UPDATE "User" SET "currentDsaTopicId" = NULL, "currentDsaPhase" = NULL, "currentSubjectId" = NULL, "dayPrint" = NULL;
+UPDATE "User" SET "currentDsaTopicId" = NULL, "currentDsaPhase" = NULL, "currentSubjectId" = NULL, "dayPrint" = NULL,
+  "currentRoadmapId" = NULL, "currentRoadmapPart" = NULL;
 
 -- What the owner did.
 -- WI-169: the streak's bridges and the sprints kept at Start fresh are activity too.
@@ -63,6 +64,7 @@ DELETE FROM "WeeklyPriority";
 DELETE FROM "WeeklyReview";
 DELETE FROM "QuickNote";
 DELETE FROM "PatternCompletion";
+DELETE FROM "RoadmapPartCompletion";
 DELETE FROM "DsaAttempt";
 DELETE FROM "LearningActivity";
 DELETE FROM "JobActivity";

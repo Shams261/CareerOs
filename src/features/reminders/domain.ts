@@ -69,7 +69,14 @@ export function remindersDue(input: {
   return due;
 }
 
-export type ReminderStreak = { current: number; todayCounts: boolean };
+export type ReminderStreak = {
+  current: number;
+  todayCounts: boolean;
+  /** A run that ended yesterday (WI-184): asked back, or a point can still bring it back. */
+  broke?: { was: number } | null;
+  asked?: boolean;
+  pointsAtGap?: number;
+};
 
 /** This week's listed goals, as counts (never a title): what the plan and the wrap add. */
 export type ReminderWeek = {
@@ -162,9 +169,13 @@ const streakWords = (s: ReminderStreak, practice = true) =>
     ? s.todayCounts
       ? `Streak: Day ${s.current}, aaj ka din gin liya gaya.`
       : `Streak: Day ${s.current}. Aaj ka din abhi khula hai.`
-    : s.todayCounts
-      ? 'Streak: Day 1. Shuruaat ho gayi.'
-      : `Streak abhi shuru nahi hua. 25 minute ya ${oneThing(practice)} se aaj shuru hoga.`;
+    : s.broke && (s.asked || (s.pointsAtGap ?? 0) > 0)
+      ? s.asked
+        ? `Streak: ${s.broke.was} din ek point se ruke hain. Aaj ka din gin jaaye to wapas aa jaayenge.`
+        : `Streak: ${s.broke.was} din kal ruk gaye. Aaj ek point se wapas la sakte ho.`
+      : s.todayCounts
+        ? 'Streak: Day 1. Shuruaat ho gayi.'
+        : `Streak abhi shuru nahi hua. 25 minute ya ${oneThing(practice)} se aaj shuru hoga.`;
 const quoted = (q: { text: string; by: string }) => `“${q.text}” — ${q.by}`;
 
 /**

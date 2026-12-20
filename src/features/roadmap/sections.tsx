@@ -4,9 +4,17 @@ import { useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { buttonProps } from '@/components/ui/button-class';
 import { cn } from '@/lib/utils';
+import { ActionForm } from '@/components/action-form';
+import { Button } from '@/components/ui/button';
+import { Tally } from '@/components/tally';
+import { partCompleteAction, startPartAction } from './actions';
 
 type PartRow = {
   name: string;
+  /** The part's stored name, as the items carry it. */
+  section: string;
+  /** The owner marked it done (WI-184). */
+  marked: boolean;
   /** "Part 01". */
   label: string;
   total: number;
@@ -20,7 +28,7 @@ export type RoadmapSection = {
   done: number;
   total: number;
   due: number;
-  /** The part holding the Continue item, and that item's title. */
+  /** The part in study (its stored name), and its next item's title; null on other roadmaps. */
   current: string | null;
   nextTitle: string | null;
   parts: PartRow[];
@@ -38,7 +46,8 @@ function remember(id: string | null) {
  * The roadmaps as sections (WI-159, U), like Practice's phases: a bold heading with its count,
  * the open one strong with a short teal rule under its name, one open at a time and kept in
  * the address. Open, a roadmap lists its parts, each a link to its page; the current part is
- * marked and names its next item. A finished roadmap says so in one plain line.
+ * marked and names its next item. Since WI-184 a part's row is Practice's pattern row: its
+ * count, Start (it becomes the current study) and Mark done (the owner's mark). A finished roadmap says so in one plain line.
  */
 export function RoadmapSections({
   roadmaps,
@@ -110,7 +119,7 @@ export function RoadmapSections({
                       Finished <span aria-hidden="true">✓</span>
                     </span>
                   ) : r.total ? (
-                    `${r.done} of ${r.total} done`
+                    <Tally done={r.done} total={r.total} />
                   ) : (
                     'No items yet'
                   )}
@@ -127,56 +136,73 @@ export function RoadmapSections({
                 {r.parts.length ? (
                   <ol className="m-0 list-none overflow-hidden rounded-lg border border-border bg-surface p-0 [box-shadow:var(--shadow-sm)]">
                     {r.parts.map((p) => {
-                      const current = p.name === r.current && !finished;
+                      const current = p.section === r.current && !finished;
                       return (
                         <li
                           key={p.name}
                           className="border-t border-t-divider first:border-t-0"
                         >
-                          <Link
-                            prefetch={false}
-                            href={p.href}
-                            className="group grid min-h-13 grid-cols-[minmax(0,1fr)_auto_16px] items-center gap-3 px-4 py-3 text-ink no-underline hover:bg-subtle phone:px-3"
-                          >
-                            <span className="min-w-0">
-                              <span className="block text-[15px] [overflow-wrap:anywhere]">
-                                <span className="text-[13px] font-semibold text-ink-2 tabular-nums">
-                                  {p.label}
-                                </span>{' '}
-                                <span
-                                  className={cn(
-                                    'group-hover:underline group-hover:underline-offset-4',
-                                    current ? 'font-semibold' : 'font-medium',
+                          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 pr-3 phone:grid-cols-[minmax(0,1fr)] phone:pr-2">
+                            <Link
+                              prefetch={false}
+                              href={p.href}
+                              className="group grid min-h-13 grid-cols-[18px_minmax(0,1fr)_auto] items-center gap-3 px-3 py-3 text-ink no-underline hover:bg-subtle phone:gap-2.5 phone:px-2"
+                            >
+                              <ChevronRight
+                                size={16}
+                                aria-hidden="true"
+                                className="text-meta"
+                              />
+                              <span className="min-w-0">
+                                <span className="block text-[15px] [overflow-wrap:anywhere]">
+                                  <span className="text-[13px] font-semibold text-ink-2 tabular-nums">
+                                    {p.label}
+                                  </span>{' '}
+                                  <span
+                                    className={cn(
+                                      'group-hover:underline group-hover:underline-offset-4',
+                                      p.marked
+                                        ? 'font-medium text-ink-2'
+                                        : current
+                                          ? 'font-semibold'
+                                          : 'font-medium',
+                                    )}
+                                  >
+                                    {p.name}
+                                  </span>
+                                  {current && (
+                                    <span className="ml-2 text-[12.5px] font-semibold text-primary">
+                                      Current
+                                    </span>
                                   )}
-                                >
-                                  {p.name}
                                 </span>
-                                {current && (
-                                  <span className="ml-2 text-[12.5px] font-semibold text-primary">
-                                    Current
+                                {current && r.nextTitle && (
+                                  <span className="mt-0.5 block text-[13px] text-ink-2">
+                                    Next: {r.nextTitle}
                                   </span>
                                 )}
                               </span>
-                              {current && r.nextTitle && (
-                                <span className="mt-0.5 block text-[13px] text-ink-2">
-                                  Next: {r.nextTitle}
-                                </span>
-                              )}
-                            </span>
-                            <span className="flex gap-2.5 text-[13px] whitespace-nowrap text-ink-2 tabular-nums">
-                              {p.due > 0 && (
-                                <span className="font-semibold text-warning-text">
-                                  {p.due} due
-                                </span>
-                              )}
-                              {p.done} of {p.total}
-                            </span>
-                            <ChevronRight
-                              size={16}
-                              aria-hidden="true"
-                              className="text-meta"
+                              <span className="flex items-baseline gap-2.5 whitespace-nowrap">
+                                {p.due > 0 && (
+                                  <span className="text-[13px] font-semibold text-warning-text tabular-nums">
+                                    {p.due} due
+                                  </span>
+                                )}
+                                {p.marked ? (
+                                  <span className="text-[13px] font-semibold text-success-text">
+                                    Done <span aria-hidden="true">✓</span>
+                                  </span>
+                                ) : (
+                                  <Tally done={p.done} total={p.total} />
+                                )}
+                              </span>
+                            </Link>
+                            <PartControls
+                              roadmapId={r.id}
+                              part={p}
+                              current={current}
                             />
-                          </Link>
+                          </div>
                         </li>
                       );
                     })}
@@ -199,6 +225,69 @@ export function RoadmapSections({
           </section>
         );
       })}
+    </div>
+  );
+}
+
+/**
+ * Start (the current study, no timer) and Mark done, or Not done on a part marked done: the
+ * slots of Practice's pattern row, so the two pages read alike (WI-184).
+ */
+function PartControls({
+  roadmapId,
+  part: p,
+  current,
+}: {
+  roadmapId: string;
+  part: PartRow;
+  current: boolean;
+}) {
+  const fields = (
+    <>
+      <input type="hidden" name="id" value={roadmapId} />
+      <input type="hidden" name="part" value={p.section} />
+    </>
+  );
+  return (
+    <div className="grid grid-cols-[64px_96px] items-center justify-items-end gap-2 whitespace-nowrap phone:flex phone:justify-start phone:pb-2.5 phone:pl-[38px]">
+      {/* Nothing to start on a part done, marked or already the one in study. */}
+      {p.marked || current || (p.total > 0 && p.done >= p.total) ? (
+        <span className="phone:hidden" />
+      ) : (
+        <ActionForm
+          action={startPartAction}
+          label={`Start ${p.name}`}
+          broadcast="roadmaps"
+        >
+          {fields}
+          <Button
+            variant="secondary"
+            size="small"
+            aria-label={`Start ${p.name}`}
+          >
+            Start
+          </Button>
+        </ActionForm>
+      )}
+      <ActionForm
+        action={partCompleteAction}
+        label={p.marked ? `${p.name} not done` : `${p.name} done`}
+        broadcast="roadmaps"
+      >
+        {fields}
+        <input
+          type="hidden"
+          name="complete"
+          value={p.marked ? 'false' : 'true'}
+        />
+        <Button
+          variant="link"
+          className="px-1"
+          aria-label={p.marked ? `Not done: ${p.name}` : `Mark done: ${p.name}`}
+        >
+          {p.marked ? 'Not done' : 'Mark done'}
+        </Button>
+      </ActionForm>
     </div>
   );
 }

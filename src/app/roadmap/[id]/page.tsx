@@ -26,11 +26,12 @@ import { ItemFilters } from '@/features/roadmap/filters';
 import { PendingRegion } from '@/components/pending-region';
 import { roadmapRevisionAction } from '@/features/roadmap/actions';
 import {
+  partMarks,
   roadmapHead,
   roadmapSection,
   roadmapSummary,
 } from '@/features/roadmap/service';
-import { revisionState } from '@/features/roadmap/domain';
+import { revisionState, studyPart } from '@/features/roadmap/domain';
 import {
   DEFAULT_SCENARIOS,
   promptChoices,
@@ -166,7 +167,17 @@ export default async function RoadmapDetail({
     asked: query.section ?? null,
     filtered: show !== 'all' || !!q,
     rows: allRows,
-    current: summary.next?.section ?? null,
+    // The part in study, as /roadmap's banner has it (WI-184): the owner's Start and marks.
+    current: studyPart(
+      id,
+      [...summary.sections].map(([name, items]) => ({
+        name,
+        total: items.length,
+        done: items.filter((i) => i.status === 'DONE').length,
+      })),
+      summary.next?.section ?? null,
+      await partMarks(user),
+    ),
   });
   const partAt = section ? sectionNames.indexOf(section) : -1;
   const [items, running, asking] = await Promise.all([

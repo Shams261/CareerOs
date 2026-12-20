@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- WI-184 (the streak comes back, Roadmap like Practice, 2026-12-20, migration `20261220000000_roadmap_part_marks`):
+  - **Bring it back works when you ask.** The button is always pressable on the day after a missed day: choose a reason, press it, and your run is held with a point; it comes back as soon as today counts. Before, the button was dead until today counted and said nothing.
+  - **The card** is laid out properly, says how many points you have, and "Let it go" no longer takes the way back: Progress keeps it all day.
+  - **A routine's day marked Done counts the day** for the streak, with or without a timer, from 20 Dec on; earlier days are counted as before.
+  - **Roadmap:** each part has its count, Start (it becomes the current study) and Mark done, like a pattern on Practice.
+  - **Counts** ("3 of 4 done") are bolder on Roadmap and Practice; a full one is green.
+  - **Menu:** Roadmap is under Practice, Progress under Roadmap.
 - WI-183 (Home and Goal by time, 2026-12-16, no migration):
   - **Times:** a goal says its whole time, "7:45 – 8:15 PM", and its length; the kind of work ("Other") is gone from its line.
   - **Home:** what is finished is last in the card, as "Completed"; goals whose time passed are "Still open".

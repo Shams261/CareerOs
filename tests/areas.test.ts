@@ -76,9 +76,10 @@ describe('navigation per area', () => {
     expect(p.menu).toEqual([
       '/today',
       '/calendar',
+      // Roadmap under Practice, Progress under both (WI-184, the owner's order).
       '/dsa',
-      '/progress',
       '/roadmap',
+      '/progress',
       '/jobs',
       '/rumi',
       '/settings',

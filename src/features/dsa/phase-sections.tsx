@@ -1,3 +1,4 @@
+import { Tally } from '@/components/tally';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
@@ -68,9 +69,7 @@ export function PhaseSections({
                   />
                 )}
               </span>
-              <span className="text-[13px] font-medium whitespace-nowrap text-ink-2 tabular-nums">
-                {ph.solved} of {ph.total} solved
-              </span>
+              <Tally done={ph.solved} total={ph.total} word="solved" />
             </Link>
           </h2>
           {ph.open && (

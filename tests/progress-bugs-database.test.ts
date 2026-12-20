@@ -392,7 +392,7 @@ describe.skipIf(!url)('Progress and the Weekly review (WI-156)', () => {
     ]);
   });
 
-  it('L, P3: two bridges at once give one bridge and one refusal', async () => {
+  it('L, P3: two bridges at once give one bridge; the second press is told the same (WI-184)', async () => {
     const u = await owner();
     for (const d of ['2026-12-07', '2026-12-08', '2026-12-10'])
       await session(u, d, 30);
@@ -401,11 +401,14 @@ describe.skipIf(!url)('Progress and the Weekly review (WI-156)', () => {
       bridgeStreak(u, { reason: 'Sick' }, now),
       bridgeStreak(u, { reason: 'Travel' }, now),
     ]);
-    expect(r.map((x) => x.status).sort()).toEqual(['fulfilled', 'rejected']);
-    const refused = r.find(
-      (x) => x.status === 'rejected',
-    ) as PromiseRejectedResult;
-    expect(String(refused.reason)).toMatch('There is no gap to bring back.');
+    // One row under the lock; the press that came second is answered, not refused: the run
+    // is back either way (before WI-184 it read "There is no gap to bring back.").
+    expect(r.map((x) => x.status)).toEqual(['fulfilled', 'fulfilled']);
+    for (const x of r)
+      expect((x as PromiseFulfilledResult<unknown>).value).toMatchObject({
+        was: 2,
+        holds: true,
+      });
     expect(await prisma.streakRepair.count({ where: { userId: u.id } })).toBe(
       1,
     );
